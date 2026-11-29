@@ -226,4 +226,37 @@ describe("Parser", () => {
       );
     });
   });
+
+  describe("-k, --kill-others", () => {
+    it("sets killOthers before basic commands, and is not a command", () => {
+      for (const flag of ["-k", "--kill-others"]) {
+        const result = parseArguments([flag, "cmd1", "cmd2"]);
+        expect(result.killOthers).toBe(true);
+        expect(result.mode).toBe("basic");
+        expect(result.commands).toEqual([
+          { command: "cmd1", type: "command" },
+          { command: "cmd2", type: "command" },
+        ]);
+      }
+    });
+
+    it("sets killOthers between and after flagged commands", () => {
+      expect(parseArguments(["-c", "cmd1", "api", "-k", "-s", "web", "dev"])).toMatchObject({
+        killOthers: true,
+        commands: [
+          { command: "cmd1", name: "api" },
+          { target: "web", script: "dev" },
+        ],
+      });
+      expect(parseArguments(["-c", "cmd1", "-k"]).killOthers).toBe(true);
+    });
+
+    it("leaves killOthers unset without the flag", () => {
+      expect(parseArguments(["cmd1"]).killOthers).toBeUndefined();
+    });
+
+    it("needs a process to stop", () => {
+      expect(() => parseArguments(["-k"])).toThrow("-k needs at least one process to run");
+    });
+  });
 });

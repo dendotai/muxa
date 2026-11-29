@@ -16,6 +16,7 @@ muxa <command> [<command> ...]
 muxa -c <command> [name] [-c ...]
 muxa -s <package> <script> [name] [-s ...]
 muxa -w <package> <command> [name] [-w ...]
+muxa -k <command> [<command> ...]
 muxa workspaces
 muxa migrate [--dry-run] [--yes]
 muxa check
@@ -104,6 +105,21 @@ muxa -w frontend 'npx vite'
 # With name
 muxa -w frontend 'npx vite' dev-server
 ```
+
+### `-k, --kill-others`
+
+When one process exits, with any exit code, muxa stops every process and exits with that process's code. It goes before, between, or after the commands, in either mode.
+
+```bash
+# Stop the server when the tests end
+muxa -k 'npm run server' 'npm run e2e'
+```
+
+- muxa prints which process ended, such as `e2e exited with code 1, so muxa stopped every process.` A process that a signal stopped exits muxa with 128 plus the signal's number, as a shell does.
+- `muxa stop <process>` does not count: the other processes keep running.
+- It holds for every process of the folder's runner, and the latest start in the folder turns it on or off.
+- It keeps working after Detach.
+- A process that had already ended when `-k` came on does not stop the others.
 
 ### `-h, --help`
 
@@ -207,7 +223,8 @@ Try it now? (Y/n):
 - It reads the command of each script, never its name. It converts `concurrently` with plain commands, `-n` names and the `npm:<script>` short form; `run-p` and `npm-run-all --parallel`; and `a & b & wait`. A `cd X && cmd` in one of them becomes `-w X 'cmd'` when `X` is a workspace package.
 - It drops the options that only change how output looks (`concurrently` `-c`, `-p`, `npm-run-all` `--print-label`), because muxa shows each process in its own tab.
 - A pattern (`run-p dev:*`) becomes the scripts it matches when `migrate` runs, and muxa says so beside the script: a matching script added later does not start.
-- It skips, and lists with the reason: `run-s` and `npm-run-all` without `--parallel`; `--kill-others`, `--success`, `--race` and `--bail`, because muxa keeps the other processes running when one exits; `--restart-tries` and `--restart-after`; and pipes and other shell.
+- It converts `concurrently` `-k` and `--kill-others` to `muxa -k`.
+- It skips, and lists with the reason: `run-s` and `npm-run-all` without `--parallel`; `--kill-others-on-fail`, `--success`, `--race` and `--bail`, because they decide by how a process exits, and `muxa -k` stops the other processes on any exit; `--restart-tries` and `--restart-after`; and pipes and other shell.
 - It warns when a CI workflow (`.github/workflows/`) or a git hook (`.githooks/`, `.husky/`, `core.hooksPath`) runs the script, because muxa stops there with `Stdin is not a tty`.
 - Before the first replace, when git cannot restore `package.json` (not tracked, or with uncommitted changes), it asks to save a copy to `package.json.bak`.
 - After the first replace, when `@den-ai/muxa` is not in `devDependencies`, it asks to add it with the package manager of your project.
@@ -356,7 +373,7 @@ After Detach, muxa prints the names of the processes that keep running, such as 
 
 ### Exit of a Process
 
-A process that exits shows `DOWN` and its exit code in the process list. Its output stays readable, the other processes keep running, and muxa stays open when every process is down.
+A process that exits shows `DOWN` and its exit code in the process list. Its output stays readable, the other processes keep running, and muxa stays open when every process is down. With `-k`, muxa stops every process instead.
 
 ### Signals
 
@@ -364,6 +381,7 @@ On `SIGINT`, `SIGTERM` or `SIGHUP` (a closed terminal), muxa stops every process
 
 ## Exit Codes
 
+- The exit code of the process that ended, with `-k`; 128 plus the signal's number when a signal stopped it.
 - `0`: You quit muxa, even when a process failed, or a signal stopped it. Also `--help`, `--version`, `logs`, and `workspaces`, even when it finds none, and `restart`, `stop` and `start` that reached the process, `clean` that deleted the files or found none, and `migrate` and `check` that went through every script, whatever the answers.
 - `1`: muxa stopped before it started any process: a bad argument, an unknown package or script, a Settings error, a rejected duplicate name, muxa inside muxa, no terminal (`Stdin is not a tty`), or no dekit binary for the platform. Also `logs` with no log file for the process, `restart`, `stop` and `start` that did not reach it, `clean` answered with No or with no terminal and no `-y`, and `migrate` with no `package.json`, or with no terminal and no `--yes`.
 - `130`: `Ctrl+C` stopped `logs -f`.

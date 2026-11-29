@@ -40,8 +40,8 @@ const SHELL_SKIP = { skip: "it uses shell syntax that migrate does not convert" 
 const SEQUENTIAL_SKIP = {
   skip: "it runs the scripts one after another, and muxa starts every process at the same time",
 };
-const stopsOthers = (option: string) => ({
-  skip: `${option} stops the other processes when one exits, and muxa keeps them running`,
+const decidesByExit = (option: string) => ({
+  skip: `${option} decides by how a process exits, and muxa -k stops the other processes on any exit`,
 });
 const unknownOption = (tool: string, option: string) => ({
   skip: `migrate does not know the ${tool} option ${option}`,
@@ -75,6 +75,7 @@ export function convertScript(script: string, ctx: ConvertContext): Conversion |
 function convertConcurrently(args: string[], ctx: ConvertContext): Conversion {
   let names: string[] | undefined;
   let separator = ",";
+  let killOthers = false;
   const commands: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? "";
@@ -116,11 +117,13 @@ function convertConcurrently(args: string[], ctx: ConvertContext): Conversion {
         break;
       case "-k":
       case "--kill-others":
+        killOthers = true;
+        break;
       case "--kill-others-on-fail":
       case "-s":
       case "--success":
       case "--bail":
-        return stopsOthers(option);
+        return decidesByExit(option);
       case "--restart-tries":
       case "--restart-after":
         return { skip: `muxa has no option to restart a process that exits (${option})` };
@@ -155,7 +158,7 @@ function convertConcurrently(args: string[], ctx: ConvertContext): Conversion {
       processes.push({ command: `${manager} run ${match.key}`, name: match.name || undefined });
     }
   }
-  return { command: muxaCommand(processes), patterns };
+  return { command: muxaCommand(processes, killOthers), patterns };
 }
 
 function convertNpmRunAll(tool: string, args: string[], ctx: ConvertContext): Conversion {
@@ -192,7 +195,7 @@ function convertNpmRunAll(tool: string, args: string[], ctx: ConvertContext): Co
       case "-r":
       case "--race":
       case "--bail":
-        return stopsOthers(arg);
+        return decidesByExit(arg);
       default:
         return unknownOption(tool, arg);
     }
@@ -263,15 +266,16 @@ function patternKeys(ctx: ConvertContext): string[] {
   return Object.keys(ctx.scripts).filter((key) => key !== ctx.self);
 }
 
-function muxaCommand(processes: Process[]): string {
+function muxaCommand(processes: Process[], killOthers = false): string {
+  const muxa = killOthers ? ["muxa", "-k"] : ["muxa"];
   if (!processes.some((p) => p.name || p.package)) {
-    return ["muxa", ...processes.map((p) => quote(p.command))].join(" ");
+    return [...muxa, ...processes.map((p) => quote(p.command))].join(" ");
   }
   const parts = processes.map((p) => {
     const flag = p.package ? `-w ${quote(p.package)}` : "-c";
     return [flag, quote(p.command), ...(p.name ? [quote(p.name)] : [])].join(" ");
   });
-  return ["muxa", ...parts].join(" ");
+  return [...muxa, ...parts].join(" ");
 }
 
 function quote(word: string): string {

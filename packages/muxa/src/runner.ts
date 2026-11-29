@@ -194,12 +194,28 @@ export function taskPaths(names: ProcessNames[]): string[] {
   return logFilesOf(names).map((file) => file.replace(/\.log$/, ""));
 }
 
-/** A task of a runner that runs, as `dekit ls --json` gives it */
+/** A task state, as `dekit help cli/ls` lists them */
+export type TaskState =
+  | "idle"
+  | "starting"
+  | "running"
+  | "ready"
+  | "stopping"
+  | "backoff"
+  | "done"
+  | "exited";
+
+/** A task of a runner that runs, as `dekit ls --json` and the runner's `watch` events give it */
 export interface RunnerTask {
   path: string;
-  state: string;
+  state: TaskState;
   spec: Partial<DekitTask>;
+  /** From the last run of a task that is `done`, `exited`, or in `backoff` */
+  exit_code?: number | null;
+  signal?: number | null;
 }
+
+export const stopRunner = (root: string) => ["-C", root, "runner", "stop"];
 
 /** The name of the task as typed, which its label holds */
 export function taskName(task: RunnerTask): string {

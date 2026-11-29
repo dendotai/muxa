@@ -99,14 +99,14 @@ With muxa, one script names each package once, and each server runs as its own i
 
 `npx @den-ai/muxa migrate` converts each script that starts several processes at the same time, lets you try the muxa command, and replaces the script on a yes ([CLI Reference](/cli-reference#migrate---dry-run---yes-check)). The table maps each form to muxa by hand:
 
-| concurrently                                                                                  | muxa                                                     | Notes                                                               |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------- |
-| `concurrently 'npm run dev' 'npm test'`                                                       | `muxa 'npm run dev' 'npm test'`                          | Same syntax: replace `concurrently` with muxa                       |
-| `concurrently -n "web,api" "npm run web" "npm run api"`                                       | `muxa -c 'npm run web' web -c 'npm run api' api`         | A tab name follows its command, in place of one `-n` list           |
-| `concurrently "cd apps/web && npm start" "cd apps/api && npm start"`                          | `muxa -w apps/web 'npm start' -w apps/api 'npm start'`   | `-w` runs a command in a package, with no `cd`                      |
-| `concurrently -n "api,web" "cd packages/api && npm run dev" "cd packages/web && npm run dev"` | `muxa -s api dev api -s web dev web`                     | `-s` runs a package's script                                        |
-| `concurrently "npm:dev:*"`                                                                    | `muxa -c 'npm run dev:web' web -c 'npm run dev:api' api` | muxa has no patterns: migrate lists the scripts that match today    |
-| `concurrently --kill-others "npm start" "npm test"`                                           | No equivalent                                            | When one process exits, the others keep running until you quit muxa |
+| concurrently                                                                                  | muxa                                                     | Notes                                                            |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------- |
+| `concurrently 'npm run dev' 'npm test'`                                                       | `muxa 'npm run dev' 'npm test'`                          | Same syntax: replace `concurrently` with muxa                    |
+| `concurrently -n "web,api" "npm run web" "npm run api"`                                       | `muxa -c 'npm run web' web -c 'npm run api' api`         | A tab name follows its command, in place of one `-n` list        |
+| `concurrently "cd apps/web && npm start" "cd apps/api && npm start"`                          | `muxa -w apps/web 'npm start' -w apps/api 'npm start'`   | `-w` runs a command in a package, with no `cd`                   |
+| `concurrently -n "api,web" "cd packages/api && npm run dev" "cd packages/web && npm run dev"` | `muxa -s api dev api -s web dev web`                     | `-s` runs a package's script                                     |
+| `concurrently "npm:dev:*"`                                                                    | `muxa -c 'npm run dev:web' web -c 'npm run dev:api' api` | muxa has no patterns: migrate lists the scripts that match today |
+| `concurrently --kill-others "npm start" "npm test"`                                           | `muxa -k 'npm start' 'npm test'`                         | muxa exits with the code of the process that ended               |
 
 ## vs mprocs (direct usage)
 
@@ -274,7 +274,7 @@ muxa -c 'docker-compose up' services \
 | Run commands    | ✅   | ✅           | ✅     | ✅          |
 | Named processes | ✅   | ✅           | ✅     | ❌          |
 | Color output    | ✅   | ✅           | ✅     | ✅          |
-| Exit on failure | ❌   | ✅           | ✅     | ✅          |
+| Exit on failure | ✅   | ✅           | ✅     | ✅          |
 
 ### Advanced Features
 
