@@ -86,7 +86,7 @@ When muxa cannot keep the files under their limits, for example on a full disk, 
 `-s` runs scripts with the package manager your project uses. muxa checks at startup, in the folder you run it from, and takes the first match:
 
 1. A lockfile, in this order:
-   - `bun.lockb` → `bun run <script>` (muxa does not read `bun.lock` yet, [issue #39](https://github.com/dendotai/muxa/issues/39))
+   - `bun.lock` or `bun.lockb` → `bun run <script>`
    - `yarn.lock` → `yarn run <script>`
    - `pnpm-lock.yaml` → `pnpm run <script>`
    - `package-lock.json` → `npm run <script>`

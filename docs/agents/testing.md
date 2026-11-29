@@ -73,7 +73,7 @@ The folders in `packages/muxa/tests/fixtures/`:
 | `basic-npm`       | npm workspaces with no lockfile; `backend` is both `packages/backend` and `apps/backend`                  |
 | `yarn-workspace`  | yarn workspaces with `yarn.lock`                                                                          |
 | `pnpm-workspace`  | `pnpm-workspace.yaml` with `pnpm-lock.yaml`                                                               |
-| `bun-workspace`   | workspaces with `bun.lockb`                                                                               |
+| `bun-workspace`   | workspaces with `bun.lock`                                                                                |
 | `no-workspace`    | a project with `yarn.lock` and no workspaces                                                              |
 | `ambiguous-names` | three packages in `packages/`, `services/` and `tools/`, each in a folder named `backend`                 |
 | `scoped-packages` | scoped names (`@company/auth`, `@company/data-layer`, `@company/ui-components`) whose folder names differ |
@@ -83,7 +83,7 @@ The folders in `packages/muxa/tests/fixtures/`:
 
 - Each package manager: bun, pnpm, npm, yarn.
 - Package manager detection (unit tests in `packages/muxa/tests/unit/package-manager.test.ts`):
-  - each lockfile muxa checks (`bun.lockb`, `yarn.lock`, `pnpm-lock.yaml`, `package-lock.json`)
+  - each lockfile muxa checks (`bun.lock`, `bun.lockb`, `yarn.lock`, `pnpm-lock.yaml`, `package-lock.json`)
   - the `packageManager` field in the root `package.json`, valid and invalid values
   - a lockfile beside a `packageManager` field that names another manager: the lockfile wins
 - A detected manager that is not in `PATH`: `packages/muxa/tests/integration/cli/package-manager-fallback.test.ts` sets `PATH` to the runtime's folder only, and muxa falls back to `npm run`.

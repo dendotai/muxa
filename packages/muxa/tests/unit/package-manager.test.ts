@@ -24,6 +24,36 @@ describe("Package Manager", () => {
       cleanupFixture(tempDir);
     });
 
+    it("should detect bun from bun.lock", () => {
+      const tempDir = createTempWorkspace("muxa-pm-test");
+      fs.writeFileSync(path.join(tempDir, "bun.lock"), "{}");
+
+      const pm = detectPackageManager(tempDir);
+      expect(pm.missing ?? pm.type).toBe("bun");
+
+      cleanupFixture(tempDir);
+    });
+
+    it("should detect bun from bun.lockb", () => {
+      const tempDir = createTempWorkspace("muxa-pm-test");
+      fs.writeFileSync(path.join(tempDir, "bun.lockb"), "");
+
+      const pm = detectPackageManager(tempDir);
+      expect(pm.missing ?? pm.type).toBe("bun");
+
+      cleanupFixture(tempDir);
+    });
+
+    it("should detect yarn from yarn.lock", () => {
+      const tempDir = createTempWorkspace("muxa-pm-test");
+      fs.writeFileSync(path.join(tempDir, "yarn.lock"), "");
+
+      const pm = detectPackageManager(tempDir);
+      expect(pm.missing ?? pm.type).toBe("yarn");
+
+      cleanupFixture(tempDir);
+    });
+
     it("should detect pnpm from pnpm-lock.yaml", () => {
       const tempDir = createTempWorkspace("muxa-pm-test");
       fs.writeFileSync(path.join(tempDir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'");
