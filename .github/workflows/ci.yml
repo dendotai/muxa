@@ -16,8 +16,6 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: latest
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -36,17 +34,7 @@ jobs:
         working-directory: packages/muxa
 
       - name: Run tests with coverage
-        run: bun test:coverage
-        working-directory: packages/muxa
-
-      - name: Upload coverage reports to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: dendotai/muxa
-          directory: ./packages/muxa/coverage
-          fail_ci_if_error: true
-          verbose: true
+        run: bun run test
 
       - name: Build project (verification only)
         run: bun run build

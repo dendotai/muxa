@@ -1,27 +1,22 @@
-import { FlatCompat } from "@eslint/eslintrc";
 import js from "@eslint/js";
+import typescript from "@typescript-eslint/eslint-plugin";
+import typescriptParser from "@typescript-eslint/parser";
 
-const compat = new FlatCompat({
-  baseDirectory: import.meta.dirname,
-  recommendedConfig: js.configs.recommended,
-});
-
-const config = [
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+export default [
+  { ignores: ["dist/**", ".source/**", ".tanstack/**", ".wrangler/**", "src/routeTree.gen.ts"] },
+  js.configs.recommended,
   {
-    ignores: [
-      ".next/**",
-      ".worker-next/**",
-      "node_modules/**",
-      ".open-next/**",
-      ".wrangler/**",
-      "out/**",
-      "dist/**",
-      "build/**",
-      ".source/**",
-      "coverage/**",
-    ],
+    files: ["**/*.ts", "**/*.tsx"],
+    languageOptions: {
+      parser: typescriptParser,
+      parserOptions: { ecmaVersion: "latest", sourceType: "module" },
+    },
+    plugins: { "@typescript-eslint": typescript },
+    rules: {
+      ...typescript.configs.recommended.rules,
+      // TypeScript reports undefined names, with the DOM and Bun globals the tsconfig loads.
+      "no-undef": "off",
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+    },
   },
 ];
-
-export default config;

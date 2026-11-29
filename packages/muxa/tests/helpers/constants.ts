@@ -3,15 +3,21 @@ import * as path from "path";
 // Path to the built muxa executable
 export const muxaPath = path.join(__dirname, "..", "..", "dist", "index.js");
 
+// Runtime that starts muxa: node in CI, where it is preinstalled, bun locally
+export const muxaRuntime = process.env.CI ? "node" : "bun";
+
 // Path to test fixtures
 export const fixturesPath = path.join(__dirname, "..", "fixtures");
 
-// Default timeouts for test runs - kept short since we're only testing command generation
-export const DEFAULT_TIMEOUT = 1000;
-export const QUICK_TIMEOUT = 500;
-export const FIXTURE_TIMEOUT = 1000;
+// Only stops a muxa that hangs; below the 5000 ms that bun gives a test
+export const DEFAULT_TIMEOUT = 4000;
+export const QUICK_TIMEOUT = 4000;
+export const FIXTURE_TIMEOUT = 4000;
 
-// Test environment variables - ALWAYS use test mode to avoid running mprocs
+// A Latin layout for a prompt in a pseudo-terminal (macOS only), so a run does not depend on the layout in use
+export const LATIN_KEYBOARD_LAYOUT = "com.apple.keylayout.ABC";
+
+// Test environment variables - ALWAYS use test mode, which starts no dekit
 export const TEST_ENV = {
   MUXA_TEST_MODE: "true",
 };

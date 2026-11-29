@@ -1,13 +1,16 @@
 // Command transformation and building for muxa
 
 import * as path from "path";
+import { MAX_TAB_NAME_LENGTH, type ProcessNames, separateLogFiles } from "./log-files";
 import { type PackageManagerInfo, validateScript } from "./package-manager";
 import type { ParsedCommand, ParseResult } from "./parser";
 import { type WorkspaceConfig, resolvePackage } from "./workspace";
 
 export interface TransformedCommand {
-  /** The final command to execute */
+  /** The command as it runs inside `folder` */
   command: string;
+  /** The package folder that `-s` or `-w` names; with none, the process runs in the current folder */
+  folder?: string;
   /** The display name for the process */
   name: string;
   /** Whether the command needs shell wrapping */
@@ -57,14 +60,13 @@ function transformCommand(
 ): TransformedCommand {
   let command: string;
   let name: string;
-  let needsShell = false;
+  let folder: string | undefined;
 
   switch (cmd.type) {
     case "command": {
       // Simple command execution
       command = cmd.command;
       name = cmd.name || "";
-      needsShell = needsShellWrapping(command);
       break;
     }
 
@@ -80,20 +82,14 @@ function transformCommand(
       // Validate script exists
       validateScript(cmd.script, packagePath, info.name);
 
-      // Build the command
       command = `${packageManager.runCommand} ${cmd.script}`;
+      folder = packagePath;
 
       // Default name for scripts
-      // Use literal "." for root package to match SPEC.md
+      // Use literal "." for root package (ADR 0005)
       const packageName = cmd.target === "." ? "." : info.dirName;
       name = cmd.name || `${packageName}:${cmd.script}`;
 
-      // Scripts always need shell wrapping for cd
-      needsShell = true;
-
-      // Add cd to package directory
-      const escapedCommand = escapeShellCommand(command);
-      command = `cd ${packagePath} && ${escapedCommand}`;
       break;
     }
 
@@ -108,49 +104,35 @@ function transformCommand(
 
       command = cmd.command;
       name = cmd.name || info.dirName;
+      folder = packagePath;
 
-      // Workspace commands always need shell wrapping for cd
-      needsShell = true;
-
-      // Add cd to package directory
-      const escapedCommand = escapeShellCommand(command);
-      command = `cd ${packagePath} && ${escapedCommand}`;
       break;
     }
   }
 
-  return { command, name, needsShell };
+  return { command, name, folder, needsShell: needsShellWrapping(command) };
 }
 
 /**
- * Build mprocs command line arguments
+ * The names of each process: as typed, and cut to a length a log file name can hold
  */
-export function buildMprocsArgs(commands: TransformedCommand[], parsed: ParseResult): string[] {
-  const args: string[] = [...parsed.mprocsArgs];
+export function buildProcessNames(commands: TransformedCommand[]): ProcessNames[] {
+  return separateLogFiles(
+    commands.map((cmd) => {
+      const typed = cmd.name || cmd.command;
+      return [typed, typed.slice(0, MAX_TAB_NAME_LENGTH)];
+    }),
+  );
+}
 
-  // Add environment variables
-  if (!process.env.FORCE_COLOR) {
-    // FORCE_COLOR will be set when spawning mprocs
-  }
-
-  // Collect names
-  const names = commands.map((cmd) => cmd.name).filter((name) => name !== "");
-
-  // Add names if any
-  if (names.length > 0 && parsed.mode === "advanced") {
-    args.push("--names", names.join(","));
-  }
-
-  // Add commands
-  for (const cmd of commands) {
-    if (cmd.needsShell) {
-      args.push(`sh -c '${escapeShellCommand(cmd.command)}'`);
-    } else {
-      args.push(cmd.command);
-    }
-  }
-
-  return args;
+/**
+ * The tab names, without a suffix, that a process with this name or this command can have, in this
+ * version of muxa and in the versions that passed dekit its commands with `--names`
+ */
+export function possibleTabNames(typed: string): string[] {
+  const command = needsShellWrapping(typed) ? `sh -c '${escapeShellCommand(typed)}'` : typed;
+  const listed = typed.replaceAll(",", " ").slice(0, MAX_TAB_NAME_LENGTH);
+  return [...new Set([typed.slice(0, MAX_TAB_NAME_LENGTH), typed, command, listed])];
 }
 
 /**
@@ -191,6 +173,25 @@ export function needsShellWrapping(command: string): boolean {
 
   // Check for here documents
   if (/<<-?\s*\w+/.test(command)) return true;
+
+  // dekit refuses these in a string command: a variable set before the command, a comment, a line break, and a shell keyword
+  if (/^\s*[A-Za-z_]\w*=/.test(command)) return true;
+  if (/(?:^|\s)#/.test(command)) return true;
+  if (/[\n\r]/.test(command)) return true;
+  if (
+    /^\s*(?:!|if|then|else|elif|fi|case|esac|for|select|while|until|do|done|function|time|\{|\}|\[\[|\]\])(?:\s|$)/.test(
+      command,
+    )
+  )
+    return true;
+
+  // A shell builtin is no program dekit can start
+  if (
+    /^\s*(?:\.|alias|break|cd|command|continue|eval|exec|exit|export|readonly|return|set|shift|source|trap|ulimit|umask|unalias|unset|wait)(?:\s|$)/.test(
+      command,
+    )
+  )
+    return true;
 
   return false;
 }

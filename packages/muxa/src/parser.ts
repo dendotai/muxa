@@ -2,6 +2,19 @@
 
 export type ParseMode = "basic" | "advanced";
 
+/** Each verb acts on one process: `muxa <verb> <process>` */
+const VERBS = ["logs", "restart", "stop", "start"] as const;
+
+export interface VerbCall {
+  verb: (typeof VERBS)[number];
+  process: string;
+  /** `logs` prints on as the process writes */
+  follow?: boolean;
+}
+
+/** A first argument that muxa does not run as a command */
+export const RESERVED_WORDS = ["workspaces", "ws", "check", "migrate", ...VERBS, "clean"] as const;
+
 export interface ParsedCommand {
   /** The command to execute */
   command: string;
@@ -26,14 +39,16 @@ export interface ParseResult {
   version?: boolean;
   /** Show workspaces */
   workspaces?: boolean;
+  /** A verb and the process it acts on */
+  verbCall?: VerbCall;
+  /** Delete the log files of every folder where muxa ran */
+  clean?: boolean;
   /** Migration command */
   migrate?: boolean;
   /** Dry run for migration */
   dryRun?: boolean;
   /** Skip confirmation prompts */
   yes?: boolean;
-  /** Additional mprocs arguments to pass through */
-  mprocsArgs: string[];
 }
 
 export class ParseError extends Error {
@@ -50,7 +65,6 @@ export function parseArguments(argv: string[]): ParseResult {
   const result: ParseResult = {
     mode: "basic",
     commands: [],
-    mprocsArgs: [],
   };
 
   let i = 0;
@@ -72,31 +86,8 @@ export function parseArguments(argv: string[]): ParseResult {
       return result;
     }
 
-    // Handle workspaces command
-    if (firstArg === "workspaces" || firstArg === "ws") {
-      result.workspaces = true;
-      return result;
-    }
-
-    // Handle migration commands
-    if (firstArg === "check") {
-      result.migrate = true;
-      result.dryRun = true;
-      return result;
-    }
-
-    if (firstArg === "migrate") {
-      result.migrate = true;
-      // Check for additional flags
-      for (let j = 1; j < argv.length; j++) {
-        if (argv[j] === "--dry-run") {
-          result.dryRun = true;
-        } else if (argv[j] === "--yes" || argv[j] === "-y") {
-          result.yes = true;
-        }
-      }
-      return result;
-    }
+    const reserved = RESERVED_WORDS.find((word) => word === firstArg);
+    if (reserved) return { ...result, ...parseReserved(reserved, argv.slice(1)) };
   }
 
   // Parse command flags
@@ -107,11 +98,8 @@ export function parseArguments(argv: string[]): ParseResult {
       continue;
     }
 
-    // Handle mprocs pass-through options
     if (arg.startsWith("--") && !isKnownFlag(arg)) {
-      result.mprocsArgs.push(arg);
-      i++;
-      continue;
+      throw new ParseError(`Unknown option '${arg}'`);
     }
 
     // Handle -c flag (arbitrary commands)
@@ -257,6 +245,50 @@ export function parseArguments(argv: string[]): ParseResult {
   }
 
   return result;
+}
+
+function parseReserved(
+  word: (typeof RESERVED_WORDS)[number],
+  args: string[],
+): Omit<ParseResult, "mode" | "commands"> {
+  switch (word) {
+    case "workspaces":
+    case "ws":
+      return { workspaces: true };
+    case "check":
+      return { migrate: true, dryRun: true };
+    case "migrate":
+      return {
+        migrate: true,
+        dryRun: args.includes("--dry-run") || undefined,
+        yes: args.includes("--yes") || args.includes("-y") || undefined,
+      };
+    case "clean": {
+      const extra = args.find((arg) => arg !== "-y" && arg !== "--yes");
+      if (extra?.startsWith("-")) throw new ParseError(`Unknown option '${extra}'`);
+      if (extra !== undefined) throw new ParseError(`Unexpected argument: ${extra}`);
+      return { clean: true, yes: args.length > 0 || undefined };
+    }
+    case "logs":
+    case "restart":
+    case "stop":
+    case "start":
+      return { verbCall: parseVerb(word, args) };
+  }
+}
+
+function parseVerb(verb: VerbCall["verb"], args: string[]): VerbCall {
+  const isFollow = (arg: string) => verb === "logs" && (arg === "-f" || arg === "--follow");
+  const [target, extra] = args.filter((arg) => !isFollow(arg));
+  if (!target) {
+    throw new ParseError(
+      `muxa ${verb} needs a process name. To run a program named ${verb}, use: muxa -c ${verb}`,
+    );
+  }
+  if (target.startsWith("-")) throw new ParseError(`Unknown option '${target}'`);
+  if (extra?.startsWith("-")) throw new ParseError(`Unknown option '${extra}'`);
+  if (extra !== undefined) throw new ParseError(`Unexpected argument: ${extra}`);
+  return { verb, process: target, follow: args.some(isFollow) || undefined };
 }
 
 function isKnownFlag(flag: string): boolean {

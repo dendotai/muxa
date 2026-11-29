@@ -9,12 +9,11 @@ build/
 **/build/
 *.d.ts
 
-# Next.js
-**/.next/
-apps/docs/out/
+# TanStack Start
+apps/docs/.tanstack/
+apps/docs/src/routeTree.gen.ts
 
 # Cloudflare
-**/.open-next/
 **/.wrangler/
 
 # Generated files

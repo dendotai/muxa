@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach } from "bun:test";
-import { buildCommands, buildMprocsArgs } from "@/command-builder";
+import { buildCommands } from "@/command-builder";
 import type { ParseResult, ParsedCommand } from "@/parser";
 import { discoverWorkspaces } from "@/workspace";
 import { detectPackageManager, type PackageManager } from "@/package-manager";
@@ -33,17 +33,15 @@ describe("buildCommands", () => {
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", command: "", target: "@basic/backend", script: "dev" }],
-        mprocsArgs: [],
       };
 
       const result = buildCommands(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
       expect(result[0]!.name).toBe("backend:dev");
-      expect(result[0]!.needsShell).toBe(true);
-      expect(result[0]!.command).toContain("cd");
-      expect(result[0]!.command).toContain("backend");
-      expect(result[0]!.command).toContain("npm run dev");
+      expect(result[0]!.needsShell).toBe(false);
+      expect(result[0]!.command).toBe("npm run dev");
+      expect(result[0]!.folder).toEndWith("/packages/backend");
     });
 
     it("should work with scoped packages", () => {
@@ -54,14 +52,13 @@ describe("buildCommands", () => {
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", command: "", target: "@company/auth", script: "build" }],
-        mprocsArgs: [],
       };
 
       const result = buildCommands(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
       expect(result[0]!.name).toBe("auth:build");
-      expect(result[0]!.command).toContain("libs/auth");
+      expect(result[0]!.folder).toEndWith("/libs/auth");
     });
   });
 
@@ -78,7 +75,6 @@ describe("buildCommands", () => {
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "command", command: "echo hello", name: "test" }],
-        mprocsArgs: [],
       };
 
       const result = buildCommands(parsed, workspace, packageManager);
@@ -115,7 +111,6 @@ describe("buildCommands", () => {
         const parsed: ParseResult = {
           mode: "advanced",
           commands: [{ type: "command", command: cmd }],
-          mprocsArgs: [],
         };
 
         const result = buildCommands(parsed, workspace, packageManager);
@@ -137,17 +132,15 @@ describe("buildCommands", () => {
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", command: "", target: "api", script: "dev", name: "api:dev" }],
-        mprocsArgs: [],
       };
 
       const result = buildCommands(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
       expect(result[0]!.name).toBe("api:dev");
-      expect(result[0]!.needsShell).toBe(true);
-      expect(result[0]!.command).toContain("cd");
-      expect(result[0]!.command).toContain("packages/api");
-      expect(result[0]!.command).toContain("npm run dev");
+      expect(result[0]!.needsShell).toBe(false);
+      expect(result[0]!.command).toBe("npm run dev");
+      expect(result[0]!.folder).toEndWith("/packages/api");
     });
 
     it("should handle root package scripts with '.'", () => {
@@ -167,13 +160,12 @@ describe("buildCommands", () => {
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", command: "", target: ".", script: "build" }],
-        mprocsArgs: [],
       };
 
       const result = buildCommands(parsed, workspace, packageManager);
       expect(result[0]!.name).toBe(".:build");
-      expect(result[0]!.command).toContain("cd");
-      expect(result[0]!.command).toContain("npm run build");
+      expect(result[0]!.command).toBe("npm run build");
+      expect(result[0]!.folder).toBe(workspace.root);
     });
 
     it("should throw error for invalid script", () => {
@@ -188,7 +180,6 @@ describe("buildCommands", () => {
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", command: "", target: "api", script: "nonexistent" }],
-        mprocsArgs: [],
       };
 
       expect(() => buildCommands(parsed, workspace, packageManager)).toThrow(
@@ -208,7 +199,6 @@ describe("buildCommands", () => {
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", command: "", script: "dev" } as ParsedCommand],
-        mprocsArgs: [],
       };
 
       expect(() => buildCommands(parsed, workspace, packageManager)).toThrow(
@@ -230,17 +220,15 @@ describe("buildCommands", () => {
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "workspace", target: "web", command: "ls -la", name: "list" }],
-        mprocsArgs: [],
       };
 
       const result = buildCommands(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
       expect(result[0]!.name).toBe("list");
-      expect(result[0]!.needsShell).toBe(true);
-      expect(result[0]!.command).toContain("cd");
-      expect(result[0]!.command).toContain("packages/web");
-      expect(result[0]!.command).toContain("ls -la");
+      expect(result[0]!.needsShell).toBe(false);
+      expect(result[0]!.command).toBe("ls -la");
+      expect(result[0]!.folder).toEndWith("/packages/web");
     });
 
     it("should use directory name as default name", () => {
@@ -255,7 +243,6 @@ describe("buildCommands", () => {
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "workspace", target: "mobile", command: "pwd" }],
-        mprocsArgs: [],
       };
 
       const result = buildCommands(parsed, workspace, packageManager);
@@ -274,7 +261,6 @@ describe("buildCommands", () => {
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "workspace", command: "ls", target: "" } as ParsedCommand],
-        mprocsArgs: [],
       };
 
       expect(() => buildCommands(parsed, workspace, packageManager)).toThrow(
@@ -299,7 +285,6 @@ describe("buildCommands", () => {
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", command: "", target: "api", script: "dev" }],
-        mprocsArgs: [],
       };
 
       expect(() => buildCommands(parsed, workspace, packageManager)).toThrow(
@@ -325,7 +310,6 @@ describe("buildCommands", () => {
         const parsed: ParseResult = {
           mode: "advanced",
           commands: [{ type: "script", command: "", target: "test", script: "start" }],
-          mprocsArgs: [],
         };
 
         const result = buildCommands(parsed, workspace, packageManager);
@@ -358,7 +342,6 @@ describe("buildCommands", () => {
           { type: "script", command: "", target: "api", script: "dev" },
           { type: "workspace", target: "web", command: "npm install" },
         ],
-        mprocsArgs: [],
       };
 
       const result = buildCommands(parsed, workspace, packageManager);
@@ -368,119 +351,5 @@ describe("buildCommands", () => {
       expect(result[1]!.name).toBe("api:dev");
       expect(result[2]!.name).toBe("web");
     });
-  });
-});
-
-describe("buildMprocsArgs", () => {
-  it("should build args for simple commands", () => {
-    const commands = [{ command: "echo hello", name: "test", needsShell: false }];
-    const parsed: ParseResult = {
-      mode: "advanced",
-      commands: [],
-      mprocsArgs: [],
-    };
-
-    const args = buildMprocsArgs(commands, parsed);
-
-    expect(args).toContain("--names");
-    expect(args).toContain("test");
-    expect(args).toContain("echo hello");
-  });
-
-  it("should wrap shell commands", () => {
-    const commands = [{ command: "echo hello && echo world", name: "test", needsShell: true }];
-    const parsed: ParseResult = {
-      mode: "advanced",
-      commands: [],
-      mprocsArgs: [],
-    };
-
-    const args = buildMprocsArgs(commands, parsed);
-
-    expect(args.some((arg) => arg.startsWith("sh -c"))).toBe(true);
-    expect(args.some((arg) => arg.includes("echo hello && echo world"))).toBe(true);
-  });
-
-  it("should pass through mprocs args", () => {
-    const commands = [{ command: "echo hello", name: "test", needsShell: false }];
-    const parsed: ParseResult = {
-      mode: "advanced",
-      commands: [],
-      mprocsArgs: ["--hide-help", "--ctl", "c"],
-    };
-
-    const args = buildMprocsArgs(commands, parsed);
-
-    expect(args).toContain("--hide-help");
-    expect(args).toContain("--ctl");
-    expect(args).toContain("c");
-  });
-
-  it("should handle multiple commands with names", () => {
-    const commands = [
-      { command: "echo one", name: "first", needsShell: false },
-      { command: "echo two", name: "second", needsShell: false },
-    ];
-    const parsed: ParseResult = {
-      mode: "advanced",
-      commands: [],
-      mprocsArgs: [],
-    };
-
-    const args = buildMprocsArgs(commands, parsed);
-
-    expect(args).toContain("--names");
-    expect(args).toContain("first,second");
-    expect(args).toContain("echo one");
-    expect(args).toContain("echo two");
-  });
-
-  it("should not add names in basic mode", () => {
-    const commands = [{ command: "echo hello", name: "test", needsShell: false }];
-    const parsed: ParseResult = {
-      mode: "basic",
-      commands: [],
-      mprocsArgs: [],
-    };
-
-    const args = buildMprocsArgs(commands, parsed);
-
-    expect(args).not.toContain("--names");
-    expect(args).toContain("echo hello");
-  });
-
-  it("should skip empty names", () => {
-    const commands = [
-      { command: "echo one", name: "", needsShell: false },
-      { command: "echo two", name: "second", needsShell: false },
-    ];
-    const parsed: ParseResult = {
-      mode: "advanced",
-      commands: [],
-      mprocsArgs: [],
-    };
-
-    const args = buildMprocsArgs(commands, parsed);
-
-    expect(args).toContain("--names");
-    expect(args).toContain("second");
-    expect(args).not.toContain(",second");
-  });
-
-  it("should handle special characters in shell commands", () => {
-    const commands = [{ command: "echo 'hello world'", name: "test", needsShell: true }];
-    const parsed: ParseResult = {
-      mode: "advanced",
-      commands: [],
-      mprocsArgs: [],
-    };
-
-    const args = buildMprocsArgs(commands, parsed);
-
-    const shellCmd = args.find((arg) => arg.startsWith("sh -c"));
-    expect(shellCmd).toBeDefined();
-    // The shell command should contain the echo command, even if escaped
-    expect(shellCmd).toContain("echo");
-    expect(shellCmd).toContain("hello world");
   });
 });
