@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
 import { createMonorepoFixture, cleanupFixture } from "@tests/helpers/fixture-helpers";
+import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
 
 describe("Script Restrictions", () => {
   let fixtureDir: string;
@@ -232,6 +233,30 @@ describe("Script Restrictions", () => {
 
       expect(result.code).toBe(0);
       expect(processesOf(result.stdout).map(({ command }) => command)).toContain("npm run dev");
+    });
+
+    it.each(["yarn", "pnpm"] as const)("should handle %s run correctly", async (manager) => {
+      const fixture = createMonorepoFixture({
+        type: manager,
+        packages: [
+          {
+            path: "packages/backend",
+            name: "@test/backend",
+            scripts: { dev: `echo ${manager} dev` },
+          },
+        ],
+      });
+
+      const result = await withFakePackageManager(manager, (PATH) =>
+        runMuxa(["-s", "backend", "dev"], { cwd: fixture, env: { PATH } }),
+      );
+
+      cleanupFixture(fixture);
+
+      expect(result.code).toBe(0);
+      expect(processesOf(result.stdout).map(({ command }) => command)).toContain(
+        `${manager} run dev`,
+      );
     });
 
     it("should handle bun run correctly", async () => {
