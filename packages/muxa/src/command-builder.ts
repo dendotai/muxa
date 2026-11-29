@@ -199,7 +199,6 @@ export function needsShellWrapping(command: string): boolean {
 /**
  * Escape command for shell execution
  */
-function escapeShellCommand(cmd: string): string {
-  // Escape single quotes by replacing ' with '\''
+export function escapeShellCommand(cmd: string): string {
   return cmd.replace(/'/g, "'\\''");
 }

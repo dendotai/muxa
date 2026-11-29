@@ -12,7 +12,7 @@ How muxa's tests are built, and the fixture monorepos they need.
 
 ## Test mode
 
-With `MUXA_TEST_MODE=true`, muxa prints the `dekit.yaml` it would write and each `dekit` command it would run, starts no dekit, and writes no file:
+With `MUXA_TEST_MODE=true`, a start prints the `dekit.yaml` it would write and each `dekit` command it would run, starts no dekit, and writes no file:
 
 ```text
 Would write /…/.muxa/basic-npm-monorepo/dekit.yaml:
@@ -48,6 +48,7 @@ Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'runner' 'stop'
 FORCE_COLOR=1
 ```
 
+- `muxa clean` and `muxa migrate` change their files in test mode too; `muxa migrate` prints `Would execute:` with the package manager command that adds muxa to `devDependencies`, in place of running it.
 - `getMuxaProcesses` in `packages/muxa/tests/helpers/muxa-runner.ts` starts muxa in test mode and returns its processes, read from the printed `dekit.yaml`: the name as typed, the command without the `sh -c` around it, the folder, and the log file; `processesOf` reads them from the output of another runner.
   - A test of a name, a command, or a folder reads them here, so a change to how muxa starts dekit changes only the helper.
   - A test of the tasks themselves (the shell wrapping, the log field, `mouse_scroll_speed`) reads `dekitConfigOf` or `dekitTasksOf`; `getMuxaCommand` returns the `cmd` of the first task.
