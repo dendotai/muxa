@@ -3,6 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { getMuxaCommand, getMuxaProcesses } from "@tests/helpers/muxa-runner";
 import { createTempWorkspace, cleanupFixture } from "@tests/helpers/fixture-helpers";
+import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
 
 describe("Command Generation > Script Commands (-s flag)", () => {
   let tempDir: string;
@@ -68,6 +69,25 @@ describe("Command Generation > Script Commands (-s flag)", () => {
 
     const result = await getMuxaProcesses(["-s", "backend", "dev", "api"], tempDir);
     expect(result.processes).toMatchObject([{ name: "api" }]);
+  });
+
+  it("should detect yarn and use yarn run", async () => {
+    fs.writeFileSync(path.join(tempDir, "yarn.lock"), "");
+    fs.writeFileSync(
+      path.join(tempDir, "package.json"),
+      JSON.stringify({ name: "test", workspaces: ["packages/*"] }, null, 2),
+    );
+
+    fs.mkdirSync(path.join(tempDir, "packages", "backend"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tempDir, "packages", "backend", "package.json"),
+      JSON.stringify({ name: "@test/backend", scripts: { dev: "nodemon" } }, null, 2),
+    );
+
+    const result = await withFakePackageManager("yarn", (PATH) =>
+      getMuxaProcesses(["-s", "backend", "dev"], tempDir, { PATH }),
+    );
+    expect(result.processes).toMatchObject([{ command: "yarn run dev" }]);
   });
 
   it("should run script from root with .", async () => {

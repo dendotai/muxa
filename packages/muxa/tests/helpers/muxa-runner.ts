@@ -312,8 +312,12 @@ export function processesOf(stdout: string): MuxaProcess[] {
 }
 
 // Tests of names, commands, and folders read them here, so a change to how muxa starts dekit changes only this helper
-export async function getMuxaProcesses(args: string[], cwd?: string): Promise<MuxaProcessesResult> {
-  const result = await runMuxa(args, { cwd, timeout: QUICK_TIMEOUT });
+export async function getMuxaProcesses(
+  args: string[],
+  cwd?: string,
+  env?: Record<string, string>,
+): Promise<MuxaProcessesResult> {
+  const result = await runMuxa(args, { cwd, env, timeout: QUICK_TIMEOUT });
   if (result.code !== 0) {
     return { processes: null, error: result.stderr || `Process exited with code ${result.code}` };
   }

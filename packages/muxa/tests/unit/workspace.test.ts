@@ -9,6 +9,7 @@ import { describe, expect, it, beforeEach, afterEach } from "bun:test";
 import * as path from "path";
 import * as fs from "fs";
 import { createTempWorkspace, cleanupFixture } from "@tests/helpers/fixture-helpers";
+import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
 
 describe("Workspace", () => {
   describe("getWorkspacePatternsFromPackageJson", () => {
@@ -94,6 +95,27 @@ describe("Workspace", () => {
       expect(config.packages.has("pnpm-workspace-root")).toBe(true);
 
       process.chdir(originalCwd);
+    });
+
+    it("should discover yarn workspaces", async () => {
+      const originalCwd = process.cwd();
+      const originalPath = process.env.PATH;
+      process.chdir(path.join(__dirname, "..", "fixtures", "yarn-workspace"));
+
+      try {
+        // discoverWorkspaces runs `which yarn` with process.env, so the fake yarn goes there
+        const config = await withFakePackageManager("yarn", (PATH) => {
+          process.env.PATH = PATH;
+          return discoverWorkspaces();
+        });
+
+        expect(config.type).toBe("yarn");
+        expect(config.packages.has("@yarn-test/core")).toBe(true);
+        expect(config.packages.has("@yarn-test/utils")).toBe(true);
+      } finally {
+        process.env.PATH = originalPath;
+        process.chdir(originalCwd);
+      }
     });
 
     it("should return null workspace type when no workspace config exists", () => {

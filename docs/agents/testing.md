@@ -88,4 +88,6 @@ The folders in `packages/muxa/tests/fixtures/`:
   - a lockfile beside a `packageManager` field that names another manager: the lockfile wins
 - A detected manager that is not in `PATH`: `packages/muxa/tests/integration/cli/package-manager-fallback.test.ts` sets `PATH` to the runtime's folder only, and muxa falls back to `npm run`.
 - The run command of each manager (`npm run`, `yarn run`, `pnpm run`, `bun run`).
+  - A test of yarn or pnpm wraps its muxa run in `withFakePackageManager` from `packages/muxa/tests/helpers/fake-package-manager.ts`, so it passes whether or not that manager is installed: the helper puts an empty executable script of that name at the front of the `PATH` it hands the test, and muxa's `which` finds it.
+  - A muxa run takes that `PATH` through the `env` option of `runMuxa` or `getMuxaProcesses`; a unit test that calls `discoverWorkspaces` sets `process.env.PATH` and restores it.
 - A name that matches several packages, a scoped package, and a workspace listed as a plain folder.
