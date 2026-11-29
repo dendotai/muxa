@@ -8,6 +8,7 @@ How muxa's tests are built, and the fixture monorepos they need.
 - `bun run test` in `packages/muxa` runs every test with `MUXA_TEST_MODE=true`; `bun run test` at the repo root also runs the tests in `checks/` and `maintenance/`.
 - The integration tests start muxa with `node` when `CI` is set and with `bun` otherwise (`muxaRuntime` in `packages/muxa/tests/helpers/constants.ts`).
 - Imports use `@/` for `packages/muxa/src/` and `@tests/` for `packages/muxa/tests/`.
+- `bun run e2e` in `apps/docs` builds the docs site, serves it with `wrangler dev`, and checks it over HTTP; the root `bun run test` does not run it, and the `e2e` workflow runs it on each pull request that changes `apps/docs/`.
 
 ## Test mode
 

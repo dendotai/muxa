@@ -46,7 +46,6 @@ Every `dependencies` and `devDependencies` entry is an exact version, except `ko
 - The `$schema` URLs in `apps/docs/wrangler.jsonc` and `renovate.json`: editor hints, always the newest on purpose.
 - `engines.node` in `packages/muxa/package.json`: the oldest Node version muxa supports, which a release changes on purpose.
 - `docs/agents/` and the "Agent skills" section of `CLAUDE.md`: settings for skills installed outside the repo.
-- `nodejs_compat` in `apps/docs/wrangler.jsonc`: a feature flag, not a version.
 - The `package.json` files under `packages/muxa/tests/fixtures/`: test data with no dependencies, which Renovate skips (`config:recommended` ignores `**/tests/**`).
 
 ## A new version pin
