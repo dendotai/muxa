@@ -70,7 +70,7 @@ describe("Workspace", () => {
   });
 
   describe("discoverWorkspaces with different package managers", () => {
-    it("should detect workspaces with bun (via bun.lockb)", () => {
+    it("should detect workspaces with bun (via bun.lock)", () => {
       const originalCwd = process.cwd();
       process.chdir(path.join(__dirname, "..", "fixtures", "bun-workspace"));
 

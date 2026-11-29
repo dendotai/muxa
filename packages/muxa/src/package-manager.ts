@@ -24,6 +24,7 @@ export interface PackageManagerInfo {
  */
 function detectFromLockfile(rootDir: string): PackageManager | null {
   const lockfiles: Array<[string, PackageManager]> = [
+    ["bun.lock", "bun"],
     ["bun.lockb", "bun"],
     ["yarn.lock", "yarn"],
     ["pnpm-lock.yaml", "pnpm"],

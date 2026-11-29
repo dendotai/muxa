@@ -263,7 +263,7 @@ muxa reads the workspaces (`package.json`, or `pnpm-workspace.yaml`) of the fold
 
 `-s` runs a script with the first match, in the folder you run muxa from:
 
-1. A lockfile: `bun.lockb` (not `bun.lock` yet), `yarn.lock`, `pnpm-lock.yaml`, then `package-lock.json`
+1. A lockfile: `bun.lock` or `bun.lockb`, `yarn.lock`, `pnpm-lock.yaml`, then `package-lock.json`
 2. The `packageManager` field in `package.json`
 3. npm
 
