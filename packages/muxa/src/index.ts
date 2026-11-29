@@ -9,6 +9,7 @@ import { dekitBinaryPath } from "./dekit";
 import { resolveLogDir, startLogFiles } from "./log-files";
 import { printLog } from "./logs";
 import { offerLogsLine } from "./logs-line";
+import { runMigrate } from "./migrate";
 import {
   enforceLogLimits,
   MUXAD_ENV,
@@ -99,9 +100,8 @@ async function main() {
     }
 
     if (parsed.migrate) {
-      // TODO: Implement migration tool
-      console.error("Migration tool not yet implemented");
-      process.exit(1);
+      await runMigrate(process.cwd(), { dryRun: parsed.dryRun ?? false, yes: parsed.yes ?? false });
+      return;
     }
 
     // We need commands to proceed
@@ -344,6 +344,8 @@ Usage:
   muxa -s <package> <script> [name] ... Run package.json scripts
   muxa -w <package> <command> [name] ...Run commands in workspace context
   muxa workspaces                       List all workspace packages
+  muxa migrate [--dry-run] [--yes]      Try muxa in place of each parallel script, then replace it
+  muxa check                            List the scripts muxa migrate replaces
   muxa logs <process> [-f]              Print a process's output since the last start
   muxa restart|stop|start <process>     Restart, stop, or start a process of the running muxa
   muxa clean [-y]                       Delete the log files of every folder where muxa ran
@@ -366,7 +368,8 @@ Options:
   -s, --script      Run package.json script in workspace
   -w, --workspace   Run command in workspace directory
   -f, --follow      With logs: print new output until Ctrl-C
-  -y, --yes         With clean: delete with no question
+      --dry-run     With migrate: list the scripts and change nothing
+  -y, --yes         With clean: delete with no question; with migrate: replace with no question
   -h, --help        Show help
   -V, --version     Show version
 

@@ -328,6 +328,7 @@ muxa -c 'npm run lint && npm run build' -c 'npm test || exit 1'
 - Better output formatting
 - Built-in workspace support
 - Cleaner syntax for complex commands
+- `npx @den-ai/muxa migrate` converts the `concurrently` and `run-p` scripts of a `package.json`
 
 ### vs mprocs (direct usage)
 

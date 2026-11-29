@@ -110,6 +110,13 @@ describe("Parser", () => {
 
       expect(parseArguments(["migrate", "--dry-run"]).dryRun).toBe(true);
       expect(parseArguments(["migrate", "--yes"]).yes).toBe(true);
+      expect(parseArguments(["migrate", "-y"]).yes).toBe(true);
+    });
+
+    it("rejects an argument that migrate and check do not take", () => {
+      expect(() => parseArguments(["migrate", "--force"])).toThrow("Unknown option '--force'");
+      expect(() => parseArguments(["migrate", "dev"])).toThrow("Unexpected argument: dev");
+      expect(() => parseArguments(["check", "--yes"])).toThrow("Unknown option '--yes'");
     });
 
     it("should throw on mixing basic and advanced", () => {

@@ -256,25 +256,30 @@ function parseReserved(
     case "ws":
       return { workspaces: true };
     case "check":
+      rejectExtra(args, []);
       return { migrate: true, dryRun: true };
     case "migrate":
+      rejectExtra(args, ["--dry-run", "-y", "--yes"]);
       return {
         migrate: true,
         dryRun: args.includes("--dry-run") || undefined,
         yes: args.includes("--yes") || args.includes("-y") || undefined,
       };
-    case "clean": {
-      const extra = args.find((arg) => arg !== "-y" && arg !== "--yes");
-      if (extra?.startsWith("-")) throw new ParseError(`Unknown option '${extra}'`);
-      if (extra !== undefined) throw new ParseError(`Unexpected argument: ${extra}`);
+    case "clean":
+      rejectExtra(args, ["-y", "--yes"]);
       return { clean: true, yes: args.length > 0 || undefined };
-    }
     case "logs":
     case "restart":
     case "stop":
     case "start":
       return { verbCall: parseVerb(word, args) };
   }
+}
+
+function rejectExtra(args: string[], options: string[]): void {
+  const extra = args.find((arg) => !options.includes(arg));
+  if (extra?.startsWith("-")) throw new ParseError(`Unknown option '${extra}'`);
+  if (extra !== undefined) throw new ParseError(`Unexpected argument: ${extra}`);
 }
 
 function parseVerb(verb: VerbCall["verb"], args: string[]): VerbCall {

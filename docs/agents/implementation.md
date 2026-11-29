@@ -17,7 +17,7 @@ The dekit canary packages, `@den-ai/dekit-canary-<os>-<cpu>`, are `optionalDepen
     - On macOS, a key typed on a non-Latin layout answers as the Latin letter of the same key: `н` (the Y key on Russian) is yes. `loadLatinKeyMap` in `packages/muxa/src/keyboard-layout.ts` reads the map through `koffi` when the prompt shows; `MUXA_TEST_KEYBOARD_LAYOUT` names an installed input source to read in its place, for tests (`com.apple.keylayout.Russian`).
     - Elsewhere, or when the lookup fails, the first non-Latin letter prints `Press y or n (switch to a Latin layout)`, and the prompt waits.
   - With no TTY, it reads a line, in any case: `y` or `yes` for yes, `n` or `no` for no; any other line asks again.
-  - `checkDuplicateNames` calls it when two processes have one name, `joinRunner` in `packages/muxa/src/second-start.ts` when a process of the same name runs a different command in the runner, `packages/muxa/src/index.ts` when muxa cannot write the log files, `offerLogsLine` in `packages/muxa/src/logs-line.ts` for the `muxa logs` line in `CLAUDE.md`, and `runClean` in `packages/muxa/src/clean.ts` before it deletes log files.
+  - `checkDuplicateNames` calls it when two processes have one name, `joinRunner` in `packages/muxa/src/second-start.ts` when a process of the same name runs a different command in the runner, `packages/muxa/src/index.ts` when muxa cannot write the log files, `offerLogsLine` in `packages/muxa/src/logs-line.ts` for the `muxa logs` line in `CLAUDE.md`, `runClean` in `packages/muxa/src/clean.ts` before it deletes log files, and `runMigrate` in `packages/muxa/src/migrate.ts` before it tries, replaces, saves a copy, or adds muxa to `devDependencies`.
 
 ## Runner root and tasks
 
@@ -49,3 +49,5 @@ A command is wrapped when `needsShellWrapping` finds any of:
 - a shell keyword (`if`, `!`, `for`) or a builtin (`cd`, `exit`, `export`) as the first word
 
 The rules are the same for `-c`, basic mode, `-s`, and `-w`: `muxa -s backend dev` with `yarn.lock` runs `yarn run dev` with `cwd` set to the package folder, and `muxa -c 'npm test'` runs `npm test`.
+
+`muxa migrate` splits a script into words and operators with its own reader, `tokenize` in `packages/muxa/src/migrate-scripts.ts`, because it converts a script and never runs it.

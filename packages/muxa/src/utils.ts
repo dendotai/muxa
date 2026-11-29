@@ -207,3 +207,7 @@ export function ensureMuxaFolder(cwd: string): void {
   const gitignore = path.join(cwd, ".muxa", ".gitignore");
   if (!fs.existsSync(gitignore)) fs.writeFileSync(gitignore, "*\n");
 }
+
+export function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

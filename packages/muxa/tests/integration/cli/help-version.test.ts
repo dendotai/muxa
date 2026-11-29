@@ -19,9 +19,10 @@ describe("Muxa CLI Integration > Help and Version", () => {
     expect(result.stdout).toContain("-w, --workspace");
   });
 
-  it("lists no command that only prints that it is not implemented", async () => {
+  it("lists muxa migrate and muxa check", async () => {
     const result = await runMuxa(["--help"]);
-    expect(result.stdout).not.toContain("muxa migrate");
+    expect(result.stdout).toContain("muxa migrate [--dry-run] [--yes]");
+    expect(result.stdout).toContain("muxa check");
   });
 
   it("should show help with -h", async () => {
