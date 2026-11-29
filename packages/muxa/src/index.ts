@@ -344,7 +344,6 @@ Usage:
   muxa -s <package> <script> [name] ... Run package.json scripts
   muxa -w <package> <command> [name] ...Run commands in workspace context
   muxa workspaces                       List all workspace packages
-  muxa migrate [--dry-run] [--yes]      Migrate from concurrently
   muxa logs <process> [-f]              Print a process's output since the last start
   muxa restart|stop|start <process>     Restart, stop, or start a process of the running muxa
   muxa clean [-y]                       Delete the log files of every folder where muxa ran
