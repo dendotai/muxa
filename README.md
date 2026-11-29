@@ -133,6 +133,7 @@ muxa -c 'npm run build && npm test' -c 'echo "Done" || exit 1'
 - `-c, --command <command> [name]` - Run any command in the folder you run muxa from
 - `-s, --script <package> <script> [name]` - Run a package's `package.json` script
 - `-w, --workspace <package> <command> [name]` - Run any command in a package's folder
+- `-k, --kill-others` - When one process exits, stop every process and exit with its code
 - `-h, --help` - Display help
 - `-V, --version` - Display version
 - `workspaces`, `ws` - List the packages muxa finds
@@ -205,6 +206,7 @@ In a folder with no `package.json`, muxa reads the same keys from `~/.config/mux
 
 ## Exit Codes
 
+- The exit code of the process that ended, with `-k`; 128 plus the signal's number when a signal stopped it
 - `0` - You quit muxa, even when a process failed, or a signal stopped it. Also `restart`, `stop` and `start` that reached the process
 - `1` - muxa stopped before it started any process: a bad argument, an unknown package or script, a Settings error, a rejected duplicate name, muxa inside muxa, no terminal, or no dekit binary for the platform. Also `logs` with no log file for the process, and `restart`, `stop` and `start` that did not reach it
 
@@ -308,6 +310,9 @@ muxa -s backend dev -s backend test:watch tests
 
 # Run tests in different workspaces
 muxa -s backend test -s frontend test
+
+# Stop the server when the end-to-end tests end, and exit with their code
+muxa -k -s backend dev -s e2e test
 ```
 
 ### Build Pipeline

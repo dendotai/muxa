@@ -30,6 +30,7 @@ import {
   runnerRoot,
   runnerRuns,
   runnerTasks,
+  stopRunner,
   taskName,
   taskPaths,
   toYaml,
@@ -45,8 +46,14 @@ import {
   listText,
 } from "./utils";
 import { discoverWorkspaces, formatWorkspaceList } from "./workspace";
-
-const stopRunner = (root: string) => ["-C", root, "runner", "stop"];
+import {
+  readEndedProcess,
+  readWatchError,
+  removeKillOthers,
+  removeKillOthersReports,
+  reportEndedProcess,
+  writeKillOthers,
+} from "./kill-others";
 
 // Main execution
 async function main() {
@@ -204,10 +211,8 @@ async function main() {
       logDir: logDir && path.resolve(cwd, logDir),
       env: processEnv,
       mouseScrollSpeed: settings.mouseScrollSpeed,
-      muxad: muxadConfig && {
-        cmd: [process.execPath, path.resolve(process.argv[1] ?? "")],
-        cwd: root,
-      },
+      // Also with no log files, so a later start with -k finds muxad in the runner
+      muxad: { cmd: [process.execPath, path.resolve(process.argv[1] ?? "")], cwd: root },
     });
     if (runningTasks) dekitConfig.tasks = mergeTasks(runningTasks, dekitConfig.tasks);
     const oldRoots = otherRoots(root);
@@ -269,6 +274,13 @@ async function main() {
       if (runnerRuns(dekit, oldRoot)) runDekit(stopRunner(oldRoot));
     }
     writeDekitConfig(cwd, root, dekitConfig);
+    // A process that ended before this start does not stop the others
+    const endedBefore = (runningTasks ?? [])
+      .filter((task) => task.state === "exited" && !started?.has(task.path))
+      .map((task) => task.path);
+    if (parsed.killOthers) writeKillOthers(root, endedBefore);
+    else removeKillOthers(root);
+    removeKillOthersReports(root);
 
     let logLimitsError: string | undefined;
     if (muxadConfig) {
@@ -319,6 +331,14 @@ async function main() {
           `Warning: muxa cannot keep the log files in ${logDir} under their size limits: ${error}`,
         );
       }
+      const watchError = parsed.killOthers && readWatchError(root);
+      if (watchError) console.error(`Warning: muxa -k cannot watch the processes: ${watchError}`);
+      const ended = readEndedProcess(root);
+      if (ended) {
+        const report = reportEndedProcess(ended);
+        console.log(report.message);
+        process.exit(report.code);
+      }
       process.exit(code || 0);
     });
 
@@ -363,10 +383,14 @@ Examples:
   # Mixed usage
   muxa -s backend dev api -w mobile 'npx expo start' expo
 
+  # Stop the server when the tests end
+  muxa -k 'npm run server' 'npm run e2e'
+
 Options:
   -c, --command     Run arbitrary command
   -s, --script      Run package.json script in workspace
   -w, --workspace   Run command in workspace directory
+  -k, --kill-others When one process exits, stop every process and exit with its code
   -f, --follow      With logs: print new output until Ctrl-C
       --dry-run     With migrate: list the scripts and change nothing
   -y, --yes         With clean: delete with no question; with migrate: replace with no question

@@ -93,10 +93,23 @@ describe("convertScript", () => {
       });
     });
 
-    it("skips the options that stop the other processes, with the reason", () => {
-      for (const option of ["-k", "--kill-others", "--kill-others-on-fail", "--success=first"]) {
+    it("converts -k and --kill-others to muxa -k", () => {
+      for (const option of ["-k", "--kill-others"]) {
+        expect(convert(`concurrently ${option} -n api,web 'npm run a' 'npm run b'`)).toEqual({
+          command: "muxa -k -c 'npm run a' api -c 'npm run b' web",
+          patterns: [],
+        });
+      }
+      expect(convert("concurrently -k 'npm run a' 'npm run b'")).toEqual({
+        command: "muxa -k 'npm run a' 'npm run b'",
+        patterns: [],
+      });
+    });
+
+    it("skips the options that stop the other processes only on a failure or pick the exit code, with the reason", () => {
+      for (const option of ["--kill-others-on-fail", "--success=first"]) {
         expect(convert(`concurrently ${option} 'npm run a' 'npm run b'`)).toEqual({
-          skip: `${option.split("=")[0]} stops the other processes when one exits, and muxa keeps them running`,
+          skip: `${option.split("=")[0]} decides by how a process exits, and muxa -k stops the other processes on any exit`,
         });
       }
     });
@@ -175,11 +188,11 @@ describe("convertScript", () => {
     it("skips --race and --bail", () => {
       for (const option of ["--race", "--bail"]) {
         expect(convert(`run-p ${option} dev:web lint`)).toEqual({
-          skip: `${option} stops the other processes when one exits, and muxa keeps them running`,
+          skip: `${option} decides by how a process exits, and muxa -k stops the other processes on any exit`,
         });
       }
       expect(convert("concurrently --bail 'npm run a' 'npm run b'")).toEqual({
-        skip: "--bail stops the other processes when one exits, and muxa keeps them running",
+        skip: "--bail decides by how a process exits, and muxa -k stops the other processes on any exit",
       });
     });
   });

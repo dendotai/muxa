@@ -1,5 +1,7 @@
 import * as fs from "fs";
 import * as path from "path";
+import { dekitBinaryPath } from "./dekit";
+import { watchExits } from "./kill-others";
 import { logDirsInTotal } from "./log-files";
 import { LogLimiter } from "./log-limits";
 import type { LogLimits } from "./settings";
@@ -53,7 +55,7 @@ export function removeLogLimitsError(root: string): void {
   fs.rmSync(errorFile(root), { force: true });
 }
 
-/** Check the log sizes once per second, until dekit stops the task */
+/** Check the log sizes once per second, and watch for an exit under `-k`, until dekit stops the task */
 export function runMuxad(root: string): void {
   let current: { content: string; config: MuxadConfig; limiter: LogLimiter } | undefined;
 
@@ -82,6 +84,7 @@ export function runMuxad(root: string): void {
 
   check();
   setInterval(check, CHECK_INTERVAL_MS);
+  watchExits(dekitBinaryPath(), root);
 }
 
 function readMuxadConfig(file: string): MuxadConfig | undefined {

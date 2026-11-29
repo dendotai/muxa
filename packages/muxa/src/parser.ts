@@ -49,6 +49,8 @@ export interface ParseResult {
   dryRun?: boolean;
   /** Skip confirmation prompts */
   yes?: boolean;
+  /** When one process exits, muxa stops every process */
+  killOthers?: boolean;
 }
 
 export class ParseError extends Error {
@@ -94,6 +96,12 @@ export function parseArguments(argv: string[]): ParseResult {
   while (i < argv.length) {
     const arg = argv[i];
     if (!arg) {
+      i++;
+      continue;
+    }
+
+    if (arg === "-k" || arg === "--kill-others") {
+      result.killOthers = true;
       i++;
       continue;
     }
@@ -244,6 +252,10 @@ export function parseArguments(argv: string[]): ParseResult {
     throw new ParseError(`Unexpected argument: ${arg}`);
   }
 
+  if (result.killOthers && result.commands.length === 0) {
+    throw new ParseError("-k needs at least one process to run");
+  }
+
   return result;
 }
 
@@ -308,6 +320,8 @@ function isKnownFlag(flag: string): boolean {
     "-s",
     "--workspace",
     "-w",
+    "--kill-others",
+    "-k",
     "--dry-run",
     "--yes",
     "-y",
