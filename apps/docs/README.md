@@ -4,7 +4,7 @@ The documentation site for muxa, built with [Fumadocs](https://fumadocs.dev/) on
 
 ## URLs
 
-- **Production**: <https://docs.den.ai/muxa>, on the last deploy of the old Next.js app until the move to `den.ai/muxa` deploys ([issue #100](https://github.com/dendotai/muxa/issues/100)).
+- **Production**: <https://den.ai/muxa/docs>.
 - **Local**: <http://localhost:8787/muxa/docs> after `bun run preview`, which serves the built files as the host does. `bun run dev` starts the Vite dev server.
 
 ## Commands
@@ -58,9 +58,14 @@ The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request th
 
 ## Hosting
 
-- The worker is named `muxa-docs`, and `wrangler.jsonc` serves `dist/site` as static assets with no Worker script.
-- `wrangler.jsonc` defines no route yet ([issue #100](https://github.com/dendotai/muxa/issues/100)).
-- The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) is disabled in the repo's Actions settings.
+- Decision: Fumadocs on TanStack Start, with every page prerendered to static files; Next.js is not used.
+- Decision: the site is at `den.ai/muxa` and the docs at `den.ai/muxa/docs`; `muxa-prod` claims those routes in `wrangler.jsonc`.
+  - These routes win over the den.ai main site's Worker, which holds the Custom Domain `den.ai` and the route `den.ai/*`: Cloudflare runs a route before a Custom Domain on the same hostname, and the more specific route first.
+  - The workers.dev URL and preview URLs are off, so no second public copy exists.
+- Decision: the site deploys only from `main`, and pull requests get no preview deploy.
+  - The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) builds the site on each pull request and deploys on a push to `main`.
+  - Its Cloudflare API token needs permission to claim routes on the `den.ai` zone.
+- Rejected: Next.js, `docs.den.ai`, PR previews.
 
 ## Adding Documentation
 
