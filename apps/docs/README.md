@@ -1,162 +1,69 @@
 # muxa Documentation
 
-This is the documentation site for muxa, built with [Fumadocs](https://fumadocs.vercel.app/) on Next.js and deployed to Cloudflare Workers. Bun installs and runs it, as in the rest of the repo.
+The documentation site for muxa, built with [Fumadocs](https://fumadocs.dev/) on [TanStack Start](https://tanstack.com/start). Every page and the search index are prerendered to static files, which Cloudflare Workers static assets serve. Bun installs and runs it, as in the rest of the repo.
 
 ## URLs
 
-- **Production**: <https://docs.den.ai/muxa>
-- **Local**: <http://localhost:3000/muxa> (`bun run dev`; the root path `/` returns 404)
+- **Production**: <https://docs.den.ai/muxa>, on the last deploy of the old Next.js app until the move to `den.ai/muxa` deploys ([issue #100](https://github.com/dendotai/muxa/issues/100)).
+- **Local**: <http://localhost:8787/muxa/docs> after `bun run preview`, which serves the built files as the host does. `bun run dev` starts the Vite dev server.
 
-## Development
-
-```bash
-# Install dependencies
-bun install
-
-# Start development server
-bun run dev
-
-# Build for production
-bun run build
-
-# Preview production build locally
-bun run preview
-```
-
-## Deployment
-
-This documentation site is deployed to Cloudflare Workers using [OpenNext](https://opennext.js.org/cloudflare), which adapts Next.js applications for edge runtime environments.
-
-### Configuration
-
-The deployment requires three main configuration files:
-
-1. **`wrangler.jsonc`** - Cloudflare Worker configuration
-   - Defines the worker name, entry point, and compatibility settings (`nodejs_compat`)
-   - Configures static assets serving via the `assets` binding
-   - Sets up environment-specific variables
-
-2. **`open-next.config.ts`** - OpenNext adapter configuration
-   - Specifies the wrapper and converter for Cloudflare edge runtime
-   - Configures incremental cache and external modules
-   - Handles middleware settings
-
-3. **`next.config.mjs`** - Next.js configuration
-   - Sets `basePath` and `assetPrefix` for subpath deployments (e.g., `/muxa`)
-   - Configures standalone output mode required by OpenNext
-   - Integrates Fumadocs MDX processing
-
-### Dependencies
-
-The following packages are required in `dependencies` (not devDependencies):
-
-```jsonc
-{
-  "dependencies": {
-    "@opennextjs/cloudflare": "^1.6.3",
-    "next": "~15.3.0", // Note: Check OpenNext compatibility
-  },
-}
-```
-
-### Build & Deploy Commands
+## Commands
 
 ```bash
-# Build Next.js application with basePath
-bun run build  # Runs: NEXT_PUBLIC_BASE_PATH=/muxa next build
-
-# Preview locally with Cloudflare Workers
-bun run preview  # Builds and runs preview server
-
-# Deploy to production
-bun run deploy  # Builds and deploys to Cloudflare
+bun run dev      # Vite dev server
+bun run build    # prerender the site and stage it in dist/site
+bun run preview  # build, then serve dist/site with wrangler dev
+bun run e2e      # build, serve with wrangler dev, and check the site over HTTP
 ```
 
-### Environment Variables
+## Base Path
 
-- **`NEXT_PUBLIC_BASE_PATH`** - Set during build for subpath deployments (e.g., `/muxa`). It is compiled into the client bundle, so a Worker var cannot set it.
-- **`NODE_ENV`** - `wrangler.jsonc` sets it to `production` only under `env.production`, which applies to `wrangler deploy --env production`. `bun run deploy` and the `deploy-docs` workflow deploy without `--env`.
+The docs are served under `/muxa/docs`, set once in `base-path.ts`. The product page takes `/muxa` later, in its own app ([issue #102](https://github.com/dendotai/muxa/issues/102)), so Fumadocs styles and layouts never reach it.
 
-### Base Path
+- `vite.config.ts` sets Vite's `base` from it, so every asset link carries the prefix.
+- The router and the search dialog read it as `import.meta.env.BASE_URL`.
+- Links inside the content are written from the docs root without the prefix (`/usage`); the router adds it.
+- The prerender writes files without the prefix, so `scripts/stage-wrangler-assets.ts` copies `dist/client` to `dist/site/muxa/docs/`. Until the product page exists, it also writes `dist/site/_redirects`, which sends `/muxa` to `/muxa/docs` with a 302.
 
-The site is served under `/muxa`, and every link, asset, and API route must carry that prefix.
+## Prerendering
 
-- `next.config.mjs` takes `basePath` and `assetPrefix` from `NEXT_PUBLIC_BASE_PATH`.
-- The Fumadocs source in `lib/source.ts` uses `baseUrl: "/"`, because Next.js adds the `/muxa` prefix itself.
-- Client code that builds a URL by hand prefixes it with `withBasePath()` from `lib/base-path.ts`.
+`vite.config.ts` turns on TanStack Start's prerender with link crawling, from `/` and `/api/search`.
 
-### Search
+- Each page is a full HTML file with its content and plain links, so it reads and navigates with JavaScript off. With JavaScript on, the page hydrates, and a click loads only the next page's content chunk. TanStack Start's SPA mode, which ships one empty shell, is not used.
+- The docs page loader in `src/routes/$.tsx` runs in the browser too, with no server function, because TanStack Start's static server functions fetch their data from `/__tsr/` at the host root, outside the base path ([TanStack/router#6152](https://github.com/TanStack/router/issues/6152)).
+- `src/routes/__root.tsx` imports the stylesheet as a side effect, because the `app.css?url` link in the prerendered HTML names a file the client build never writes.
+- A link in the content to a page that does not exist fails the build.
 
-Search uses Orama over a static index that Next.js builds at build time.
+## Font
 
-- `app/api/search/route.ts` exports `staticGET` with `dynamic = "force-static"` and `revalidate = false`.
-- `components/search.tsx` fetches it with `useDocsSearch({ type: "static", from: withBasePath("/api/search") })`.
+The docs use Inter from `@fontsource-variable/inter`, imported in `src/styles/app.css` and set as `--font-sans`, as Stack's web app does with Geist. Fumadocs UI sets no font of its own. The font files are served from the site itself, and the browser fetches only the character sets a page uses.
 
-### CI/CD
+## Search
 
-The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) runs when a change touches `apps/docs/` or the workflow itself:
+Search uses Orama over a static index.
 
-- A push to `main` builds the site and deploys it with `wrangler deploy`.
-- A pull request into `dev` or `main`, and a manual run, build the site and do not deploy it.
+- `src/routes/api/search.ts` answers with `staticGET()`, and the prerender writes it to `/muxa/docs/api/search`.
+- The search dialog downloads that index and searches it in the browser (`type: "static"` in `src/routes/__root.tsx`).
 
-The deploy step reads two GitHub Actions secrets:
+## The HTTP Test
 
-- `CLOUDFLARE_API_TOKEN` - Cloudflare API token with Workers permissions
-- `CLOUDFLARE_ACCOUNT_ID` - Cloudflare account ID
+`e2e/site.test.ts` builds the site, serves `dist/site` with `wrangler dev`, and checks:
 
-### Hosting
+- `/muxa` and `/muxa/` redirect to `/muxa/docs`.
+- Each page in `content/docs` answers 200 under `/muxa/docs`.
+- The search index answers and holds every page.
+- An unknown path answers 404.
 
-- The worker is named `muxa-docs`.
-- `wrangler.jsonc` defines no route. How requests to `docs.den.ai/muxa` reach a worker is set outside this repo, and it is not confirmed that `muxa-docs` serves them ([issue #26](https://github.com/dendotai/muxa/issues/26)).
-- The `workers.dev` URL of the worker does not answer.
-- Static assets are served using Cloudflare Workers Static Assets.
-- The worker handles all Next.js server-side rendering and API routes.
+The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes `apps/docs/`.
 
-## Features
+## Hosting
 
-- Search (see [Search](#search))
-- Light and dark themes, from the Fumadocs `RootProvider`
-- Code highlighting with the `github-light` and `github-dark` themes, set in `source.config.ts`
-- Copy buttons on code blocks and a sidebar with collapsible sections, from Fumadocs UI defaults
-
-## Structure
-
-- `/app` - Next.js app directory
-- `/content/docs` - MDX documentation files
-- `/content/docs/meta.json` - sidebar navigation order
-- `next.config.mjs` - Next.js configuration
-- `wrangler.jsonc` - Cloudflare Workers configuration
+- The worker is named `muxa-docs`, and `wrangler.jsonc` serves `dist/site` as static assets with no Worker script.
+- `wrangler.jsonc` defines no route yet ([issue #100](https://github.com/dendotai/muxa/issues/100)).
+- The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) is disabled in the repo's Actions settings.
 
 ## Adding Documentation
 
-1. Create a new `.mdx` file in `/content/docs/`
-2. Add frontmatter with title and description
-3. Add the page name to `pages` in `/content/docs/meta.json`
-4. The page will be automatically available at the corresponding URL
-
-## Troubleshooting
-
-### CSS/Static Assets Not Loading
-
-If CSS or other static assets return 404 errors:
-
-1. Ensure `wrangler.jsonc` uses the `assets` configuration (not the deprecated `site` config):
-
-   ```jsonc
-   "assets": {
-     "directory": ".open-next/assets",
-     "binding": "ASSETS"
-   }
-   ```
-
-2. Verify `@opennextjs/cloudflare` is in `dependencies`, not `devDependencies`
-
-3. Check Next.js version compatibility with OpenNext (e.g., OpenNext 1.6.3 supports up to Next.js 15.3)
-
-### Build Loops
-
-If the build runs multiple times:
-
-- Ensure scripts follow the Cloudflare template pattern
-- `build` script should only run `next build` (check for circular dependencies)
-- `deploy` and `preview` scripts handle OpenNext build
+- Create a new `.mdx` file in `content/docs/`.
+- Add frontmatter with `title` and `description`.
+- Add the page name to `pages` in `content/docs/meta.json`.
