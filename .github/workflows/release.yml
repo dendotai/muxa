@@ -42,7 +42,7 @@ jobs:
       - run: cp README.md packages/muxa/README.md
 
       - name: Release
-        run: npx semantic-release@25.0.9
+        run: npx semantic-release@26.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

@@ -60,6 +60,6 @@ jobs:
       # `--plugins` leaves out @semantic-release/npm: its auth check needs the OIDC token that npmjs.com issues only to release.yml, and fails here with ENONPMTOKEN.
       - run: |
           git checkout -B "$GITHUB_HEAD_REF"
-          env -u GITHUB_ACTIONS npx semantic-release@25.0.9 --dry-run --branches "$GITHUB_HEAD_REF" --plugins @semantic-release/commit-analyzer,@semantic-release/release-notes-generator,@semantic-release/github
+          env -u GITHUB_ACTIONS npx semantic-release@26.0.1 --dry-run --branches "$GITHUB_HEAD_REF" --plugins @semantic-release/commit-analyzer,@semantic-release/release-notes-generator,@semantic-release/github
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
