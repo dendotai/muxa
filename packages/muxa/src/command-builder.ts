@@ -1,6 +1,12 @@
 // Command transformation and building for muxa
 
 import * as path from "path";
+import {
+  type ComposeProcess,
+  composeCommand,
+  composeProcesses,
+  readComposeServices,
+} from "./compose";
 import { MAX_TAB_NAME_LENGTH, type ProcessNames, separateLogFiles } from "./log-files";
 import { type PackageManagerInfo, validateScript } from "./package-manager";
 import type { ParsedCommand, ParseResult } from "./parser";
@@ -15,6 +21,8 @@ export interface TransformedCommand {
   name: string;
   /** Whether the command needs shell wrapping */
   needsShell: boolean;
+  /** The Compose service it runs, for `-d` and the services they need */
+  compose?: ComposeProcess;
 }
 
 /**
@@ -24,6 +32,7 @@ export function buildCommands(
   parsed: ParseResult,
   workspace: WorkspaceConfig,
   packageManager: PackageManagerInfo,
+  cwd = process.cwd(),
 ): TransformedCommand[] {
   const commands: TransformedCommand[] = [];
 
@@ -42,12 +51,27 @@ export function buildCommands(
     );
   }
 
+  const named = parsed.commands.flatMap((cmd) => (cmd.service ? [cmd.service] : []));
+  const compose = named.length > 0 ? composeProcesses(named, readComposeServices(cwd)) : [];
+  const fromCompose = (composed: ComposeProcess, name?: string): TransformedCommand => ({
+    command: composeCommand(composed.service),
+    name: name ?? composed.service,
+    needsShell: false,
+    compose: composed,
+  });
+
   for (const cmd of parsed.commands) {
-    const transformed = transformCommand(cmd, workspace, packageManager);
-    commands.push(transformed);
+    const composed = compose.find(({ service, added }) => !added && service === cmd.service);
+    commands.push(
+      composed ? fromCompose(composed, cmd.name) : transformCommand(cmd, workspace, packageManager),
+    );
   }
 
-  return commands;
+  // The added dependencies, after every process the command names
+  return [
+    ...commands,
+    ...compose.filter(({ added }) => added).map((composed) => fromCompose(composed)),
+  ];
 }
 
 /**
@@ -63,6 +87,9 @@ function transformCommand(
   let folder: string | undefined;
 
   switch (cmd.type) {
+    case "compose":
+      throw new Error("A Compose service is built by buildCommands");
+
     case "command": {
       // Simple command execution
       command = cmd.command;

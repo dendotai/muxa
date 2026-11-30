@@ -90,4 +90,5 @@ The folders in `packages/muxa/tests/fixtures/`:
 - The run command of each manager (`npm run`, `yarn run`, `pnpm run`, `bun run`).
   - A test of yarn or pnpm wraps its muxa run in `withFakePackageManager` from `packages/muxa/tests/helpers/fake-package-manager.ts`, so it passes whether or not that manager is installed: the helper puts an empty executable script of that name at the front of the `PATH` it hands the test, and muxa's `which` finds it.
   - A muxa run takes that `PATH` through the `env` option of `runMuxa` or `getMuxaProcesses`; a unit test that calls `discoverWorkspaces` sets `process.env.PATH` and restores it.
+- A Compose service (`-d`): a test wraps its muxa run in `withFakeDocker` from `packages/muxa/tests/helpers/fake-docker.ts`, which puts a `docker` script at the front of `PATH` that answers `docker compose config --format json` with the config the test gives, or fails with the text it gives.
 - A name that matches several packages, a scoped package, and a workspace listed as a plain folder.

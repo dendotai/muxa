@@ -24,8 +24,10 @@ export interface ParsedCommand {
   target?: string;
   /** Optional script name (for -s flag) */
   script?: string;
+  /** The Docker Compose service (for -d flag) */
+  service?: string;
   /** Type of command */
-  type: "command" | "script" | "workspace";
+  type: "command" | "script" | "workspace" | "compose";
 }
 
 export interface ParseResult {
@@ -239,6 +241,25 @@ export function parseArguments(argv: string[]): ParseResult {
       continue;
     }
 
+    if (arg === "-d" || arg === "--docker-compose") {
+      if (!inAdvancedMode && result.commands.length > 0) {
+        throw new ParseError("Cannot mix basic and advanced arguments");
+      }
+      inAdvancedMode = true;
+      result.mode = "advanced";
+
+      const service = argv[i + 1];
+      if (!service || service.startsWith("-")) {
+        throw new ParseError("Option -d requires a Compose service");
+      }
+      const cmd: ParsedCommand = { command: "", service, type: "compose" };
+      const name = argv[i + 2];
+      if (name && !name.startsWith("-")) cmd.name = name;
+      result.commands.push(cmd);
+      i += cmd.name ? 3 : 2;
+      continue;
+    }
+
     // In basic mode, everything is a command
     if (!inAdvancedMode) {
       result.commands.push({
@@ -320,6 +341,8 @@ function isKnownFlag(flag: string): boolean {
     "-s",
     "--workspace",
     "-w",
+    "--docker-compose",
+    "-d",
     "--kill-others",
     "-k",
     "--dry-run",

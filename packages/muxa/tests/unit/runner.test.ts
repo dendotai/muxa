@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import * as fs from "fs";
 import * as path from "path";
-import { buildDekitConfig, otherRoots, runnerRoot, toYaml } from "@/runner";
+import {
+  buildDekitConfig,
+  mergeTasks,
+  otherRoots,
+  runnerRoot,
+  taskName,
+  toYaml,
+  type RunnerTask,
+} from "@/runner";
 import {
   cleanupFixture,
   createRootPackageWorkspace,
@@ -116,5 +124,42 @@ describe("muxad in dekit.yaml", () => {
   it("reads back from the YAML as the same config", () => {
     const config = buildDekitConfig(commands, names("web"), { cwd: "/repo", env, muxad });
     expect(Bun.YAML.parse(toYaml(config))).toEqual(config);
+  });
+});
+
+describe("an added dependency in the runner", () => {
+  const added: RunnerTask = {
+    path: "db",
+    state: "running",
+    spec: {
+      label: "db *",
+      cmd: ["docker", "compose", "up", "db"],
+      cwd: "/repo",
+      ready: { log: "Attaching to db-1" },
+      tags: ["added-dependency"],
+    },
+  };
+
+  it("takes its name without the ` *` of its tab", () => {
+    expect(taskName(added)).toBe("db");
+    expect(taskName({ ...added, spec: { label: "db *" } })).toBe("db *");
+  });
+
+  it("keeps its deps, ready check, tags, and type when a later start reloads the runner", () => {
+    const dependent: RunnerTask = {
+      path: "backend",
+      state: "running",
+      spec: { label: "backend", cmd: "x", cwd: "/repo", deps: ["db"] },
+    };
+    const job: RunnerTask = {
+      path: "migrate",
+      state: "done",
+      spec: { label: "migrate *", cmd: "y", cwd: "/repo", type: "job", tags: ["added-dependency"] },
+    };
+    expect(mergeTasks([added, dependent, job], {})).toEqual({
+      db: { ...added.spec, autostart: true } as never,
+      backend: { ...dependent.spec, autostart: true } as never,
+      migrate: { ...job.spec, autostart: true } as never,
+    });
   });
 });

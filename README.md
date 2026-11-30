@@ -133,6 +133,7 @@ muxa -c 'npm run build && npm test' -c 'echo "Done" || exit 1'
 - `-c, --command <command> [name]` - Run any command in the folder you run muxa from
 - `-s, --script <package> <script> [name]` - Run a package's `package.json` script
 - `-w, --workspace <package> <command> [name]` - Run any command in a package's folder
+- `-d, --docker-compose <service> [name]` - Run a service of the folder's Docker Compose file, and each service it depends on
 - `-k, --kill-others` - When one process exits, stop every process and exit with its code
 - `-h, --help` - Display help
 - `-V, --version` - Display version
@@ -142,7 +143,7 @@ muxa -c 'npm run build && npm test' -c 'echo "Done" || exit 1'
 
 `--help` and `--version` work only as the first argument. `-s` takes no script arguments; use `-w backend 'npm run test -- --watch'` for those.
 
-Without a name in the command, the tab name is the command (`-c` and basic mode), the package's folder and the script (`-s`: `backend:dev`, or `.:dev` for `.`), or the package's folder (`-w`). A name holds no comma and does not start with `-`. When two processes have one name, given in the command or taken from a package, muxa asks before it starts them.
+Without a name in the command, the tab name is the command (`-c` and basic mode), the package's folder and the script (`-s`: `backend:dev`, or `.:dev` for `.`), the package's folder (`-w`), or the Compose service (`-d`). A name holds no comma and does not start with `-`. When two processes have one name, given in the command or taken from a package, muxa asks before it starts them.
 
 ## Keys
 

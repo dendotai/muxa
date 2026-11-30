@@ -2,6 +2,7 @@ import { spawnSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 import type { TransformedCommand } from "./command-builder";
+import { ADDED_DEPENDENCY_TAG, ADDED_SUFFIX } from "./compose";
 import { homeFolderName, logFilesOf, type ProcessNames } from "./log-files";
 import { MUXAD_ENV } from "./muxad";
 import { ensureMuxaFolder, hasPackageJson, muxaStateDir } from "./utils";
@@ -13,6 +14,11 @@ export interface DekitTask {
   cwd: string;
   autostart: true;
   log?: { file: string; mode: "append" };
+  /** The task paths that must be ready, or done for a job, before it starts */
+  deps?: string[];
+  ready?: { log: string };
+  tags?: string[];
+  type?: "job";
 }
 
 /** A command of dekit's hooks, as `dekit help config/hooks` lists them */
@@ -84,17 +90,29 @@ export function buildDekitConfig(
 ): DekitConfig {
   const files = logFilesOf(names);
   const paths = taskPaths(names);
+  const servicePaths = new Map(
+    commands.flatMap((command, i) =>
+      command.compose ? [[command.compose.service, paths[i]]] : [],
+    ),
+  );
   const tasks = Object.fromEntries(
     commands.map((command, i): [string, DekitTask] => {
       const file = files[i] ?? "";
+      const compose = command.compose;
       const task: DekitTask = {
-        label: names[i]?.typed ?? "",
+        label: `${names[i]?.typed ?? ""}${compose?.added ? ADDED_SUFFIX : ""}`,
         // dekit runs no shell: a string is split into words, and a shell's syntax in it is an error
         cmd: command.needsShell ? ["sh", "-c", command.command] : command.command,
         cwd: command.folder ?? cwd,
         autostart: true,
       };
       if (logDir) task.log = { file: path.join(logDir, file), mode: "append" };
+      if (compose?.deps.length) {
+        task.deps = compose.deps.map((service) => servicePaths.get(service) ?? service);
+      }
+      if (compose?.ready) task.ready = { log: compose.ready };
+      if (compose?.added) task.tags = [ADDED_DEPENDENCY_TAG];
+      if (compose?.job) task.type = "job";
       return [paths[i] ?? "", task];
     }),
   );
@@ -219,7 +237,10 @@ export const stopRunner = (root: string) => ["-C", root, "runner", "stop"];
 
 /** The name of the task as typed, which its label holds */
 export function taskName(task: RunnerTask): string {
-  return task.spec.label ?? task.path;
+  const label = task.spec.label ?? task.path;
+  return task.spec.tags?.includes(ADDED_DEPENDENCY_TAG) && label.endsWith(ADDED_SUFFIX)
+    ? label.slice(0, -ADDED_SUFFIX.length)
+    : label;
 }
 
 /** The tasks of the runner in `root`, in the order of its screen, or undefined when it does not run */
@@ -252,6 +273,10 @@ export function mergeTasks(
         cwd: spec.cwd ?? "",
         autostart: true,
         ...(spec.log && { log: { file: spec.log.file, mode: "append" } }),
+        ...(spec.deps && { deps: spec.deps }),
+        ...(spec.ready && { ready: spec.ready }),
+        ...(spec.tags && { tags: spec.tags }),
+        ...(spec.type && { type: spec.type }),
       },
     ]),
   );

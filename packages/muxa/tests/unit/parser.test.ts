@@ -259,4 +259,35 @@ describe("Parser", () => {
       expect(() => parseArguments(["-k"])).toThrow("-k needs at least one process to run");
     });
   });
+
+  describe("-d, --docker-compose", () => {
+    it("runs each named Compose service, beside other processes", () => {
+      for (const flag of ["-d", "--docker-compose"]) {
+        const result = parseArguments([flag, "postgres", flag, "redis", "-s", "backend", "dev"]);
+        expect(result.mode).toBe("advanced");
+        expect(result.commands).toEqual([
+          { command: "", service: "postgres", type: "compose" },
+          { command: "", service: "redis", type: "compose" },
+          { command: "", target: "backend", script: "dev", type: "script" },
+        ]);
+      }
+    });
+
+    it("needs a service", () => {
+      expect(() => parseArguments(["-d"])).toThrow("Option -d requires a Compose service");
+    });
+
+    it("takes an optional name after the service", () => {
+      expect(parseArguments(["-d", "postgres", "db", "-d", "redis"]).commands).toEqual([
+        { command: "", service: "postgres", type: "compose", name: "db" },
+        { command: "", service: "redis", type: "compose" },
+      ]);
+    });
+
+    it("cannot follow a basic command", () => {
+      expect(() => parseArguments(["cmd1", "-d", "postgres"])).toThrow(
+        "Cannot mix basic and advanced arguments",
+      );
+    });
+  });
 });
