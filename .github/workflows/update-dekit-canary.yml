@@ -38,7 +38,7 @@ jobs:
       # Only npm 11.5.1 or later publishes through OIDC; Node 24 ships it.
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 24.22.3
+          node-version: 26.13.1
           registry-url: https://registry.npmjs.org
 
       # The pin that ships is dev's, so the stable check and the PR's compare link read it before the switch below
