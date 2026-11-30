@@ -16,6 +16,7 @@ muxa <command> [<command> ...]
 muxa -c <command> [name] [-c ...]
 muxa -s <package> <script> [name] [-s ...]
 muxa -w <package> <command> [name] [-w ...]
+muxa -d <service> [name] [-d ...]
 muxa -k <command> [<command> ...]
 muxa workspaces
 muxa migrate [--dry-run] [--yes]
@@ -45,7 +46,7 @@ muxa 'npm run dev' 'npm run test' 'npm run lint:watch'
 
 ### Advanced Mode
 
-Each process is a flag (`-c`, `-s` or `-w`) and the arguments that belong to it. Unlike in most CLIs, a flag takes several arguments, separated by spaces:
+Each process is a flag (`-c`, `-s`, `-w` or `-d`) and the arguments that belong to it. Unlike in most CLIs, a flag takes several arguments, separated by spaces:
 
 ```bash
 muxa -s backend dev api -w mobile 'npx expo start' expo -c 'docker-compose up' db
@@ -105,6 +106,26 @@ muxa -w frontend 'npx vite'
 # With name
 muxa -w frontend 'npx vite' dev-server
 ```
+
+### `-d, --docker-compose <service> [name]`
+
+Run a service of the Docker Compose file in the folder you run muxa from, beside the other processes. Each service is its own process, named after the service or the name you give it, with its own tab, log file, `muxa logs`, `muxa stop` and `muxa restart`.
+
+```bash
+# The whole dev stack in one command
+muxa -d postgres -d redis -s backend dev
+
+# With name
+muxa -d postgres db
+```
+
+- muxa runs `docker compose --ansi never up --menu=false --no-log-prefix --exit-code-from <service> <service>`, so the log file is plain text and the process exits with the container's exit code.
+- A service that a named service depends on (`depends_on`), and that no `-d` names, runs as a process too, named after the service. Its tab name ends with ` *`, as in `db *`; `muxa logs db`, `muxa stop db` and `muxa restart db` take the plain name.
+- A service starts after the services it depends on attach, and Compose waits for their healthchecks itself. A dependency with `condition: service_completed_successfully` must end before its dependents start.
+- A service that a running service needs starts again right after `muxa stop`. To keep it stopped, stop the services that need it first. `muxa restart` of a service also restarts the services that need it.
+- `muxa stop` and quitting stop the containers and keep them: muxa never runs `docker compose down`.
+- With `-k`, a container that exits with code N makes muxa exit with N.
+- The [limitations](https://github.com/dendotai/muxa/blob/main/docs/limitations.md) list the known gaps of Compose services.
 
 ### `-k, --kill-others`
 

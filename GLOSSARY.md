@@ -12,6 +12,13 @@ _Avoid_: config, configuration file, mprocs settings
 One command that muxa starts, with the programs it starts.
 _Avoid_: app, tab, task
 
+**Compose service**:
+A service of the folder's Docker Compose file that `-d` names. muxa runs each one as its own process.
+_Avoid_: container
+
+**Added dependency**:
+A Compose service that muxa starts because a named Compose service depends on it. Its tab name ends with ` *`.
+
 **Package**:
 A folder of the monorepo that `-s` and `-w` name.
 _Avoid_: app

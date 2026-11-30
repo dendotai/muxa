@@ -133,10 +133,9 @@ async function main() {
       );
     }
 
-    // Build commands
-    const commands = buildCommands(parsed, workspace, packageManager);
-
     const cwd = process.cwd();
+    const commands = buildCommands(parsed, workspace, packageManager, cwd);
+
     const settings = readSettings(cwd);
     const processListTitle = resolveProcessListTitle(cwd, settings);
 
@@ -363,6 +362,7 @@ Usage:
   muxa -c <command> [name] ...          Run arbitrary commands
   muxa -s <package> <script> [name] ... Run package.json scripts
   muxa -w <package> <command> [name] ...Run commands in workspace context
+  muxa -d <service> [name] ...          Run Docker Compose services
   muxa workspaces                       List all workspace packages
   muxa migrate [--dry-run] [--yes]      Try muxa in place of each parallel script, then replace it
   muxa check                            List the scripts muxa migrate replaces
@@ -383,6 +383,9 @@ Examples:
   # Mixed usage
   muxa -s backend dev api -w mobile 'npx expo start' expo
 
+  # Compose services beside a workspace script
+  muxa -d postgres -d redis -s backend dev
+
   # Stop the server when the tests end
   muxa -k 'npm run server' 'npm run e2e'
 
@@ -390,6 +393,8 @@ Options:
   -c, --command     Run arbitrary command
   -s, --script      Run package.json script in workspace
   -w, --workspace   Run command in workspace directory
+  -d, --docker-compose
+                    Run a service of the folder's Docker Compose file, and the services it needs
   -k, --kill-others When one process exits, stop every process and exit with its code
   -f, --follow      With logs: print new output until Ctrl-C
       --dry-run     With migrate: list the scripts and change nothing
