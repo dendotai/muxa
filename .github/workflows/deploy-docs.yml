@@ -16,6 +16,11 @@ on:
       - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:
 
+# A PR run only builds, so a newer one cancels it; a run on `main` deploys, and a cancelled deploy is half done, so it queues.
+concurrency:
+  group: deploy-docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   deploy:
     name: Deploy to Cloudflare Workers

@@ -12,10 +12,10 @@ on:
 permissions:
   issues: write
 
-# Runs are repo-wide and idempotent; serialize them so overlapping closes don't race each other.
+# Runs are repo-wide and idempotent, so a new run cancels a running one and does all of its work.
 concurrency:
   group: maintenance
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   # A `tracking` issue is a split parent: it stays open only while children remain. The children close through their PRs ("Closes #N"), but no PR ever closes the parent — so once every sub-issue is closed, close the parent as completed. A parent with no sub-issues is left alone: there is nothing to infer from an empty list. Runs before strip-state-labels so a parent closed here loses its state labels in the same run — a GITHUB_TOKEN close does not retrigger this workflow.
