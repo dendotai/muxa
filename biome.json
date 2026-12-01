@@ -10,12 +10,16 @@
     "includes": [
       "**",
       "!**/node_modules",
+      "!**/.output",
       "!**/.source",
       "!**/.tanstack",
       "!**/.wrangler",
+      "!**/.nitro",
+      "!**/.vinxi",
       "!**/dist",
       "!**/build",
       "!**/coverage",
+      "!**/_generated",
       "!**/routeTree.gen.ts",
       "!**/*.css"
     ]
@@ -28,7 +32,9 @@
   },
   "assist": {
     "actions": {
-      "source": { "organizeImports": "on" }
+      "source": {
+        "organizeImports": "on"
+      }
     }
   },
   "linter": {
