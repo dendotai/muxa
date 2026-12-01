@@ -4,12 +4,11 @@ import * as fs from "fs";
 import * as path from "path";
 import { dekitBinaryPath } from "@/dekit";
 import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
-import { LATIN_KEYBOARD_LAYOUT } from "@tests/helpers/constants";
 import { dekitTasksOf, runMuxa } from "@tests/helpers/muxa-runner";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
 
-const TERMINAL_ENV = { MUXA_TEST_MODE: "true", MUXA_TEST_KEYBOARD_LAYOUT: LATIN_KEYBOARD_LAYOUT };
+const TERMINAL_ENV = { MUXA_TEST_MODE: "true" };
 const QUESTION = 'web already runs "sleep 30" in this folder. Replace it with "sleep 60"?';
 
 let toDelete: string[] = [];
@@ -56,7 +55,7 @@ describe("A start in a folder whose runner runs", () => {
     const { cwd } = createProjectWithRunner();
     const result = await runMuxa(["-c", "sleep 60", "web"], { cwd });
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`${QUESTION} (y/N): N`);
+    expect(result.stderr).toContain(`${QUESTION} (y/N) N`);
     expect(dekitTasksOf(result.stdout)).toBeNull();
   });
 

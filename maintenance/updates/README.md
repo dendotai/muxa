@@ -10,7 +10,7 @@ Each update PR runs every check in `.github/workflows/ci.yml` on the new version
 
 [`renovate.json`](../../renovate.json) holds the rules:
 
-- Every dependency stays at an exact version (`:pinAllExceptPeerDependencies`), so what runs is what the PR tested. `packages/muxa/package.json` is the exception (below).
+- Every dependency stays at an exact version (`:pinAllExceptPeerDependencies`), so what runs is what the PR tested.
 - Every `uses:` keeps its full commit SHA, and Renovate updates the SHA and the `# vX.Y.Z` comment together.
 - Every minor and patch update arrives in one PR a week (`group:allNonMajor`), so a green PR is one merge. Each major update gets its own PR, because a major often needs a code change, and a red major in the weekly PR would hold every other update.
 - Each weekly run opens every update (`prHourlyLimit` and `prConcurrentLimit` at `0`), because the default limits of 2 new PRs an hour and 10 open left every other update a week behind. Renovate keeps no Dependency Dashboard issue (`dependencyDashboard` off).
@@ -35,9 +35,9 @@ Renovate keeps no record of the updates it proposed: each run proposes the newes
 - **Closing the weekly PR declines nothing:** the next run opens it again with the same title.
 - **Closing a major-update PR** skips the exact version its title names (`to 5.0.0`, not `to v5`), so the next release of that major opens a new PR, which is the retest.
 
-## Exact pins, and the exception
+## Exact pins
 
-Every `dependencies` and `devDependencies` entry is an exact version, except `koffi` in `packages/muxa/package.json`. `@den-ai/muxa` is published to npm, and an exact version in its `dependencies` would force every consumer to install that exact copy, so a rule in `renovate.json` gives that file `"rangeStrategy": "auto"`: a range stays a range, and an exact version stays exact.
+Every `dependencies` and `devDependencies` entry is an exact version. `@den-ai/muxa` is published to npm with no `dependencies`: its build bundles the packages it runs, so an exact version forces no copy on its users.
 
 ## Version pins with no update job
 

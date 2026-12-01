@@ -7,7 +7,7 @@ import {
   createRootPackageWorkspace,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
-import { LATIN_KEYBOARD_LAYOUT, muxaPath, muxaRuntime } from "@tests/helpers/constants";
+import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { followLogs } from "@tests/helpers/follow-runner";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
@@ -76,10 +76,7 @@ const read = (file: string) => fs.readFileSync(file, "latin1");
 async function runProcesses(names: string[], options: Parameters<typeof runInTerminal>[1]) {
   const run = runInTerminal(
     names.flatMap((name) => ["-c", "true", name]),
-    {
-      ...options,
-      env: { MUXA_TEST_KEYBOARD_LAYOUT: LATIN_KEYBOARD_LAYOUT, ...options.env },
-    },
+    options,
   );
   await run.waitFor(new RegExp(`(DOWN \\(0\\)[^]*){${names.length}}`));
   expect(await quit(run)).toBe(0);

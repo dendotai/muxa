@@ -130,13 +130,13 @@ describe("muxa clean", () => {
     const env = { XDG_STATE_HOME: state, MUXA_TEST_MODE: "true" };
 
     const kept = runInTerminal(["clean"], { cwd: logDir, env });
-    await kept.waitFor(/Delete 2 B of log files\? \(y\/N\): /);
+    await kept.waitFor(/Delete 2 B of log files\? \(y\/N\) /);
     kept.type("\r");
     expect(await kept.exited()).toBe(1);
     expect(fs.readdirSync(logDir)).toEqual(["web.log"]);
 
     const deleted = runInTerminal(["clean"], { cwd: logDir, env });
-    await deleted.waitFor(/\(y\/N\): /);
+    await deleted.waitFor(/\(y\/N\) /);
     deleted.type("y");
     expect(await deleted.exited()).toBe(0);
     expect(fs.readdirSync(logDir)).toEqual([]);

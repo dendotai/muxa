@@ -1,6 +1,6 @@
 # 0006. The confirmation prompt reads the macOS keyboard layout through koffi
 
-**Status:** Accepted
+**Status:** Superseded (by ADR 0012)
 
 ## Context
 

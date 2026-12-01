@@ -1,6 +1,7 @@
+import { confirm } from "@den-ai/yeah-no";
 import * as fs from "fs";
 import * as path from "path";
-import { confirmPrompt, ensureMuxaFolder, hasPackageJson } from "./utils";
+import { ensureMuxaFolder, hasPackageJson } from "./utils";
 
 const LOGS_LINE = "For a process's output under muxa, run `muxa logs <process>`.";
 
@@ -23,7 +24,7 @@ export async function offerLogsLine(cwd: string): Promise<void> {
     return;
   }
 
-  if (await confirmPrompt("Add a line about `muxa logs` to CLAUDE.md?")) {
+  if (await confirm("Add a line about `muxa logs` to CLAUDE.md?", { default: false })) {
     // Appended, so the rest of the user's file stays byte for byte
     const gap = text === "" || text.endsWith("\n\n") ? "" : text.endsWith("\n") ? "\n" : "\n\n";
     fs.appendFileSync(file, `${gap}${LOGS_LINE}\n`);

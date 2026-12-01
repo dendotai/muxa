@@ -9,7 +9,7 @@
     "muxa": "dist/index.js"
   },
   "scripts": {
-    "build": "bun build ./src/index.ts --outdir ./dist --target node --external koffi && tsc --emitDeclarationOnly",
+    "build": "bun build ./src/index.ts --outdir ./dist --target node && tsc --emitDeclarationOnly",
     "test": "MUXA_TEST_MODE=true bun test",
     "test:clean": "MUXA_TEST_MODE=true CI=true bun test --bail",
     "test:watch": "MUXA_TEST_MODE=true bun test --watch",
@@ -35,6 +35,7 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
+    "@den-ai/yeah-no": "1.0.2",
     "@total-typescript/tsconfig": "1.0.4",
     "@types/bun": "1.4.5",
     "@typescript-eslint/eslint-plugin": "8.38.0",
@@ -53,9 +54,6 @@
   "files": [
     "dist"
   ],
-  "dependencies": {
-    "koffi": "^3.3.8"
-  },
   "optionalDependencies": {
     "@den-ai/dekit-canary-darwin-arm64": "0.0.0-canary.20261125.g7d56bc2",
     "@den-ai/dekit-canary-darwin-x64": "0.0.0-canary.20261125.g7d56bc2",

@@ -1,9 +1,10 @@
+import { confirm } from "@den-ai/yeah-no";
 import { spawnSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 import { convertScript, shellWords, type Conversion } from "./migrate-scripts";
 import { detectPackageManager, getRunCommand, type PackageManager } from "./package-manager";
-import { confirmPrompt, escapeRegex, hasPackageJson, listText } from "./utils";
+import { escapeRegex, hasPackageJson, listText } from "./utils";
 import { discoverWorkspaces } from "./workspace";
 
 const MUXA_PACKAGE = "@den-ai/muxa";
@@ -60,8 +61,8 @@ export async function runMigrate(
     const { conversion, name } = candidate;
     if (dryRun || "skip" in conversion) continue;
     if (ask) {
-      if (await confirmPrompt("Try it now?", true)) tryCommand(cwd, conversion.command);
-      if (!(await confirmPrompt(`Replace "${name}" in package.json?`))) continue;
+      if (await confirm("Try it now?", { default: true })) tryCommand(cwd, conversion.command);
+      if (!(await confirm(`Replace "${name}" in package.json?`, { default: false }))) continue;
     }
     await replaceScript(run, candidate, conversion.command);
   }
@@ -179,10 +180,8 @@ async function backUpPackageJson(cwd: string, yes: boolean): Promise<void> {
   const reason = tracked
     ? "package.json has uncommitted changes, so git cannot restore it."
     : "git does not track package.json, so git cannot restore it.";
-  if (yes) console.log(reason);
-  else if (!(await confirmPrompt(`${reason}\nSave a copy to package.json.bak first?`, true))) {
-    return;
-  }
+  console.log(reason);
+  if (!yes && !(await confirm("Save a copy to package.json.bak first?", { default: true }))) return;
   fs.copyFileSync(path.join(cwd, "package.json"), path.join(cwd, "package.json.bak"));
   console.log("Saved a copy to package.json.bak.");
 }
@@ -199,7 +198,7 @@ async function addMuxaDependency(
   const shown = [program, ...args].join(" ");
   if (
     !yes &&
-    !(await confirmPrompt(`Add ${MUXA_PACKAGE} to devDependencies with ${shown}?`, true))
+    !(await confirm(`Add ${MUXA_PACKAGE} to devDependencies with ${shown}?`, { default: true }))
   ) {
     console.log(`The new script needs muxa. To add it later, run: ${shown}`);
     return;

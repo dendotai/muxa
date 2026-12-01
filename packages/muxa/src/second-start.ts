@@ -1,5 +1,5 @@
+import { confirm } from "@den-ai/yeah-no";
 import type { DekitTask, RunnerTask } from "./runner";
-import { confirmPrompt } from "./utils";
 
 /** The states of `dekit ls` for a task that does not run */
 const ENDED_STATES = ["idle", "exited", "done", "backoff"];
@@ -33,10 +33,10 @@ export async function joinRunner(
     }
     const question = `${task.label} already runs "${commandText(current.cmd)}" in this folder. Replace it with "${commandText(task.cmd)}"?`;
     if (!process.stdin.isTTY) {
-      console.error(`${question} (y/N): N`);
+      console.error(`${question} (y/N) N`);
       return undefined;
     }
-    if (!(await confirmPrompt(question, false))) return undefined;
+    if (!(await confirm(question, { default: false }))) return undefined;
     join.restart.push(taskPath);
   }
   return join;

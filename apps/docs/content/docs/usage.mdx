@@ -199,7 +199,7 @@ When muxa cannot write the files, it asks whether to continue without them. With
 Every muxa in one folder shows one set of processes. A second muxa there opens the screen on the processes that already run, and starts the names they lack: `muxa web api` beside a running `web` starts `api`, and the screen shows both. When a name already runs a different command, muxa asks first:
 
 ```text
-web already runs "bun dev" in this folder. Replace it with "bun start"? (y/N):
+web already runs "bun dev" in this folder. Replace it with "bun start"? (y/N)
 ```
 
 `y` restarts `web` with the new command. `n` or <kbd>Enter</kbd> exits, and the processes run on. With no terminal on its input, muxa answers No and exits 1.
@@ -223,7 +223,7 @@ Each does what <kbd>r</kbd>, <kbd>x</kbd> or <kbd>s</kbd> does on the screen of 
 An agent such as Claude Code reads a process's output with `muxa logs <process>` or from `.muxa/logs/`. When neither `CLAUDE.md` nor `AGENTS.md` beside the `package.json` mentions `muxa logs`, muxa asks once at start:
 
 ```text
-Add a line about `muxa logs` to CLAUDE.md? (y/N):
+Add a line about `muxa logs` to CLAUDE.md? (y/N)
 ```
 
 `y` adds this line to the end of `CLAUDE.md`, and makes the file when there is none:
