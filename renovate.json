@@ -4,23 +4,10 @@
     "config:recommended",
     ":pinAllExceptPeerDependencies",
     "helpers:pinGitHubActionDigests",
-    "group:allNonMajor"
+    "group:all"
   ],
   "dependencyDashboard": false,
-  "prHourlyLimit": 0,
-  "prConcurrentLimit": 0,
   "packageRules": [
-    {
-      "description": "A closed PR skips the version its title names. The default major title names only the major (`to v5`), so closing it would skip every later v5 release.",
-      "matchUpdateTypes": ["major"],
-      "commitMessageExtra": "to {{{newVersion}}}"
-    },
-    {
-      "description": "Major updates only, since group:allNonMajor holds every other update. Both packages pin a workerd version; one bumped without the other runs two runtimes.",
-      "groupName": "wrangler",
-      "matchPackageNames": ["wrangler", "@cloudflare/vite-plugin"],
-      "matchUpdateTypes": ["major"]
-    },
     {
       "description": "Every update type, because each wrangler release can pin a new workerd. The script runs once per matching package in the PR, and a second run changes nothing.",
       "matchPackageNames": ["wrangler", "@cloudflare/vite-plugin"],
