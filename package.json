@@ -27,12 +27,12 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "@commitlint/cli": "21.2.3",
-    "@commitlint/config-conventional": "21.2.3",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@den-ai/muxa": "workspace:*",
     "@total-typescript/tsconfig": "1.0.4",
-    "strip-ansi": "7.1.0",
-    "typescript": "5.9.2"
+    "strip-ansi": "7.2.0",
+    "typescript": "7.0.2"
   },
   "release": {
     "branches": [
