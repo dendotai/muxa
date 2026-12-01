@@ -7,6 +7,11 @@ on:
       - "bun.lock"
       - ".github/workflows/e2e.yml"
 
+# A new push to the PR makes an older run worthless, so it is cancelled.
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   docs:
     name: docs site over HTTP
