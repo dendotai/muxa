@@ -69,7 +69,8 @@ describe("CANARY_PLATFORMS", () => {
 
 describe("platformPackageJson", () => {
   it("limits the package to its platform and names dekit's commit", () => {
-    const win = CANARY_PLATFORMS.find((p) => p.os === "win32")!;
+    const win = CANARY_PLATFORMS.find((p) => p.os === "win32");
+    if (!win) throw new Error("CANARY_PLATFORMS has no win32 platform");
     const manifest = platformPackageJson(win, VERSION, "7d56bc2aca45b107193f735579681ab4c4af3b03");
     expect(manifest).toMatchObject({
       name: "@den-ai/dekit-canary-win32-x64",

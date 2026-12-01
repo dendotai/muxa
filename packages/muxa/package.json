@@ -16,10 +16,8 @@
     "test:coverage": "MUXA_TEST_MODE=true bun test --coverage --coverage-reporter=lcov",
     "typecheck": "tsc --noEmit --skipLibCheck",
     "prepack": "bun run build",
-    "lint:ts": "eslint .",
-    "lint:md": "markdownlint '**/*.md' --ignore node_modules",
-    "lint": "bun run lint:ts && bun run lint:md",
-    "lint:fix": "bun run lint:ts --fix && bun run lint:md --fix"
+    "lint": "markdownlint '**/*.md' --ignore node_modules",
+    "lint:fix": "markdownlint '**/*.md' --ignore node_modules --fix"
   },
   "keywords": [
     "concurrently",
@@ -38,9 +36,6 @@
     "@den-ai/yeah-no": "1.0.2",
     "@total-typescript/tsconfig": "1.0.4",
     "@types/bun": "1.4.5",
-    "@typescript-eslint/eslint-plugin": "8.38.0",
-    "@typescript-eslint/parser": "8.38.0",
-    "eslint": "9.32.0",
     "markdownlint-cli": "0.45.0",
     "typescript": "5.9.2"
   },

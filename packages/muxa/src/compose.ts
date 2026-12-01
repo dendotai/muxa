@@ -1,4 +1,4 @@
-import { spawnSync } from "child_process";
+import { spawnSync } from "node:child_process";
 
 /** A service of `docker compose config --format json`, with the keys muxa reads */
 export interface ComposeFileService {

@@ -1,4 +1,4 @@
-import { spawnSync } from "child_process";
+import { spawnSync } from "node:child_process";
 import { findProcess } from "./logs";
 import { folderRunnerRoots, runnerTasks, taskName } from "./runner";
 

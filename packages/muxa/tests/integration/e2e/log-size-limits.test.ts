@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import {
   cleanupFixture,
   createPackageJson,
   createRootPackageWorkspace,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
-import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { followLogs } from "@tests/helpers/follow-runner";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
@@ -274,7 +274,9 @@ describe("muxa logs beside a rotation", () => {
       );
       await waitUntil(() => (size(file) ?? Infinity) < 4 * MB, "web is empty");
     }
-    for (let chunk; !(chunk = await reader.read()).done; ) text += decoder.decode(chunk.value);
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      text += decoder.decode(chunk.value);
+    }
     expect(await quit(run)).toBe(0);
 
     const lines = text.split("\n").slice(1, -1);

@@ -1,8 +1,8 @@
-import { spawn } from "child_process";
-import * as fs from "fs";
-import * as os from "os";
-import * as path from "path";
-import { stopRunner, taskName, type RunnerTask } from "./runner";
+import { spawn } from "node:child_process";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { type RunnerTask, stopRunner, taskName } from "./runner";
 import { watchRunnerTasks } from "./runner-events";
 
 /** ADR 0011's cap: muxad checks for an ended process at most once per second */
@@ -105,7 +105,8 @@ export function watchExits(dekit: string, root: string): void {
       readKillOthers();
       // On each event, since a run that starts and ends within one gap is gone by the check
       if (killOthers) forgetRunningTasks(tasks, killOthers.ignored);
-      timer ??= setTimeout(check, Math.max(0, lastCheck + CHECK_GAP_MS - Date.now()));
+      if (timer === undefined)
+        timer = setTimeout(check, Math.max(0, lastCheck + CHECK_GAP_MS - Date.now()));
     },
     onError(message) {
       try {

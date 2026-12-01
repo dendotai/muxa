@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import * as fs from "fs";
-import * as path from "path";
-import {
-  buildDekitConfig,
-  mergeTasks,
-  otherRoots,
-  runnerRoot,
-  taskName,
-  toYaml,
-  type RunnerTask,
-} from "@/runner";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import {
   cleanupFixture,
   createRootPackageWorkspace,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
+import {
+  buildDekitConfig,
+  mergeTasks,
+  otherRoots,
+  type RunnerTask,
+  runnerRoot,
+  taskName,
+  toYaml,
+} from "@/runner";
 
 const names = (...typed: string[]) => typed.map((name) => ({ typed: name, tabName: name }));
 
@@ -86,7 +86,7 @@ describe("buildDekitConfig", () => {
       names("Web App"),
       { cwd: "/repo", logDir: "/repo/.muxa/logs", env },
     );
-    expect(config.tasks["Web_App"]?.log).toEqual({
+    expect(config.tasks.Web_App?.log).toEqual({
       file: "/repo/.muxa/logs/Web_App.log",
       mode: "append",
     });

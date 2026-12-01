@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import {
   cleanupFixture,
   createRootPackageWorkspace,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
-import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
 

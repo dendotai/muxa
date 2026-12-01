@@ -1,6 +1,6 @@
-import { createHash } from "crypto";
-import * as fs from "fs";
-import * as path from "path";
+import { createHash } from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { ensureMuxaFolder, hasPackageJson, muxaStateDir } from "./utils";
 
 const PROJECT_LOG_DIR = ".muxa/logs";
@@ -118,12 +118,11 @@ export function lastStartLineOffset(fd: number): { size: number; offset?: number
 /** Copy an open file from `offset` to its end, and return the offset of the end */
 export function copyFrom(from: number, offset: number, to: number): number {
   const chunk = Buffer.alloc(64 * 1024);
-  for (
-    let length;
-    (length = fs.readSync(from, chunk, 0, chunk.length, offset)) > 0;
-    offset += length
-  ) {
+  let length = fs.readSync(from, chunk, 0, chunk.length, offset);
+  while (length > 0) {
     fs.appendFileSync(to, chunk.subarray(0, length));
+    offset += length;
+    length = fs.readSync(from, chunk, 0, chunk.length, offset);
   }
   return offset;
 }

@@ -1,12 +1,12 @@
-import { describe, it, expect, afterEach, beforeEach } from "bun:test";
-import { buildCommands } from "@/command-builder";
-import type { ParseResult, ParsedCommand } from "@/parser";
-import { discoverWorkspaces } from "@/workspace";
-import { detectPackageManager, type PackageManager } from "@/package-manager";
-import { createMonorepoFixture, cleanupFixture } from "@tests/helpers/fixture-helpers";
-import { fixturesPath } from "@tests/helpers/constants";
-import * as path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import * as fs from "node:fs";
+import * as path from "node:path";
+import { fixturesPath } from "@tests/helpers/constants";
+import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
+import { buildCommands } from "@/command-builder";
+import { detectPackageManager, type PackageManager } from "@/package-manager";
+import type { ParsedCommand, ParseResult } from "@/parser";
+import { discoverWorkspaces } from "@/workspace";
 
 describe("buildCommands", () => {
   let tempDir: string | null = null;
@@ -38,10 +38,10 @@ describe("buildCommands", () => {
       const result = buildCommands(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
-      expect(result[0]!.name).toBe("backend:dev");
-      expect(result[0]!.needsShell).toBe(false);
-      expect(result[0]!.command).toBe("npm run dev");
-      expect(result[0]!.folder).toEndWith("/packages/backend");
+      expect(result[0]?.name).toBe("backend:dev");
+      expect(result[0]?.needsShell).toBe(false);
+      expect(result[0]?.command).toBe("npm run dev");
+      expect(result[0]?.folder).toEndWith("/packages/backend");
     });
 
     it("should work with scoped packages", () => {
@@ -57,8 +57,8 @@ describe("buildCommands", () => {
       const result = buildCommands(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
-      expect(result[0]!.name).toBe("auth:build");
-      expect(result[0]!.folder).toEndWith("/libs/auth");
+      expect(result[0]?.name).toBe("auth:build");
+      expect(result[0]?.folder).toEndWith("/libs/auth");
     });
   });
 
@@ -80,7 +80,7 @@ describe("buildCommands", () => {
       const result = buildCommands(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
-      expect(result[0]!).toEqual({
+      expect(result[0]).toEqual({
         command: "echo hello",
         name: "test",
         needsShell: false,
@@ -114,7 +114,7 @@ describe("buildCommands", () => {
         };
 
         const result = buildCommands(parsed, workspace, packageManager);
-        expect(result[0]!.needsShell).toBe(true);
+        expect(result[0]?.needsShell).toBe(true);
       }
     });
   });
@@ -137,10 +137,10 @@ describe("buildCommands", () => {
       const result = buildCommands(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
-      expect(result[0]!.name).toBe("api:dev");
-      expect(result[0]!.needsShell).toBe(false);
-      expect(result[0]!.command).toBe("npm run dev");
-      expect(result[0]!.folder).toEndWith("/packages/api");
+      expect(result[0]?.name).toBe("api:dev");
+      expect(result[0]?.needsShell).toBe(false);
+      expect(result[0]?.command).toBe("npm run dev");
+      expect(result[0]?.folder).toEndWith("/packages/api");
     });
 
     it("should handle root package scripts with '.'", () => {
@@ -163,9 +163,9 @@ describe("buildCommands", () => {
       };
 
       const result = buildCommands(parsed, workspace, packageManager);
-      expect(result[0]!.name).toBe(".:build");
-      expect(result[0]!.command).toBe("npm run build");
-      expect(result[0]!.folder).toBe(workspace.root);
+      expect(result[0]?.name).toBe(".:build");
+      expect(result[0]?.command).toBe("npm run build");
+      expect(result[0]?.folder).toBe(workspace.root);
     });
 
     it("should throw error for invalid script", () => {
@@ -225,10 +225,10 @@ describe("buildCommands", () => {
       const result = buildCommands(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
-      expect(result[0]!.name).toBe("list");
-      expect(result[0]!.needsShell).toBe(false);
-      expect(result[0]!.command).toBe("ls -la");
-      expect(result[0]!.folder).toEndWith("/packages/web");
+      expect(result[0]?.name).toBe("list");
+      expect(result[0]?.needsShell).toBe(false);
+      expect(result[0]?.command).toBe("ls -la");
+      expect(result[0]?.folder).toEndWith("/packages/web");
     });
 
     it("should use directory name as default name", () => {
@@ -246,7 +246,7 @@ describe("buildCommands", () => {
       };
 
       const result = buildCommands(parsed, workspace, packageManager);
-      expect(result[0]!.name).toBe("mobile");
+      expect(result[0]?.name).toBe("mobile");
     });
 
     it("should throw error for missing target", () => {
@@ -313,8 +313,8 @@ describe("buildCommands", () => {
         };
 
         const result = buildCommands(parsed, workspace, packageManager);
-        expect(result[0]!.command).toContain(packageManager.runCommand);
-        expect(result[0]!.command).toContain("start");
+        expect(result[0]?.command).toContain(packageManager.runCommand);
+        expect(result[0]?.command).toContain("start");
 
         process.chdir(originalCwd);
         cleanupFixture(testDir);
@@ -347,9 +347,9 @@ describe("buildCommands", () => {
       const result = buildCommands(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(3);
-      expect(result[0]!.name).toBe("startup");
-      expect(result[1]!.name).toBe("api:dev");
-      expect(result[2]!.name).toBe("web");
+      expect(result[0]?.name).toBe("startup");
+      expect(result[1]?.name).toBe("api:dev");
+      expect(result[2]?.name).toBe("web");
     });
   });
 });

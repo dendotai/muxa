@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { spawnSync } from "child_process";
-import * as fs from "fs";
-import * as path from "path";
-import { dekitBinaryPath } from "@/dekit";
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
 import { dekitTasksOf, runMuxa } from "@tests/helpers/muxa-runner";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
+import { dekitBinaryPath } from "@/dekit";
 
 const TERMINAL_ENV = { MUXA_TEST_MODE: "true" };
 const QUESTION = 'web already runs "sleep 30" in this folder. Replace it with "sleep 60"?';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { createRootPackageWorkspace, createTempWorkspace } from "@tests/helpers/fixture-helpers";
 import { dekitConfigOf, processesOf, runMuxa } from "@tests/helpers/muxa-runner";
 

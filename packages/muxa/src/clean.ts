@@ -1,6 +1,6 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
-import * as fs from "fs";
-import * as path from "path";
 import { dekitBinaryPath } from "./dekit";
 import { LOG_FILE_NAME } from "./log-files";
 import { rootsIn, runnerRuns } from "./runner";
@@ -105,7 +105,9 @@ export async function runClean(yes: boolean): Promise<void> {
 
   const sizes = folders.map(({ size }) => formatSize(size));
   const width = Math.max(...sizes.map((size) => size.length));
-  folders.forEach(({ dir }, i) => console.log(`${(sizes[i] ?? "").padStart(width)}  ${dir}`));
+  folders.forEach(({ dir }, i) => {
+    console.log(`${(sizes[i] ?? "").padStart(width)}  ${dir}`);
+  });
   const total = formatSize(folders.reduce((sum, { size }) => sum + size, 0));
 
   if (!yes) {

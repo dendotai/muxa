@@ -8,10 +8,10 @@
   ],
   "scripts": {
     "typecheck": "bun run --filter=@muxa/docs generate && tsc --build --noEmit",
-    "lint": "bun run --filter='*' lint",
-    "lint:fix": "bun run --filter='*' lint:fix",
-    "format": "prettier --check .",
-    "format:fix": "prettier --write .",
+    "lint": "biome check --error-on-warnings . && bun run --filter='*' --if-present lint",
+    "lint:fix": "biome check --write . && bun run --filter='*' --if-present lint:fix",
+    "format": "biome format .",
+    "format:fix": "biome format --write .",
     "check": "bun run typecheck && bun run lint && bun run format",
     "check:fix": "bun run lint:fix && bun run format:fix",
     "test": "bun test:coverage && bun run test:root",
@@ -26,11 +26,11 @@
     "githook:pre-push": "bun run typecheck && bun run test"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@commitlint/cli": "21.2.3",
     "@commitlint/config-conventional": "21.2.3",
     "@den-ai/muxa": "workspace:*",
     "@total-typescript/tsconfig": "1.0.4",
-    "prettier": "3.6.2",
     "strip-ansi": "7.1.0",
     "typescript": "5.9.2"
   },

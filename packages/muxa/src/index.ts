@@ -1,12 +1,20 @@
 #!/usr/bin/env node
+import { spawn, spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
-import { spawn, spawnSync } from "child_process";
-import * as fs from "fs";
-import * as path from "path";
 import { version as VERSION } from "../package.json";
 import { recordLogFolder, runClean } from "./clean";
 import { buildCommands, buildProcessNames } from "./command-builder";
 import { dekitBinaryPath } from "./dekit";
+import {
+  readEndedProcess,
+  readWatchError,
+  removeKillOthers,
+  removeKillOthersReports,
+  reportEndedProcess,
+  writeKillOthers,
+} from "./kill-others";
 import { resolveLogDir, startLogFiles } from "./log-files";
 import { printLog } from "./logs";
 import { offerLogsLine } from "./logs-line";
@@ -14,16 +22,15 @@ import { runMigrate } from "./migrate";
 import {
   enforceLogLimits,
   MUXAD_ENV,
+  type MuxadConfig,
   readLogLimitsError,
   removeLogLimitsError,
   runMuxad,
   writeMuxadConfig,
-  type MuxadConfig,
 } from "./muxad";
 import { detectPackageManager } from "./package-manager";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
-import { joinRunner, type Join } from "./second-start";
 import {
   buildDekitConfig,
   mergeTasks,
@@ -37,6 +44,7 @@ import {
   toYaml,
   writeDekitConfig,
 } from "./runner";
+import { type Join, joinRunner } from "./second-start";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
 import {
   checkDuplicateNames,
@@ -46,14 +54,6 @@ import {
   listText,
 } from "./utils";
 import { discoverWorkspaces, formatWorkspaceList } from "./workspace";
-import {
-  readEndedProcess,
-  readWatchError,
-  removeKillOthers,
-  removeKillOthersReports,
-  reportEndedProcess,
-  writeKillOthers,
-} from "./kill-others";
 
 // Main execution
 async function main() {

@@ -1,5 +1,5 @@
-import { describe, it, expect } from "bun:test";
-import { parseArguments, ParseError } from "@/parser";
+import { describe, expect, it } from "bun:test";
+import { ParseError, parseArguments } from "@/parser";
 
 describe("Parser", () => {
   describe("parseArguments", () => {
@@ -150,16 +150,16 @@ describe("Parser", () => {
 
     it("should throw on null command with -c flag", () => {
       // Create an array with null by type assertion
-      const argvWithNull = ["-c", null as any];
+      const argvWithNull = ["-c", null as unknown as string];
       expect(() => parseArguments(argvWithNull)).toThrow("Option -c requires a command");
     });
 
     it("should throw on null package with -s flag", () => {
       // Create an array with null by type assertion
-      const argvWithNull = ["-s", null as any];
+      const argvWithNull = ["-s", null as unknown as string];
       expect(() => parseArguments(argvWithNull)).toThrow("Option -s requires a package identifier");
 
-      const argvWithNullScript = ["-s", "backend", null as any];
+      const argvWithNullScript = ["-s", "backend", null as unknown as string];
       expect(() => parseArguments(argvWithNullScript)).toThrow(
         "Option -s requires a script name after package identifier",
       );
@@ -167,10 +167,10 @@ describe("Parser", () => {
 
     it("should throw on null package with -w flag", () => {
       // Create an array with null by type assertion
-      const argvWithNull = ["-w", null as any];
+      const argvWithNull = ["-w", null as unknown as string];
       expect(() => parseArguments(argvWithNull)).toThrow("Option -w requires a package identifier");
 
-      const argvWithNullCommand = ["-w", "backend", null as any];
+      const argvWithNullCommand = ["-w", "backend", null as unknown as string];
       expect(() => parseArguments(argvWithNullCommand)).toThrow(
         "Option -w requires a command after package identifier",
       );

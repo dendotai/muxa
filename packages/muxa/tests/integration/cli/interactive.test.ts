@@ -1,10 +1,10 @@
-import { describe, it, expect } from "bun:test";
-import { spawn } from "child_process";
-import { StdinSimulator } from "@tests/helpers/stdin-simulator";
-import { muxaPath, muxaRuntime, fixturesPath } from "@tests/helpers/constants";
+import { describe, expect, it } from "bun:test";
+import { spawn } from "node:child_process";
+import * as path from "node:path";
+import { fixturesPath, muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { processesOf } from "@tests/helpers/muxa-runner";
+import { StdinSimulator } from "@tests/helpers/stdin-simulator";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
-import * as path from "path";
 
 const cwd = path.join(fixturesPath, "basic-npm");
 const duplicateArgs = ["-c", "echo 1", "name", "-c", "echo 2", "name"];
@@ -150,7 +150,7 @@ describe("Duplicate process names over a pipe", () => {
       await simulator.waitForOutput(/Continue with duplicate names/, timeout);
       await simulator.write(`${answer}\n`);
       await simulator.waitForOutput(
-        /Press y or n\.\n[^]*Continue with duplicate names\? \(y\/N\)/,
+        /Press y or n\.\n[\s\S]*Continue with duplicate names\? \(y\/N\)/,
         timeout,
       );
       await simulator.write("n\n");

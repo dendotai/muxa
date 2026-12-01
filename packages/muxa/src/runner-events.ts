@@ -1,5 +1,5 @@
-import { spawnSync } from "child_process";
-import * as net from "net";
+import { spawnSync } from "node:child_process";
+import * as net from "node:net";
 import type { RunnerTask } from "./runner";
 
 /** dekit's wire protocol version; the runner answers a hello of another version with `bye` */

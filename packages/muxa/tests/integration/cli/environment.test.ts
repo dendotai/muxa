@@ -1,4 +1,4 @@
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 
 describe("Muxa CLI Integration > Environment Variables", () => {

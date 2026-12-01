@@ -1,4 +1,4 @@
-import { ChildProcess } from "child_process";
+import type { ChildProcess } from "node:child_process";
 
 /**
  * Helper class for simulating stdin input in interactive tests

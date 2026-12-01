@@ -1,7 +1,7 @@
-import { spawnSync } from "child_process";
-import * as fs from "fs";
-import * as path from "path";
-import * as os from "os";
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { dekitBinaryPath } from "@/dekit";
 import type { PackageManager } from "@/package-manager";
 
@@ -86,9 +86,9 @@ function stopRunnersIn(dir: string): void {
   const dekit = dekitBinaryPath();
   const list = spawnSync(dekit, ["runner", "list"], { encoding: "utf8" }).stdout ?? "";
   for (const [, root] of list.matchAll(/^\[running\] .*? root=(\S+)/gm)) {
-    if (root === dir || root!.startsWith(`${dir}${path.sep}`)) {
-      fs.mkdirSync(root!, { recursive: true });
-      spawnSync(dekit, ["-C", root!, "runner", "stop"]);
+    if (root !== undefined && (root === dir || root.startsWith(`${dir}${path.sep}`))) {
+      fs.mkdirSync(root, { recursive: true });
+      spawnSync(dekit, ["-C", root, "runner", "stop"]);
     }
   }
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import {
   cleanupFixture,
   createRootPackageWorkspace,
@@ -69,7 +69,7 @@ describe("CLI > Log files", () => {
       const [kept, changed] = await logFiles(named(names));
       expect(kept).toBe("web.log");
       expect(changed).toMatch(suffixed);
-      expect(await logFiles(named([...names].reverse()))).toEqual([changed!, kept!]);
+      expect(await logFiles(named([...names].reverse()))).toEqual([String(changed), String(kept)]);
     });
 
     it("adds a suffix after the first one when none is the file's name", async () => {
@@ -110,9 +110,9 @@ describe("CLI > Log files", () => {
 
     it("makes a suffix longer when a typed name equals the name with the suffix", async () => {
       const [, suffixed] = await logFiles(named(["web", ".web"]));
-      const typedName = `.${suffixed!.replace(/\.log$/, "")}`;
+      const typedName = `.${suffixed?.replace(/\.log$/, "")}`;
       const [, longer, typed] = await logFiles(named(["web", ".web", typedName]));
-      expect(typed).toBe(suffixed!);
+      expect(typed).toBe(suffixed);
       expect(longer).toMatch(/^web-[a-z0-9]{4}\.log$/);
     });
 

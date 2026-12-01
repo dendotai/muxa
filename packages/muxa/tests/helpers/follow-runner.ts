@@ -15,7 +15,9 @@ export interface FollowRun {
 
 const running = new Set<{ kill(): void }>();
 // A test that fails before `interrupt` leaves no `muxa logs -f` behind
-process.on("exit", () => running.forEach((proc) => proc.kill()));
+process.on("exit", () => {
+  for (const proc of running) proc.kill();
+});
 
 /** Run `muxa logs` with these arguments and its output in a pipe, until `interrupt` */
 export function followLogs(args: string[], cwd: string): FollowRun {

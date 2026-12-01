@@ -1,6 +1,6 @@
 // Command transformation and building for muxa
 
-import * as path from "path";
+import * as path from "node:path";
 import {
   type ComposeProcess,
   composeCommand,
@@ -10,7 +10,7 @@ import {
 import { MAX_TAB_NAME_LENGTH, type ProcessNames, separateLogFiles } from "./log-files";
 import { type PackageManagerInfo, validateScript } from "./package-manager";
 import type { ParsedCommand, ParseResult } from "./parser";
-import { type WorkspaceConfig, resolvePackage } from "./workspace";
+import { resolvePackage, type WorkspaceConfig } from "./workspace";
 
 export interface TransformedCommand {
   /** The command as it runs inside `folder` */
