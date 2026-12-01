@@ -1,132 +1,7 @@
-// Utility functions for muxa
-
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import * as readline from "readline";
-import { loadLatinKeyMap } from "./keyboard-layout";
-
-export type KeyAnswer = "yes" | "no" | "default" | "interrupt" | "other";
-
-/**
- * Reads one keypress of the confirmation prompt.
- * `latinKeys` maps a character of a non-Latin layout to the Latin letter of the same key (`loadLatinKeyMap`).
- */
-export function answerForKey(
-  char: string,
-  latinKeys: ReadonlyMap<string, string> | null,
-): KeyAnswer {
-  if (char === "\r" || char === "\n") return "default";
-  if (char === "\x03") return "interrupt";
-  const typed = char.toLowerCase();
-  const letter = typed === "y" || typed === "n" ? typed : latinKeys?.get(typed);
-  if (letter === "y") return "yes";
-  if (letter === "n") return "no";
-  return "other";
-}
-
-const isNonLatinLetter = (char: string) => /^\p{L}$/u.test(char) && !/^[a-z]$/i.test(char);
-
-/**
- * Show a confirmation prompt with single keypress support
- */
-export async function confirmPrompt(
-  message: string,
-  defaultValue: boolean = false,
-): Promise<boolean> {
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-
-  // Enable raw mode for single keypress
-  if (process.stdin.isTTY) {
-    process.stdin.setRawMode(true);
-  }
-
-  const defaultStr = defaultValue ? "Y/n" : "y/N";
-  process.stdout.write(`${message} (${defaultStr}): `);
-
-  return new Promise((resolve) => {
-    let settled = false;
-    let hinted = false;
-
-    const cleanup = () => {
-      settled = true;
-      if (process.stdin.isTTY) {
-        process.stdin.removeListener("data", handleKeypress);
-        process.stdin.setRawMode(false);
-      }
-      rl.close();
-    };
-
-    // Started with the prompt, so the lookup's cold start overlaps the user's reading time
-    const latinKeys = process.stdin.isTTY ? loadLatinKeyMap() : Promise.resolve(null);
-
-    const handleKey = async (char: string) => {
-      let answer = answerForKey(char, null);
-      if (answer === "other") {
-        answer = answerForKey(char, await latinKeys);
-      }
-      if (settled) return;
-
-      if (answer === "default") {
-        process.stdout.write("\n");
-        cleanup();
-        resolve(defaultValue);
-      } else if (answer === "yes") {
-        process.stdout.write("y\n");
-        cleanup();
-        resolve(true);
-      } else if (answer === "no") {
-        process.stdout.write("n\n");
-        cleanup();
-        resolve(false);
-      } else if (answer === "interrupt") {
-        process.stdout.write("\n");
-        cleanup();
-        process.exit(1);
-      } else if (!hinted && isNonLatinLetter(char)) {
-        hinted = true;
-        process.stdout.write(`\nPress y or n (switch to a Latin layout) (${defaultStr}): `);
-      }
-    };
-
-    // Keys typed while muxa is busy (the lookup's cold start blocks it) arrive in one chunk, so each is read in turn
-    let reading = Promise.resolve();
-    const handleKeypress = (chunk: Buffer) => {
-      reading = reading.then(async () => {
-        for (const char of chunk.toString()) {
-          if (settled) return;
-          await handleKey(char);
-        }
-      });
-    };
-
-    const handleLine = (line: string) => {
-      const input = line.trim().toLowerCase();
-
-      if (input === "") {
-        cleanup();
-        resolve(defaultValue);
-      } else if (input === "y" || input === "yes") {
-        cleanup();
-        resolve(true);
-      } else if (input === "n" || input === "no") {
-        cleanup();
-        resolve(false);
-      } else {
-        process.stdout.write(`Please enter y or n (${defaultStr}): `);
-      }
-    };
-
-    if (process.stdin.isTTY) {
-      process.stdin.on("data", handleKeypress);
-    } else {
-      rl.on("line", handleLine);
-    }
-  });
-}
+import { confirm } from "@den-ai/yeah-no";
 
 /**
  * Check for duplicate tab names and prompt if found
@@ -144,8 +19,10 @@ export async function checkDuplicateNames(names: string[]): Promise<boolean> {
 
   if (duplicates.size > 0) {
     const dupList = Array.from(duplicates).join(", ");
-    const message = `Warning: Duplicate tab name${duplicates.size > 1 ? "s" : ""} detected: ${dupList}\nContinue with duplicate names?`;
-    return await confirmPrompt(message, false);
+    console.error(
+      `Warning: Duplicate tab name${duplicates.size > 1 ? "s" : ""} detected: ${dupList}`,
+    );
+    return await confirm("Continue with duplicate names?", { default: false });
   }
 
   return true;

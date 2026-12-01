@@ -218,7 +218,7 @@ Delete the [log files](/usage#log-files) of every folder where muxa ran, from an
 ```text
  12.4 MB  /Users/me/app/.muxa/logs
 180.0 KB  /Users/me/.local/state/muxa/logs/Users_me_scripts
-Delete 12.6 MB of log files? (y/N):
+Delete 12.6 MB of log files? (y/N)
 ```
 
 - `-y`, `--yes`: delete with no question. Without it, a `clean` whose input is not a terminal deletes nothing.
@@ -234,7 +234,7 @@ Replace the scripts of the `package.json` in the folder you run it from that sta
 $ npx @den-ai/muxa migrate
 "dev": "concurrently -n web,api 'npm run web' 'npm run api'"
      → "muxa -c 'npm run web' web -c 'npm run api' api"
-Try it now? (Y/n):
+Try it now? (Y/n)
 ```
 
 `Try it now?` opens muxa with the new command. After you quit, muxa asks `Replace "dev" in package.json? (y/N)`.
@@ -405,7 +405,7 @@ On `SIGINT`, `SIGTERM` or `SIGHUP` (a closed terminal), muxa stops every process
 - The exit code of the process that ended, with `-k`; 128 plus the signal's number when a signal stopped it.
 - `0`: You quit muxa, even when a process failed, or a signal stopped it. Also `--help`, `--version`, `logs`, and `workspaces`, even when it finds none, and `restart`, `stop` and `start` that reached the process, `clean` that deleted the files or found none, and `migrate` and `check` that went through every script, whatever the answers.
 - `1`: muxa stopped before it started any process: a bad argument, an unknown package or script, a Settings error, a rejected duplicate name, muxa inside muxa, no terminal (`Stdin is not a tty`), or no dekit binary for the platform. Also `logs` with no log file for the process, `restart`, `stop` and `start` that did not reach it, `clean` answered with No or with no terminal and no `-y`, and `migrate` with no `package.json`, or with no terminal and no `--yes`.
-- `130`: `Ctrl+C` stopped `logs -f`.
+- `130`: `Ctrl+C` stopped `logs -f` or a question.
 
 ## Errors
 

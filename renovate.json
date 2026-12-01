@@ -36,11 +36,6 @@
       "description": "update-dekit-canary.yml updates the canary (ADR 0009). npm tags each new canary latest, so Renovate would open a second PR for the same version.",
       "matchPackageNames": ["@den-ai/dekit-canary-*"],
       "enabled": false
-    },
-    {
-      "description": "@den-ai/muxa is published to npm, so its dependencies keep ranges: an exact version would force every consumer to install that exact copy.",
-      "matchFileNames": ["packages/muxa/package.json"],
-      "rangeStrategy": "auto"
     }
   ],
   "customManagers": [

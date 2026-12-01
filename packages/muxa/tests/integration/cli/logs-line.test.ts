@@ -9,7 +9,7 @@ import {
 import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 
-const QUESTION = /Add a line about `muxa logs` to CLAUDE\.md\? \(y\/N\): /;
+const QUESTION = /Add a line about `muxa logs` to CLAUDE\.md\? \(y\/N\) /;
 const LINE = "For a process's output under muxa, run `muxa logs <process>`.";
 
 const toDelete: string[] = [];

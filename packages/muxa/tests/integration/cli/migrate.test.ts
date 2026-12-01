@@ -186,15 +186,15 @@ describe("muxa migrate", () => {
     // In test mode the muxa that the try starts prints its dekit.yaml and exits
     const run = runInTerminal(["migrate"], { cwd: dir, env: { MUXA_TEST_MODE: "true" } });
 
-    await run.waitFor(/Try it now\? \(Y\/n\): $/);
+    await run.waitFor(/Try it now\? \(Y\/n\) $/);
     run.type("y");
-    await run.waitFor(/Replace "dev" in package\.json\? \(y\/N\): $/);
+    await run.waitFor(/Replace "dev" in package\.json\? \(y\/N\) $/);
     expect(run.output()).toContain(`"label": "web"`);
     expect(run.output()).toContain(`"cmd": "npm run api"`);
     run.type("y");
-    await run.waitFor(/Save a copy to package\.json\.bak first\? \(Y\/n\): $/);
+    await run.waitFor(/Save a copy to package\.json\.bak first\? \(Y\/n\) $/);
     run.type("n");
-    await run.waitFor(new RegExp("Add @den-ai/muxa to devDependencies with .*\\? \\(Y/n\\): $"));
+    await run.waitFor(new RegExp("Add @den-ai/muxa to devDependencies with .*\\? \\(Y/n\\) $"));
     run.type("\r");
 
     expect(await run.exited()).toBe(0);
@@ -211,13 +211,13 @@ describe("muxa migrate", () => {
     });
     const run = runInTerminal(["migrate"], { cwd: dir });
 
-    await run.waitFor(/Try it now\? \(Y\/n\): $/);
+    await run.waitFor(/Try it now\? \(Y\/n\) $/);
     run.type("y");
     await run.waitFor(/42/, 10000);
     run.type("q");
     await run.waitFor(/Save and quit/);
     run.type("x");
-    await run.waitFor(/Replace "dev" in package\.json\? \(y\/N\): $/);
+    await run.waitFor(/Replace "dev" in package\.json\? \(y\/N\) $/);
     run.type("n");
 
     expect(await run.exited()).toBe(0);
@@ -227,9 +227,9 @@ describe("muxa migrate", () => {
     const dir = project({ "package.json": packageJson(scripts) });
     const run = runInTerminal(["migrate"], { cwd: dir, env: { MUXA_TEST_MODE: "true" } });
 
-    await run.waitFor(/Try it now\? \(Y\/n\): $/);
+    await run.waitFor(/Try it now\? \(Y\/n\) $/);
     run.type("n");
-    await run.waitFor(/Replace "dev" in package\.json\? \(y\/N\): $/);
+    await run.waitFor(/Replace "dev" in package\.json\? \(y\/N\) $/);
     run.type("\r");
 
     expect(await run.exited()).toBe(0);

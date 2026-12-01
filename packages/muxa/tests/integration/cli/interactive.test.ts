@@ -10,12 +10,8 @@ const cwd = path.join(fixturesPath, "basic-npm");
 const duplicateArgs = ["-c", "echo 1", "name", "-c", "echo 2", "name"];
 
 // A terminal sends each key as the user presses it, so the prompt answers on the first y or n
-// The keyboard layout is pinned (macOS only), so a run does not depend on the layout in use
-function promptInTerminal(args: string[] = duplicateArgs, layout = "com.apple.keylayout.ABC") {
-  return runInTerminal(args, {
-    cwd,
-    env: { MUXA_TEST_MODE: "true", MUXA_TEST_KEYBOARD_LAYOUT: layout },
-  });
+function promptInTerminal(args: string[] = duplicateArgs) {
+  return runInTerminal(args, { cwd, env: { MUXA_TEST_MODE: "true" } });
 }
 
 // A pipe sends whole lines, so the prompt reads words and asks again on anything else
@@ -64,7 +60,6 @@ describe("Duplicate process names in a terminal", () => {
     ["n", "n"],
     ["N", "N"],
     ["Enter", "\r"],
-    ["Ctrl+C", "\x03"],
   ];
   for (const [label, key] of stopKeys) {
     it(`stops on ${label}`, async () => {
@@ -76,11 +71,19 @@ describe("Duplicate process names in a terminal", () => {
     });
   }
 
-  it("ignores other keys until y or n", async () => {
+  it("exits 130 on Ctrl+C", async () => {
+    const run = promptInTerminal();
+    await run.waitFor(/Continue with duplicate names/);
+    run.type("\x03");
+    expect(await run.exited()).toBe(130);
+    expect(processesOf(run.output())).toEqual([]);
+  });
+
+  it("asks again on other keys until y or n", async () => {
     const run = promptInTerminal();
     await run.waitFor(/Continue with duplicate names/);
     run.type("x");
-    await Bun.sleep(100);
+    await run.waitFor(/Press y or n\.\r?\n/);
     run.type("y");
     expect(await run.exited()).toBe(0);
     expect(run.output()).not.toContain("Latin layout");
@@ -93,30 +96,25 @@ describe("Duplicate process names in a terminal", () => {
     expect(await run.exited()).toBe(0);
   });
 
-  it("asks for a Latin layout once on a letter it cannot read, and waits", async () => {
+  it("asks for a Latin layout on a letter of a layout it does not know, and waits", async () => {
     const run = promptInTerminal();
     await run.waitFor(/Continue with duplicate names/);
-    run.type("н");
-    await run.waitFor(/Press y or n \(switch to a Latin layout\) \(y\/N\)/);
-    run.type("ф");
-    await Bun.sleep(100);
+    run.type("ก");
+    await run.waitFor(/switch to a Latin layout\.\r?\nContinue with duplicate names\? \(y\/N\)/);
     run.type("y");
     expect(await run.exited()).toBe(0);
-    expect(run.output().match(/Latin layout/g)).toHaveLength(1);
   });
 
-  describe.skipIf(process.platform !== "darwin")("on a Russian layout", () => {
-    const russian = "com.apple.keylayout.Russian";
-
+  describe("on a Russian layout", () => {
     it("starts on the key under Y", async () => {
-      const run = promptInTerminal(duplicateArgs, russian);
+      const run = promptInTerminal();
       await run.waitFor(/Continue with duplicate names/);
       run.type("н");
       expect(await run.exited()).toBe(0);
     });
 
     it("stops on the key under N", async () => {
-      const run = promptInTerminal(duplicateArgs, russian);
+      const run = promptInTerminal();
       await run.waitFor(/Continue with duplicate names/);
       run.type("т");
       expect(await run.exited()).toBe(1);
@@ -128,7 +126,7 @@ describe("Duplicate process names in a terminal", () => {
 describe("Duplicate process names over a pipe", () => {
   const timeout = 5000;
 
-  for (const answer of ["y", "yes", "YES", "yEs"]) {
+  for (const answer of ["y", "yes", "YES", "yEs", "н"]) {
     it(`starts on the line ${JSON.stringify(answer)}`, async () => {
       const simulator = promptOverPipe();
       await simulator.waitForOutput(/Continue with duplicate names/, timeout);
@@ -137,7 +135,7 @@ describe("Duplicate process names over a pipe", () => {
     });
   }
 
-  for (const answer of ["n", "no", "NO", "nO", ""]) {
+  for (const answer of ["n", "no", "NO", "nO", "т", ""]) {
     it(`stops on the line ${JSON.stringify(answer)}`, async () => {
       const simulator = promptOverPipe();
       await simulator.waitForOutput(/Continue with duplicate names/, timeout);
@@ -146,12 +144,15 @@ describe("Duplicate process names over a pipe", () => {
     });
   }
 
-  for (const answer of ["invalid", "у", "н"]) {
+  for (const answer of ["invalid", "у"]) {
     it(`asks again after the line ${JSON.stringify(answer)}`, async () => {
       const simulator = promptOverPipe();
       await simulator.waitForOutput(/Continue with duplicate names/, timeout);
       await simulator.write(`${answer}\n`);
-      await simulator.waitForOutput(/Please enter y or n \(y\/N\)/, timeout);
+      await simulator.waitForOutput(
+        /Press y or n\.\n[^]*Continue with duplicate names\? \(y\/N\)/,
+        timeout,
+      );
       await simulator.write("n\n");
       expect(await simulator.waitForExit(timeout)).toBe(1);
     });

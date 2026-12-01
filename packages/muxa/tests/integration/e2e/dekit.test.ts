@@ -2,12 +2,7 @@ import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import * as fs from "fs";
 import { spawnSync } from "child_process";
 import * as path from "path";
-import {
-  fixturesPath,
-  LATIN_KEYBOARD_LAYOUT,
-  muxaPath,
-  muxaRuntime,
-} from "@tests/helpers/constants";
+import { fixturesPath, muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import {
   cleanupFixture,
   createRootPackageWorkspace,
@@ -129,10 +124,7 @@ describe("a second start in the same folder", () => {
     // web ran on, so no start line came into its log file
     expect(startLines(cwd)).toBe(1);
 
-    const third = runInTerminal(["-c", "sleep 32", "web"], {
-      cwd,
-      env: { MUXA_TEST_KEYBOARD_LAYOUT: LATIN_KEYBOARD_LAYOUT },
-    });
+    const third = runInTerminal(["-c", "sleep 32", "web"], { cwd });
     await third.waitFor(/Replace it with "sleep 32"\? \(y\/N\)/);
     third.type("y");
     await waitUntil(
@@ -554,7 +546,7 @@ describe("log files of a dekit session", () => {
     };
     const start = () => runInTerminal(["-c", "echo hi", "api"], { cwd: createUnwritable() });
     const question =
-      /Warning: muxa cannot write log files in \.muxa\/logs: E\w+[^]*Continue without log files\? \(y\/N\): /;
+      /Warning: muxa cannot write log files in \.muxa\/logs: E\w+[^]*Continue without log files\? \(y\/N\) /;
 
     it("make muxa ask, and a yes starts the processes without log files", async () => {
       const run = start();
@@ -660,7 +652,6 @@ describe("-k, --kill-others", () => {
     fs.writeFileSync(path.join(cwd, ".muxa", "logs"), "");
     const run = runInTerminal(["-k", "-c", "sleep 1; exit 4", "failing", "-c", "sleep 30", "web"], {
       cwd,
-      env: { MUXA_TEST_KEYBOARD_LAYOUT: LATIN_KEYBOARD_LAYOUT },
     });
     await run.waitFor(/Continue without log files\? \(y\/N\)/);
     run.type("y");

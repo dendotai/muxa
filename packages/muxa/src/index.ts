@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { confirm } from "@den-ai/yeah-no";
 import { spawn, spawnSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
@@ -40,7 +41,6 @@ import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./setti
 import {
   checkDuplicateNames,
   checkNestedExecution,
-  confirmPrompt,
   debugLog,
   formatError,
   listText,
@@ -196,7 +196,10 @@ async function main() {
         console.error(`Warning: muxa cannot write log files in ${logDir}: ${formatError(error)}`);
         logDir = undefined;
         // dekit's screen hides the warning until the user quits
-        if (process.stdin.isTTY && !(await confirmPrompt("Continue without log files?"))) {
+        if (
+          process.stdin.isTTY &&
+          !(await confirm("Continue without log files?", { default: false }))
+        ) {
           process.exit(1);
         }
       }

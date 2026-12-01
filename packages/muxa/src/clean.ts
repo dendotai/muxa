@@ -1,9 +1,10 @@
+import { confirm } from "@den-ai/yeah-no";
 import * as fs from "fs";
 import * as path from "path";
 import { dekitBinaryPath } from "./dekit";
 import { LOG_FILE_NAME } from "./log-files";
 import { rootsIn, runnerRuns } from "./runner";
-import { confirmPrompt, muxaStateDir } from "./utils";
+import { muxaStateDir } from "./utils";
 
 function logFolderListFile(): string {
   return path.join(muxaStateDir(), "log-folders");
@@ -113,7 +114,7 @@ export async function runClean(yes: boolean): Promise<void> {
         "muxa clean cannot ask before it deletes, because its input is not a terminal. To delete with no question, run: muxa clean -y",
       );
     }
-    if (!(await confirmPrompt(`Delete ${total} of log files?`))) process.exit(1);
+    if (!(await confirm(`Delete ${total} of log files?`, { default: false }))) process.exit(1);
   }
 
   for (const { runs, files } of folders) {
