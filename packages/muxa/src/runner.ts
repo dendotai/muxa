@@ -3,8 +3,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { TransformedCommand } from "./command-builder";
 import { ADDED_DEPENDENCY_TAG, ADDED_SUFFIX } from "./compose";
-import { homeFolderName, logFilesOf, type ProcessNames } from "./log-files";
+import { homeFolderName, logFilesOf, type ProcessNames, taskPaths } from "./log-files";
 import { MUXAD_ENV } from "./muxad";
+import { startOrder } from "./start-order";
 import { ensureMuxaFolder, hasPackageJson, muxaStateDir } from "./utils";
 
 /** A task of dekit.yaml, with the keys muxa writes */
@@ -16,10 +17,18 @@ export interface DekitTask {
   log?: { file: string; mode: "append" };
   /** The task paths that must be ready, or done for a job, before it starts */
   deps?: string[];
-  ready?: { log: string };
+  ready?: ReadyCheck;
   tags?: string[];
   type?: "job";
 }
+
+/** The one check of a task's `ready`, as `dekit help config/tasks` lists them, less `sd_notify` */
+export type ReadyCheck =
+  | { tcp: string }
+  | { http: string }
+  | { log: string }
+  | { cmd: string | string[] }
+  | { file: string };
 
 /** A command of dekit's hooks, as `dekit help config/hooks` lists them */
 export type DekitHookCommand =
@@ -90,11 +99,8 @@ export function buildDekitConfig(
 ): DekitConfig {
   const files = logFilesOf(names);
   const paths = taskPaths(names);
-  const servicePaths = new Map(
-    commands.flatMap((command, i) =>
-      command.compose ? [[command.compose.service, paths[i]]] : [],
-    ),
-  );
+  const deps = startOrder(commands, names);
+  const waitedOn = new Set(deps.flat());
   const tasks = Object.fromEntries(
     commands.map((command, i): [string, DekitTask] => {
       const file = files[i] ?? "";
@@ -107,10 +113,9 @@ export function buildDekitConfig(
         autostart: true,
       };
       if (logDir) task.log = { file: path.join(logDir, file), mode: "append" };
-      if (compose?.deps.length) {
-        task.deps = compose.deps.map((service) => servicePaths.get(service) ?? service);
-      }
-      if (compose?.ready) task.ready = { log: compose.ready };
+      if (deps[i]?.length) task.deps = deps[i];
+      const ready = command.ready ?? (waitedOn.has(paths[i] ?? "") ? compose?.ready : undefined);
+      if (ready) task.ready = ready;
       if (compose?.added) task.tags = [ADDED_DEPENDENCY_TAG];
       if (compose?.job) task.type = "job";
       return [paths[i] ?? "", task];
@@ -205,11 +210,6 @@ export function rootsIn(parent: string): string[] {
     .filter((entry) => entry.isDirectory())
     .map((entry) => path.join(parent, entry.name))
     .filter((dir) => fs.existsSync(path.join(dir, "dekit.yaml")));
-}
-
-/** The dekit.yaml task path of each process */
-export function taskPaths(names: ProcessNames[]): string[] {
-  return logFilesOf(names).map((file) => file.replace(/\.log$/, ""));
 }
 
 /** A task state, as `dekit help cli/ls` lists them */

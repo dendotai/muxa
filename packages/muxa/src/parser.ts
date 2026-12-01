@@ -1,5 +1,7 @@
 // Command line argument parser for muxa
 
+import type { ReadyCheck } from "./runner";
+
 export type ParseMode = "basic" | "advanced";
 
 /** Each verb acts on one process: `muxa <verb> <process>` */
@@ -28,6 +30,10 @@ export interface ParsedCommand {
   service?: string;
   /** Type of command */
   type: "command" | "script" | "workspace" | "compose";
+  /** The tab names of the processes that must be ready before it starts (`--dep`) */
+  deps?: string[];
+  /** When it counts as ready, so the processes that name it in `--dep` start (`--ready`) */
+  ready?: ReadyCheck;
 }
 
 export interface ParseResult {
@@ -106,6 +112,31 @@ export function parseArguments(argv: string[]): ParseResult {
       result.killOthers = true;
       i++;
       continue;
+    }
+
+    if (arg === "--dep" || arg === "--ready") {
+      const process = result.commands.at(-1);
+      if (!inAdvancedMode && process) {
+        throw new ParseError("Cannot mix basic and advanced arguments");
+      }
+      if (!process) throw new ParseError(`Option ${arg} must follow a process`);
+      // As for a tab name after a process's parts (ADR 0003), a value cannot start with `-`
+      const next = argv[i + 1];
+      const value = next?.startsWith("-") ? undefined : next;
+      if (arg === "--dep") {
+        if (!value) throw new ParseError("Option --dep requires a tab name");
+        process.deps = [...(process.deps ?? []), value];
+      } else {
+        if (!value) throw new ParseError("Option --ready requires a ready check");
+        if (process.ready) throw new ParseError("Option --ready is given twice for one process");
+        process.ready = parseReadyCheck(value);
+      }
+      i += 2;
+      continue;
+    }
+
+    if (arg.startsWith("--dep")) {
+      throw new ParseError(`Unknown option '${arg}'. Did you mean '--dep'?`);
     }
 
     if (arg.startsWith("--") && !isKnownFlag(arg)) {
@@ -350,4 +381,21 @@ function isKnownFlag(flag: string): boolean {
     "-y",
   ];
   return knownFlags.includes(flag);
+}
+
+/** A `--ready` value, in the forms of dekit's ready checks (`dekit help config/tasks`) */
+function parseReadyCheck(value: string): ReadyCheck {
+  if (value.startsWith("http://")) return { http: value };
+  const separator = value.indexOf(":");
+  const kind = value.slice(0, separator);
+  const rest = value.slice(separator + 1);
+  if (separator > 0 && rest) {
+    if (kind === "tcp") return { tcp: rest };
+    if (kind === "log") return { log: rest };
+    if (kind === "cmd") return { cmd: rest };
+    if (kind === "file") return { file: rest };
+  }
+  throw new ParseError(
+    `Unknown ready check '${value}'. Use tcp:<port>, http://<url>, log:<text>, cmd:<command>, or file:<path>`,
+  );
 }

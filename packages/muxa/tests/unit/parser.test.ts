@@ -291,3 +291,107 @@ describe("Parser", () => {
     });
   });
 });
+
+describe("--dep and --ready", () => {
+  it("give the process before them its dependencies and its ready check, in any order", () => {
+    const result = parseArguments([
+      "-d",
+      "db",
+      "--ready",
+      "tcp:5432",
+      "-s",
+      "backend",
+      "dev",
+      "api",
+      "--dep",
+      "db",
+      "--ready",
+      "http://localhost:3000/health",
+      "--dep",
+      "cache",
+      "-c",
+      "npm run web",
+      "web",
+      "--dep",
+      "api",
+    ]);
+    expect(result.commands).toEqual([
+      { command: "", service: "db", type: "compose", ready: { tcp: "5432" } },
+      {
+        command: "",
+        target: "backend",
+        script: "dev",
+        name: "api",
+        type: "script",
+        deps: ["db", "cache"],
+        ready: { http: "http://localhost:3000/health" },
+      },
+      { command: "npm run web", name: "web", type: "command", deps: ["api"] },
+    ]);
+  });
+
+  it("reads each form of a ready check", () => {
+    const readyOf = (check: string) =>
+      parseArguments(["-c", "x", "--ready", check]).commands[0]?.ready;
+    expect(readyOf("tcp:db:5432")).toEqual({ tcp: "db:5432" });
+    expect(readyOf("log:Listening on: 3000")).toEqual({ log: "Listening on: 3000" });
+    expect(readyOf("cmd:pg_isready -h localhost")).toEqual({ cmd: "pg_isready -h localhost" });
+    expect(readyOf("file:tmp/ready")).toEqual({ file: "tmp/ready" });
+  });
+
+  it("rejects a ready check in no form it knows", () => {
+    expect(() => parseArguments(["-c", "x", "--ready", "5432"])).toThrow(
+      "Unknown ready check '5432'. Use tcp:<port>, http://<url>, log:<text>, cmd:<command>, or file:<path>",
+    );
+    expect(() => parseArguments(["-c", "x", "--ready", "https://localhost"])).toThrow(
+      "Unknown ready check 'https://localhost'",
+    );
+  });
+
+  it("needs a value", () => {
+    expect(() => parseArguments(["-c", "x", "--dep"])).toThrow("Option --dep requires a tab name");
+    expect(() => parseArguments(["-c", "x", "--ready"])).toThrow(
+      "Option --ready requires a ready check",
+    );
+  });
+
+  it("takes one ready check per process", () => {
+    expect(() => parseArguments(["-c", "x", "--ready", "tcp:1", "--ready", "tcp:2"])).toThrow(
+      "Option --ready is given twice for one process",
+    );
+  });
+
+  it("must follow a process", () => {
+    expect(() => parseArguments(["--dep", "db", "-c", "x"])).toThrow(
+      "Option --dep must follow a process",
+    );
+    expect(() => parseArguments(["-k", "--ready", "tcp:1", "-c", "x"])).toThrow(
+      "Option --ready must follow a process",
+    );
+  });
+
+  it("are not taken in basic mode", () => {
+    expect(() => parseArguments(["npm run dev", "--dep", "db"])).toThrow(
+      "Cannot mix basic and advanced arguments",
+    );
+  });
+
+  it("point a near spelling at --dep", () => {
+    for (const option of ["--deps", "--depends-on"]) {
+      expect(() => parseArguments(["-c", "x", option, "db"])).toThrow(
+        `Unknown option '${option}'. Did you mean '--dep'?`,
+      );
+    }
+  });
+});
+
+describe("--dep and --ready values", () => {
+  it("take no value that starts with -, which is the next flag", () => {
+    expect(() => parseArguments(["-c", "x", "--dep", "-c", "y"])).toThrow(
+      "Option --dep requires a tab name",
+    );
+    expect(() => parseArguments(["-c", "x", "--ready", "-c", "y"])).toThrow(
+      "Option --ready requires a ready check",
+    );
+  });
+});

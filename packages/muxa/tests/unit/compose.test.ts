@@ -18,15 +18,27 @@ describe("composeCommand", () => {
 describe("composeProcesses", () => {
   it("runs each named service, with no dependency", () => {
     expect(composeProcesses(["redis", "db"], { db: {}, redis: { depends_on: null } })).toEqual([
-      { service: "redis", added: false, deps: [], job: false },
-      { service: "db", added: false, deps: [], job: false },
+      {
+        service: "redis",
+        added: false,
+        deps: [],
+        ready: { log: "Attaching to redis-1" },
+        job: false,
+      },
+      { service: "db", added: false, deps: [], ready: { log: "Attaching to db-1" }, job: false },
     ]);
   });
 
   it("adds a dependency that the command does not name, after the named services", () => {
     expect(composeProcesses(["backend"], { backend: needs("db"), db: {} })).toEqual([
-      { service: "backend", added: false, deps: ["db"], job: false },
-      { service: "db", added: true, deps: [], ready: "Attaching to db-1", job: false },
+      {
+        service: "backend",
+        added: false,
+        deps: ["db"],
+        ready: { log: "Attaching to backend-1" },
+        job: false,
+      },
+      { service: "db", added: true, deps: [], ready: { log: "Attaching to db-1" }, job: false },
     ]);
   });
 
@@ -50,16 +62,34 @@ describe("composeProcesses", () => {
       db: {},
     });
     expect(processes).toEqual([
-      { service: "backend", added: false, deps: ["cache"], job: false },
-      { service: "cache", added: true, deps: ["db"], ready: "Attaching to cache-1", job: false },
-      { service: "db", added: true, deps: [], ready: "Attaching to db-1", job: false },
+      {
+        service: "backend",
+        added: false,
+        deps: ["cache"],
+        ready: { log: "Attaching to backend-1" },
+        job: false,
+      },
+      {
+        service: "cache",
+        added: true,
+        deps: ["db"],
+        ready: { log: "Attaching to cache-1" },
+        job: false,
+      },
+      { service: "db", added: true, deps: [], ready: { log: "Attaching to db-1" }, job: false },
     ]);
   });
 
   it("waits for a named service that another named service needs, and adds nothing", () => {
     expect(composeProcesses(["db", "backend"], { backend: needs("db"), db: {} })).toEqual([
-      { service: "db", added: false, deps: [], ready: "Attaching to db-1", job: false },
-      { service: "backend", added: false, deps: ["db"], job: false },
+      { service: "db", added: false, deps: [], ready: { log: "Attaching to db-1" }, job: false },
+      {
+        service: "backend",
+        added: false,
+        deps: ["db"],
+        ready: { log: "Attaching to backend-1" },
+        job: false,
+      },
     ]);
   });
 
@@ -68,7 +98,19 @@ describe("composeProcesses", () => {
       backend: needs("db"),
       db: { container_name: "mydb" },
     });
-    expect(db?.ready).toBe("Attaching to mydb");
+    expect(db?.ready).toEqual({ log: "Attaching to mydb" });
+  });
+
+  it("is ready once healthy when the Compose file gives it a healthcheck it does not turn off", () => {
+    const [, db, cache] = composeProcesses(["backend"], {
+      backend: needs("db", "cache"),
+      db: { healthcheck: {} },
+      cache: { healthcheck: { disable: true } },
+    });
+    expect(db?.ready).toEqual({
+      cmd: ["sh", "-c", `[ "$(docker compose ps --format '{{.Health}}' db)" = healthy ]`],
+    });
+    expect(cache?.ready).toEqual({ log: "Attaching to cache-1" });
   });
 
   it("runs a dependency that must complete as a job, which its dependents wait to end", () => {
