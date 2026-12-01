@@ -6,10 +6,10 @@ on:
   pull_request:
     branches: ["**"]
 
-# A new push makes an older run on the same ref worthless, so it is cancelled; `dev` and `main` keep a result for each commit.
+# A new push makes an older run on the same ref worthless, so it is cancelled. On `dev` and `main` each commit gets a group of its own, so each keeps its result: a group holds only one waiting run, even with no cancel.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' }}
+  group: ci-${{ (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && github.sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
