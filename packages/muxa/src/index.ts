@@ -15,7 +15,7 @@ import {
   reportEndedProcess,
   writeKillOthers,
 } from "./kill-others";
-import { resolveLogDir, startLogFiles } from "./log-files";
+import { resolveLogDir, startLogFiles, taskPaths } from "./log-files";
 import { printLog } from "./logs";
 import { offerLogsLine } from "./logs-line";
 import { runMigrate } from "./migrate";
@@ -40,12 +40,12 @@ import {
   runnerTasks,
   stopRunner,
   taskName,
-  taskPaths,
   toYaml,
   writeDekitConfig,
 } from "./runner";
 import { type Join, joinRunner } from "./second-start";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
+import { startOrder } from "./start-order";
 import {
   checkDuplicateNames,
   checkNestedExecution,
@@ -139,6 +139,10 @@ async function main() {
     const settings = readSettings(cwd);
     const processListTitle = resolveProcessListTitle(cwd, settings);
 
+    const processNames = buildProcessNames(commands);
+    // An unknown --dep name or a loop stops muxa before a question or a start
+    startOrder(commands, processNames);
+
     // Check for duplicate names
     const names = commands.map((c) => c.name).filter((n) => n);
     if (names.length > 0) {
@@ -148,7 +152,6 @@ async function main() {
       }
     }
 
-    const processNames = buildProcessNames(commands);
     const processEnv: Record<string, string> = { MUXA_RUNNING: "1" };
     if (!process.env.FORCE_COLOR) processEnv.FORCE_COLOR = "1";
     const env: NodeJS.ProcessEnv = { ...process.env, ...processEnv };
@@ -392,6 +395,9 @@ Examples:
   # Stop the server when the tests end
   muxa -k 'npm run server' 'npm run e2e'
 
+  # Start the backend once the database accepts connections
+  muxa -d db --ready tcp:5432 -s backend dev api --dep db
+
 Options:
   -c, --command     Run arbitrary command
   -s, --script      Run package.json script in workspace
@@ -399,6 +405,15 @@ Options:
   -d, --docker-compose
                     Run a service of the folder's Docker Compose file, and the services it needs
   -k, --kill-others When one process exits, stop every process and exit with its code
+
+Options of the process before them:
+      --dep <tab name>
+                    Start after that process is ready; it starts too. Give it once per process
+      --ready <check>
+                    When this process is ready: tcp:<port>, http://<url>, log:<text>,
+                    cmd:<command>, or file:<path>. With none, once it starts
+
+Other options:
   -f, --follow      With logs: print new output until Ctrl-C
       --dry-run     With migrate: list the scripts and change nothing
   -y, --yes         With clean: delete with no question; with migrate: replace with no question

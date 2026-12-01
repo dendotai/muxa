@@ -135,6 +135,8 @@ muxa -c 'npm run build && npm test' -c 'echo "Done" || exit 1'
 - `-w, --workspace <package> <command> [name]` - Run any command in a package's folder
 - `-d, --docker-compose <service> [name]` - Run a service of the folder's Docker Compose file, and each service it depends on
 - `-k, --kill-others` - When one process exits, stop every process and exit with its code
+- `--dep <tab name>` - After a process's parts: start it once that process is ready
+- `--ready <check>` - After a process's parts: when it counts as ready, as `tcp:5432` or `http://localhost:3000/health`
 - `-h, --help` - Display help
 - `-V, --version` - Display version
 - `workspaces`, `ws` - List the packages muxa finds

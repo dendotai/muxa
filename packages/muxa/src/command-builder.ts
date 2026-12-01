@@ -10,6 +10,7 @@ import {
 import { MAX_TAB_NAME_LENGTH, type ProcessNames, separateLogFiles } from "./log-files";
 import { type PackageManagerInfo, validateScript } from "./package-manager";
 import type { ParsedCommand, ParseResult } from "./parser";
+import type { ReadyCheck } from "./runner";
 import { resolvePackage, type WorkspaceConfig } from "./workspace";
 
 export interface TransformedCommand {
@@ -23,6 +24,8 @@ export interface TransformedCommand {
   needsShell: boolean;
   /** The Compose service it runs, for `-d` and the services they need */
   compose?: ComposeProcess;
+  deps?: string[];
+  ready?: ReadyCheck;
 }
 
 /**
@@ -62,9 +65,13 @@ export function buildCommands(
 
   for (const cmd of parsed.commands) {
     const composed = compose.find(({ service, added }) => !added && service === cmd.service);
-    commands.push(
-      composed ? fromCompose(composed, cmd.name) : transformCommand(cmd, workspace, packageManager),
-    );
+    commands.push({
+      ...(composed
+        ? fromCompose(composed, cmd.name)
+        : transformCommand(cmd, workspace, packageManager)),
+      ...(cmd.deps && { deps: cmd.deps }),
+      ...(cmd.ready && { ready: cmd.ready }),
+    });
   }
 
   // The added dependencies, after every process the command names

@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process";
+import type { ReadyCheck } from "./runner";
 
 /** A service of `docker compose config --format json`, with the keys muxa reads */
 export interface ComposeFileService {
   depends_on?: Record<string, { condition?: string; required?: boolean }> | null;
   container_name?: string | null;
+  healthcheck?: { disable?: boolean } | null;
 }
 
 /** A Compose service that muxa runs as a process */
@@ -13,8 +15,8 @@ export interface ComposeProcess {
   added: boolean;
   /** The services it waits for, each a process too */
   deps: string[];
-  /** The log line after which the services that need it start */
-  ready?: string;
+  /** The check that tells it is ready, written only when a process waits on it; none for a job */
+  ready?: ReadyCheck;
   /** A service that must complete successfully: its dependents wait for it to end */
   job: boolean;
 }
@@ -58,8 +60,8 @@ export function readComposeServices(cwd: string): Record<string, ComposeFileServ
 
 /**
  * The processes of the services that `-d` names, then of each service they need that no `-d` names.
- * Compose waits for a dependency's healthcheck itself; muxa starts a dependent only once its
- * dependency attached, because two `up` that both start one container clash on its name.
+ * A dependent starts only once its dependency is ready, at least attached, because two `up` that
+ * both start one container clash on its name.
  */
 export function composeProcesses(
   named: string[],
@@ -85,17 +87,27 @@ export function composeProcesses(
     })),
   );
   return order.map((service, i): ComposeProcess => {
-    const needed = conditions.filter(({ dependency }) => dependency === service);
-    const job = needed.some(({ condition }) => condition === "service_completed_successfully");
-    const container = services[service]?.container_name ?? `${service}-1`;
+    const job = conditions.some(
+      ({ dependency, condition }) =>
+        dependency === service && condition === "service_completed_successfully",
+    );
     return {
       service,
       added: i >= named.length,
       deps: dependenciesOf(services[service]),
-      ...(needed.length > 0 && !job && { ready: `Attaching to ${container}` }),
+      ...(!job && { ready: readyCheckOf(service, services[service]) }),
       job,
     };
   });
+}
+
+function readyCheckOf(service: string, config: ComposeFileService | undefined): ReadyCheck {
+  if (config?.healthcheck && !config.healthcheck.disable) {
+    return {
+      cmd: ["sh", "-c", `[ "$(docker compose ps --format '{{.Health}}' ${service})" = healthy ]`],
+    };
+  }
+  return { log: `Attaching to ${config?.container_name ?? `${service}-1`}` };
 }
 
 function dependenciesOf(service: ComposeFileService | undefined): string[] {

@@ -121,11 +121,28 @@ muxa -d postgres db
 
 - muxa runs `docker compose --ansi never up --menu=false --no-log-prefix --exit-code-from <service> <service>`, so the log file is plain text and the process exits with the container's exit code.
 - A service that a named service depends on (`depends_on`), and that no `-d` names, runs as a process too, named after the service. Its tab name ends with ` *`, as in `db *`; `muxa logs db`, `muxa stop db` and `muxa restart db` take the plain name.
-- A service starts after the services it depends on attach, and Compose waits for their healthchecks itself. A dependency with `condition: service_completed_successfully` must end before its dependents start.
+- A service starts after the services it depends on are ready: healthy when the Compose file gives them a healthcheck, otherwise attached. A dependency with `condition: service_completed_successfully` must end before its dependents start.
 - A service that a running service needs starts again right after `muxa stop`. To keep it stopped, stop the services that need it first. `muxa restart` of a service also restarts the services that need it.
 - `muxa stop` and quitting stop the containers and keep them: muxa never runs `docker compose down`.
 - With `-k`, a container that exits with code N makes muxa exit with N.
 - The [limitations](https://github.com/dendotai/muxa/blob/main/docs/limitations.md) list the known gaps of Compose services.
+
+### `--dep <tab name>` and `--ready <check>`
+
+Start a process once another one is ready. Both go after the parts of the process they change, in any order. They have two hyphens only: a flag with one hyphen starts a new process or sets something for the whole run.
+
+```bash
+# The backend starts once Postgres accepts connections, the web app once the backend answers
+muxa -d postgres db --ready tcp:5432 \
+     -s backend dev api --dep db --ready http://localhost:3000/health \
+     -s frontend dev web --dep api
+```
+
+- `--dep` takes the tab name of a process of the same command. Give it once per process to wait on. Starting the process starts the ones it waits on too.
+- `--ready` takes one check: `tcp:<port>` or `tcp:<host>:<port>` (a connection succeeds), `http://<url>` (a 2xx or 3xx answer), `log:<text>` (a line of output holds the text), `cmd:<command>` (the command exits with 0), or `file:<path>` (the file exists).
+- A process with no `--ready` is ready once it starts. A Compose service with no `--ready` is ready when Docker reports it healthy, if the Compose file gives it a healthcheck, and otherwise once Docker attaches to its container.
+- A name that no process of the command has stops muxa before anything starts, as do processes that wait on each other, and `--ready` on a Compose service that its dependents wait to end (`condition: service_completed_successfully`).
+- Basic mode takes neither flag.
 
 ### `-k, --kill-others`
 

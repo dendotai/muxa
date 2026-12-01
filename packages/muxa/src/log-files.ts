@@ -277,3 +277,8 @@ function localDateTime(date: Date): string {
   const offset = atOffset(0, Math.abs(minutesFromUtc)).slice(11, 16);
   return `${local}${minutesFromUtc < 0 ? "-" : "+"}${offset}`;
 }
+
+/** The dekit.yaml task path of each process */
+export function taskPaths(names: ProcessNames[]): string[] {
+  return logFilesOf(names).map((file) => file.replace(/\.log$/, ""));
+}
