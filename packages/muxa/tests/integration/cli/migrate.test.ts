@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { spawnSync } from "child_process";
-import * as fs from "fs";
-import * as path from "path";
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
@@ -194,7 +194,7 @@ describe("muxa migrate", () => {
     run.type("y");
     await run.waitFor(/Save a copy to package\.json\.bak first\? \(Y\/n\) $/);
     run.type("n");
-    await run.waitFor(new RegExp("Add @den-ai/muxa to devDependencies with .*\\? \\(Y/n\\) $"));
+    await run.waitFor(/Add @den-ai\/muxa to devDependencies with .*\? \(Y\/n\) $/);
     run.type("\r");
 
     expect(await run.exited()).toBe(0);

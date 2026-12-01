@@ -1,8 +1,8 @@
-import { describe, it, expect, afterEach } from "bun:test";
-import * as path from "path";
-import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { afterEach, describe, expect, it } from "bun:test";
+import * as path from "node:path";
 import { muxaRuntime } from "@tests/helpers/constants";
-import { createMonorepoFixture, cleanupFixture } from "@tests/helpers/fixture-helpers";
+import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
+import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
 
 describe("Package manager fallback", () => {
   let fixtureDir: string | undefined;

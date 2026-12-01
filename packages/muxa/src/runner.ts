@@ -1,6 +1,6 @@
-import { spawnSync } from "child_process";
-import * as fs from "fs";
-import * as path from "path";
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import type { TransformedCommand } from "./command-builder";
 import { ADDED_DEPENDENCY_TAG, ADDED_SUFFIX } from "./compose";
 import { homeFolderName, logFilesOf, type ProcessNames } from "./log-files";
@@ -62,7 +62,7 @@ function runnersFolder(cwd: string): string {
 
 /** The title with each character a folder name cannot hold, on any OS, turned into `_` */
 function folderName(title: string): string {
-  // eslint-disable-next-line no-control-regex
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: a folder name cannot hold control characters
   const name = title.replace(/[/\\:*?"<>|\u0000-\u001f]/g, "_");
   return name === "" || name === "." || name === ".." ? "_" : name;
 }

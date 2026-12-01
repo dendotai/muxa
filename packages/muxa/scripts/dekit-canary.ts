@@ -76,7 +76,9 @@ export function pinnedVersion(manifest: MuxaManifest): string {
       `dekit canary packages are pinned at different versions: ${versions.join(", ")}`,
     );
   }
-  return versions[0]!;
+  const [version] = versions;
+  if (version === undefined) throw new Error("CANARY_PLATFORMS is empty");
+  return version;
 }
 
 export function withPinnedVersion<T extends MuxaManifest>(manifest: T, version: string): T {

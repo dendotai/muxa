@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
 import { runMuxa } from "@tests/helpers/muxa-runner";
-import { createMonorepoFixture, cleanupFixture } from "@tests/helpers/fixture-helpers";
 
 describe("Debug Mode", () => {
   let fixtureDir: string;

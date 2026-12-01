@@ -1,8 +1,8 @@
 // Package manager detection and script execution
 
-import { execSync } from "child_process";
-import * as fs from "fs";
-import * as path from "path";
+import { execSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
 export type PackageManager = "npm" | "yarn" | "pnpm" | "bun";
 

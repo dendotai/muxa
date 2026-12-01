@@ -1,7 +1,7 @@
 // Workspace discovery and resolution for muxa
 
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { detectPackageManager, type PackageManager } from "./package-manager";
 
 export interface WorkspaceInfo {
@@ -369,11 +369,9 @@ function collectPackages(root: string, patterns: string[]): Map<string, Workspac
     packages.set(info.path, info);
     packages.set(`./${info.path}`, info);
 
-    // Track directory name conflicts
-    if (!dirNameConflicts.has(info.dirName)) {
-      dirNameConflicts.set(info.dirName, []);
-    }
-    dirNameConflicts.get(info.dirName)!.push(info);
+    const conflicts = dirNameConflicts.get(info.dirName) ?? [];
+    conflicts.push(info);
+    dirNameConflicts.set(info.dirName, conflicts);
   }
 
   // Only map by directory name if it's unambiguous

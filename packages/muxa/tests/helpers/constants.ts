@@ -1,4 +1,4 @@
-import * as path from "path";
+import * as path from "node:path";
 
 // Path to the built muxa executable
 export const muxaPath = path.join(__dirname, "..", "..", "dist", "index.js");

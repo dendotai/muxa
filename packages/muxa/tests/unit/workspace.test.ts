@@ -1,3 +1,8 @@
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
+import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
 import {
   discoverWorkspaces,
   formatWorkspaceList,
@@ -5,11 +10,6 @@ import {
   resolvePackage,
   type WorkspaceConfig,
 } from "@/workspace";
-import { describe, expect, it, beforeEach, afterEach } from "bun:test";
-import * as path from "path";
-import * as fs from "fs";
-import { createTempWorkspace, cleanupFixture } from "@tests/helpers/fixture-helpers";
-import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
 
 describe("Workspace", () => {
   describe("getWorkspacePatternsFromPackageJson", () => {
@@ -291,7 +291,7 @@ describe("Workspace", () => {
       originalDebug = process.env.MUXA_DEBUG;
       originalError = console.error;
       errorMessages = [];
-      console.error = (...args: any[]) => {
+      console.error = (...args: unknown[]) => {
         errorMessages.push(args.join(" "));
       };
     });

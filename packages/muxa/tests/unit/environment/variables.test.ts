@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { getMuxaCommand, getMuxaProcesses, runMuxaQuick } from "@tests/helpers/muxa-runner";
 
 describe("Environment Variables", () => {
@@ -38,6 +38,7 @@ describe("Environment Variables", () => {
     it("should allow FORCE_COLOR to be unset with empty value", async () => {
       process.env.FORCE_COLOR = "";
 
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell expansion in a muxa command, not a template literal
       const result = await runMuxaQuick(["-c", "echo ${FORCE_COLOR:-unset}"]);
       expect(result.stdout).toContain("FORCE_COLOR=");
     });
@@ -54,6 +55,7 @@ describe("Environment Variables", () => {
     it("should not set NODE_ENV if not present", async () => {
       delete process.env.NODE_ENV;
 
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell expansion in a muxa command, not a template literal
       const result = await runMuxaQuick(["-c", "echo ${NODE_ENV:-unset}"]);
       expect(result.stdout).not.toContain("NODE_ENV=");
     });
@@ -86,7 +88,9 @@ describe("Environment Variables", () => {
     it("should handle environment variable expansion in commands", async () => {
       process.env.TEST_VAR = "test_value";
 
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell expansion in a muxa command, not a template literal
       const result = await getMuxaProcesses(["-c", "echo prefix_${TEST_VAR}_suffix"]);
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell expansion in a muxa command, not a template literal
       expect(result.processes).toMatchObject([{ command: "echo prefix_${TEST_VAR}_suffix" }]);
     });
 
@@ -106,7 +110,9 @@ describe("Environment Variables", () => {
     it("should handle undefined environment variables", async () => {
       delete process.env.UNDEFINED_VAR;
 
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell expansion in a muxa command, not a template literal
       const result = await getMuxaProcesses(["-c", "echo ${UNDEFINED_VAR:-default}"]);
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell expansion in a muxa command, not a template literal
       expect(result.processes).toMatchObject([{ command: "echo ${UNDEFINED_VAR:-default}" }]);
     });
   });

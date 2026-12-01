@@ -1,4 +1,4 @@
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { needsShellWrapping } from "../../../src/command-builder";
 
 describe("needsShellWrapping", () => {
@@ -48,6 +48,7 @@ describe("needsShellWrapping", () => {
     });
 
     it("should detect braced env var", () => {
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell expansion in a muxa command, not a template literal
       expect(needsShellWrapping("echo ${HOME}")).toBe(true);
     });
 

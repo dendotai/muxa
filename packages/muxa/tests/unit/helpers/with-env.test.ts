@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { withEnv } from "@tests/helpers/constants";
 
 describe("withEnv Helper", () => {
@@ -194,13 +194,13 @@ describe("withEnv Helper", () => {
 
       withEnv(vars, () => {
         expect(process.env["VAR_WITH-DASH"]).toBe("dash-value");
-        expect(process.env["VAR_WITH_UNDERSCORE"]).toBe("underscore_value");
-        expect(process.env["VAR123"]).toBe("numeric");
+        expect(process.env.VAR_WITH_UNDERSCORE).toBe("underscore_value");
+        expect(process.env.VAR123).toBe("numeric");
       });
 
       expect(process.env["VAR_WITH-DASH"]).toBeUndefined();
-      expect(process.env["VAR_WITH_UNDERSCORE"]).toBeUndefined();
-      expect(process.env["VAR123"]).toBeUndefined();
+      expect(process.env.VAR_WITH_UNDERSCORE).toBeUndefined();
+      expect(process.env.VAR123).toBeUndefined();
     });
   });
 
@@ -289,12 +289,12 @@ describe("withEnv Helper", () => {
 
       const promise1 = withEnv({ CONCURRENT: "value1" }, async () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
-        results.push(process.env.CONCURRENT!);
+        results.push(process.env.CONCURRENT ?? "");
       });
 
       const promise2 = withEnv({ CONCURRENT: "value2" }, async () => {
         await new Promise((resolve) => setTimeout(resolve, 10));
-        results.push(process.env.CONCURRENT!);
+        results.push(process.env.CONCURRENT ?? "");
       });
 
       await Promise.all([promise1, promise2]);

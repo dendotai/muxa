@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
-import { createMonorepoFixture, cleanupFixture } from "@tests/helpers/fixture-helpers";
-import { spawn } from "child_process";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { spawn } from "node:child_process";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
+import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
+import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
 
 describe("E2E: Command Generation and Validation", () => {
   let fixtureDir: string;

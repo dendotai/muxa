@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { composeCommand, composeProcesses, type ComposeFileService } from "@/compose";
+import { type ComposeFileService, composeCommand, composeProcesses } from "@/compose";
 
 const needs = (...services: string[]): ComposeFileService => ({
   depends_on: Object.fromEntries(

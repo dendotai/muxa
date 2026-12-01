@@ -1,7 +1,7 @@
 // Test setup file for muxa tests
 // This file is run before all tests to set up the test environment
 
-import { beforeAll, afterAll } from "bun:test";
+import { afterAll, beforeAll } from "bun:test";
 
 // Set up test environment
 beforeAll(() => {

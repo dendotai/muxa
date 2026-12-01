@@ -1,17 +1,17 @@
-import { randomUUID } from "crypto";
-import { once } from "events";
-import * as fs from "fs";
-import * as os from "os";
-import * as path from "path";
-import { StringDecoder } from "string_decoder";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { possibleTabNames } from "./command-builder";
 import {
   copyFrom,
   fileId,
   fileKey,
   hasSuffix,
-  lastStartLineOffset,
   type LoggedProcess,
+  lastStartLineOffset,
   logFileExists,
   logFileName,
   openIfExists,
@@ -35,10 +35,11 @@ import {
  * of them, takes text with others, and differs between Node versions.
  */
 const TERMINAL_CODE =
-  // eslint-disable-next-line no-control-regex
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape codes are control characters
   /\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)|(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]|\x1b[ -/]*[0-~]|[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
 
-const isColor = (code: string) => /^\x1b\[[\d:;]*m$/.test(code); // eslint-disable-line no-control-regex
+// biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape codes are control characters
+const isColor = (code: string) => /^\x1b\[[\d:;]*m$/.test(code);
 const toPlainText = (text: string) => text.replace(TERMINAL_CODE, "");
 /** Another code would move the cursor or change the terminal */
 const keepColors = (text: string) =>
@@ -218,7 +219,7 @@ function copyPart(fd: number, start: number): FilePart {
 function* readParts(parts: FilePart[]): Generator<Buffer> {
   const chunk = Buffer.alloc(CHUNK);
   for (const { fd, start, end } of parts) {
-    for (let offset = start, length; offset < end; offset += length) {
+    for (let offset = start, length: number; offset < end; offset += length) {
       length = fs.readSync(fd, chunk, 0, Math.min(chunk.length, end - offset), offset);
       if (length === 0) break;
       yield chunk.subarray(0, length);
@@ -270,7 +271,8 @@ class LineFormatter {
 function lastState(line: string): string {
   const erased = line.lastIndexOf(ERASE_LINE);
   const text = erased < 0 ? line : line.slice(erased + ERASE_LINE.length);
-  const states = text.split(/\r|\x1b\[1?G/); // eslint-disable-line no-control-regex
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape codes are control characters
+  const states = text.split(/\r|\x1b\[1?G/);
   let last = states.length - 1;
   while (last > 0 && !changesLine(states[last] ?? "")) last--;
   return colorsAtEnd(states.slice(0, last)) + states.slice(last).join("");
@@ -285,5 +287,6 @@ function colorsAtEnd(states: string[]): string {
 }
 
 function changesLine(state: string): boolean {
-  return /\x1b\[[01]?K/.test(state) || toPlainText(state) !== ""; // eslint-disable-line no-control-regex
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape codes are control characters
+  return /\x1b\[[01]?K/.test(state) || toPlainText(state) !== "";
 }

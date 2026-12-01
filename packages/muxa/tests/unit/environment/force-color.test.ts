@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { runMuxaQuick } from "@tests/helpers/muxa-runner";
 
 describe("FORCE_COLOR Behavior", () => {

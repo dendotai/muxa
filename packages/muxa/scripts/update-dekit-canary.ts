@@ -11,22 +11,22 @@
  *   stable-check                 open the issue to move back to stable dekit, once
  *   report-failure --run-url <url>   open or comment on the issue for a failed run
  */
-import { spawnSync } from "child_process";
-import { createHash } from "crypto";
-import * as fs from "fs";
-import * as path from "path";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import {
-  type CanaryPlatform,
-  type MuxaManifest,
   CANARY_PLATFORMS,
-  FAILED_RUN_ISSUE_TITLE,
-  STABLE_ISSUE_TITLE_PREFIX,
+  type CanaryPlatform,
   canaryVersion,
   commitOfVersion,
+  FAILED_RUN_ISSUE_TITLE,
   failedRunIssue,
+  type MuxaManifest,
   parseSha256Sums,
   pinnedVersion,
   platformPackageJson,
+  STABLE_ISSUE_TITLE_PREFIX,
   stableContainsPin,
   stableReleaseIssue,
   withPinnedVersion,

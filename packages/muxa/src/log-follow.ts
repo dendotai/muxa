@@ -1,5 +1,5 @@
-import * as fs from "fs";
-import { setTimeout as sleep } from "timers/promises";
+import * as fs from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileId, openIfExists } from "./log-files";
 
 /** A rotation comes at most once per second, so a look in between sees each one */
@@ -68,7 +68,7 @@ export async function* newOutput(
       // More than one rotation came while the reader of muxa's output stopped it
       if (readAfter(copy, position) === undefined) position = LOG_START;
       if (isNew || position.offset > 0) {
-        for (let rest; (rest = readAfter(copy, position))?.length; ) {
+        for (let rest = readAfter(copy, position); rest?.length; rest = readAfter(copy, position)) {
           position = advance(position, rest);
           yield rest;
         }

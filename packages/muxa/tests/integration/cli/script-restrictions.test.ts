@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
-import { createMonorepoFixture, cleanupFixture } from "@tests/helpers/fixture-helpers";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
+import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
+import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
 
 describe("Script Restrictions", () => {
   let fixtureDir: string;

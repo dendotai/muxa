@@ -1,4 +1,4 @@
-import { describe, it, expect } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { getMuxaCommand } from "@tests/helpers/muxa-runner";
 
 describe("Command Generation > Shell Wrapping", () => {

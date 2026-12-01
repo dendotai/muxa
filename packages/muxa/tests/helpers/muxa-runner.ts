@@ -1,14 +1,14 @@
-import { spawn } from "child_process";
-import * as path from "path";
+import { spawn } from "node:child_process";
+import * as path from "node:path";
+import type { DekitConfig, DekitTask } from "@/runner";
 import {
+  DEFAULT_TIMEOUT,
+  FIXTURE_TIMEOUT,
   muxaPath,
   muxaRuntime,
-  DEFAULT_TIMEOUT,
   QUICK_TIMEOUT,
-  FIXTURE_TIMEOUT,
   TEST_ENV,
 } from "./constants";
-import type { DekitConfig, DekitTask } from "@/runner";
 import { trackProcess } from "./process-cleanup";
 
 export interface MuxaResult {
@@ -86,7 +86,7 @@ export function getMuxaCommand(args: string[], cwd?: string): Promise<MuxaComman
         proc.kill("SIGKILL");
         resolve({
           command: null,
-          error: "Timeout after " + QUICK_TIMEOUT + "ms",
+          error: `Timeout after ${QUICK_TIMEOUT}ms`,
         });
       }
     }, QUICK_TIMEOUT);
@@ -156,7 +156,7 @@ export function runMuxa(
       if (!finished) {
         finished = true;
         proc.kill("SIGKILL");
-        resolve({ stdout, stderr: stderr + "\n[Test timeout after " + timeout + "ms]", code: -1 });
+        resolve({ stdout, stderr: `${stderr}\n[Test timeout after ${timeout}ms]`, code: -1 });
       }
     }, timeout);
   });
@@ -208,7 +208,7 @@ export async function runMuxaQuick(args: string[], cwd?: string): Promise<MuxaRe
       if (!finished) {
         finished = true;
         proc.kill("SIGKILL");
-        resolve({ stdout, stderr: stderr + "\n[Test timeout]", code: -1 });
+        resolve({ stdout, stderr: `${stderr}\n[Test timeout]`, code: -1 });
       }
     }, QUICK_TIMEOUT);
   });
@@ -261,7 +261,7 @@ export function runMuxaInFixture(fixture: string, args: string[]): Promise<MuxaR
       if (!finished) {
         finished = true;
         proc.kill("SIGKILL");
-        resolve({ stdout, stderr: stderr + "\n[Fixture test timeout]", code: -1 });
+        resolve({ stdout, stderr: `${stderr}\n[Fixture test timeout]`, code: -1 });
       }
     }, FIXTURE_TIMEOUT);
   });
@@ -291,8 +291,9 @@ export function dekitConfigOf(stdout: string): {
 } | null {
   // `\r?` for the `\r` that a pseudo-terminal adds to each line
   const match = /^Would write (.*)[/\\]dekit\.yaml:\r?\n([\s\S]*?)^Would execute:/m.exec(stdout);
-  if (!match) return null;
-  return { root: match[1]!, config: Bun.YAML.parse(match[2]!.replaceAll("\r", "")) as never };
+  const [, root, yaml] = match ?? [];
+  if (root === undefined || yaml === undefined) return null;
+  return { root, config: Bun.YAML.parse(yaml.replaceAll("\r", "")) as never };
 }
 
 /** The tasks of the dekit.yaml in test mode's output, in the order muxa starts them, or null when it printed none */
@@ -305,7 +306,8 @@ export function dekitTasksOf(stdout: string): DekitTask[] | null {
 export function processesOf(stdout: string): MuxaProcess[] {
   return (dekitTasksOf(stdout) ?? []).map(({ label, cmd, cwd, log }) => ({
     name: label,
-    command: Array.isArray(cmd) && cmd[0] === "sh" && cmd[1] === "-c" ? cmd[2]! : String(cmd),
+    command:
+      Array.isArray(cmd) && cmd[0] === "sh" && cmd[1] === "-c" ? String(cmd[2]) : String(cmd),
     folder: cwd,
     log: log?.file ?? null,
   }));

@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import * as path from "node:path";
 import { mockPlatform } from "@tests/helpers/constants";
-import * as path from "path";
+import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
 
 describe("Windows Paths", () => {
   // Skip these tests on non-Windows platforms in CI
@@ -70,7 +70,7 @@ describe("Windows Paths", () => {
     });
 
     it("should handle long path names", async () => {
-      const longPath = "C:\\" + "very\\long\\path\\".repeat(20);
+      const longPath = `C:\\${"very\\long\\path\\".repeat(20)}`;
       // Windows has a 260 character path limit by default
 
       expect(longPath.length).toBeGreaterThan(260);

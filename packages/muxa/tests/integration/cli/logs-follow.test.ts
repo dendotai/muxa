@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import * as fs from "fs";
-import * as path from "path";
-import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
-import { followLogs, type FollowRun } from "@tests/helpers/follow-runner";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
+import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
+import { type FollowRun, followLogs } from "@tests/helpers/follow-runner";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
 
@@ -193,7 +193,7 @@ describe("CLI > muxa logs -f", () => {
     it("a rotation after which the log file is as long as before", async () => {
       const output = await follow(async (log, append) => {
         await rotate(log);
-        append("x".repeat(START_1.length + 10) + "\r\n");
+        append(`${"x".repeat(START_1.length + 10)}\r\n`);
       });
       expect(output).toBe(`${START_1}1\n${"x".repeat(START_1.length + 10)}\nlast\n`);
     });

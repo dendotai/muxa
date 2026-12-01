@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { muxaRuntime } from "@tests/helpers/constants";
 import { withFakeDocker } from "@tests/helpers/fake-docker";
 import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";

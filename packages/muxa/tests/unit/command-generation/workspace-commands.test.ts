@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import * as fs from "fs";
-import * as path from "path";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
 import { getMuxaProcesses } from "@tests/helpers/muxa-runner";
-import { createTempWorkspace, cleanupFixture } from "@tests/helpers/fixture-helpers";
 
 describe("Command Generation > Workspace Commands (-w flag)", () => {
   let tempDir: string;

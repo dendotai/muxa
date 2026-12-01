@@ -1,8 +1,8 @@
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
-import { spawnSync } from "child_process";
-import * as fs from "fs";
-import * as path from "path";
-import { convertScript, shellWords, type Conversion } from "./migrate-scripts";
+import { type Conversion, convertScript, shellWords } from "./migrate-scripts";
 import { detectPackageManager, getRunCommand, type PackageManager } from "./package-manager";
 import { escapeRegex, hasPackageJson, listText } from "./utils";
 import { discoverWorkspaces } from "./workspace";
@@ -49,7 +49,9 @@ export async function runMigrate(
 
   const ask = !dryRun && !yes;
   if (ask && !process.stdin.isTTY) {
-    candidates.forEach((candidate, i) => printCandidate(cwd, candidate, i));
+    candidates.forEach((candidate, i) => {
+      printCandidate(cwd, candidate, i);
+    });
     throw new Error(
       "muxa migrate cannot ask before it replaces a script, because its input is not a terminal. To replace every script with no question, run: muxa migrate --yes",
     );

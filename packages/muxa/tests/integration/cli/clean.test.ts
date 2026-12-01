@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { spawnSync } from "child_process";
-import * as fs from "fs";
-import * as path from "path";
-import { dekitBinaryPath } from "@/dekit";
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import {
   cleanupFixture,
   createRootPackageWorkspace,
@@ -10,6 +9,7 @@ import {
 } from "@tests/helpers/fixture-helpers";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
+import { dekitBinaryPath } from "@/dekit";
 
 let toDelete: string[] = [];
 afterEach(() => {

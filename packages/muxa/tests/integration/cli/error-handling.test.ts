@@ -1,8 +1,8 @@
-import { describe, it, expect } from "bun:test";
-import * as path from "path";
-import * as fs from "fs";
+import { describe, expect, it } from "bun:test";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
 import { processesOf, runMuxaQuick } from "@tests/helpers/muxa-runner";
-import { createTempWorkspace, cleanupFixture } from "@tests/helpers/fixture-helpers";
 
 describe("Muxa CLI Integration > Error Cases", () => {
   it("should error when mixing basic and advanced modes", async () => {

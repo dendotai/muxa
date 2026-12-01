@@ -1,5 +1,5 @@
-import { describe, it, expect } from "bun:test";
-import * as path from "path";
+import { describe, expect, it } from "bun:test";
+import * as path from "node:path";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 
 describe("Muxa CLI Integration > Workspace Commands", () => {
