@@ -12,8 +12,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A matrix cannot read a file, so this job reads `.node-version` for the `test` matrix, whose check names then show the version
+  node-version:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .node-version
+          sparse-checkout-cone-mode: false
+      - id: read
+        run: echo "version=$(cat .node-version)" >> "$GITHUB_OUTPUT"
+
   test:
-    name: test (${{ matrix.os }}, Node ${{ matrix.node-version || 'of .node-version' }})
+    name: test (${{ matrix.os }}, Node ${{ matrix.node-version }})
+    needs: node-version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -22,13 +37,13 @@ jobs:
         os:
           - ubuntu-26.04
           - macos-26
-        # The newest release of the oldest Node major that `engines.node` in packages/muxa/package.json accepts, and the Node of `.node-version` (the empty value)
+        # The newest release of the oldest Node major that `engines.node` in packages/muxa/package.json accepts, and the Node of `.node-version`
         node-version:
           - "22.23.5"
-          - ""
+          - ${{ needs.node-version.outputs.version }}
     env:
       # These checks give the same result on every platform and Node, so they run in one cell only
-      RUN_PLATFORM_INDEPENDENT_CHECKS: ${{ startsWith(matrix.os, 'ubuntu') && matrix.node-version == '' }}
+      RUN_PLATFORM_INDEPENDENT_CHECKS: ${{ startsWith(matrix.os, 'ubuntu') && matrix.node-version == needs.node-version.outputs.version }}
 
     steps:
       - name: Checkout code
@@ -42,8 +57,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node-version }}
-          # setup-node warns on a run that gets both inputs
-          node-version-file: ${{ matrix.node-version == '' && '.node-version' || '' }}
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
