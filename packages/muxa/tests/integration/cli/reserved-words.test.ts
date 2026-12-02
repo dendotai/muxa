@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
 import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("CLI > Reserved words", () => {
   it("are all in the help", async () => {

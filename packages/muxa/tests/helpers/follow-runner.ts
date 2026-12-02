@@ -1,3 +1,7 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { text as streamText } from "node:stream/consumers";
+import { setTimeout as sleep } from "node:timers/promises";
 import { muxaPath, muxaRuntime } from "./constants";
 
 export interface FollowRun {
@@ -21,13 +25,12 @@ process.on("exit", () => {
 
 /** Run `muxa logs` with these arguments and its output in a pipe, until `interrupt` */
 export function followLogs(args: string[], cwd: string): FollowRun {
-  const proc = Bun.spawn([muxaRuntime, muxaPath, "logs", ...args], {
+  const proc = spawn(muxaRuntime, [muxaPath, "logs", ...args], {
     cwd,
-    stdout: "pipe",
-    stderr: "pipe",
+    stdio: ["ignore", "pipe", "pipe"],
   });
   running.add(proc);
-  void proc.exited.then(() => running.delete(proc));
+  void once(proc, "exit").then(() => running.delete(proc));
   let output = "";
   const ended = (async () => {
     const decoder = new TextDecoder();
@@ -36,7 +39,7 @@ export function followLogs(args: string[], cwd: string): FollowRun {
 
   return {
     output: () => output,
-    errors: () => Bun.readableStreamToText(proc.stderr),
+    errors: () => streamText(proc.stderr),
     async waitFor(text, timeout = 5000) {
       const deadline = Date.now() + timeout;
       while (!output.includes(text)) {
@@ -47,7 +50,7 @@ export function followLogs(args: string[], cwd: string): FollowRun {
             `No ${JSON.stringify(text)} in the output${exit}:\n${output.slice(-2000)}`,
           );
         }
-        await Bun.sleep(20);
+        await sleep(20);
       }
     },
     running: () => proc.exitCode === null && proc.signalCode === null,

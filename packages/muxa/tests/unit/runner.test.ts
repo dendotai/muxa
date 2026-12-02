@@ -1,4 +1,3 @@
-import { afterEach, describe, expect, it } from "bun:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
@@ -6,6 +5,8 @@ import {
   createRootPackageWorkspace,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
+import { afterEach, describe, expect, it } from "vitest";
+import { parse as parseYaml } from "yaml";
 import {
   buildDekitConfig,
   mergeTasks,
@@ -108,7 +109,7 @@ describe("toYaml", () => {
       names("x: y"),
       { cwd: "/repo", logDir: "/repo/logs", env: { MUXA_RUNNING: "1" }, mouseScrollSpeed: 3 },
     );
-    expect(Bun.YAML.parse(toYaml(config))).toEqual(config);
+    expect(parseYaml(toYaml(config))).toEqual(config);
   });
 });
 
@@ -123,7 +124,7 @@ describe("muxad in dekit.yaml", () => {
 
   it("reads back from the YAML as the same config", () => {
     const config = buildDekitConfig(commands, names("web"), { cwd: "/repo", env, muxad });
-    expect(Bun.YAML.parse(toYaml(config))).toEqual(config);
+    expect(parseYaml(toYaml(config))).toEqual(config);
   });
 });
 

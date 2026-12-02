@@ -1,15 +1,15 @@
 import * as path from "node:path";
 
 // Path to the built muxa executable
-export const muxaPath = path.join(__dirname, "..", "..", "dist", "index.js");
+export const muxaPath = path.join(import.meta.dirname, "..", "..", "dist", "index.js");
 
-// Runtime that starts muxa: node in CI, where it is preinstalled, bun locally
-export const muxaRuntime = process.env.CI ? "node" : "bun";
+// The Node that runs the tests also starts muxa, so coverage counts the muxa processes
+export const muxaRuntime = process.execPath;
 
 // Path to test fixtures
-export const fixturesPath = path.join(__dirname, "..", "fixtures");
+export const fixturesPath = path.join(import.meta.dirname, "..", "fixtures");
 
-// Only stops a muxa that hangs; below the 5000 ms that bun gives a test
+// Only stops a muxa that hangs; below the 5000 ms that Vitest gives a test
 export const DEFAULT_TIMEOUT = 4000;
 export const QUICK_TIMEOUT = 4000;
 export const FIXTURE_TIMEOUT = 4000;

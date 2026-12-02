@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
 import { runMuxa } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("Muxa CLI Integration > Help and Version", () => {
   it("should show help when no arguments provided", async () => {

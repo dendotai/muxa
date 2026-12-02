@@ -14,9 +14,7 @@
     "format:fix": "biome format --write .",
     "check": "bun run typecheck && bun run lint && bun run format",
     "check:fix": "bun run lint:fix && bun run format:fix",
-    "test": "bun test:coverage && bun run test:root",
-    "test:coverage": "cd packages/muxa && bun test:coverage",
-    "test:root": "bun test ./checks/ ./maintenance/",
+    "test": "vitest run --coverage",
     "dev:docs": "muxa -s docs dev",
     "muxa:local": "bun run packages/muxa/src/index.ts",
     "build": "bun run --filter='*' build",
@@ -31,8 +29,11 @@
     "@commitlint/config-conventional": "21.3.0",
     "@den-ai/muxa": "workspace:*",
     "@total-typescript/tsconfig": "1.0.4",
+    "@vitest/coverage-v8": "5.1.2",
     "strip-ansi": "7.2.0",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   },
   "release": {
     "branches": [

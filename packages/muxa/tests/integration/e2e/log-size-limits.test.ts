@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
+import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import {
   cleanupFixture,
@@ -12,9 +13,10 @@ import { followLogs } from "@tests/helpers/follow-runner";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Each run starts dekit, and muxa checks the sizes once per second
-setDefaultTimeout(30000);
+vi.setConfig({ testTimeout: 30000 });
 
 const START_LINE = "=== muxa started 2026-01-31 09:30:00+01:00 ===\n".length;
 const KB = 1024;
@@ -90,7 +92,7 @@ describe("rotation of a log file", () => {
     await run.waitFor(/DOWN \(0\)/);
     cleanupFixture(path.join(cwd, ".muxa", "logs"));
     // Two checks of the sizes
-    await Bun.sleep(2100);
+    await sleep(2100);
     expect(await quit(run)).toBe(0);
     expect(run.output()).not.toContain("Warning");
   });
@@ -111,7 +113,7 @@ describe("rotation of a log file", () => {
     );
     await waitUntil(() => (size(file) ?? 0) >= 1000 * LINE + START_LINE, "web writes");
     // Two checks of the sizes
-    await Bun.sleep(2100);
+    await sleep(2100);
     expect(size(`${file}.1`)).toBeUndefined();
     fs.writeFileSync(path.join(cwd, "more"), "");
     await waitUntil(() => size(`${file}.1`) !== undefined && size(file) === 0, "web rotates");
@@ -119,7 +121,7 @@ describe("rotation of a log file", () => {
     await waitUntil(() => (size(file) ?? 0) > 0, "web writes on");
     expect(await quit(run)).toBe(0);
 
-    expect(read(`${file}.1`)).toEndWith(`${"1050".padStart(99, "0")}\r\n`);
+    expect(read(`${file}.1`)).toMatch(new RegExp(`${"1050".padStart(99, "0")}\\r\\n$`));
     expect(read(file)).toBe("after\r\n");
     expect(fs.readdirSync(dir).sort()).toEqual([
       "api.log",
@@ -130,7 +132,7 @@ describe("rotation of a log file", () => {
 
     const { stdout } = await runMuxa(["logs", "web"], { cwd });
     const [startLine, ...lines] = stdout.split("\n");
-    expect(startLine).toStartWith("=== muxa started ");
+    expect(startLine).toMatch(/^=== muxa started /);
     expect(lines).toEqual([
       ...Array.from({ length: 1050 }, (_, i) => String(i + 1).padStart(99, "0")),
       "after",
@@ -195,7 +197,7 @@ describe("rotation of a log file", () => {
     fs.writeFileSync(path.join(cwd, "go"), "");
     await waitUntil(() => (size(file) ?? 0) >= 1100 * LINE, "web writes");
     // Two checks of the sizes
-    await Bun.sleep(2100);
+    await sleep(2100);
     expect(await quit(run)).toBe(0);
     expect(size(file)).toBeGreaterThanOrEqual(1100 * LINE);
     expect(run.output().match(/Warning: muxa cannot .*/g)).toEqual([
@@ -261,10 +263,13 @@ describe("muxa logs beside a rotation", () => {
       { cwd },
     );
     await waitUntil(() => (size(file) ?? 0) >= COUNT * LINE + START_LINE, "web writes");
-    const logs = Bun.spawn([muxaRuntime, muxaPath, "logs", "web"], { cwd, stdout: "pipe" });
-    const reader = logs.stdout.getReader();
+    const logs = spawn(muxaRuntime, [muxaPath, "logs", "web"], {
+      cwd,
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    const reader = logs.stdout[Symbol.asyncIterator]();
     const decoder = new TextDecoder();
-    let text = decoder.decode((await reader.read()).value);
+    let text = decoder.decode((await reader.next()).value);
     for (const go of ["go", "again"]) {
       const first = size(`${file}.1`) ? read(`${file}.1`).slice(0, 200) : "";
       fs.writeFileSync(path.join(cwd, go), "");
@@ -274,7 +279,7 @@ describe("muxa logs beside a rotation", () => {
       );
       await waitUntil(() => (size(file) ?? Infinity) < 4 * MB, "web is empty");
     }
-    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    for (let chunk = await reader.next(); !chunk.done; chunk = await reader.next()) {
       text += decoder.decode(chunk.value);
     }
     expect(await quit(run)).toBe(0);
@@ -312,7 +317,7 @@ describe("muxa logs -f", () => {
     await run.interrupt();
 
     const [startLine, ...lines] = run.output().split("\n");
-    expect(startLine).toStartWith("=== muxa started ");
+    expect(startLine).toMatch(/^=== muxa started /);
     expect(lines).toEqual([
       ...Array.from({ length: PARTS * PART }, (_, i) => String(i + 1).padStart(99, "0")),
       "end",
@@ -338,7 +343,7 @@ describe("muxa logs -f", () => {
     const run = followLogs(["web", "-f"], cwd);
     await waitUntil(() => kept.length > 5, "web rotates");
     // Until muxa has printed the last rotated file
-    await Bun.sleep(500);
+    await sleep(500);
     await run.interrupt();
     expect(await quit(muxa)).toBe(0);
     clearInterval(keep);

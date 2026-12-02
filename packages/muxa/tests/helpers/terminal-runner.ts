@@ -1,3 +1,7 @@
+import { constants } from "node:os";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Terminal } from "@xterm/headless";
+import * as pty from "node-pty";
 import { muxaPath, muxaRuntime } from "./constants";
 import { stripAnsi } from "./strip-ansi";
 
@@ -8,8 +12,11 @@ export interface TerminalRun {
   rawOutput(): string;
   /** Type keys as a user would; a line ends with "\r", as the Enter key sends it */
   type(keys: string): void;
+  /** Wait until the pattern matches the output or the screen as a user sees it */
   waitFor(pattern: RegExp, timeout?: number): Promise<void>;
   exited(timeout?: number): Promise<number>;
+  /** The signal that ended muxa, or null when muxa exited by itself */
+  signal(): NodeJS.Signals | null;
   /** Send muxa a signal, as a closed terminal sends SIGHUP */
   kill(signal: NodeJS.Signals): void;
 }
@@ -25,20 +32,40 @@ export function runInTerminal(
   const parentEnv = { ...process.env };
   delete parentEnv.MUXA_TEST_MODE;
   delete parentEnv.MUXA_RUNNING;
-  const decoder = new TextDecoder();
   let raw = "";
 
-  const proc = Bun.spawn([muxaRuntime, muxaPath, ...args], {
+  const proc = pty.spawn(muxaRuntime, [muxaPath, ...args], {
     cwd,
     // A test of the CLAUDE.md question sets the variable to "", so the question shows
     env: { ...parentEnv, MUXA_TEST_SKIP_LOGS_LINE_QUESTION: "1", ...env },
-    terminal: {
-      cols: 120,
-      rows: 30,
-      data(_terminal, data) {
-        raw += decoder.decode(data, { stream: true });
-      },
-    },
+    // node-pty sets TERM to this name; keep the TERM the tests run with
+    name: parentEnv.TERM ?? "xterm-256color",
+    cols: 120,
+    rows: 30,
+  });
+  // dekit redraws only the cells that changed, so a word on screen can be split by cursor moves in
+  // the raw output; the emulated screen holds it whole
+  const screen = new Terminal({ cols: 120, rows: 30, allowProposedApi: true });
+  proc.onData((data) => {
+    raw += data;
+    screen.write(data);
+  });
+  const screenText = () => {
+    const buffer = screen.buffer.active;
+    const lines: string[] = [];
+    for (let row = 0; row < buffer.length; row++) {
+      lines.push(buffer.getLine(row)?.translateToString(true) ?? "");
+    }
+    return lines.join("\n");
+  };
+  let exitCode: number | null = null;
+  let exitSignal: number | undefined;
+  const exited = new Promise<number>((resolve) => {
+    proc.onExit((exit) => {
+      exitSignal = exit.signal;
+      exitCode = exit.exitCode;
+      resolve(exit.exitCode);
+    });
   });
 
   const output = () => stripAnsi(raw);
@@ -46,14 +73,18 @@ export function runInTerminal(
   return {
     output,
     rawOutput: () => raw,
+    signal: () =>
+      (Object.entries(constants.signals).find(([, number]) => number === exitSignal)?.[0] as
+        | NodeJS.Signals
+        | undefined) ?? null,
     type(keys) {
-      proc.terminal?.write(keys);
+      proc.write(keys);
     },
     async waitFor(pattern, timeout = 5000) {
       const deadline = Date.now() + timeout;
-      while (!pattern.test(output())) {
-        if (proc.exitCode !== null) {
-          throw new Error(`muxa exited ${proc.exitCode} before ${pattern}. Output:\n${output()}`);
+      while (!pattern.test(output()) && !pattern.test(screenText())) {
+        if (exitCode !== null) {
+          throw new Error(`muxa exited ${exitCode} before ${pattern}. Output:\n${output()}`);
         }
         if (Date.now() > deadline) {
           proc.kill("SIGKILL");
@@ -61,7 +92,7 @@ export function runInTerminal(
             `Timed out waiting for ${pattern}. Output:\n${output().slice(-2000)}\nRaw:\n${JSON.stringify(raw.slice(-2000))}`,
           );
         }
-        await Bun.sleep(25);
+        await sleep(25);
       }
     },
     kill(signal) {
@@ -69,9 +100,9 @@ export function runInTerminal(
     },
     async exited(timeout = 5000) {
       const timer = setTimeout(() => proc.kill("SIGKILL"), timeout);
-      const code = await proc.exited;
+      const code = await exited;
       clearTimeout(timer);
-      if (proc.signalCode === "SIGKILL") {
+      if (exitSignal === constants.signals.SIGKILL) {
         throw new Error(`muxa did not exit in ${timeout}ms. Output:\n${output().slice(-2000)}`);
       }
       return code;

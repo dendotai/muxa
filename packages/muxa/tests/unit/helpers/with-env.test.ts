@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { withEnv } from "@tests/helpers/constants";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("withEnv Helper", () => {
   let originalEnv: typeof process.env;

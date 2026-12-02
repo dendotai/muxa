@@ -1,11 +1,14 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { text as streamText } from "node:stream/consumers";
+import { setTimeout as sleep } from "node:timers/promises";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
 import { type FollowRun, followLogs } from "@tests/helpers/follow-runner";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
+import { afterEach, describe, expect, it } from "vitest";
 
 const START_1 = "=== muxa started 2026-01-31 09:30:00+01:00 ===\n";
 const START_2 = "=== muxa started 2026-01-31 10:00:00+01:00 ===\n";
@@ -40,7 +43,7 @@ async function rotate(log: string, meanwhile = "", pause = 0, lost = "") {
   fs.appendFileSync(log, meanwhile);
   fs.appendFileSync(`${log}.1`, meanwhile);
   fs.appendFileSync(log, lost);
-  await Bun.sleep(pause);
+  await sleep(pause);
   fs.truncateSync(log);
 }
 
@@ -81,11 +84,11 @@ describe("CLI > muxa logs -f", () => {
     const run = followLogs(["web", "-f"], cwd);
     await run.waitFor(START_1);
     append("\x1b[31mre");
-    await Bun.sleep(NEXT_LOOK_MS);
+    await sleep(NEXT_LOOK_MS);
     append("d\x1b[0m\x1b[2J é");
     // Between the two bytes of a character
     append(Buffer.from("é").subarray(0, 1));
-    await Bun.sleep(NEXT_LOOK_MS);
+    await sleep(NEXT_LOOK_MS);
     append(Buffer.from("é").subarray(1));
     append("\r\n");
     await run.waitFor("\n", 5000);
@@ -111,7 +114,7 @@ describe("CLI > muxa logs -f", () => {
     await run.waitFor(START_1);
     for (const state of ["10%", "\r50%", "\r100%", "\r\nend\r\n"]) {
       append(state);
-      await Bun.sleep(NEXT_LOOK_MS);
+      await sleep(NEXT_LOOK_MS);
     }
     await run.waitFor("end\n");
     await run.interrupt();
@@ -144,12 +147,12 @@ describe("CLI > muxa logs -f", () => {
   it("goes on when the log is empty", async () => {
     const { cwd, append } = project({ "web.log": "" });
     const run = followLogs(["web", "-f"], cwd);
-    await Bun.sleep(NEXT_LOOK_MS);
+    await sleep(NEXT_LOOK_MS);
     append("1\r\n");
     await run.waitFor("1\n");
     await run.interrupt();
     expect(run.output()).toBe("1\n");
-    expect(await run.errors()).toStartWith("The log of 'web' is empty.");
+    expect(await run.errors()).toMatch(/^The log of 'web' is empty\./);
   });
 
   describe("prints each line once across", () => {
@@ -184,7 +187,7 @@ describe("CLI > muxa logs -f", () => {
       const output = await follow(async (log, append) => {
         append("2\r\n");
         await rotate(log, "3\r\n", NEXT_LOOK_MS);
-        await Bun.sleep(NEXT_LOOK_MS);
+        await sleep(NEXT_LOOK_MS);
         append("4\r\n");
       });
       expect(output).toBe(`${START_1}1\n2\n3\n4\nlast\n`);
@@ -205,7 +208,7 @@ describe("CLI > muxa logs -f", () => {
             append("1\r\n".repeat(10));
             await rotate(log);
             append("1\r\n".repeat(5));
-            await Bun.sleep(NEXT_LOOK_MS);
+            await sleep(NEXT_LOOK_MS);
           }
         },
         { "web.log": "1\r\n".repeat(10) },
@@ -231,7 +234,7 @@ describe("CLI > muxa logs -f", () => {
         for (let i = 2; i <= COUNT; i++) {
           append(`${i}\r\n`);
           await rotate(log, `${i} and a half\r\n`);
-          await Bun.sleep(NEXT_LOOK_MS);
+          await sleep(NEXT_LOOK_MS);
         }
       });
       const lines = Array.from({ length: COUNT - 1 }, (_, i) => `${i + 2}\n${i + 2} and a half\n`);
@@ -242,7 +245,7 @@ describe("CLI > muxa logs -f", () => {
       const output = await follow(async (log, append) => {
         append("2\r\n");
         await rotate(log, "3\r\n", NEXT_LOOK_MS, "lost\r\n".repeat(50));
-        await Bun.sleep(NEXT_LOOK_MS);
+        await sleep(NEXT_LOOK_MS);
         append("4\r\n");
       });
       expect(output).toBe(`${START_1}1\n2\n3\n${"lost\n".repeat(50)}4\nlast\n`);
@@ -294,7 +297,7 @@ describe("CLI > muxa logs -f", () => {
     });
 
     it("a log that has only its older part left", async () => {
-      const output = await follow(() => Bun.sleep(NEXT_LOOK_MS), { "web.log.1": "1\r\n" });
+      const output = await follow(() => sleep(NEXT_LOOK_MS), { "web.log.1": "1\r\n" });
       expect(output).toBe("1\nlast\n");
     });
 
@@ -302,7 +305,7 @@ describe("CLI > muxa logs -f", () => {
       const output = await follow(
         async (log, append) => {
           fs.truncateSync(log);
-          await Bun.sleep(NEXT_LOOK_MS);
+          await sleep(NEXT_LOOK_MS);
           append("2\r\n");
         },
         { "web.log.1": "0\r\n", "web.log": "1\r\n" },
@@ -315,7 +318,7 @@ describe("CLI > muxa logs -f", () => {
         async (log, append) => {
           fs.rmSync(log);
           fs.rmSync(`${log}.1`);
-          await Bun.sleep(NEXT_LOOK_MS);
+          await sleep(NEXT_LOOK_MS);
           append("2\r\n");
         },
         { "web.log.1": "0\r\n", "web.log": "1\r\n" },
@@ -326,14 +329,15 @@ describe("CLI > muxa logs -f", () => {
 
   it("stops without an error when its reader closes the pipe", async () => {
     const { cwd, append } = project({ "web.log": "1\r\n" });
-    const proc = Bun.spawn(
-      ["sh", "-c", `"$0" "$1" logs web -f | head -1; echo done`, muxaRuntime, muxaPath],
-      { cwd, stdout: "pipe", stderr: "pipe" },
+    const proc = spawn(
+      "sh",
+      ["-c", `"$0" "$1" logs web -f | head -1; echo done`, muxaRuntime, muxaPath],
+      { cwd, stdio: ["ignore", "pipe", "pipe"] },
     );
     const timer = setInterval(() => append("2\r\n"), 100);
-    const output = await Bun.readableStreamToText(proc.stdout);
+    const output = await streamText(proc.stdout);
     clearInterval(timer);
     expect(output).toBe("1\ndone\n");
-    expect(await Bun.readableStreamToText(proc.stderr)).toBe("");
+    expect(await streamText(proc.stderr)).toBe("");
   });
 });

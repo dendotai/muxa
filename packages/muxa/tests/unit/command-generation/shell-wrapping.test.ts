@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
 import { getMuxaCommand } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("Command Generation > Shell Wrapping", () => {
   it("should wrap commands with && operator", async () => {

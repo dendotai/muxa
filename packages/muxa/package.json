@@ -9,11 +9,10 @@
     "muxa": "dist/index.js"
   },
   "scripts": {
-    "build": "bun build ./src/index.ts --outdir ./dist --target node && tsc --emitDeclarationOnly",
-    "test": "MUXA_TEST_MODE=true bun test",
-    "test:clean": "MUXA_TEST_MODE=true CI=true bun test --bail",
-    "test:watch": "MUXA_TEST_MODE=true bun test --watch",
-    "test:coverage": "MUXA_TEST_MODE=true bun test --coverage --coverage-reporter=lcov",
+    "build": "bun build ./src/index.ts --outdir ./dist --target node --sourcemap=linked && tsc --emitDeclarationOnly",
+    "test": "vitest run",
+    "test:clean": "vitest run --bail 1",
+    "test:watch": "vitest",
     "typecheck": "tsc --noEmit --skipLibCheck",
     "prepack": "bun run build",
     "lint": "markdownlint '**/*.md' --ignore node_modules",
@@ -36,8 +35,12 @@
     "@den-ai/yeah-no": "1.1.1",
     "@total-typescript/tsconfig": "1.0.4",
     "@types/bun": "1.4.5",
+    "@types/node": "26.6.11",
+    "@xterm/headless": "6.0.0",
     "markdownlint-cli": "0.50.1",
-    "typescript": "7.0.2"
+    "node-pty": "1.2.0-beta.19",
+    "typescript": "7.0.2",
+    "yaml": "2.9.1"
   },
   "engines": {
     "node": ">=22"

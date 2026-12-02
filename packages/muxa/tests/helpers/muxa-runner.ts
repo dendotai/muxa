@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import * as path from "node:path";
+import { parse as parseYaml } from "yaml";
 import type { DekitConfig, DekitTask } from "@/runner";
 import {
   DEFAULT_TIMEOUT,
@@ -217,7 +218,7 @@ export async function runMuxaQuick(args: string[], cwd?: string): Promise<MuxaRe
 // Run muxa in a specific fixture directory
 export function runMuxaInFixture(fixture: string, args: string[]): Promise<MuxaResult> {
   const env = { ...process.env, ...TEST_ENV, MUXA_TEST_MODE: "true" };
-  const cwd = path.join(__dirname, "..", "fixtures", fixture);
+  const cwd = path.join(import.meta.dirname, "..", "fixtures", fixture);
 
   return new Promise((resolve) => {
     const proc = spawn(muxaRuntime, [muxaPath, ...args], {
@@ -293,7 +294,7 @@ export function dekitConfigOf(stdout: string): {
   const match = /^Would write (.*)[/\\]dekit\.yaml:\r?\n([\s\S]*?)^Would execute:/m.exec(stdout);
   const [, root, yaml] = match ?? [];
   if (root === undefined || yaml === undefined) return null;
-  return { root, config: Bun.YAML.parse(yaml.replaceAll("\r", "")) as never };
+  return { root, config: parseYaml(yaml.replaceAll("\r", "")) as never };
 }
 
 /** The tasks of the dekit.yaml in test mode's output, in the order muxa starts them, or null when it printed none */

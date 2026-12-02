@@ -1,10 +1,10 @@
-import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { afterAll, describe, expect, test } from "vitest";
 
-const ROOT = join(import.meta.dir, "../..");
+const ROOT = join(import.meta.dirname, "../..");
 const HOOKS_DIR = join(ROOT, ".githooks");
 const SCRIPTS = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).scripts;
 
@@ -15,7 +15,7 @@ describe("git hooks", () => {
   describe("`install.mjs`", () => {
     const install = (cwd, ci) => {
       const { CI: _, ...env } = process.env;
-      return spawnSync(process.execPath, [join(import.meta.dir, "install.mjs")], {
+      return spawnSync(process.execPath, [join(import.meta.dirname, "install.mjs")], {
         cwd,
         env: ci ? { ...env, CI: "true" } : env,
       });
@@ -79,7 +79,7 @@ describe("git hooks", () => {
 
       test("runs the root script named after it", () => {
         expect(lines.some((line) => line.startsWith(`bun run githook:${hook}`))).toBe(true);
-        expect(SCRIPTS[`githook:${hook}`]).toBeString();
+        expect(SCRIPTS[`githook:${hook}`]).toBeTypeOf("string");
       });
     });
   }

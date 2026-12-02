@@ -1,6 +1,6 @@
-import { describe, expect, it } from "bun:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { describe, expect, it } from "vitest";
 import { dekitBinaryPath } from "@/dekit";
 
 function fakeResolve(packages: Record<string, string>) {

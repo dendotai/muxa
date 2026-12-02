@@ -1,13 +1,15 @@
 // Builds the site, serves the staged files with Wrangler as the host does, and checks what a visitor gets over HTTP.
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { basePath, siteRoot } from "../base-path";
 
-const appDir = join(import.meta.dir, "..");
+const appDir = join(import.meta.dirname, "..");
 const port = 8790 + Math.floor(Math.random() * 100);
 const origin = `http://127.0.0.1:${port}`;
-let wrangler: Bun.Subprocess | undefined;
+let wrangler: ChildProcess | undefined;
 
 const pageUrls = readdirSync(join(appDir, "content/docs"), { recursive: true, encoding: "utf8" })
   .filter((file) => file.endsWith(".mdx"))
@@ -15,17 +17,11 @@ const pageUrls = readdirSync(join(appDir, "content/docs"), { recursive: true, en
   .map((slug) => `/${slug}`.replace(/\/?index$/, "") || "/");
 
 beforeAll(async () => {
-  const build = Bun.spawnSync(["bun", "run", "build"], {
+  const build = spawnSync("bun", ["run", "build"], { cwd: appDir, stdio: "inherit" });
+  if (build.status !== 0) throw new Error(`the site build failed with exit code ${build.status}`);
+  wrangler = spawn("bunx", ["wrangler", "dev", "--ip", "127.0.0.1", "--port", String(port)], {
     cwd: appDir,
-    stdout: "inherit",
-    stderr: "inherit",
-  });
-  if (build.exitCode !== 0)
-    throw new Error(`the site build failed with exit code ${build.exitCode}`);
-  wrangler = Bun.spawn(["bunx", "wrangler", "dev", "--ip", "127.0.0.1", "--port", String(port)], {
-    cwd: appDir,
-    stdout: "ignore",
-    stderr: "inherit",
+    stdio: ["ignore", "ignore", "inherit"],
   });
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
@@ -36,7 +32,7 @@ beforeAll(async () => {
       )
     )
       return;
-    await Bun.sleep(250);
+    await sleep(250);
   }
   throw new Error(`wrangler dev did not answer on ${origin} within 30 s`);
 }, 240_000);

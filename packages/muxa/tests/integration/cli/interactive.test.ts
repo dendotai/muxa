@@ -1,10 +1,10 @@
-import { describe, expect, it } from "bun:test";
 import { spawn } from "node:child_process";
 import * as path from "node:path";
 import { fixturesPath, muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { processesOf } from "@tests/helpers/muxa-runner";
 import { StdinSimulator } from "@tests/helpers/stdin-simulator";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
+import { describe, expect, it } from "vitest";
 
 const cwd = path.join(fixturesPath, "basic-npm");
 const duplicateArgs = ["-c", "echo 1", "name", "-c", "echo 2", "name"];
@@ -71,11 +71,12 @@ describe("Duplicate process names in a terminal", () => {
     });
   }
 
-  it("exits 130 on Ctrl+C", async () => {
+  it("stops on SIGINT at Ctrl+C", async () => {
     const run = promptInTerminal();
     await run.waitFor(/Continue with duplicate names/);
     run.type("\x03");
-    expect(await run.exited()).toBe(130);
+    await run.exited();
+    expect(run.signal()).toBe("SIGINT");
     expect(processesOf(run.output())).toEqual([]);
   });
 

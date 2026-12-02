@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import { findEndedTask, forgetRunningTasks, reportEndedProcess } from "@/kill-others";
 import type { RunnerTask } from "@/runner";
 

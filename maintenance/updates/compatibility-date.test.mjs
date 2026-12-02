@@ -1,8 +1,9 @@
-import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import { parse as parseYaml } from "yaml";
 
 // A bun.lock in the text format bun writes: JSONC with trailing commas, each package as `[id, registry, info, integrity]`.
 function lock(packages) {
@@ -23,7 +24,7 @@ function run({ packages, config }) {
     writeFileSync(join(dir, "apps/docs/wrangler.jsonc"), config);
     mkdirSync(join(dir, "maintenance/updates"), { recursive: true });
     copyFileSync(
-      join(import.meta.dir, "compatibility-date.mjs"),
+      join(import.meta.dirname, "compatibility-date.mjs"),
       join(dir, "maintenance/updates/compatibility-date.mjs"),
     );
     const result = spawnSync("bun", ["maintenance/updates/compatibility-date.mjs"], {
@@ -95,16 +96,14 @@ describe("compatibility-date", () => {
 
 // Renovate refuses a task command that no `allowedCommands` pattern matches, so the rule in renovate.json and the list in the workflow must change together.
 test("renovate.json runs the script on every update of wrangler and @cloudflare/vite-plugin, and the renovate workflow allows the command", () => {
-  const root = join(import.meta.dir, "../..");
+  const root = join(import.meta.dirname, "../..");
   const { packageRules } = JSON.parse(readFileSync(join(root, "renovate.json"), "utf8"));
   const rule = packageRules.find((r) =>
     r.postUpgradeTasks?.commands?.includes("bun maintenance/updates/compatibility-date.mjs"),
   );
   expect(rule.matchPackageNames).toEqual(["wrangler", "@cloudflare/vite-plugin"]);
   expect(rule.matchUpdateTypes).toBeUndefined();
-  const workflow = Bun.YAML.parse(
-    readFileSync(join(root, ".github/workflows/renovate.yml"), "utf8"),
-  );
+  const workflow = parseYaml(readFileSync(join(root, ".github/workflows/renovate.yml"), "utf8"));
   const step = workflow.jobs.renovate.steps.find((s) =>
     s.uses?.startsWith("renovatebot/github-action@"),
   );

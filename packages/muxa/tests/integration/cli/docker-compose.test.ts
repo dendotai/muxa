@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { muxaRuntime } from "@tests/helpers/constants";
 import { withFakeDocker } from "@tests/helpers/fake-docker";
 import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
 import { dekitTasksOf, processesOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const COMPOSE_CONFIG = {
   services: {
@@ -102,12 +102,9 @@ describe("muxa -d, Docker Compose services", () => {
   });
 
   it("stops when docker is not in PATH", async () => {
-    const runtimePath = Bun.which(muxaRuntime);
-    if (!runtimePath) throw new Error(`${muxaRuntime} not found`);
-
     const result = await runMuxa(["-d", "db"], {
       cwd: dir,
-      env: { PATH: path.dirname(runtimePath) },
+      env: { PATH: path.dirname(muxaRuntime) },
     });
 
     expect(result.code).toBe(1);

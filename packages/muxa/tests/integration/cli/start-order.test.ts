@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import * as fs from "node:fs";
 import { withFakeDocker } from "@tests/helpers/fake-docker";
 import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
 import { dekitTasksOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const healthy = (service: string) => ({
   cmd: ["sh", "-c", `[ "$(docker compose ps --format '{{.Health}}' ${service})" = healthy ]`],

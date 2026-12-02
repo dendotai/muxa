@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { text as streamText } from "node:stream/consumers";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import {
   cleanupFixture,
@@ -9,6 +10,7 @@ import {
 } from "@tests/helpers/fixture-helpers";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
+import { afterEach, describe, expect, it } from "vitest";
 
 const START_1 = "=== muxa started 2026-01-31 09:30:00+01:00 ===\n";
 const START_2 = "=== muxa started 2026-01-31 10:00:00+01:00 ===\n";
@@ -194,12 +196,13 @@ describe("CLI > muxa logs", () => {
 
   it("stops without an error when its reader closes the pipe", async () => {
     const cwd = projectWithLogs({ "web.log": "line\r\n".repeat(500_000) });
-    const proc = Bun.spawn(
-      ["sh", "-c", `"$0" "$1" logs web | head -1; echo done`, muxaRuntime, muxaPath],
-      { cwd, stdout: "pipe", stderr: "pipe" },
+    const proc = spawn(
+      "sh",
+      ["-c", `"$0" "$1" logs web | head -1; echo done`, muxaRuntime, muxaPath],
+      { cwd, stdio: ["ignore", "pipe", "pipe"] },
     );
-    expect(await Bun.readableStreamToText(proc.stdout)).toBe("line\ndone\n");
-    expect(await Bun.readableStreamToText(proc.stderr)).toBe("");
+    expect(await streamText(proc.stdout)).toBe("line\ndone\n");
+    expect(await streamText(proc.stderr)).toBe("");
   });
 
   it("works in a process that muxa runs", async () => {

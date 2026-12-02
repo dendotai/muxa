@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
 import * as path from "node:path";
+import { describe, expect, it } from "vitest";
 
 describe("Path Separators", () => {
   describe("Normalization", () => {
@@ -98,12 +98,12 @@ describe("Path Separators", () => {
 
       itOnWindows("should handle drive letters", () => {
         const testPath = path.normalize("C:\\Users\\test");
-        expect(testPath).toStartWith("C:\\");
+        expect(testPath).toMatch(/^C:\\/);
       });
 
       itOnWindows("should handle UNC paths", () => {
         const testPath = path.normalize("\\\\server\\share\\file");
-        expect(testPath).toStartWith("\\\\");
+        expect(testPath).toMatch(/^\\\\/);
       });
     });
   });
