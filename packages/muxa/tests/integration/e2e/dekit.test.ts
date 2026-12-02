@@ -13,11 +13,15 @@ import { followLogs } from "@tests/helpers/follow-runner";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { dekitBinaryPath } from "@/dekit";
 import { runnerRuns } from "@/runner";
 
-const basicNpm = path.join(fixturesPath, "basic-npm");
+// A copy of the fixture: other test files run muxa in the shared one at the same time, and a
+// runner started there would see their processes
+const basicNpm = createTempWorkspace("muxa-basic-npm");
+fs.cpSync(path.join(fixturesPath, "basic-npm"), basicNpm, { recursive: true });
+afterAll(() => cleanupFixture(basicNpm));
 
 // Folders a test made or wrote in, deleted after it
 const toDelete = [path.join(basicNpm, ".muxa")];

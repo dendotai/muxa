@@ -35,6 +35,7 @@
     "@den-ai/yeah-no": "1.1.1",
     "@total-typescript/tsconfig": "1.0.4",
     "@types/bun": "1.4.5",
+    "@xterm/headless": "6.0.0",
     "markdownlint-cli": "0.50.1",
     "node-pty": "1.2.0-beta.19",
     "typescript": "7.0.2",

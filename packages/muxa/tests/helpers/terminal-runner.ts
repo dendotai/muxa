@@ -1,5 +1,6 @@
 import { constants } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
+import { Terminal } from "@xterm/headless";
 import * as pty from "node-pty";
 import { muxaPath, muxaRuntime } from "./constants";
 import { stripAnsi } from "./strip-ansi";
@@ -11,6 +12,7 @@ export interface TerminalRun {
   rawOutput(): string;
   /** Type keys as a user would; a line ends with "\r", as the Enter key sends it */
   type(keys: string): void;
+  /** Wait until the pattern matches the output or the screen as a user sees it */
   waitFor(pattern: RegExp, timeout?: number): Promise<void>;
   exited(timeout?: number): Promise<number>;
   /** Send muxa a signal, as a closed terminal sends SIGHUP */
@@ -39,9 +41,21 @@ export function runInTerminal(
     cols: 120,
     rows: 30,
   });
+  // dekit redraws only the cells that changed, so a word on screen can be split by cursor moves in
+  // the raw output; the emulated screen holds it whole
+  const screen = new Terminal({ cols: 120, rows: 30, allowProposedApi: true });
   proc.onData((data) => {
     raw += data;
+    screen.write(data);
   });
+  const screenText = () => {
+    const buffer = screen.buffer.active;
+    const lines: string[] = [];
+    for (let row = 0; row < buffer.length; row++) {
+      lines.push(buffer.getLine(row)?.translateToString(true) ?? "");
+    }
+    return lines.join("\n");
+  };
   let exitCode: number | null = null;
   let exitSignal: number | undefined;
   const exited = new Promise<number>((resolve) => {
@@ -63,7 +77,7 @@ export function runInTerminal(
     },
     async waitFor(pattern, timeout = 5000) {
       const deadline = Date.now() + timeout;
-      while (!pattern.test(output())) {
+      while (!pattern.test(output()) && !pattern.test(screenText())) {
         if (exitCode !== null) {
           throw new Error(`muxa exited ${exitCode} before ${pattern}. Output:\n${output()}`);
         }
