@@ -5,7 +5,7 @@ muxa runs several commands side by side in one terminal, with monorepo awareness
 ## Language
 
 **Settings**:
-Optional values under the `muxa` key of the root `package.json`, or in `~/.config/muxa/settings.json` for runs in a folder with no `package.json`.
+Optional values under the `muxa` key of the root `package.json`, or of the root `deno.json` or `deno.jsonc` when the folder has no `package.json`, or in `~/.config/muxa/settings.json` for runs in a folder with none of these files.
 _Avoid_: config, configuration file, mprocs settings
 
 **Process**:
@@ -33,7 +33,7 @@ _Avoid_: app
 A file that holds the output of one process: `<process>.log`, or `<process>.log.1` for the output before the last rotation.
 
 **Log folder**:
-The folder that holds the log files of the processes started in one folder: `.muxa/logs`, or a folder in `~/.local/state/muxa/logs/` when the folder has no `package.json`. `muxa clean` deletes the log files of every log folder in the log folder list.
+The folder that holds the log files of the processes started in one folder: `.muxa/logs`, or a folder in `~/.local/state/muxa/logs/` when the folder has no `package.json`, `deno.json`, or `deno.jsonc`. `muxa clean` deletes the log files of every log folder in the log folder list.
 
 **Rotation**:
 The copy of `<process>.log` to `<process>.log.1`, after which muxa empties `<process>.log`.

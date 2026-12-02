@@ -11,10 +11,11 @@
 muxa checks at startup, in the folder it runs from:
 
 - the lockfile, in this order: `bun.lock` or `bun.lockb` (bun), `yarn.lock` (yarn), `pnpm-lock.yaml` (pnpm), `package-lock.json` (npm); the first one found wins
+- else Deno, when the folder has `deno.lock`, or a `deno.json` or `deno.jsonc` with a `workspace` field: a Deno repo often has no lockfile until it has dependencies, and the `workspace` field marks the monorepo (#57)
 - else the `packageManager` field, when it names npm, yarn, pnpm, or bun before `@` (`pnpm@8.0.0` gives pnpm)
 - else npm
 
-When the picked manager is not in `PATH`, muxa uses npm. Scripts run as `<manager> run <script>`, `yarn run` included, so every manager gets the same form.
+When the picked manager is not in `PATH`, muxa uses npm, except for Deno: `npm run` cannot run a `deno.json` task, so muxa exits and says Deno is not installed. Scripts run as `<manager> run <script>`, `yarn run` included, so every manager gets the same form; Deno runs `deno task <task>`, which also runs a `package.json` script in a member with no `deno.json`.
 
 ## Consequences
 
