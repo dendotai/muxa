@@ -1,3 +1,6 @@
+import { constants } from "node:os";
+import { setTimeout as sleep } from "node:timers/promises";
+import * as pty from "node-pty";
 import { muxaPath, muxaRuntime } from "./constants";
 import { stripAnsi } from "./strip-ansi";
 
@@ -25,20 +28,29 @@ export function runInTerminal(
   const parentEnv = { ...process.env };
   delete parentEnv.MUXA_TEST_MODE;
   delete parentEnv.MUXA_RUNNING;
-  const decoder = new TextDecoder();
   let raw = "";
 
-  const proc = Bun.spawn([muxaRuntime, muxaPath, ...args], {
+  const proc = pty.spawn(muxaRuntime, [muxaPath, ...args], {
     cwd,
     // A test of the CLAUDE.md question sets the variable to "", so the question shows
     env: { ...parentEnv, MUXA_TEST_SKIP_LOGS_LINE_QUESTION: "1", ...env },
-    terminal: {
-      cols: 120,
-      rows: 30,
-      data(_terminal, data) {
-        raw += decoder.decode(data, { stream: true });
-      },
-    },
+    // node-pty sets TERM to this name; keep the TERM the tests run with
+    name: parentEnv.TERM ?? "xterm-256color",
+    cols: 120,
+    rows: 30,
+  });
+  proc.onData((data) => {
+    raw += data;
+  });
+  let exitCode: number | null = null;
+  let exitSignal: number | undefined;
+  const exited = new Promise<number>((resolve) => {
+    proc.onExit((exit) => {
+      exitSignal = exit.signal;
+      // A process a signal ended exits 128 + the signal's number, as a shell reports it (130 on Ctrl+C)
+      exitCode = exit.signal ? 128 + exit.signal : exit.exitCode;
+      resolve(exitCode);
+    });
   });
 
   const output = () => stripAnsi(raw);
@@ -47,13 +59,13 @@ export function runInTerminal(
     output,
     rawOutput: () => raw,
     type(keys) {
-      proc.terminal?.write(keys);
+      proc.write(keys);
     },
     async waitFor(pattern, timeout = 5000) {
       const deadline = Date.now() + timeout;
       while (!pattern.test(output())) {
-        if (proc.exitCode !== null) {
-          throw new Error(`muxa exited ${proc.exitCode} before ${pattern}. Output:\n${output()}`);
+        if (exitCode !== null) {
+          throw new Error(`muxa exited ${exitCode} before ${pattern}. Output:\n${output()}`);
         }
         if (Date.now() > deadline) {
           proc.kill("SIGKILL");
@@ -61,7 +73,7 @@ export function runInTerminal(
             `Timed out waiting for ${pattern}. Output:\n${output().slice(-2000)}\nRaw:\n${JSON.stringify(raw.slice(-2000))}`,
           );
         }
-        await Bun.sleep(25);
+        await sleep(25);
       }
     },
     kill(signal) {
@@ -69,9 +81,9 @@ export function runInTerminal(
     },
     async exited(timeout = 5000) {
       const timer = setTimeout(() => proc.kill("SIGKILL"), timeout);
-      const code = await proc.exited;
+      const code = await exited;
       clearTimeout(timer);
-      if (proc.signalCode === "SIGKILL") {
+      if (exitSignal === constants.signals.SIGKILL) {
         throw new Error(`muxa did not exit in ${timeout}ms. Output:\n${output().slice(-2000)}`);
       }
       return code;

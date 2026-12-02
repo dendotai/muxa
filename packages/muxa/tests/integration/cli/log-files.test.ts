@@ -1,4 +1,3 @@
-import { afterEach, describe, expect, it } from "bun:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
@@ -7,6 +6,7 @@ import {
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
 import { dekitTasksOf, processesOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { afterEach, describe, expect, it } from "vitest";
 
 describe("CLI > Log files", () => {
   let created: string[] = [];

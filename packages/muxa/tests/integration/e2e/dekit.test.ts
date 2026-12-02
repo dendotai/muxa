@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { text as streamText } from "node:stream/consumers";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fixturesPath, muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import {
   cleanupFixture,
@@ -12,6 +13,7 @@ import { followLogs } from "@tests/helpers/follow-runner";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { dekitBinaryPath } from "@/dekit";
 import { runnerRuns } from "@/runner";
 
@@ -28,7 +30,7 @@ const createRootFolder = (...extras: Parameters<typeof createRootPackageWorkspac
 };
 
 // Each run starts dekit and waits for its screen, which takes longer than a test-mode run
-setDefaultTimeout(15000);
+vi.setConfig({ testTimeout: 15000 });
 
 /** The process that runs in the runner root and is not dekit: muxad, whose task has the root as its folder */
 function muxadPid(root: string): number | undefined {
@@ -579,21 +581,17 @@ describe("log files of a dekit session", () => {
       const env: NodeJS.ProcessEnv = { ...process.env, MUXA_DEBUG: "1" };
       delete env.MUXA_TEST_MODE;
       delete env.MUXA_RUNNING;
-      const proc = Bun.spawn([muxaRuntime, muxaPath, "-c", "echo hi", "api"], {
+      const proc = spawn(muxaRuntime, [muxaPath, "-c", "echo hi", "api"], {
         cwd: createUnwritable(),
         env,
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
+        stdio: ["ignore", "pipe", "pipe"],
       });
       const timer = setTimeout(() => proc.kill("SIGKILL"), 2000);
-      const stderr = await Bun.readableStreamToText(proc.stderr);
+      const stderr = await streamText(proc.stderr);
       clearTimeout(timer);
       expect(stderr).toContain("Warning: muxa cannot write log files in .muxa/logs: ");
       expect(stderr).toMatch(/Executing: dekit '-C' '[^']*' 'up'/);
-      expect(await Bun.readableStreamToText(proc.stdout)).not.toContain(
-        "Continue without log files?",
-      );
+      expect(await streamText(proc.stdout)).not.toContain("Continue without log files?");
     });
   });
 });
@@ -630,7 +628,7 @@ describe("-k, --kill-others", () => {
     const second = runInTerminal(["-k", "-c", "sleep 31", "api"], { cwd });
     await second.waitFor(/api/);
     // Longer than muxad's cap of one check per second
-    await Bun.sleep(1500);
+    await sleep(1500);
     expect(runnerRuns(dekitBinaryPath(), rootOf(cwd))).toBe(true);
     expect(await quit(second)).toBe(0);
     expect(await first.exited()).toBe(0);
@@ -670,7 +668,7 @@ describe("-k, --kill-others", () => {
       spawnSync(dekitBinaryPath(), ["-C", rootOf(cwd), "ls", "web"], { encoding: "utf8" }).stdout;
     await waitUntil(() => /^web\s+idle$/m.test(webState()), "web stops");
     // Longer than muxad's cap of one check per second
-    await Bun.sleep(1500);
+    await sleep(1500);
     expect(runnerRuns(dekitBinaryPath(), rootOf(cwd))).toBe(true);
     expect(await quit(run)).toBe(0);
   });

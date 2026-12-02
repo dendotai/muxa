@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
 import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("Monorepo Workflows", () => {
   let fixtureDir: string;

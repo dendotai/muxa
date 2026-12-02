@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
+import { afterEach, describe, expect, it } from "vitest";
 
 let toDelete: string[] = [];
 afterEach(() => {

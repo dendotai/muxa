@@ -1,8 +1,8 @@
-import { describe, expect, it } from "bun:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createRootPackageWorkspace, createTempWorkspace } from "@tests/helpers/fixture-helpers";
 import { dekitConfigOf, processesOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 /** The process list title, which names the runner's folder */
 const titleOf = (stdout: string) => path.basename(dekitConfigOf(stdout)?.root ?? "");

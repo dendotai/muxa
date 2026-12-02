@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import * as path from "node:path";
 import { mockPlatform } from "@tests/helpers/constants";
 import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("Windows Paths", () => {
   // Skip these tests on non-Windows platforms in CI

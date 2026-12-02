@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
 import { getMuxaProcesses } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("Command Generation > Basic Commands", () => {
   it("should generate simple basic commands", async () => {

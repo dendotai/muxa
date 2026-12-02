@@ -1,6 +1,6 @@
-import { describe, expect, it } from "bun:test";
 import * as path from "node:path";
 import { runMuxa } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("Muxa CLI Integration > Workspace Commands", () => {
   it("should list workspaces", async () => {

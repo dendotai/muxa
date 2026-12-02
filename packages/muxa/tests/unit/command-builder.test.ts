@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fixturesPath } from "@tests/helpers/constants";
 import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildCommands } from "@/command-builder";
 import { detectPackageManager, type PackageManager } from "@/package-manager";
 import type { ParsedCommand, ParseResult } from "@/parser";

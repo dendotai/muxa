@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { getMuxaCommand, getMuxaProcesses, runMuxaQuick } from "@tests/helpers/muxa-runner";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("Environment Variables", () => {
   let originalEnv: typeof process.env;

@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import * as path from "node:path";
+import { parse as parseYaml } from "yaml";
 import type { DekitConfig, DekitTask } from "@/runner";
 import {
   DEFAULT_TIMEOUT,
@@ -293,7 +294,7 @@ export function dekitConfigOf(stdout: string): {
   const match = /^Would write (.*)[/\\]dekit\.yaml:\r?\n([\s\S]*?)^Would execute:/m.exec(stdout);
   const [, root, yaml] = match ?? [];
   if (root === undefined || yaml === undefined) return null;
-  return { root, config: Bun.YAML.parse(yaml.replaceAll("\r", "")) as never };
+  return { root, config: parseYaml(yaml.replaceAll("\r", "")) as never };
 }
 
 /** The tasks of the dekit.yaml in test mode's output, in the order muxa starts them, or null when it printed none */

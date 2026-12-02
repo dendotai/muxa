@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
 import { processesOf, runMuxaInFixture } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("Fixture Tests > ambiguous-names", () => {
   it("should error on ambiguous directory name", async () => {

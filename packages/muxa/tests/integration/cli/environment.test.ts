@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
 import { runMuxa } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("Muxa CLI Integration > Environment Variables", () => {
   it("should detect MUXA_RUNNING and prevent nested execution", async () => {

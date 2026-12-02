@@ -1,10 +1,10 @@
-import { describe, expect, it } from "bun:test";
 import { spawn } from "node:child_process";
 import * as path from "node:path";
 import { fixturesPath, muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { processesOf } from "@tests/helpers/muxa-runner";
 import { StdinSimulator } from "@tests/helpers/stdin-simulator";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
+import { describe, expect, it } from "vitest";
 
 const cwd = path.join(fixturesPath, "basic-npm");
 const duplicateArgs = ["-c", "echo 1", "name", "-c", "echo 2", "name"];

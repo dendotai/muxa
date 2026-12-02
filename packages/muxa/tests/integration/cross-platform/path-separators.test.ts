@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
 import * as path from "node:path";
+import { describe, expect, it } from "vitest";
 
 describe("Path Separators", () => {
   describe("Normalization", () => {

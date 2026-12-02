@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it } from "bun:test";
 import * as path from "node:path";
 import { muxaPath } from "@tests/helpers/constants";
 import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
 import { dekitConfigOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { afterEach, describe, expect, it } from "vitest";
 
 let toDelete: string[] = [];
 afterEach(() => {

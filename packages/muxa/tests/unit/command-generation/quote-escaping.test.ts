@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
 import { getMuxaProcesses, getMuxaCommand as getTaskCommand } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 /** The command of the first process as one line: `sh -c <command>` when muxa runs it in a shell */
 async function getMuxaCommand(args: string[]) {

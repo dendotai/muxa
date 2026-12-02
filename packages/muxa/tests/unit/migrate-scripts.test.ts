@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import { type ConvertContext, convertScript } from "@/migrate-scripts";
 
 const ctx: ConvertContext = {

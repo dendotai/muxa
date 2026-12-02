@@ -1,8 +1,8 @@
-import { describe, expect, it } from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { getMuxaProcesses } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("Command Generation > Mixed Commands", () => {
   it("should mix workspace, script, and regular commands", async () => {

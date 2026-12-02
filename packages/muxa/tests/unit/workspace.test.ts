@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
 import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   discoverWorkspaces,
   formatWorkspaceList,

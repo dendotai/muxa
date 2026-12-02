@@ -1,4 +1,3 @@
-import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
@@ -8,6 +7,7 @@ import {
 } from "@tests/helpers/fixture-helpers";
 import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const QUESTION = /Add a line about `muxa logs` to CLAUDE\.md\? \(y\/N\) /;
 const LINE = "For a process's output under muxa, run `muxa logs <process>`.";
@@ -42,7 +42,7 @@ async function startWithoutQuestion(cwd: string) {
   expect(run.output()).not.toContain("Add a line about");
 }
 
-setDefaultTimeout(15000);
+vi.setConfig({ testTimeout: 15000 });
 
 describe("The question about a muxa logs line in CLAUDE.md", () => {
   it("adds the line to a new CLAUDE.md on y", async () => {
