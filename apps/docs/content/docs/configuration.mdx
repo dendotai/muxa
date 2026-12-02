@@ -133,7 +133,7 @@ packages:
   - "apps/*"
 ```
 
-When this file exists, muxa does not read `workspaces` in `package.json`, or a Deno workspace. muxa reads one pattern per line, with no comment after it, and no list in brackets.
+muxa reads this file when the lockfile or the `packageManager` field names pnpm, or names no package manager, and in a Deno project. It then does not read `workspaces` in `package.json`, or a Deno workspace.
 
 ### Deno Workspaces
 
@@ -150,13 +150,17 @@ A member is a folder with a `deno.json`, a `package.json`, or both; its name is 
 
 ### Patterns
 
-| Pattern                                  | Packages muxa finds                         |
-| ---------------------------------------- | ------------------------------------------- |
-| `packages/*`                             | The folders in `packages`, one level deep   |
-| `*`                                      | The folders in the folder you run muxa from |
-| `tools/cli`                              | That folder                                 |
-| `packages/**`, `packages/*/lib`, `{a,b}` | None: muxa does not read these patterns     |
-| `!packages/old`                          | Excludes nothing: muxa skips the pattern    |
+| Pattern          | Packages muxa finds                                    |
+| ---------------- | ------------------------------------------------------ |
+| `packages/*`     | The folders in `packages`, one level deep              |
+| `packages/**`    | The folders in `packages`, at any depth                |
+| `packages/*/lib` | The `lib` folder in each folder of `packages`          |
+| `packages/{a,b}` | `packages/a` and `packages/b`                          |
+| `*`              | The folders in the folder you run muxa from            |
+| `tools/cli`      | That folder                                            |
+| `!packages/old`  | Leaves `packages/old` out, wherever the pattern stands |
+
+muxa skips every `node_modules` folder.
 
 A package is a folder with a `package.json` that has a `name`, or a Deno member with a name. The folder you run muxa from is one too when it has a `package.json`, or a `deno.json` in a Deno project, by the name `.`.
 
@@ -228,7 +232,7 @@ muxa -s frontend dev web -s backend dev api
 ### Package Not Found
 
 - Run `muxa workspaces` to see the packages muxa finds
-- Check that the workspace [pattern](#patterns) is one muxa reads, and that the package's `package.json` has a `name`
+- Check that a workspace [pattern](#patterns) matches the package's folder, and that its `package.json` has a `name`
 - Use the package's full name or path
 
 ### No Workspace Configuration Found

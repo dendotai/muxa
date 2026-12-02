@@ -2,6 +2,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { parse as parseYaml } from "yaml";
 import { denoWorkspacePatterns, readDenoConfig } from "./deno-config";
 import { detectPackageManager, type PackageManager } from "./package-manager";
 
@@ -30,19 +31,19 @@ export function discoverWorkspaces(): WorkspaceConfig {
   const packages = new Map<string, WorkspaceInfo>();
   const root = process.cwd();
 
-  // First detect the package manager being used
   const packageManagerInfo = detectPackageManager(root);
   const packageManager = packageManagerInfo.type;
+  // A manager that is not installed still decides which file lists the packages
+  const namedManager =
+    packageManagerInfo.missing ?? (packageManagerInfo.isFallback ? null : packageManager);
 
-  // Then check for workspace configuration based on package manager
   let workspaceType: PackageManager | null = null;
   let workspacePatterns: string[] = [];
 
-  // Always check for pnpm-workspace.yaml first, regardless of detected package manager
-  // This allows discovering pnpm workspace structure even when pnpm isn't installed
-  // TODO: I like pnpm but this is disgusting
   const pnpmWorkspacePath = path.join(root, "pnpm-workspace.yaml");
-  if (fs.existsSync(pnpmWorkspacePath)) {
+  // A repo with a Deno and a pnpm workspace keeps pnpm's list (#57)
+  const readsPnpmFile = namedManager === null || namedManager === "pnpm" || namedManager === "deno";
+  if (readsPnpmFile && fs.existsSync(pnpmWorkspacePath)) {
     workspaceType = "pnpm";
     workspacePatterns = parsePnpmWorkspace(pnpmWorkspacePath);
   } else {
@@ -88,6 +89,11 @@ export function discoverWorkspaces(): WorkspaceConfig {
   return { packages, root, type: workspaceType };
 }
 
+/** Each package once: `config.packages` holds a package under each name and path it answers to */
+export function uniquePackages(config: WorkspaceConfig): WorkspaceInfo[] {
+  return [...new Set(config.packages.values())];
+}
+
 /**
  * Resolve a package identifier to workspace info
  */
@@ -95,19 +101,7 @@ export function resolvePackage(identifier: string, config: WorkspaceConfig): Wor
   const info = config.packages.get(identifier);
 
   if (!info) {
-    // Check if it's an ambiguous directory name by looking at all packages
-    const allInfos = Array.from(config.packages.values());
-
-    // Remove duplicates before checking
-    const seen = new Set<string>();
-    const uniqueInfos: WorkspaceInfo[] = [];
-    for (const info of allInfos) {
-      const key = `${info.name}:${info.path}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        uniqueInfos.push(info);
-      }
-    }
+    const uniqueInfos = uniquePackages(config);
 
     const matches = uniqueInfos.filter((value) => value.dirName === identifier);
 
@@ -135,18 +129,7 @@ export function resolvePackage(identifier: string, config: WorkspaceConfig): Wor
  * List all workspace packages in a formatted way
  */
 export function formatWorkspaceList(config: WorkspaceConfig): string {
-  const allInfos = Array.from(config.packages.values());
-  // Remove duplicates by name+path combination
-  const seen = new Set<string>();
-  const uniqueInfos: WorkspaceInfo[] = [];
-
-  for (const info of allInfos) {
-    const key = `${info.name}:${info.path}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      uniqueInfos.push(info);
-    }
-  }
+  const uniqueInfos = uniquePackages(config);
 
   if (uniqueInfos.length === 0) {
     return "No workspaces found in current directory";
@@ -244,37 +227,18 @@ function denoPackageName(dir: string): string | null {
   return typeof name === "string" && name !== "" ? name : packageJsonName(dir);
 }
 
+/** The `packages` patterns of a pnpm-workspace.yaml, or none when it cannot be read */
 function parsePnpmWorkspace(filePath: string): string[] {
-  // Simple YAML parser for pnpm-workspace.yaml
-  // This is a basic implementation - could be enhanced with a proper YAML parser
-  const content = fs.readFileSync(filePath, "utf-8");
-  const patterns: string[] = [];
-
-  const lines = content.split("\n");
-  let inPackages = false;
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed === "packages:") {
-      inPackages = true;
-      continue;
-    }
-
-    if (inPackages && trimmed.startsWith("-")) {
-      // Extract pattern, removing quotes if present
-      const pattern = trimmed
-        .substring(1)
-        .trim()
-        .replace(/^['"]|['"]$/g, "");
-
-      // Skip negation patterns
-      if (!pattern.startsWith("!")) {
-        patterns.push(pattern);
-      }
-    }
+  try {
+    const doc: unknown = parseYaml(fs.readFileSync(filePath, "utf-8"));
+    const packages =
+      doc !== null && typeof doc === "object" && "packages" in doc ? doc.packages : undefined;
+    if (!Array.isArray(packages)) return [];
+    return packages.filter((p): p is string => typeof p === "string" && p !== "");
+  } catch (e) {
+    if (process.env.MUXA_DEBUG) console.error(`[workspace] Failed to read ${filePath}:`, e);
+    return [];
   }
-
-  return patterns;
 }
 
 /**
@@ -320,16 +284,19 @@ function collectPackages(
     }
   };
 
-  for (const pattern of patterns) {
-    if (pattern === "*" || pattern.endsWith("/*")) {
-      const basePath = path.join(root, pattern.slice(0, -1));
-      if (fs.existsSync(basePath) && fs.statSync(basePath).isDirectory()) {
-        for (const entry of fs.readdirSync(basePath)) addPackage(path.join(basePath, entry));
-      }
-    } else {
-      addPackage(path.join(root, pattern));
-    }
-  }
+  // Every package manager skips node_modules
+  const glob = (globs: string[]) =>
+    fs
+      .globSync(globs, { cwd: root, exclude: ["**/node_modules", "**/node_modules/**"] })
+      .map((p) => path.normalize(p));
+  const folders = new Set(glob(patterns.filter((p) => !p.startsWith("!"))));
+  // A `!` pattern removes the folders it matches, not the packages inside them, as npm and pnpm do,
+  // wherever it stands (docs/limitations.md)
+  const negated = patterns.filter((p) => p.startsWith("!")).map((p) => p.slice(1));
+  for (const folder of glob(negated)) folders.delete(folder);
+  // The root is listed on its own, after the workspace's packages
+  folders.delete(".");
+  for (const folder of [...folders].sort()) addPackage(path.join(root, folder));
 
   // Now map all packages, checking for conflicts
   const dirNameConflicts = new Map<string, WorkspaceInfo[]>();

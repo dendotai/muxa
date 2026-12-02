@@ -262,7 +262,7 @@ Found multiple matches:
 Please use the full package name or path.
 ```
 
-muxa reads the workspaces (`package.json`, `pnpm-workspace.yaml`, or the `workspace` field of `deno.json`) of the folder you run it from. It reads patterns such as `packages/*` and `tools/cli`, not `**` or `!`.
+muxa reads the workspaces (`package.json`, `pnpm-workspace.yaml`, or the `workspace` field of `deno.json`) of the folder you run it from, with the glob patterns the package managers read: `packages/*`, `packages/**`, `{a,b}`, `tools/cli`, and `!` to leave a folder out.
 
 ### Package Manager Detection
 
@@ -355,7 +355,7 @@ muxa -c 'npm run lint && npm run build' -c 'npm test || exit 1'
 
 ## Requirements
 
-- Node.js >= 22, or Bun through `bun run` or `bunx`
+- Node.js >= 22.17, or Bun through `bun run` or `bunx`
 - macOS, Linux, or Windows through WSL
 - dekit (automatically installed as dependency)
 

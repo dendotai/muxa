@@ -447,7 +447,7 @@ MUXA_DEBUG=1 MUXA_TEST_MODE=true muxa -s frontend dev
 ```
 
 ```text
-[muxa debug] Found 16 workspace packages
+[muxa debug] Found 5 workspace packages
 [muxa debug] Detected package manager: npm
 [muxa debug] Executing: dekit '-C' '/path/to/.muxa/myapp' 'up'
 Would write /path/to/.muxa/myapp/dekit.yaml:
@@ -472,7 +472,7 @@ FORCE_COLOR=1
 ...
 ```
 
-The number of workspace packages in this line counts each name and path a package answers to; `muxa workspaces` shows the packages.
+The number of workspace packages in this line is the number of packages `muxa workspaces` lists, the folder you run muxa from included.
 
 Fixes for common problems: [Troubleshooting](/configuration#troubleshooting).
 

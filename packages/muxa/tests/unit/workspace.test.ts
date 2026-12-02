@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
 import {
   cleanupFixture,
+  createNpmWorkspace,
   createPackageJson,
   createPnpmWorkspace,
   createTempWorkspace,
@@ -13,6 +14,7 @@ import {
   formatWorkspaceList,
   getWorkspacePatternsFromPackageJson,
   resolvePackage,
+  uniquePackages,
   type WorkspaceConfig,
 } from "@/workspace";
 
@@ -419,95 +421,119 @@ describe("Workspace", () => {
     });
   });
 
-  describe("Advanced pnpm workspace support", () => {
-    it("should handle pnpm-workspace.yaml with negation patterns", () => {
-      // This test would need a fixture with negation patterns
-      // For now, we'll test the pattern parsing logic
-      const patterns = ["packages/*", "!packages/test", "!**/dist/**"];
+  describe("Workspace patterns", () => {
+    let tempDir: string;
+    let originalCwd: string;
+    let originalPath: string | undefined;
 
-      // Test that negation patterns are recognized
-      expect(patterns.filter((p) => p.startsWith("!"))).toHaveLength(2);
-      expect(patterns.filter((p) => !p.startsWith("!"))).toHaveLength(1);
+    beforeEach(() => {
+      originalCwd = process.cwd();
+      originalPath = process.env.PATH;
+      tempDir = createTempWorkspace("patterns-test");
     });
 
-    it("should handle complex glob patterns in pnpm workspaces", () => {
-      // Test complex patterns
-      const complexPatterns = [
-        "packages/**",
-        "apps/**/src",
-        "tools/*/packages/*",
-        "!**/.git/**",
-        "!**/node_modules/**",
-        "packages/*/lib",
-        "packages/{foo,bar}/*",
-      ];
-
-      // Verify pattern structure
-      complexPatterns.forEach((pattern) => {
-        expect(typeof pattern).toBe("string");
-      });
-
-      // Test double-star patterns
-      const doubleStarPatterns = complexPatterns.filter((p) => p.includes("**"));
-      expect(doubleStarPatterns).toHaveLength(4);
-
-      // Test brace expansion patterns
-      const bracePatterns = complexPatterns.filter((p) => p.includes("{") && p.includes("}"));
-      expect(bracePatterns).toHaveLength(1);
+    afterEach(() => {
+      process.chdir(originalCwd);
+      process.env.PATH = originalPath;
+      cleanupFixture(tempDir);
     });
 
-    it("should parse pnpm-workspace.yaml format correctly", () => {
-      // In a real implementation, this would parse YAML
-      // For testing, we verify the expected structure
-      const expectedPatterns = [
-        "packages/*",
-        "apps/*",
-        "!packages/test-*",
-        "!**/dist",
-        "tools/{cli,scripts}",
-      ];
+    /** The folders of the packages muxa finds, the root left out */
+    const packagePaths = (): string[] => {
+      process.chdir(tempDir);
+      return uniquePackages(discoverWorkspaces())
+        .map((info) => info.path)
+        .filter((p) => p !== ".")
+        .sort();
+    };
 
-      expect(expectedPatterns).toHaveLength(5);
-      expect(expectedPatterns.filter((p) => p.startsWith("!"))).toHaveLength(2);
+    const writePnpmWorkspace = (yaml: string) =>
+      fs.writeFileSync(path.join(tempDir, "pnpm-workspace.yaml"), yaml);
+
+    it("finds packages at any depth under `**`, skipping node_modules", () => {
+      createNpmWorkspace(tempDir, ["packages/**"]);
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "packages/group/b", "b");
+      createPackageJson(tempDir, "packages/a/node_modules/dep", "dep");
+
+      expect(packagePaths()).toEqual(["packages/a", "packages/group/b"]);
     });
 
-    it("should handle pnpm workspace with deeply nested patterns", () => {
-      const nestedPatterns = [
-        "packages/*/packages/*",
-        "apps/**/components/*/src",
-        "!**/node_modules/**",
-        "!**/.turbo/**",
-      ];
+    it("finds packages that `packages/*/lib` names", () => {
+      createNpmWorkspace(tempDir, ["packages/*/lib"]);
+      createPackageJson(tempDir, "packages/a/lib", "a-lib");
+      createPackageJson(tempDir, "packages/b", "b");
 
-      // Count path separators to verify nesting depth
-      const maxDepth = Math.max(...nestedPatterns.map((p) => (p.match(/\//g) || []).length));
-      expect(maxDepth).toBeGreaterThanOrEqual(3);
+      expect(packagePaths()).toEqual(["packages/a/lib"]);
     });
 
-    it("should support pnpm workspace protocol references", () => {
-      // Test workspace protocol patterns
-      const workspaceProtocols = ["workspace:*", "workspace:^", "workspace:~", "workspace:^1.2.3"];
+    it("finds packages that `packages/{a,b}` names", () => {
+      createNpmWorkspace(tempDir, ["packages/{a,b}"]);
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "packages/b", "b");
+      createPackageJson(tempDir, "packages/c", "c");
 
-      workspaceProtocols.forEach((protocol) => {
-        expect(protocol).toMatch(/^workspace:/);
-      });
+      expect(packagePaths()).toEqual(["packages/a", "packages/b"]);
     });
 
-    it("should handle special pnpm patterns", () => {
-      // Test special patterns that pnpm supports
-      const specialPatterns = [
-        ".", // Root workspace
-        "./packages/*", // Relative paths
-        "../sibling/*", // Parent directory access
-        "packages/!(*test*)", // Extended glob negation
-        "**/*.workspace.json", // File-specific patterns
-      ];
+    it("leaves out a folder that a `!` pattern in package.json names", () => {
+      createNpmWorkspace(tempDir, ["packages/*", "!packages/old"]);
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "packages/old", "old");
 
-      // Verify each pattern type
-      expect(specialPatterns).toContain(".");
-      expect(specialPatterns.some((p) => p.startsWith("./"))).toBe(true);
-      expect(specialPatterns.some((p) => p.startsWith("../"))).toBe(true);
-      expect(specialPatterns.some((p) => p.includes("!(*"))).toBe(true);
+      expect(packagePaths()).toEqual(["packages/a"]);
+    });
+
+    it("keeps a package inside a folder that a `!` pattern leaves out", () => {
+      createNpmWorkspace(tempDir, ["packages/**", "!packages/old"]);
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "packages/old", "old");
+      createPackageJson(tempDir, "packages/old/sub", "sub");
+
+      expect(packagePaths()).toEqual(["packages/a", "packages/old/sub"]);
+    });
+
+    it("leaves out a folder that a `!` pattern in pnpm-workspace.yaml names", () => {
+      createPnpmWorkspace(tempDir, ["packages/*", "!packages/old"]);
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "packages/old", "old");
+
+      expect(packagePaths()).toEqual(["packages/a"]);
+    });
+
+    it("reads a pnpm-workspace.yaml pattern with a comment after it", () => {
+      writePnpmWorkspace("packages:\n  - 'packages/*' # every package\n");
+      createPackageJson(tempDir, "packages/a", "a");
+
+      expect(packagePaths()).toEqual(["packages/a"]);
+    });
+
+    it("reads pnpm-workspace.yaml `packages` as a list in brackets", () => {
+      writePnpmWorkspace("packages: [packages/a, tools/*]\n");
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "tools/cli", "cli");
+
+      expect(packagePaths()).toEqual(["packages/a", "tools/cli"]);
+    });
+
+    it("reads package.json workspaces when the lockfile is npm's and pnpm-workspace.yaml is left over", () => {
+      createNpmWorkspace(tempDir, ["apps/*"]);
+      fs.writeFileSync(path.join(tempDir, "package-lock.json"), "{}");
+      createPnpmWorkspace(tempDir, ["packages/*"]);
+      createPackageJson(tempDir, "apps/web", "web");
+      createPackageJson(tempDir, "packages/a", "a");
+
+      expect(packagePaths()).toEqual(["apps/web"]);
+    });
+
+    it("reads pnpm-workspace.yaml for a pnpm lockfile when pnpm is not installed", () => {
+      createPnpmWorkspace(tempDir, ["packages/*"]);
+      fs.writeFileSync(path.join(tempDir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+      createPackageJson(tempDir, "packages/a", "a");
+      process.env.PATH = path.join(tempDir, "empty-bin");
+      fs.mkdirSync(process.env.PATH);
+
+      expect(packagePaths()).toEqual(["packages/a"]);
     });
   });
 });

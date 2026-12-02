@@ -53,7 +53,7 @@ import {
   formatError,
   listText,
 } from "./utils";
-import { discoverWorkspaces, formatWorkspaceList } from "./workspace";
+import { discoverWorkspaces, formatWorkspaceList, uniquePackages } from "./workspace";
 
 // Main execution
 async function main() {
@@ -122,7 +122,7 @@ async function main() {
 
     // Discover workspace configuration
     const workspace = discoverWorkspaces();
-    debugLog(`Found ${workspace.packages.size} workspace packages`);
+    debugLog(`Found ${uniquePackages(workspace).length} workspace packages`);
 
     // Detect package manager
     const packageManager = detectPackageManager(workspace.root);

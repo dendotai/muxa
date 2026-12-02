@@ -5,7 +5,7 @@ Thank you for your interest in contributing to `muxa`! This guide will help you 
 ## Prerequisites
 
 - Bun, the version in `packageManager` of the root `package.json` (required package manager)
-- Node.js >= 22 (for TypeScript tooling)
+- Node.js >= 22.17 (for TypeScript tooling)
 
 ## Getting Started
 
