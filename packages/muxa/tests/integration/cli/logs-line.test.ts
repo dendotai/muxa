@@ -64,12 +64,14 @@ describe("The question about a muxa logs line in CLAUDE.md", () => {
     expect(read(cwd, "CLAUDE.md")).toBe(`# Rules\n\nUse bun.\n\n${LINE}\n`);
   });
 
-  it("stores n in .muxa/ and does not ask again", async () => {
+  it("shows n once, stores it in .muxa/, and does not ask again", async () => {
     const cwd = project({ "CLAUDE.md": "# Rules\n" });
     const run = start(cwd);
     await run.waitFor(QUESTION);
     run.type("n");
     expect(await run.exited()).toBe(0);
+    // A terminal that echoes the key as well as the prompt's answer shows "nn"
+    expect(run.output()).toMatch(/CLAUDE\.md\? \(y\/N\) n\r?\n/);
     expect(read(cwd, "CLAUDE.md")).toBe("# Rules\n");
     expect(fs.existsSync(path.join(cwd, ".muxa", "claude-md-line-declined"))).toBe(true);
     expect(read(cwd, ".muxa/.gitignore")).toBe("*\n");
