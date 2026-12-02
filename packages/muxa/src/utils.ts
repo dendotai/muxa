@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
+import { DENO_CONFIG_FILES } from "./deno-config";
 
 /**
  * Check for duplicate tab names and prompt if found
@@ -65,8 +66,8 @@ export function listText(items: string[]): string {
 }
 
 /** Whether a project owns the folder; otherwise its logs and its Settings are in the user's folders */
-export function hasPackageJson(dir: string): boolean {
-  return fs.existsSync(path.join(dir, "package.json"));
+export function isProjectFolder(dir: string): boolean {
+  return ["package.json", ...DENO_CONFIG_FILES].some((file) => fs.existsSync(path.join(dir, file)));
 }
 
 /** The folder of what muxa keeps for the user between runs */

@@ -26,7 +26,7 @@ Reads the arguments of basic mode and of `-c`, `-s` and `-w` by position ([Optio
 
 ### Workspace Resolver
 
-Finds the packages of npm, Yarn, pnpm and Bun workspaces ([Monorepo Support](/configuration#monorepo-support)), and the package a command names ([Package Resolution](/cli-reference#package-resolution)).
+Finds the packages of npm, Yarn, pnpm, Bun and Deno workspaces ([Monorepo Support](/configuration#monorepo-support)), and the package a command names ([Package Resolution](/cli-reference#package-resolution)).
 
 ### Package Manager Detection
 
@@ -62,7 +62,7 @@ muxa -s backend dev api -w mobile 'npx expo start'
       "mode": "append"
 ```
 
-A folder with no `package.json` keeps this folder in `~/.local/state/muxa/runners/`.
+A folder with no `package.json`, `deno.json`, or `deno.jsonc` keeps this folder in `~/.local/state/muxa/runners/`.
 
 ## Technical Design
 
@@ -98,7 +98,7 @@ muxa starts the dekit binary (Rust) directly. A hidden task in the same runner c
 
 ### File System Access
 
-- Reads `package.json` files, `pnpm-workspace.yaml`, the names of lockfiles, and `~/.config/muxa/settings.json`
+- Reads `package.json` files, `deno.json` and `deno.jsonc` files, `pnpm-workspace.yaml`, the names of lockfiles, and `~/.config/muxa/settings.json`
 - Writes the [log files](/usage#log-files), with a `processes.json` and a `.gitignore` beside them, the temporary copy that [`muxa logs`](/cli-reference#logs-process) prints, and the `dekit.yaml` of the processes in `.muxa/<title>/`
 
 ## Comparison with Alternatives

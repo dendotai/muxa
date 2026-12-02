@@ -11,7 +11,7 @@
 muxa checks at startup, in the folder it runs from:
 
 - the lockfile, in this order: `bun.lock` or `bun.lockb` (bun), `yarn.lock` (yarn), `pnpm-lock.yaml` (pnpm), `package-lock.json` (npm); the first one found wins
-- else Deno, when the folder has `deno.lock`, or a `deno.json` or `deno.jsonc` with a `workspace` field: a Deno repo often has no lockfile until it has dependencies, and the `workspace` field marks the monorepo (#57)
+- else Deno, when the folder has `deno.lock`, a `deno.json` or `deno.jsonc` with a `workspace` field, or a `deno.json` or `deno.jsonc` and no `package.json`: a Deno repo often has no lockfile until it has dependencies, the `workspace` field marks the monorepo, and npm runs nothing in a folder with no `package.json` (#57)
 - else the `packageManager` field, when it names npm, yarn, pnpm, or bun before `@` (`pnpm@8.0.0` gives pnpm)
 - else npm
 

@@ -89,7 +89,7 @@ Name a package by its name, its path, or its folder name ([how muxa resolves it]
 
 One muxa command runs the script with the [package manager your project uses](/configuration#package-manager-detection):
 
-<Tabs items={["npm", "Yarn", "pnpm", "Bun"]}>
+<Tabs items={["npm", "Yarn", "pnpm", "Bun", "Deno"]}>
   <Tab value="npm">
 
     ```bash
@@ -119,6 +119,14 @@ One muxa command runs the script with the [package manager your project uses](/c
     ```bash
     # bun.lock
     muxa -s frontend dev   # bun run dev
+    ```
+
+  </Tab>
+  <Tab value="Deno">
+
+    ```bash
+    # deno.lock, a "workspace" field in deno.json, or deno.json with no package.json
+    muxa -s frontend dev   # deno task dev
     ```
 
   </Tab>
@@ -190,7 +198,7 @@ The lines after the last start line belong to the current run, and those above i
 
 `.muxa/.gitignore` keeps the folder out of git; your own `.gitignore` stays as it is.
 
-In a folder with no `package.json`, the files go to `~/.local/state/muxa/logs/<folder path>/` (or `$XDG_STATE_HOME/muxa/logs/<folder path>/`), where each `/` of the folder path is `_` and each `_` is `__`. A run in `/Users/me/Downloads` writes to `~/.local/state/muxa/logs/Users_me_Downloads/`.
+In a folder with no `package.json`, `deno.json`, or `deno.jsonc`, the files go to `~/.local/state/muxa/logs/<folder path>/` (or `$XDG_STATE_HOME/muxa/logs/<folder path>/`), where each `/` of the folder path is `_` and each `_` is `__`. A run in `/Users/me/Downloads` writes to `~/.local/state/muxa/logs/Users_me_Downloads/`.
 
 When muxa cannot write the files, it asks whether to continue without them. With no terminal on its input, it prints a warning and starts.
 

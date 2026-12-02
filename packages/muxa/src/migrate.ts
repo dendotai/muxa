@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
 import { type Conversion, convertScript, shellWords } from "./migrate-scripts";
 import { detectPackageManager, getRunCommand, type PackageManager } from "./package-manager";
-import { escapeRegex, hasPackageJson, listText } from "./utils";
+import { escapeRegex, listText } from "./utils";
 import { discoverWorkspaces } from "./workspace";
 
 const MUXA_PACKAGE = "@den-ai/muxa";
@@ -28,7 +28,8 @@ export async function runMigrate(
   cwd: string,
   { dryRun, yes }: { dryRun: boolean; yes: boolean },
 ): Promise<void> {
-  if (!hasPackageJson(cwd)) throw new Error(`muxa migrate found no package.json in ${cwd}`);
+  if (!fs.existsSync(path.join(cwd, "package.json")))
+    throw new Error(`muxa migrate found no package.json in ${cwd}`);
   const scripts: Record<string, string> =
     JSON.parse(fs.readFileSync(path.join(cwd, "package.json"), "utf8")).scripts ?? {};
 
@@ -234,5 +235,7 @@ function addCommand(cwd: string, manager: PackageManager, hasWorkspaces: boolean
     }
     case "bun":
       return ["bun", "add", "--dev", MUXA_PACKAGE];
+    case "deno":
+      return ["deno", "add", "--dev", `npm:${MUXA_PACKAGE}`];
   }
 }

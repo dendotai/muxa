@@ -179,7 +179,7 @@ muxa offers to add it once at start, when neither `CLAUDE.md` nor `AGENTS.md` me
 
 ## Settings
 
-Optional. Add a `muxa` key to the `package.json` in the folder you run muxa from:
+Optional. Add a `muxa` key to the `package.json` in the folder you run muxa from, or to its `deno.json` or `deno.jsonc` when it has no `package.json`:
 
 ```json
 {
@@ -195,10 +195,10 @@ Optional. Add a `muxa` key to the `package.json` in the folder you run muxa from
 ```
 
 - `mouseScrollSpeed` - Lines to scroll per mouse or touchpad scroll event, a whole number of 1 or more. dekit scrolls 5 by default.
-- `processListTitle` - Heading above the process list, a non-empty string. By default, the `name` in that `package.json`, or the folder name.
+- `processListTitle` - Heading above the process list, a non-empty string. By default, the `name` in that file, or the folder name.
 - `logs.maxSizePerProcess`, `logs.maxSizeTotal` - Size limits for the log files, as a number with `KB`, `MB`, or `GB`. The values above are the defaults in a project.
 
-In a folder with no `package.json`, muxa reads the same keys from `~/.config/muxa/settings.json`. There, the default limits are `50MB` and, for all such folders together, `200MB`.
+In a folder with none of these files, muxa reads the same keys from `~/.config/muxa/settings.json`. There, the default limits are `50MB` and, for all such folders together, `200MB`.
 
 ## Environment Variables
 
@@ -248,7 +248,7 @@ muxa -c 'npm run dev' -c 'npm run test'
 
 `-s` and `-w` take a package by any of these:
 
-- The `name` in its `package.json` (`@myapp/backend`)
+- The `name` in its `package.json`, or in its `deno.json` in a Deno workspace (`@myapp/backend`)
 - Its relative path (`packages/backend`, `./packages/backend`)
 - Its folder name (`backend`), when only one package has it
 
@@ -262,17 +262,18 @@ Found multiple matches:
 Please use the full package name or path.
 ```
 
-muxa reads the workspaces (`package.json`, or `pnpm-workspace.yaml`) of the folder you run it from. It reads patterns such as `packages/*` and `tools/cli`, not `**` or `!`.
+muxa reads the workspaces (`package.json`, `pnpm-workspace.yaml`, or the `workspace` field of `deno.json`) of the folder you run it from. It reads patterns such as `packages/*` and `tools/cli`, not `**` or `!`.
 
 ### Package Manager Detection
 
 `-s` runs a script with the first match, in the folder you run muxa from:
 
 1. A lockfile: `bun.lock` or `bun.lockb`, `yarn.lock`, `pnpm-lock.yaml`, then `package-lock.json`
-2. The `packageManager` field in `package.json`
-3. npm
+2. Deno, with `deno.lock`, a `deno.json` or `deno.jsonc` with a `workspace` field, or either file with no `package.json`: `deno task <task>`
+3. The `packageManager` field in `package.json`
+4. npm
 
-muxa uses npm when the detected package manager is not in your `PATH`.
+muxa uses npm when the detected package manager is not in your `PATH`. For Deno it exits instead, because npm cannot run a `deno.json` task.
 
 ### Shell Wrapping
 

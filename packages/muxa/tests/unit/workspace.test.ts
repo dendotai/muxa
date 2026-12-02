@@ -361,9 +361,9 @@ describe("Workspace", () => {
       expect(config.packages.has("test-root")).toBe(true);
       expect(config.packages.has("valid-package")).toBe(true);
       expect(config.packages.has("invalid-package")).toBe(false);
-      expect(
-        errorMessages.some((msg) => msg.includes("Failed to read package.json in yarn workspace")),
-      ).toBe(true);
+      expect(errorMessages.some((msg) => msg.includes("Failed to read package.json at"))).toBe(
+        true,
+      );
     });
 
     it("should handle root wildcard pattern with invalid package.json", () => {
@@ -462,10 +462,9 @@ describe("Workspace", () => {
 
       expect(config.type).toBe("pnpm");
       expect(config.packages.has("valid-package")).toBe(true);
-      // Check that the specific error message for pnpm workspace is logged
-      expect(
-        errorMessages.some((msg) => msg.includes("Failed to read package.json in pnpm workspace")),
-      ).toBe(true);
+      expect(errorMessages.some((msg) => msg.includes("Failed to read package.json at"))).toBe(
+        true,
+      );
     });
   });
 

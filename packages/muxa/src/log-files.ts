@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { ensureMuxaFolder, hasPackageJson, muxaStateDir } from "./utils";
+import { ensureMuxaFolder, isProjectFolder, muxaStateDir } from "./utils";
 
 const PROJECT_LOG_DIR = ".muxa/logs";
 
@@ -24,11 +24,11 @@ export const LOG_FILE_NAME = /^(.*\.log)(\.1(?:\.tmp)?)?$/s;
 export const MAX_TAB_NAME_LENGTH = MAX_FILE_NAME_LENGTH;
 
 /**
- * The folder for the log files of a run in `cwd`: `.muxa/logs`, relative to `cwd`, when `cwd` has a
- * package.json. Otherwise no project owns the folder, and its logs go to the user's state folder.
+ * The folder for the log files of a run in `cwd`: `.muxa/logs`, relative to `cwd`, when a project
+ * owns `cwd`. Otherwise no project owns the folder, and its logs go to the user's state folder.
  */
 export function resolveLogDir(cwd: string): string {
-  if (hasPackageJson(cwd)) return PROJECT_LOG_DIR;
+  if (isProjectFolder(cwd)) return PROJECT_LOG_DIR;
   return path.join(homeLogDir(), homeFolderName(cwd));
 }
 

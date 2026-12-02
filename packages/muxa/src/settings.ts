@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { formatError, hasPackageJson, xdgHome } from "./utils";
+import { readDenoConfig } from "./deno-config";
+import { formatError, isProjectFolder, xdgHome } from "./utils";
 
 export interface Settings {
   mouseScrollSpeed?: number;
@@ -109,14 +110,24 @@ function readPackageJson(dir: string): { name?: unknown; muxa?: unknown } | null
 }
 
 export function readSettings(dir: string): Settings {
-  if (!hasPackageJson(dir)) return readHomeSettings();
+  if (!isProjectFolder(dir)) return readHomeSettings();
 
-  const raw = readPackageJson(dir)?.muxa;
-  if (raw === undefined) return {};
-  return parseObject<Settings>(raw, { file: "package.json", keys: ["muxa"] }, SETTINGS);
+  const source = settingsSource(dir);
+  if (source?.raw === undefined) return {};
+  return parseObject<Settings>(source.raw, { file: source.file, keys: ["muxa"] }, SETTINGS);
 }
 
-/** The Settings of every folder with no package.json */
+/** The project file that holds the Settings: package.json, else deno.json or deno.jsonc */
+function settingsSource(dir: string): { file: string; raw: unknown; name: unknown } | null {
+  if (fs.existsSync(path.join(dir, "package.json"))) {
+    const pkg = readPackageJson(dir);
+    return { file: "package.json", raw: pkg?.muxa, name: pkg?.name };
+  }
+  const config = readDenoConfig(dir);
+  return config && { file: path.basename(config.file), raw: config.muxa, name: config.name };
+}
+
+/** The Settings of every folder that no project owns */
 function readHomeSettings(): Settings {
   const configHome = xdgHome(process.env.XDG_CONFIG_HOME, ".config");
   const file = path.join(configHome, "muxa", "settings.json");
@@ -133,12 +144,12 @@ function readHomeSettings(): Settings {
 }
 
 export function resolveLogLimits(dir: string, settings: Settings): LogLimits {
-  return { ...(hasPackageJson(dir) ? PROJECT_LOG_LIMITS : HOME_LOG_LIMITS), ...settings.logs };
+  return { ...(isProjectFolder(dir) ? PROJECT_LOG_LIMITS : HOME_LOG_LIMITS), ...settings.logs };
 }
 
 export function resolveProcessListTitle(dir: string, settings: Settings): string {
   if (settings.processListTitle) return settings.processListTitle;
-  const name = readPackageJson(dir)?.name;
+  const name = settingsSource(dir)?.name;
   if (typeof name === "string" && name.trim() !== "") return name;
   return path.basename(path.resolve(dir));
 }
