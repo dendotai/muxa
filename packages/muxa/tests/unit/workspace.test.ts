@@ -1,7 +1,12 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
-import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
+import {
+  cleanupFixture,
+  createPackageJson,
+  createPnpmWorkspace,
+  createTempWorkspace,
+} from "@tests/helpers/fixture-helpers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   discoverWorkspaces,
@@ -326,27 +331,9 @@ describe("Workspace", () => {
     it("should handle malformed workspace package.json files", () => {
       tempDir = createTempWorkspace("invalid-workspace-test");
 
-      // Create valid root package.json with workspaces
-      fs.writeFileSync(
-        path.join(tempDir, "package.json"),
-        JSON.stringify({
-          name: "test-root",
-          workspaces: ["packages/*"],
-        }),
-      );
-
-      // Create packages directory
-      fs.mkdirSync(path.join(tempDir, "packages"));
-      fs.mkdirSync(path.join(tempDir, "packages", "valid"));
+      createPackageJson(tempDir, ".", "test-root", { workspaces: ["packages/*"] });
+      createPackageJson(tempDir, "packages/valid", "valid-package");
       fs.mkdirSync(path.join(tempDir, "packages", "invalid"));
-
-      // Create valid package
-      fs.writeFileSync(
-        path.join(tempDir, "packages", "valid", "package.json"),
-        JSON.stringify({ name: "valid-package" }),
-      );
-
-      // Create invalid package.json
       fs.writeFileSync(
         path.join(tempDir, "packages", "invalid", "package.json"),
         "{ invalid json syntax",
@@ -369,22 +356,8 @@ describe("Workspace", () => {
     it("should handle root wildcard pattern with invalid package.json", () => {
       tempDir = createTempWorkspace("wildcard-test");
 
-      // Create root package.json with wildcard workspace
-      fs.writeFileSync(
-        path.join(tempDir, "package.json"),
-        JSON.stringify({
-          name: "wildcard-root",
-          workspaces: ["*"],
-        }),
-      );
-
-      // Create directories with package.json files
-      fs.mkdirSync(path.join(tempDir, "valid"));
-      fs.writeFileSync(
-        path.join(tempDir, "valid", "package.json"),
-        JSON.stringify({ name: "valid-pkg" }),
-      );
-
+      createPackageJson(tempDir, ".", "wildcard-root", { workspaces: ["*"] });
+      createPackageJson(tempDir, "valid", "valid-pkg");
       fs.mkdirSync(path.join(tempDir, "broken"));
       fs.writeFileSync(path.join(tempDir, "broken", "package.json"), "not valid json");
 
@@ -403,19 +376,9 @@ describe("Workspace", () => {
     it("should detect pnpm workspaces and handle errors", () => {
       tempDir = createTempWorkspace("pnpm-error-test");
 
-      // Create pnpm-workspace.yaml
-      fs.writeFileSync(path.join(tempDir, "pnpm-workspace.yaml"), "packages:\n  - 'packages/*'\n");
-
-      // Create packages
-      fs.mkdirSync(path.join(tempDir, "packages"));
-      fs.mkdirSync(path.join(tempDir, "packages", "good"));
+      createPnpmWorkspace(tempDir, ["packages/*"]);
+      createPackageJson(tempDir, "packages/good", "good-pkg");
       fs.mkdirSync(path.join(tempDir, "packages", "bad"));
-
-      fs.writeFileSync(
-        path.join(tempDir, "packages", "good", "package.json"),
-        JSON.stringify({ name: "good-pkg" }),
-      );
-
       fs.writeFileSync(path.join(tempDir, "packages", "bad", "package.json"), "{ broken json");
 
       process.env.MUXA_DEBUG = "1";
@@ -435,25 +398,13 @@ describe("Workspace", () => {
     it("should handle malformed package.json in direct path patterns for pnpm", () => {
       tempDir = createTempWorkspace("pnpm-direct-path-test");
 
-      // Create pnpm-workspace.yaml with direct path pattern (not wildcard)
-      fs.writeFileSync(
-        path.join(tempDir, "pnpm-workspace.yaml"),
-        "packages:\n  - 'specific-package'\n  - 'another-package'\n",
-      );
-
-      // Create specific-package with invalid JSON
+      createPnpmWorkspace(tempDir, ["specific-package", "another-package"]);
       fs.mkdirSync(path.join(tempDir, "specific-package"));
       fs.writeFileSync(
         path.join(tempDir, "specific-package", "package.json"),
         "{ invalid json content",
       );
-
-      // Create another-package with valid JSON
-      fs.mkdirSync(path.join(tempDir, "another-package"));
-      fs.writeFileSync(
-        path.join(tempDir, "another-package", "package.json"),
-        JSON.stringify({ name: "valid-package" }),
-      );
+      createPackageJson(tempDir, "another-package", "valid-package");
 
       process.env.MUXA_DEBUG = "1";
       process.chdir(tempDir);
