@@ -69,7 +69,8 @@ describe("Debug Mode", () => {
       });
 
       expect(result.stderr).toContain("[muxa debug]");
-      expect(result.stderr).toMatch(/Found \d+ workspace packages?/);
+      // The root and packages/backend
+      expect(result.stderr).toContain("Found 2 workspace packages");
     });
 
     it("should show workspace root detection", async () => {
