@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -600,6 +600,15 @@ describe("log files of a dekit session", () => {
 
 describe("-k, --kill-others", () => {
   const rootOf = (cwd: string) => path.join(fs.realpathSync(cwd), ".muxa", "dev");
+
+  // muxa running in another project on the same machine, whose runner outlives each test here
+  const otherProject = createRootPackageWorkspace({ muxa: { processListTitle: "elsewhere" } });
+  beforeAll(async () => {
+    await runInTerminal(["-c", "sleep 120", "elsewhere"], { cwd: otherProject }).waitFor(
+      /elsewhere/,
+    );
+  }, 15000);
+  afterAll(() => cleanupFixture(otherProject));
 
   it("stops every process when one exits with an error, and exits with its code", async () => {
     const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
