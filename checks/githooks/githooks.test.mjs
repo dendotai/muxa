@@ -79,7 +79,7 @@ describe("git hooks", () => {
 
       test("runs the root script named after it", () => {
         expect(lines.some((line) => line.startsWith(`bun run githook:${hook}`))).toBe(true);
-        expect(typeof SCRIPTS[`githook:${hook}`]).toBe("string");
+        expect(SCRIPTS[`githook:${hook}`]).toBeTypeOf("string");
       });
     });
   }

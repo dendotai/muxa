@@ -373,8 +373,8 @@ describe("log files of a dekit session", () => {
       expect(await quit(run)).toBe(0);
 
       for (const { name, file } of JSON.parse(readLog(cwd, "processes.json"))) {
-        expect(readLog(cwd, file).replace(startLine, "start ")).toEndWith(
-          `start output-of-${name}\r\n`,
+        expect(readLog(cwd, file).replace(startLine, "start ")).toMatch(
+          new RegExp(`start output-of-${name.replaceAll(".", "\\.")}\\r\\n$`),
         );
         expect(await printLog(cwd, name)).toBe(`start output-of-${name}\n`);
         // The process list shows the name as typed, whatever its log file
@@ -536,7 +536,7 @@ describe("log files of a dekit session", () => {
       expect(await quit(run)).toBe(0);
       const logs = path.join(home, "state", "muxa", "logs");
       const [folder] = fs.readdirSync(logs);
-      expect(folder).toEndWith("_папка-28-x_папка-29-x");
+      expect(folder).toMatch(/_папка-28-x_папка-29-x$/);
       expect(Buffer.byteLength(folder ?? "")).toBeLessThanOrEqual(200);
       expect(folder).not.toContain("\uFFFD");
       expectLog(path.join(logs, folder ?? "", "api.log"));

@@ -51,7 +51,7 @@ describe("CLI > Log files", () => {
       env: { HOME: "/home/me", XDG_STATE_HOME: "relative/is-ignored" },
     });
     expect(result.code).toBe(0);
-    expect(processesOf(result.stdout)[0]?.log).toStartWith("/home/me/.local/state/muxa/logs/");
+    expect(processesOf(result.stdout)[0]?.log).toMatch(/^\/home\/me\/\.local\/state\/muxa\/logs\//);
   });
 
   describe("with names that would give one log file", () => {

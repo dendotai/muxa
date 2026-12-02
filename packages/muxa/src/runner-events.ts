@@ -63,7 +63,7 @@ export function watchRunnerTasks(dekit: string, root: string, handlers: RunnerTa
     conn.on("connect", () =>
       send({ type: "hello", protocol: PROTOCOL, version: "0", app: "muxad", features: [] }),
     );
-    conn.on("data", (chunk) => {
+    conn.on("data", (chunk: Buffer) => {
       buffer = Buffer.concat([buffer, chunk]);
       // A frame is a big-endian u32 length, then a kind byte and the payload it counts
       while (buffer.length >= 4 && buffer.length >= 4 + buffer.readUInt32BE(0)) {

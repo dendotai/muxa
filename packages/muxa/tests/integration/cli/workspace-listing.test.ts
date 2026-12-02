@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 describe("Muxa CLI Integration > Workspace Commands", () => {
   it("should list workspaces", async () => {
     const result = await runMuxa(["workspaces"], {
-      cwd: path.join(__dirname, "..", "..", ".."),
+      cwd: path.join(import.meta.dirname, "..", "..", ".."),
       env: { MUXA_TEST_MODE: "true" },
     });
     expect(result.code).toBe(0);
@@ -15,7 +15,7 @@ describe("Muxa CLI Integration > Workspace Commands", () => {
 
   it("should list workspaces with ws alias", async () => {
     const result = await runMuxa(["ws"], {
-      cwd: path.join(__dirname, "..", "..", ".."),
+      cwd: path.join(import.meta.dirname, "..", "..", ".."),
       env: { MUXA_TEST_MODE: "true" },
     });
     expect(result.code).toBe(0);

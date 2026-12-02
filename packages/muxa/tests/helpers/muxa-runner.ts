@@ -218,7 +218,7 @@ export async function runMuxaQuick(args: string[], cwd?: string): Promise<MuxaRe
 // Run muxa in a specific fixture directory
 export function runMuxaInFixture(fixture: string, args: string[]): Promise<MuxaResult> {
   const env = { ...process.env, ...TEST_ENV, MUXA_TEST_MODE: "true" };
-  const cwd = path.join(__dirname, "..", "fixtures", fixture);
+  const cwd = path.join(import.meta.dirname, "..", "fixtures", fixture);
 
   return new Promise((resolve) => {
     const proc = spawn(muxaRuntime, [muxaPath, ...args], {

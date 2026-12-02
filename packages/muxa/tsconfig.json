@@ -3,7 +3,7 @@
   "compilerOptions": {
     "outDir": "./dist",
     "rootDir": ".",
-    "types": ["bun"],
+    "types": ["node"],
     "emitDeclarationOnly": true,
     "composite": true,
     "module": "ESNext",
@@ -16,5 +16,5 @@
     }
   },
   "include": ["src/**/*", "tests/**/*", "scripts/**/*", "package.json"],
-  "exclude": ["node_modules", "dist"]
+  "exclude": ["node_modules", "dist", "scripts/update-dekit-canary.ts"]
 }

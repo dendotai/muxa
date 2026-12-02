@@ -152,7 +152,7 @@ describe("CLI > muxa logs -f", () => {
     await run.waitFor("1\n");
     await run.interrupt();
     expect(run.output()).toBe("1\n");
-    expect(await run.errors()).toStartWith("The log of 'web' is empty.");
+    expect(await run.errors()).toMatch(/^The log of 'web' is empty\./);
   });
 
   describe("prints each line once across", () => {

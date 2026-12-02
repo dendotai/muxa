@@ -15,6 +15,8 @@ export interface TerminalRun {
   /** Wait until the pattern matches the output or the screen as a user sees it */
   waitFor(pattern: RegExp, timeout?: number): Promise<void>;
   exited(timeout?: number): Promise<number>;
+  /** The signal that ended muxa, or null when muxa exited by itself */
+  signal(): NodeJS.Signals | null;
   /** Send muxa a signal, as a closed terminal sends SIGHUP */
   kill(signal: NodeJS.Signals): void;
 }
@@ -61,9 +63,8 @@ export function runInTerminal(
   const exited = new Promise<number>((resolve) => {
     proc.onExit((exit) => {
       exitSignal = exit.signal;
-      // A process a signal ended exits 128 + the signal's number, as a shell reports it (130 on Ctrl+C)
-      exitCode = exit.signal ? 128 + exit.signal : exit.exitCode;
-      resolve(exitCode);
+      exitCode = exit.exitCode;
+      resolve(exit.exitCode);
     });
   });
 
@@ -72,6 +73,10 @@ export function runInTerminal(
   return {
     output,
     rawOutput: () => raw,
+    signal: () =>
+      (Object.entries(constants.signals).find(([, number]) => number === exitSignal)?.[0] as
+        | NodeJS.Signals
+        | undefined) ?? null,
     type(keys) {
       proc.write(keys);
     },

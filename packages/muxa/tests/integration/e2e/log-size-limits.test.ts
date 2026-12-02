@@ -121,7 +121,7 @@ describe("rotation of a log file", () => {
     await waitUntil(() => (size(file) ?? 0) > 0, "web writes on");
     expect(await quit(run)).toBe(0);
 
-    expect(read(`${file}.1`)).toEndWith(`${"1050".padStart(99, "0")}\r\n`);
+    expect(read(`${file}.1`)).toMatch(new RegExp(`${"1050".padStart(99, "0")}\\r\\n$`));
     expect(read(file)).toBe("after\r\n");
     expect(fs.readdirSync(dir).sort()).toEqual([
       "api.log",
@@ -132,7 +132,7 @@ describe("rotation of a log file", () => {
 
     const { stdout } = await runMuxa(["logs", "web"], { cwd });
     const [startLine, ...lines] = stdout.split("\n");
-    expect(startLine).toStartWith("=== muxa started ");
+    expect(startLine).toMatch(/^=== muxa started /);
     expect(lines).toEqual([
       ...Array.from({ length: 1050 }, (_, i) => String(i + 1).padStart(99, "0")),
       "after",
@@ -317,7 +317,7 @@ describe("muxa logs -f", () => {
     await run.interrupt();
 
     const [startLine, ...lines] = run.output().split("\n");
-    expect(startLine).toStartWith("=== muxa started ");
+    expect(startLine).toMatch(/^=== muxa started /);
     expect(lines).toEqual([
       ...Array.from({ length: PARTS * PART }, (_, i) => String(i + 1).padStart(99, "0")),
       "end",

@@ -71,11 +71,12 @@ describe("Duplicate process names in a terminal", () => {
     });
   }
 
-  it("exits 130 on Ctrl+C", async () => {
+  it("stops on SIGINT at Ctrl+C", async () => {
     const run = promptInTerminal();
     await run.waitFor(/Continue with duplicate names/);
     run.type("\x03");
-    expect(await run.exited()).toBe(130);
+    await run.exited();
+    expect(run.signal()).toBe("SIGINT");
     expect(processesOf(run.output())).toEqual([]);
   });
 

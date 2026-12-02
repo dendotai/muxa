@@ -41,7 +41,7 @@ describe("buildCommands", () => {
       expect(result[0]?.name).toBe("backend:dev");
       expect(result[0]?.needsShell).toBe(false);
       expect(result[0]?.command).toBe("npm run dev");
-      expect(result[0]?.folder).toEndWith("/packages/backend");
+      expect(result[0]?.folder).toMatch(/\/packages\/backend$/);
     });
 
     it("should work with scoped packages", () => {
@@ -58,7 +58,7 @@ describe("buildCommands", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("auth:build");
-      expect(result[0]?.folder).toEndWith("/libs/auth");
+      expect(result[0]?.folder).toMatch(/\/libs\/auth$/);
     });
   });
 
@@ -140,7 +140,7 @@ describe("buildCommands", () => {
       expect(result[0]?.name).toBe("api:dev");
       expect(result[0]?.needsShell).toBe(false);
       expect(result[0]?.command).toBe("npm run dev");
-      expect(result[0]?.folder).toEndWith("/packages/api");
+      expect(result[0]?.folder).toMatch(/\/packages\/api$/);
     });
 
     it("should handle root package scripts with '.'", () => {
@@ -228,7 +228,7 @@ describe("buildCommands", () => {
       expect(result[0]?.name).toBe("list");
       expect(result[0]?.needsShell).toBe(false);
       expect(result[0]?.command).toBe("ls -la");
-      expect(result[0]?.folder).toEndWith("/packages/web");
+      expect(result[0]?.folder).toMatch(/\/packages\/web$/);
     });
 
     it("should use directory name as default name", () => {

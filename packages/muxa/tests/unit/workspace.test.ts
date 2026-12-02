@@ -73,7 +73,7 @@ describe("Workspace", () => {
   describe("discoverWorkspaces with different package managers", () => {
     it("should detect workspaces with bun (via bun.lock)", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "bun-workspace"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "bun-workspace"));
 
       const config = discoverWorkspaces();
 
@@ -86,7 +86,7 @@ describe("Workspace", () => {
 
     it("should detect pnpm workspaces via pnpm-workspace.yaml", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "pnpm-workspace"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "pnpm-workspace"));
 
       const config = discoverWorkspaces();
 
@@ -100,7 +100,7 @@ describe("Workspace", () => {
     it("should discover yarn workspaces", async () => {
       const originalCwd = process.cwd();
       const originalPath = process.env.PATH;
-      process.chdir(path.join(__dirname, "..", "fixtures", "yarn-workspace"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "yarn-workspace"));
 
       try {
         // discoverWorkspaces runs `which yarn` with process.env, so the fake yarn goes there
@@ -120,7 +120,7 @@ describe("Workspace", () => {
 
     it("should return null workspace type when no workspace config exists", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "no-workspace"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "no-workspace"));
 
       const config = discoverWorkspaces();
 
@@ -135,7 +135,7 @@ describe("Workspace", () => {
   describe("discoverWorkspaces", () => {
     it("should discover npm workspaces", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
 
       const config = discoverWorkspaces();
       expect(config.type).toBe("npm");
@@ -155,7 +155,7 @@ describe("Workspace", () => {
 
     it("should handle ambiguous directory names", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "ambiguous-names"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "ambiguous-names"));
 
       const config = discoverWorkspaces();
 
@@ -174,7 +174,7 @@ describe("Workspace", () => {
   describe("resolvePackage", () => {
     it("should resolve by package name", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
 
       const config = discoverWorkspaces();
       const info = resolvePackage("@basic/frontend", config);
@@ -187,7 +187,7 @@ describe("Workspace", () => {
 
     it("should resolve by path", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
 
       const config = discoverWorkspaces();
       const info = resolvePackage("packages/backend", config);
@@ -200,7 +200,7 @@ describe("Workspace", () => {
 
     it("should resolve by unique directory name", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
 
       const config = discoverWorkspaces();
       const info = resolvePackage("shared", config);
@@ -213,7 +213,7 @@ describe("Workspace", () => {
 
     it("should resolve root package with .", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
 
       const config = discoverWorkspaces();
       const info = resolvePackage(".", config);
@@ -226,7 +226,7 @@ describe("Workspace", () => {
 
     it("should throw on ambiguous directory name", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "ambiguous-names"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "ambiguous-names"));
 
       const config = discoverWorkspaces();
 
@@ -239,7 +239,7 @@ describe("Workspace", () => {
 
     it("should throw on package not found", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
 
       const config = discoverWorkspaces();
 
@@ -254,7 +254,7 @@ describe("Workspace", () => {
   describe("formatWorkspaceList", () => {
     it("should format workspace list nicely", () => {
       const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
+      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
 
       const config = discoverWorkspaces();
       const output = formatWorkspaceList(config);
