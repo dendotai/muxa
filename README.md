@@ -143,7 +143,7 @@ muxa -c 'npm run build && npm test' -c 'echo "Done" || exit 1'
 - `logs <process>` - Print a process's output since the last start
 - `restart <process>`, `stop <process>`, `start <process>` - Restart, stop, or start a process of the running muxa
 
-`--help` and `--version` work only as the first argument. `-s` takes no script arguments; use `-w backend 'npm run test -- --watch'` for those.
+`-s` takes no script arguments; use `-w backend 'npm run test -- --watch'` for those.
 
 Without a name in the command, the tab name is the command (`-c` and basic mode), the package's folder and the script (`-s`: `backend:dev`, or `.:dev` for `.`), the package's folder (`-w`), or the Compose service (`-d`). A name holds no comma and does not start with `-`. When two processes have one name, given in the command or taken from a package, muxa asks before it starts them.
 

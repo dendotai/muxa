@@ -175,7 +175,7 @@ describe("Script Restrictions", () => {
       });
 
       expect(result.code).not.toBe(0);
-      expect(result.stderr).toContain("Script '--dev' not found");
+      expect(result.stderr).toContain("Option -s requires a script name after package identifier");
     });
   });
 
