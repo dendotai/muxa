@@ -47,6 +47,8 @@ const keepColors = (text: string) =>
 
 const ERASE_LINE = "\x1b[2K";
 
+const START_LINE_TEXT = /^=== muxa started .* ===$/;
+
 /** A line with no line end for this long can be a question, or the last words of a process */
 const UNFINISHED_LINE_MS = 2000;
 
@@ -65,16 +67,8 @@ export async function printLog(cwd: string, nameOrCommand: string, follow = fals
     if (!follow) return;
   }
 
-  const out = process.stdout;
-  // A reader that has enough, such as `head`, closes the pipe
-  out.on("error", (error: NodeJS.ErrnoException) => {
-    process.exit(error.code === "EPIPE" ? 0 : 1);
-  });
-
-  const lines = new LineFormatter(out.isTTY ? keepColors : toPlainText);
-  const write = async (text: string) => {
-    if (text && !out.write(text)) await once(out, "drain");
-  };
+  const write = stdoutWriter();
+  const lines = new LineFormatter(outputFormat());
   for (const bytes of readParts(parts)) await write(lines.add(bytes));
   // An open file that is deleted keeps its space on the disk
   for (const { fd } of parts) if (fd !== older) fs.closeSync(fd);
@@ -93,6 +87,68 @@ export async function printLog(cwd: string, nameOrCommand: string, follow = fals
     }
   }
 }
+
+/**
+ * Print each log file's lines after its last start line, with its prefix, as the process writes
+ * them, until `ended` resolves and every file is read to its end. `onClosed` runs when the reader
+ * of muxa's output closes the pipe.
+ */
+export async function printOutputs(
+  files: { file: string; prefix: string }[],
+  ended: Promise<void>,
+  onClosed: () => void,
+): Promise<void> {
+  let isEnded = false;
+  void ended.then(() => {
+    isEnded = true;
+  });
+  const write = stdoutWriter(onClosed);
+  const format = outputFormat();
+  await Promise.all(
+    files.map(async ({ file, prefix }) => {
+      const { parts, position, older } = await currentRun(file);
+      const lines = new LineFormatter(format, prefix, true);
+      for (const bytes of readParts(parts)) await write(lines.add(bytes));
+      for (const { fd } of parts) if (fd !== older) fs.closeSync(fd);
+      let showUnfinishedAt = Date.now() + UNFINISHED_LINE_MS;
+      for await (const bytes of newOutput(file, position, older)) {
+        await write(lines.add(bytes));
+        // An empty read after the end: the file holds no more of the run
+        if (bytes.length === 0 && isEnded) break;
+        if (bytes.length > 0) showUnfinishedAt = Date.now() + UNFINISHED_LINE_MS;
+        // A prefix would come again before the rest of the line, among other processes' lines
+        else if (!prefix && Date.now() >= showUnfinishedAt) {
+          await write(lines.unfinished());
+          showUnfinishedAt = Infinity;
+        }
+      }
+      await write(lines.end());
+    }),
+  );
+}
+
+/** With `onClosed`, a closed pipe calls it, and the writes after it print nothing */
+function stdoutWriter(onClosed?: () => void): (text: string) => Promise<void> {
+  const out = process.stdout;
+  let closed: (() => void) | undefined;
+  const isClosed = new Promise<void>((resolve) => {
+    closed = resolve;
+  });
+  let hasClosed = false;
+  // A reader that has enough, such as `head`, closes the pipe
+  out.on("error", (error: NodeJS.ErrnoException) => {
+    if (!onClosed || error.code !== "EPIPE") process.exit(error.code === "EPIPE" ? 0 : 1);
+    hasClosed = true;
+    closed?.();
+    onClosed();
+  });
+  return async (text) => {
+    if (!text || hasClosed) return;
+    if (!out.write(text)) await Promise.race([once(out, "drain"), isClosed]);
+  };
+}
+
+const outputFormat = () => (process.stdout.isTTY ? keepColors : toPlainText);
 
 /** The path of the log file of the process with this name, or with this command and no name */
 function resolveLogFile(cwd: string, nameOrCommand: string): string {
@@ -234,14 +290,24 @@ class LineFormatter {
   /** What `unfinished` gave of the line in `rest` */
   private shown = "";
 
-  constructor(private readonly format: (text: string) => string) {}
+  /** With `skipStartLine`, the first line, the start line, is left out */
+  constructor(
+    private readonly format: (text: string) => string,
+    private readonly prefix = "",
+    private skipStartLine = false,
+  ) {}
 
   /** The lines that end in `bytes` */
   add(bytes: Buffer): string {
     const lines = this.decoder.write(bytes).split("\n");
     lines[0] = this.rest + lines[0];
     this.rest = lines.pop() ?? "";
-    return lines.map((line) => `${this.notShown(line)}\n`).join("");
+    if (this.skipStartLine && lines.length > 0) {
+      // muxa empties a log file to keep it under its size limit, start line included
+      if (START_LINE_TEXT.test(lines[0] ?? "")) lines.shift();
+      this.skipStartLine = false;
+    }
+    return lines.map((line) => `${this.prefix}${this.notShown(line)}\n`).join("");
   }
 
   /** What is new in the line that has no end yet */
@@ -256,7 +322,7 @@ class LineFormatter {
   /** The line that never ended */
   end(): string {
     this.rest += this.decoder.end();
-    return this.rest && `${this.notShown(this.rest)}\n`;
+    return this.rest && `${this.prefix}${this.notShown(this.rest)}\n`;
   }
 
   private notShown(line: string): string {

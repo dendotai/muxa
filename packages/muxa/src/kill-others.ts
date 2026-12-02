@@ -56,7 +56,7 @@ export function forgetRunningTasks(tasks: RunnerTask[], ignored: Set<string>): v
 }
 
 /** Leaves out muxad's own task and any other in a space of its own */
-function processesOf(tasks: RunnerTask[]): RunnerTask[] {
+export function processesOf(tasks: RunnerTask[]): RunnerTask[] {
   return tasks.filter((task) => !task.path.startsWith("@"));
 }
 

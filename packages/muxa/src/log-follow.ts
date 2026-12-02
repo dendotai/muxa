@@ -77,6 +77,7 @@ export async function* newOutput(
     position = LOG_START;
     // Also when the log file is deleted: the next run of muxa writes a new one
     await sleep(LOOK_INTERVAL_MS);
+    yield Buffer.alloc(0);
   }
 }
 

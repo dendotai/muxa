@@ -210,8 +210,9 @@ In a folder with no `package.json`, muxa reads the same keys from `~/.config/mux
 ## Exit Codes
 
 - The exit code of the process that ended, with `-k`; 128 plus the signal's number when a signal stopped it
+- With no terminal (CI, a script, a pipe), muxa prints each process's output and exits with the code of the first process that failed, or `0`
 - `0` - You quit muxa, even when a process failed, or a signal stopped it. Also `restart`, `stop` and `start` that reached the process
-- `1` - muxa stopped before it started any process: a bad argument, an unknown package or script, a Settings error, a rejected duplicate name, muxa inside muxa, no terminal, or no dekit binary for the platform. Also `logs` with no log file for the process, and `restart`, `stop` and `start` that did not reach it
+- `1` - muxa stopped before it started any process: a bad argument, an unknown package or script, a Settings error, a rejected duplicate name, muxa inside muxa, or no dekit binary for the platform. Also `logs` with no log file for the process, and `restart`, `stop` and `start` that did not reach it
 
 ## Important Usage Notes
 

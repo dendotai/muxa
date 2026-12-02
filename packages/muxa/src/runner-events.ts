@@ -24,6 +24,8 @@ export interface RunnerTaskHandlers {
   onChange(tasks: RunnerTask[]): void;
   /** The runner refused the watch, so no change comes again */
   onError(message: string): void;
+  /** No connection: the runner stopped, or restarts and takes a reconnect */
+  onClose?(): void;
 }
 
 /**
@@ -37,6 +39,7 @@ export function watchRunnerTasks(dekit: string, root: string, handlers: RunnerTa
   const connect = () => {
     const socket = runnerSocket(dekit, root);
     if (!socket) {
+      handlers.onClose?.();
       setTimeout(connect, RECONNECT_MS);
       return;
     }
@@ -83,6 +86,7 @@ export function watchRunnerTasks(dekit: string, root: string, handlers: RunnerTa
     });
     conn.on("error", () => conn.destroy());
     conn.on("close", () => {
+      handlers.onClose?.();
       if (!refused) setTimeout(connect, RECONNECT_MS);
     });
   };

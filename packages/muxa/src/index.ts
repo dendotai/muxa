@@ -28,6 +28,7 @@ import {
   runMuxad,
   writeMuxadConfig,
 } from "./muxad";
+import { runWithNoTerminal } from "./no-terminal";
 import { detectPackageManager } from "./package-manager";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
@@ -303,6 +304,44 @@ async function main() {
 
     for (const args of startCommands) runDekit(args);
 
+    /** After the runner stops: the warnings dekit's screen would hide, and -k's report */
+    const exitAfterRun = (code: number) => {
+      // After the stop, so muxad writes no later check
+      const error = readLogLimitsError(root) ?? logLimitsError;
+      if (error) {
+        console.error(
+          `Warning: muxa cannot keep the log files in ${logDir} under their size limits: ${error}`,
+        );
+      }
+      const watchError = parsed.killOthers && readWatchError(root);
+      if (watchError) console.error(`Warning: muxa -k cannot watch the processes: ${watchError}`);
+      const ended = readEndedProcess(root);
+      if (ended) {
+        const report = reportEndedProcess(ended);
+        console.log(report.message);
+        process.exit(report.code);
+      }
+      process.exit(code);
+    };
+
+    if (!process.stdin.isTTY || !process.stdout.isTTY) {
+      const startedPaths = paths.filter((taskPath) => !started || started.has(taskPath));
+      const code = await runWithNoTerminal({
+        dekit,
+        root,
+        outputs: logFiles.map((file, i) => ({
+          file,
+          tabName: dekitConfig.tasks[startedPaths[i] ?? ""]?.label ?? "",
+        })),
+        endedBefore,
+        killOthers: parsed.killOthers ?? false,
+        stop: () => {
+          if (runnerRuns(dekit, root)) runDekit(stopRunner(root));
+        },
+      });
+      exitAfterRun(code ?? 0);
+    }
+
     const attach = spawn(dekit, attachCommand, { stdio: "inherit", env });
 
     attach.on("error", (err) => {
@@ -331,22 +370,7 @@ async function main() {
         // A quit choice can finish stopping the runner between the check and the stop
         if (runnerRuns(dekit, root)) console.error(`Warning: ${formatError(error)}`);
       }
-      // After the stop, so muxad writes no later check; dekit's screen would hide the warning during the run
-      const error = readLogLimitsError(root) ?? logLimitsError;
-      if (error) {
-        console.error(
-          `Warning: muxa cannot keep the log files in ${logDir} under their size limits: ${error}`,
-        );
-      }
-      const watchError = parsed.killOthers && readWatchError(root);
-      if (watchError) console.error(`Warning: muxa -k cannot watch the processes: ${watchError}`);
-      const ended = readEndedProcess(root);
-      if (ended) {
-        const report = reportEndedProcess(ended);
-        console.log(report.message);
-        process.exit(report.code);
-      }
-      process.exit(code || 0);
+      exitAfterRun(code || 0);
     });
 
     // A closed terminal sends SIGHUP; without a handler muxa dies before it stops the runner
