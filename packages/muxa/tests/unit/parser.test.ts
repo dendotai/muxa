@@ -207,14 +207,9 @@ describe("Parser", () => {
       );
     });
 
-    it("should throw on unexpected argument in advanced mode", () => {
-      // Single dash flags that are not recognized
-      expect(() => parseArguments(["-c", "cmd1", "-x"])).toThrow("Unexpected argument: -x");
-
-      // Unknown single letter flag
-      expect(() => parseArguments(["-c", "cmd1", "-z", "value"])).toThrow(
-        "Unexpected argument: -z",
-      );
+    it("rejects an unknown option or an extra argument after advanced arguments", () => {
+      expect(() => parseArguments(["-c", "cmd1", "-x"])).toThrow("Unknown option '-x'");
+      expect(() => parseArguments(["-c", "cmd1", "-z", "value"])).toThrow("Unknown option '-z'");
 
       expect(() => parseArguments(["-c", "cmd1", "name", "unexpected"])).toThrow(
         "Unexpected argument: unexpected",
@@ -393,5 +388,79 @@ describe("--dep and --ready values", () => {
     expect(() => parseArguments(["-c", "x", "--ready", "-c", "y"])).toThrow(
       "Option --ready requires a ready check",
     );
+  });
+});
+
+describe("an argument that starts with -", () => {
+  it("never runs as a command in basic mode", () => {
+    expect(() => parseArguments(["-x"])).toThrow("Unknown option '-x'");
+    expect(() => parseArguments(["npm run dev", "-x"])).toThrow("Unknown option '-x'");
+    expect(() => parseArguments(["-"])).toThrow("Unknown option '-'");
+  });
+
+  it("is no command or package for -c, -w, and -s", () => {
+    expect(() => parseArguments(["-c", "-x"])).toThrow("Option -c requires a command");
+    expect(() => parseArguments(["-c", "-k"])).toThrow("Option -c requires a command");
+    expect(() => parseArguments(["-w", "-x", "npm test"])).toThrow(
+      "Option -w requires a package identifier",
+    );
+    expect(() => parseArguments(["-w", "backend", "-x"])).toThrow(
+      "Option -w requires a command after package identifier",
+    );
+    expect(() => parseArguments(["-s", "-x", "dev"])).toThrow(
+      "Option -s requires a package identifier",
+    );
+    expect(() => parseArguments(["-s", "backend", "-x"])).toThrow(
+      "Option -s requires a script name after package identifier",
+    );
+  });
+});
+
+describe("--help and --version", () => {
+  it("work anywhere on the line", () => {
+    for (const flag of ["--help", "-h"]) {
+      expect(parseArguments(["npm run dev", flag])).toEqual({
+        mode: "basic",
+        commands: [],
+        help: true,
+      });
+      expect(parseArguments(["-c", flag]).help).toBe(true);
+      expect(parseArguments(["-c", "x", "web", flag]).help).toBe(true);
+      expect(parseArguments(["-x", flag]).help).toBe(true);
+    }
+    for (const flag of ["--version", "-V"]) {
+      expect(parseArguments(["npm run dev", flag]).version).toBe(true);
+      expect(parseArguments(["-c", flag]).version).toBe(true);
+    }
+  });
+
+  it("work after a subcommand", () => {
+    expect(parseArguments(["logs", "web", "--help"]).help).toBe(true);
+    expect(parseArguments(["migrate", "-h"]).help).toBe(true);
+    expect(parseArguments(["clean", "-V"]).version).toBe(true);
+  });
+});
+
+describe("--yes and --dry-run", () => {
+  it("stop a call that runs processes", () => {
+    for (const flag of ["--yes", "-y"]) {
+      expect(() => parseArguments(["npm run dev", flag])).toThrow(
+        `Option ${flag} works only with muxa migrate and muxa clean`,
+      );
+      expect(() => parseArguments(["-c", "x", flag])).toThrow(
+        `Option ${flag} works only with muxa migrate and muxa clean`,
+      );
+    }
+    expect(() => parseArguments(["--dry-run", "npm run dev"])).toThrow(
+      "Option --dry-run works only with muxa migrate",
+    );
+  });
+});
+
+describe("workspaces", () => {
+  it("takes no option and no argument", () => {
+    expect(() => parseArguments(["ws", "-x"])).toThrow("Unknown option '-x'");
+    expect(() => parseArguments(["workspaces", "--yes"])).toThrow("Unknown option '--yes'");
+    expect(() => parseArguments(["ws", "api"])).toThrow("Unexpected argument: api");
   });
 });

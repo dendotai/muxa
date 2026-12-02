@@ -17,6 +17,12 @@ export interface VerbCall {
 /** A first argument that muxa does not run as a command */
 export const RESERVED_WORDS = ["workspaces", "ws", "check", "migrate", ...VERBS, "clean"] as const;
 
+const HELP_FLAGS = ["--help", "-h"];
+const VERSION_FLAGS = ["--version", "-V"];
+
+/** The options of each subcommand that takes any */
+const SUBCOMMAND_OPTIONS = { migrate: ["--dry-run", "-y", "--yes"], clean: ["-y", "--yes"] };
+
 export interface ParsedCommand {
   /** The command to execute */
   command: string;
@@ -80,27 +86,13 @@ export function parseArguments(argv: string[]): ParseResult {
   let i = 0;
   let inAdvancedMode = false;
 
-  // Check for special commands first
-  if (argv.length > 0) {
-    const firstArg = argv[0];
+  const helpOrVersion = argv.find((arg) => HELP_FLAGS.includes(arg) || VERSION_FLAGS.includes(arg));
+  if (helpOrVersion && HELP_FLAGS.includes(helpOrVersion)) return { ...result, help: true };
+  if (helpOrVersion) return { ...result, version: true };
 
-    // Handle help
-    if (firstArg === "--help" || firstArg === "-h") {
-      result.help = true;
-      return result;
-    }
+  const reserved = RESERVED_WORDS.find((word) => word === argv[0]);
+  if (reserved) return { ...result, ...parseReserved(reserved, argv.slice(1)) };
 
-    // Handle version
-    if (firstArg === "--version" || firstArg === "-V") {
-      result.version = true;
-      return result;
-    }
-
-    const reserved = RESERVED_WORDS.find((word) => word === firstArg);
-    if (reserved) return { ...result, ...parseReserved(reserved, argv.slice(1)) };
-  }
-
-  // Parse command flags
   while (i < argv.length) {
     const arg = argv[i];
     if (!arg) {
@@ -120,9 +112,7 @@ export function parseArguments(argv: string[]): ParseResult {
         throw new ParseError("Cannot mix basic and advanced arguments");
       }
       if (!process) throw new ParseError(`Option ${arg} must follow a process`);
-      // As for a tab name after a process's parts (ADR 0003), a value cannot start with `-`
-      const next = argv[i + 1];
-      const value = next?.startsWith("-") ? undefined : next;
+      const value = valueAt(argv, i + 1);
       if (arg === "--dep") {
         if (!value) throw new ParseError("Option --dep requires a tab name");
         process.deps = [...(process.deps ?? []), value];
@@ -139,11 +129,6 @@ export function parseArguments(argv: string[]): ParseResult {
       throw new ParseError(`Unknown option '${arg}'. Did you mean '--dep'?`);
     }
 
-    if (arg.startsWith("--") && !isKnownFlag(arg)) {
-      throw new ParseError(`Unknown option '${arg}'`);
-    }
-
-    // Handle -c flag (arbitrary commands)
     if (arg === "-c" || arg === "--command") {
       if (!inAdvancedMode && result.commands.length > 0) {
         throw new ParseError("Cannot mix basic and advanced arguments");
@@ -152,11 +137,7 @@ export function parseArguments(argv: string[]): ParseResult {
       result.mode = "advanced";
 
       i++;
-      if (i >= argv.length) {
-        throw new ParseError("Option -c requires a command");
-      }
-
-      const command = argv[i];
+      const command = valueAt(argv, i);
       if (!command) {
         throw new ParseError("Option -c requires a command");
       }
@@ -165,13 +146,10 @@ export function parseArguments(argv: string[]): ParseResult {
         type: "command",
       };
 
-      // Check if next arg is a name (not a flag)
-      if (i + 1 < argv.length) {
-        const nextArg = argv[i + 1];
-        if (nextArg && !nextArg.startsWith("-")) {
-          cmd.name = nextArg;
-          i++; // Skip the name
-        }
+      const name = valueAt(argv, i + 1);
+      if (name) {
+        cmd.name = name;
+        i++;
       }
 
       result.commands.push(cmd);
@@ -179,7 +157,6 @@ export function parseArguments(argv: string[]): ParseResult {
       continue;
     }
 
-    // Handle -s flag (scripts in workspace)
     if (arg === "-s" || arg === "--script") {
       if (!inAdvancedMode && result.commands.length > 0) {
         throw new ParseError("Cannot mix basic and advanced arguments");
@@ -188,20 +165,12 @@ export function parseArguments(argv: string[]): ParseResult {
       result.mode = "advanced";
 
       i++;
-      if (i >= argv.length) {
-        throw new ParseError("Option -s requires a package identifier");
-      }
-
-      const target = argv[i];
+      const target = valueAt(argv, i);
       if (!target) {
         throw new ParseError("Option -s requires a package identifier");
       }
       i++;
-      if (i >= argv.length) {
-        throw new ParseError("Option -s requires a script name after package identifier");
-      }
-
-      const script = argv[i];
+      const script = valueAt(argv, i);
       if (!script) {
         throw new ParseError("Option -s requires a script name after package identifier");
       }
@@ -212,13 +181,10 @@ export function parseArguments(argv: string[]): ParseResult {
         type: "script",
       };
 
-      // Check if next arg is a name (not a flag)
-      if (i + 1 < argv.length) {
-        const nextArg = argv[i + 1];
-        if (nextArg && !nextArg.startsWith("-")) {
-          cmd.name = nextArg;
-          i++; // Skip the name
-        }
+      const name = valueAt(argv, i + 1);
+      if (name) {
+        cmd.name = name;
+        i++;
       }
 
       result.commands.push(cmd);
@@ -226,7 +192,6 @@ export function parseArguments(argv: string[]): ParseResult {
       continue;
     }
 
-    // Handle -w flag (workspace commands)
     if (arg === "-w" || arg === "--workspace") {
       if (!inAdvancedMode && result.commands.length > 0) {
         throw new ParseError("Cannot mix basic and advanced arguments");
@@ -235,20 +200,12 @@ export function parseArguments(argv: string[]): ParseResult {
       result.mode = "advanced";
 
       i++;
-      if (i >= argv.length) {
-        throw new ParseError("Option -w requires a package identifier");
-      }
-
-      const target = argv[i];
+      const target = valueAt(argv, i);
       if (!target) {
         throw new ParseError("Option -w requires a package identifier");
       }
       i++;
-      if (i >= argv.length) {
-        throw new ParseError("Option -w requires a command after package identifier");
-      }
-
-      const command = argv[i];
+      const command = valueAt(argv, i);
       if (!command) {
         throw new ParseError("Option -w requires a command after package identifier");
       }
@@ -258,13 +215,10 @@ export function parseArguments(argv: string[]): ParseResult {
         type: "workspace",
       };
 
-      // Check if next arg is a name (not a flag)
-      if (i + 1 < argv.length) {
-        const nextArg = argv[i + 1];
-        if (nextArg && !nextArg.startsWith("-")) {
-          cmd.name = nextArg;
-          i++; // Skip the name
-        }
+      const name = valueAt(argv, i + 1);
+      if (name) {
+        cmd.name = name;
+        i++;
       }
 
       result.commands.push(cmd);
@@ -279,19 +233,26 @@ export function parseArguments(argv: string[]): ParseResult {
       inAdvancedMode = true;
       result.mode = "advanced";
 
-      const service = argv[i + 1];
-      if (!service || service.startsWith("-")) {
+      const service = valueAt(argv, i + 1);
+      if (!service) {
         throw new ParseError("Option -d requires a Compose service");
       }
       const cmd: ParsedCommand = { command: "", service, type: "compose" };
-      const name = argv[i + 2];
-      if (name && !name.startsWith("-")) cmd.name = name;
+      const name = valueAt(argv, i + 2);
+      if (name) cmd.name = name;
       result.commands.push(cmd);
       i += cmd.name ? 3 : 2;
       continue;
     }
 
-    // In basic mode, everything is a command
+    const owners = Object.entries(SUBCOMMAND_OPTIONS)
+      .filter(([, options]) => options.includes(arg))
+      .map(([word]) => `muxa ${word}`);
+    if (owners.length > 0) {
+      throw new ParseError(`Option ${arg} works only with ${owners.join(" and ")}`);
+    }
+    if (arg.startsWith("-")) throw new ParseError(`Unknown option '${arg}'`);
+
     if (!inAdvancedMode) {
       result.commands.push({
         command: arg,
@@ -318,19 +279,20 @@ function parseReserved(
   switch (word) {
     case "workspaces":
     case "ws":
+      rejectExtra(args, []);
       return { workspaces: true };
     case "check":
       rejectExtra(args, []);
       return { migrate: true, dryRun: true };
     case "migrate":
-      rejectExtra(args, ["--dry-run", "-y", "--yes"]);
+      rejectExtra(args, SUBCOMMAND_OPTIONS.migrate);
       return {
         migrate: true,
         dryRun: args.includes("--dry-run") || undefined,
         yes: args.includes("--yes") || args.includes("-y") || undefined,
       };
     case "clean":
-      rejectExtra(args, ["-y", "--yes"]);
+      rejectExtra(args, SUBCOMMAND_OPTIONS.clean);
       return { clean: true, yes: args.length > 0 || undefined };
     case "logs":
     case "restart":
@@ -338,6 +300,12 @@ function parseReserved(
     case "start":
       return { verbCall: parseVerb(word, args) };
   }
+}
+
+/** A process's parts and its tab name cannot start with `-`, which is the next flag (ADR 0003) */
+function valueAt(argv: string[], i: number): string | undefined {
+  const arg = argv[i];
+  return arg && !arg.startsWith("-") ? arg : undefined;
 }
 
 function rejectExtra(args: string[], options: string[]): void {
@@ -358,29 +326,6 @@ function parseVerb(verb: VerbCall["verb"], args: string[]): VerbCall {
   if (extra?.startsWith("-")) throw new ParseError(`Unknown option '${extra}'`);
   if (extra !== undefined) throw new ParseError(`Unexpected argument: ${extra}`);
   return { verb, process: target, follow: args.some(isFollow) || undefined };
-}
-
-function isKnownFlag(flag: string): boolean {
-  const knownFlags = [
-    "--help",
-    "-h",
-    "--version",
-    "-V",
-    "--command",
-    "-c",
-    "--script",
-    "-s",
-    "--workspace",
-    "-w",
-    "--docker-compose",
-    "-d",
-    "--kill-others",
-    "-k",
-    "--dry-run",
-    "--yes",
-    "-y",
-  ];
-  return knownFlags.includes(flag);
 }
 
 /** A `--ready` value, in the forms of dekit's ready checks (`dekit help config/tasks`) */

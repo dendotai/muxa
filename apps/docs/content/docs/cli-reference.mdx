@@ -161,11 +161,11 @@ muxa -k 'npm run server' 'npm run e2e'
 
 ### `-h, --help`
 
-Display help information. Only as the first argument.
+Display help information. Works anywhere on the line.
 
 ### `-V, --version`
 
-Display the version number. Only as the first argument.
+Display the version number. Works anywhere on the line.
 
 ### `workspaces`, `ws`
 
@@ -475,7 +475,3 @@ FORCE_COLOR=1
 The number of workspace packages in this line is the number of packages `muxa workspaces` lists, the folder you run muxa from included.
 
 Fixes for common problems: [Troubleshooting](/configuration#troubleshooting).
-
-## Limitations
-
-- In basic mode, an option after the first argument (`muxa 'npm run dev' --help`) and an unknown option with one dash (`-x`) run as commands.

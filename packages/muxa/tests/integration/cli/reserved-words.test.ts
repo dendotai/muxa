@@ -28,9 +28,9 @@ describe("CLI > Reserved words", () => {
     });
 
     it(`take no option: ${verb}`, async () => {
-      const result = await runMuxa([verb, "--help"]);
+      const result = await runMuxa([verb, "--foo"]);
       expect(result.code).toBe(1);
-      expect(result.stderr).toBe("Error: Unknown option '--help'\n");
+      expect(result.stderr).toBe("Error: Unknown option '--foo'\n");
     });
 
     it(`take one process: ${verb}`, async () => {

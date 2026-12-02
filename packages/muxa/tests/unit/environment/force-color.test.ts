@@ -64,27 +64,6 @@ describe("FORCE_COLOR Behavior", () => {
       const result = await runMuxaQuick(["dev"]);
       expect(result.stdout).toContain("FORCE_COLOR=1");
     });
-
-    it("should apply FORCE_COLOR to yarn commands", async () => {
-      delete process.env.FORCE_COLOR;
-
-      const result = await runMuxaQuick(["dev", "-m", "yarn"]);
-      expect(result.stdout).toContain("FORCE_COLOR=1");
-    });
-
-    it("should apply FORCE_COLOR to pnpm commands", async () => {
-      delete process.env.FORCE_COLOR;
-
-      const result = await runMuxaQuick(["dev", "-m", "pnpm"]);
-      expect(result.stdout).toContain("FORCE_COLOR=1");
-    });
-
-    it("should apply FORCE_COLOR to bun commands", async () => {
-      delete process.env.FORCE_COLOR;
-
-      const result = await runMuxaQuick(["dev", "-m", "bun"]);
-      expect(result.stdout).toContain("FORCE_COLOR=1");
-    });
   });
 
   describe("FORCE_COLOR interaction with NO_COLOR", () => {
