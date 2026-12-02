@@ -28,7 +28,7 @@ import {
   runMuxad,
   writeMuxadConfig,
 } from "./muxad";
-import { detectPackageManager } from "./package-manager";
+import { DENO_MISSING_ERROR, detectPackageManager } from "./package-manager";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
 import {
@@ -127,7 +127,11 @@ async function main() {
     // Detect package manager
     const packageManager = detectPackageManager(workspace.root);
     debugLog(`Detected package manager: ${packageManager.type}`);
-    if (packageManager.missing && parsed.commands.some((cmd) => cmd.type === "script")) {
+    const runsScripts = parsed.commands.some((cmd) => cmd.type === "script");
+    if (packageManager.type === "deno" && !packageManager.available && runsScripts) {
+      throw new Error(DENO_MISSING_ERROR);
+    }
+    if (packageManager.missing && runsScripts) {
       console.error(
         `Warning: ${packageManager.missing} is not in PATH, so muxa runs scripts with npm.`,
       );

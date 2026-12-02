@@ -4,7 +4,13 @@ import { execSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-export type PackageManager = "npm" | "yarn" | "pnpm" | "bun";
+import { denoTaskNames, denoWorkspacePatterns, readDenoConfig } from "./deno-config";
+
+export type PackageManager = "npm" | "yarn" | "pnpm" | "bun" | "deno";
+
+/** npm cannot run a deno.json task, so a start that runs tasks stops when Deno is missing */
+export const DENO_MISSING_ERROR =
+  "Deno is not installed, and muxa runs the tasks with deno task. Install Deno: https://docs.deno.com/runtime/getting_started/installation/";
 
 export interface PackageManagerInfo {
   /** Detected package manager */
@@ -38,6 +44,17 @@ function detectFromLockfile(rootDir: string): PackageManager | null {
   }
 
   return null;
+}
+
+/**
+ * A Deno repo often has no deno.lock until it has dependencies, so a `workspace` field counts
+ * too, and so does a deno.json with no package.json, where npm runs nothing
+ */
+function isDenoRoot(rootDir: string): boolean {
+  if (fs.existsSync(path.join(rootDir, "deno.lock"))) return true;
+  const config = readDenoConfig(rootDir);
+  if (config && !fs.existsSync(path.join(rootDir, "package.json"))) return true;
+  return denoWorkspacePatterns(config).length > 0;
 }
 
 /**
@@ -77,6 +94,10 @@ export function detectPackageManager(rootDir: string = process.cwd()): PackageMa
   // 1. Check lockfiles (highest priority)
   let detectedType = detectFromLockfile(rootDir);
 
+  if (!detectedType && isDenoRoot(rootDir)) {
+    detectedType = "deno";
+  }
+
   // 2. Check packageManager field in package.json
   if (!detectedType) {
     detectedType = detectFromPackageJson(rootDir);
@@ -91,9 +112,9 @@ export function detectPackageManager(rootDir: string = process.cwd()): PackageMa
   // Check if the detected package manager is available
   const available = isPackageManagerAvailable(detectedType);
 
-  // If not available, fall back to npm
+  // npm cannot run a deno.json task, so a missing deno stays deno and the start exits
   let missing: PackageManager | undefined;
-  if (!available && detectedType !== "npm") {
+  if (!available && detectedType !== "npm" && detectedType !== "deno") {
     missing = detectedType;
     detectedType = "npm";
     isFallback = true;
@@ -124,6 +145,8 @@ export function getRunCommand(packageManager: PackageManager): string {
       return "pnpm run";
     case "bun":
       return "bun run";
+    case "deno":
+      return "deno task";
   }
 }
 
@@ -171,9 +194,8 @@ export function validateScript(scriptName: string, packagePath: string, packageN
 
   if (!scripts[scriptName]) {
     const availableScripts = Object.keys(scripts).sort();
-    const lineInfo = scriptsLine ? `:${scriptsLine}` : "";
 
-    let errorMessage = `Script '${scriptName}' not found in ${packageName} (${packageJsonPath}${lineInfo})`;
+    let errorMessage = `Script '${scriptName}' not found in ${packageName} (${fileAtLine(packageJsonPath, scriptsLine)})`;
 
     if (availableScripts.length > 0) {
       errorMessage += `\nAvailable scripts: ${availableScripts.join(", ")}`;
@@ -185,7 +207,51 @@ export function validateScript(scriptName: string, packagePath: string, packageN
   }
 }
 
+/**
+ * Check a task the way `deno task` finds it: the member's deno.json tasks, its package.json
+ * scripts, then the root deno.json tasks
+ */
+export function validateDenoTask(
+  taskName: string,
+  packagePath: string,
+  packageName: string,
+  rootDir: string,
+): void {
+  const memberConfig = readDenoConfig(packagePath);
+  const packageJsonPath = path.join(packagePath, "package.json");
+  const packageScripts = fs.existsSync(packageJsonPath)
+    ? readPackageScripts(packageJsonPath)
+    : null;
+  const rootConfig =
+    path.resolve(rootDir) === path.resolve(packagePath) ? null : readDenoConfig(rootDir);
+
+  const available = new Set([
+    ...denoTaskNames(memberConfig),
+    ...Object.keys(packageScripts?.scripts ?? {}),
+    ...denoTaskNames(rootConfig),
+  ]);
+  if (available.has(taskName)) return;
+
+  const where = memberConfig
+    ? fileAtLine(memberConfig.file, memberConfig.tasksLine)
+    : fileAtLine(packageJsonPath, packageScripts?.scriptsLine);
+  let errorMessage = `Task '${taskName}' not found in ${packageName} (${where})`;
+  if (rootConfig && denoTaskNames(rootConfig).length > 0) {
+    errorMessage += ` or in the root tasks (${fileAtLine(rootConfig.file, rootConfig.tasksLine)})`;
+  }
+  errorMessage +=
+    available.size > 0
+      ? `\nAvailable tasks: ${[...available].sort().join(", ")}`
+      : "\nNo tasks defined";
+  throw new Error(errorMessage);
+}
+
 // Helper functions
+
+/** `file:line`, which an editor's terminal opens at that line */
+function fileAtLine(file: string, line: number | undefined): string {
+  return line ? `${file}:${line}` : file;
+}
 
 function isPackageManagerAvailable(packageManager: PackageManager): boolean {
   try {

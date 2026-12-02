@@ -2,6 +2,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { denoWorkspacePatterns, readDenoConfig } from "./deno-config";
 import { detectPackageManager, type PackageManager } from "./package-manager";
 
 export interface WorkspaceInfo {
@@ -50,54 +51,38 @@ export function discoverWorkspaces(): WorkspaceConfig {
       case "npm":
       case "yarn":
       case "bun":
-      case "pnpm": {
-        // npm, yarn, bun, and pnpm (when no pnpm-workspace.yaml) can use package.json workspaces field
-        const rootPackageJsonPath = path.join(root, "package.json");
-        if (fs.existsSync(rootPackageJsonPath)) {
-          try {
-            const rootPackageJson = JSON.parse(fs.readFileSync(rootPackageJsonPath, "utf-8"));
-            workspacePatterns = getWorkspacePatternsFromPackageJson(rootPackageJson);
-            if (workspacePatterns.length > 0) {
-              workspaceType = packageManager;
-            }
-          } catch (e) {
-            // Ignore invalid package.json
-            if (process.env.MUXA_DEBUG) {
-              console.error(`[workspace] Failed to read root package.json:`, e);
-            }
-          }
-        }
+      case "pnpm":
+        workspacePatterns = packageJsonWorkspacePatterns(root);
+        break;
+      case "deno": {
+        // Deno also reads npm-style workspaces in package.json
+        const denoPatterns = denoWorkspacePatterns(readDenoConfig(root));
+        workspacePatterns =
+          denoPatterns.length > 0 ? denoPatterns : packageJsonWorkspacePatterns(root);
         break;
       }
     }
+    if (workspacePatterns.length > 0) workspaceType = packageManager;
   }
+
+  // A Deno package can hold a deno.json, a package.json, or both
+  const readName = packageManager === "deno" ? denoPackageName : packageJsonName;
 
   // Collect packages if workspace patterns were found
   if (workspacePatterns.length > 0) {
-    const workspacePackages = collectPackages(root, workspacePatterns);
-    mergeMaps(packages, workspacePackages);
+    mergeMaps(packages, collectPackages(root, workspacePatterns, readName));
   }
 
   // Always add root package if it exists (even without workspace config)
   const rootPackageJsonPath = path.join(root, "package.json");
-  if (fs.existsSync(rootPackageJsonPath)) {
-    try {
-      const pkg = JSON.parse(fs.readFileSync(rootPackageJsonPath, "utf-8"));
-      const info: WorkspaceInfo = {
-        name: pkg.name || "root",
-        path: ".",
-        dirName: path.basename(root),
-      };
-      packages.set(".", info);
-      if (pkg.name) {
-        packages.set(pkg.name, info);
-      }
-    } catch (e) {
-      // Ignore invalid package.json
-      if (process.env.MUXA_DEBUG) {
-        console.error(`[workspace] Failed to read root package.json:`, e);
-      }
-    }
+  const isRootPackage = fs.existsSync(rootPackageJsonPath)
+    ? isValidJson(rootPackageJsonPath)
+    : packageManager === "deno" && readDenoConfig(root) !== null;
+  if (isRootPackage) {
+    const name = readName(root);
+    const info: WorkspaceInfo = { name: name ?? "root", path: ".", dirName: path.basename(root) };
+    packages.set(".", info);
+    if (name) packages.set(name, info);
   }
 
   return { packages, root, type: workspaceType };
@@ -212,6 +197,53 @@ export function getWorkspacePatternsFromPackageJson(packageJson: {
   return [];
 }
 
+/** The `name` of the package.json in `dir`, or null when it has none or cannot be read */
+function packageJsonName(dir: string): string | null {
+  const pkgJsonPath = path.join(dir, "package.json");
+  if (!fs.existsSync(pkgJsonPath)) return null;
+  try {
+    const name: unknown = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8")).name;
+    return typeof name === "string" && name !== "" ? name : null;
+  } catch (e) {
+    if (process.env.MUXA_DEBUG) {
+      console.error(`[workspace] Failed to read package.json at ${pkgJsonPath}:`, e);
+    }
+    return null;
+  }
+}
+
+/** The patterns of the `workspaces` field of the root package.json, or none when it cannot be read */
+function packageJsonWorkspacePatterns(root: string): string[] {
+  const rootPackageJsonPath = path.join(root, "package.json");
+  if (!fs.existsSync(rootPackageJsonPath)) return [];
+  try {
+    return getWorkspacePatternsFromPackageJson(
+      JSON.parse(fs.readFileSync(rootPackageJsonPath, "utf-8")),
+    );
+  } catch (e) {
+    if (process.env.MUXA_DEBUG) {
+      console.error(`[workspace] Failed to read root package.json:`, e);
+    }
+    return [];
+  }
+}
+
+function isValidJson(file: string): boolean {
+  try {
+    JSON.parse(fs.readFileSync(file, "utf-8"));
+    return true;
+  } catch (e) {
+    if (process.env.MUXA_DEBUG) console.error(`[workspace] Failed to read ${file}:`, e);
+    return false;
+  }
+}
+
+/** A Deno package's name: deno.json `name`, then package.json `name` */
+function denoPackageName(dir: string): string | null {
+  const name = readDenoConfig(dir)?.name;
+  return typeof name === "string" && name !== "" ? name : packageJsonName(dir);
+}
+
 function parsePnpmWorkspace(filePath: string): string[] {
   // Simple YAML parser for pnpm-workspace.yaml
   // This is a basic implementation - could be enhanced with a proper YAML parser
@@ -268,93 +300,34 @@ function parsePnpmWorkspace(filePath: string): string[] {
  * // "core" → WorkspaceInfo (only if no other package has dirName "core")
  * // "utils" → WorkspaceInfo (only if no other package has dirName "utils")
  */
-function collectPackages(root: string, patterns: string[]): Map<string, WorkspaceInfo> {
+function collectPackages(
+  root: string,
+  patterns: string[],
+  readName: (dir: string) => string | null,
+): Map<string, WorkspaceInfo> {
   const packages = new Map<string, WorkspaceInfo>();
   const allPackageInfos: WorkspaceInfo[] = [];
 
+  const addPackage = (pkgPath: string) => {
+    if (!fs.existsSync(pkgPath) || !fs.statSync(pkgPath).isDirectory()) return;
+    const name = readName(pkgPath);
+    if (name) {
+      allPackageInfos.push({
+        name,
+        path: path.relative(root, pkgPath),
+        dirName: path.basename(pkgPath),
+      });
+    }
+  };
+
   for (const pattern of patterns) {
-    if (pattern === "*") {
-      // Handle root level wildcard
-      const entries = fs.readdirSync(root);
-
-      for (const entry of entries) {
-        const pkgPath = path.join(root, entry);
-        const pkgJsonPath = path.join(pkgPath, "package.json");
-
-        if (fs.existsSync(pkgJsonPath) && fs.statSync(pkgPath).isDirectory()) {
-          try {
-            const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8"));
-            if (pkg.name) {
-              const info: WorkspaceInfo = {
-                name: pkg.name,
-                path: entry,
-                dirName: entry,
-              };
-              allPackageInfos.push(info);
-            }
-          } catch (e) {
-            // Skip invalid package.json files
-            if (process.env.MUXA_DEBUG) {
-              console.error(`[workspace] Failed to read package.json at ${pkgJsonPath}:`, e);
-            }
-          }
-        }
-      }
-    } else if (pattern.endsWith("/*")) {
-      // Simple directory listing
-      const baseDir = pattern.slice(0, -2);
-      const basePath = path.join(root, baseDir);
-
+    if (pattern === "*" || pattern.endsWith("/*")) {
+      const basePath = path.join(root, pattern.slice(0, -1));
       if (fs.existsSync(basePath) && fs.statSync(basePath).isDirectory()) {
-        const entries = fs.readdirSync(basePath);
-
-        for (const entry of entries) {
-          const pkgPath = path.join(basePath, entry);
-          const pkgJsonPath = path.join(pkgPath, "package.json");
-
-          if (fs.existsSync(pkgJsonPath)) {
-            try {
-              const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8"));
-              if (pkg.name) {
-                const info: WorkspaceInfo = {
-                  name: pkg.name,
-                  path: path.relative(root, pkgPath),
-                  dirName: entry,
-                };
-                allPackageInfos.push(info);
-              }
-            } catch (e) {
-              // Skip invalid package.json files
-              if (process.env.MUXA_DEBUG) {
-                console.error(`[workspace] Failed to read package.json in yarn workspace:`, e);
-              }
-            }
-          }
-        }
+        for (const entry of fs.readdirSync(basePath)) addPackage(path.join(basePath, entry));
       }
     } else {
-      // Direct path pattern
-      const pkgPath = path.join(root, pattern);
-      const pkgJsonPath = path.join(pkgPath, "package.json");
-
-      if (fs.existsSync(pkgJsonPath)) {
-        try {
-          const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8"));
-          if (pkg.name) {
-            const info: WorkspaceInfo = {
-              name: pkg.name,
-              path: path.relative(root, pkgPath),
-              dirName: path.basename(pkgPath),
-            };
-            allPackageInfos.push(info);
-          }
-        } catch (e) {
-          // Skip invalid package.json files
-          if (process.env.MUXA_DEBUG) {
-            console.error(`[workspace] Failed to read package.json in pnpm workspace:`, e);
-          }
-        }
-      }
+      addPackage(path.join(root, pattern));
     }
   }
 

@@ -6,7 +6,7 @@ import { ADDED_DEPENDENCY_TAG, ADDED_SUFFIX } from "./compose";
 import { homeFolderName, logFilesOf, type ProcessNames, taskPaths } from "./log-files";
 import { MUXAD_ENV } from "./muxad";
 import { startOrder } from "./start-order";
-import { ensureMuxaFolder, hasPackageJson, muxaStateDir } from "./utils";
+import { ensureMuxaFolder, isProjectFolder, muxaStateDir } from "./utils";
 
 /** A task of dekit.yaml, with the keys muxa writes */
 export interface DekitTask {
@@ -65,7 +65,7 @@ export function runnerRoot(cwd: string, title: string): string {
 
 /** The folder that holds a root for each title of `cwd`'s processes */
 function runnersFolder(cwd: string): string {
-  if (hasPackageJson(cwd)) return path.resolve(cwd, ".muxa");
+  if (isProjectFolder(cwd)) return path.resolve(cwd, ".muxa");
   return path.join(muxaStateDir(), "runners", homeFolderName(cwd));
 }
 
@@ -178,7 +178,7 @@ export function toYaml(config: DekitConfig): string {
 }
 
 export function writeDekitConfig(cwd: string, root: string, config: DekitConfig): string {
-  if (hasPackageJson(cwd)) ensureMuxaFolder(cwd);
+  if (isProjectFolder(cwd)) ensureMuxaFolder(cwd);
   fs.mkdirSync(root, { recursive: true });
   const file = path.join(root, "dekit.yaml");
   fs.writeFileSync(file, toYaml(config));

@@ -83,7 +83,7 @@ The folders in `packages/muxa/tests/fixtures/`:
 
 ## Coverage the tests need
 
-- Each package manager: bun, pnpm, npm, yarn.
+- Each package manager: bun, pnpm, npm, yarn, deno.
 - Package manager detection (unit tests in `packages/muxa/tests/unit/package-manager.test.ts`):
   - each lockfile muxa checks (`bun.lock`, `bun.lockb`, `yarn.lock`, `pnpm-lock.yaml`, `package-lock.json`)
   - the `packageManager` field in the root `package.json`, valid and invalid values
@@ -94,3 +94,4 @@ The folders in `packages/muxa/tests/fixtures/`:
   - A muxa run takes that `PATH` through the `env` option of `runMuxa` or `getMuxaProcesses`; a unit test that calls `discoverWorkspaces` sets `process.env.PATH` and restores it.
 - A Compose service (`-d`): a test wraps its muxa run in `withFakeDocker` from `packages/muxa/tests/helpers/fake-docker.ts`, which puts a `docker` script at the front of `PATH` that answers `docker compose config --format json` with the config the test gives, or fails with the text it gives.
 - A name that matches several packages, a scoped package, and a workspace listed as a plain folder.
+- A Deno workspace (`packages/muxa/tests/unit/deno.test.ts`, `packages/muxa/tests/integration/cli/deno-workspace.test.ts`): `createMonorepoFixture({ type: "deno" })` writes a root `deno.json` with `workspace` and a `deno.json` per member, `writeDenoConfig` writes one with comments, and a run wraps in `withFakePackageManager("deno", …)`, since Deno need not be installed.

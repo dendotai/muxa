@@ -8,7 +8,7 @@ import {
   readComposeServices,
 } from "./compose";
 import { MAX_TAB_NAME_LENGTH, type ProcessNames, separateLogFiles } from "./log-files";
-import { type PackageManagerInfo, validateScript } from "./package-manager";
+import { type PackageManagerInfo, validateDenoTask, validateScript } from "./package-manager";
 import type { ParsedCommand, ParseResult } from "./parser";
 import type { ReadyCheck } from "./runner";
 import { resolvePackage, type WorkspaceConfig } from "./workspace";
@@ -114,7 +114,11 @@ function transformCommand(
       const packagePath = path.join(workspace.root, info.path);
 
       // Validate script exists
-      validateScript(cmd.script, packagePath, info.name);
+      if (packageManager.type === "deno") {
+        validateDenoTask(cmd.script, packagePath, info.name, workspace.root);
+      } else {
+        validateScript(cmd.script, packagePath, info.name);
+      }
 
       command = `${packageManager.runCommand} ${cmd.script}`;
       folder = packagePath;

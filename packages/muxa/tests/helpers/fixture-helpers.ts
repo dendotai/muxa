@@ -44,6 +44,19 @@ export function createRootPackageWorkspace(extras?: PackageExtras): string {
   return dir;
 }
 
+// Write a deno.json, or `file`, in a folder: an object as JSON, a string as it is (comments included)
+export function writeDenoConfig(
+  rootDir: string,
+  relativePath: string,
+  config: Record<string, unknown> | string,
+  file = "deno.json",
+): void {
+  const dir = path.join(rootDir, relativePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const text = typeof config === "string" ? config : JSON.stringify(config, null, 2);
+  fs.writeFileSync(path.join(dir, file), text);
+}
+
 // Create a pnpm-workspace.yaml file
 export function createPnpmWorkspace(rootDir: string, packages: string[]): void {
   const content = `packages:\n${packages.map((p) => `  - '${p}'`).join("\n")}\n`;
@@ -128,11 +141,18 @@ export function createMonorepoFixture(config: MonorepoConfig): string {
       // Create empty bun.lockb (binary file, just create empty)
       fs.writeFileSync(path.join(tempDir, "bun.lockb"), "");
       break;
+    case "deno":
+      writeDenoConfig(tempDir, ".", { workspace: packagePaths.map((p) => `./${p}`) });
+      break;
   }
 
   // Create individual packages
   for (const pkg of config.packages) {
-    createPackageJson(tempDir, pkg.path, pkg.name, { scripts: pkg.scripts });
+    if (config.type === "deno") {
+      writeDenoConfig(tempDir, pkg.path, { name: pkg.name, tasks: pkg.scripts ?? {} });
+    } else {
+      createPackageJson(tempDir, pkg.path, pkg.name, { scripts: pkg.scripts });
+    }
   }
 
   return tempDir;
