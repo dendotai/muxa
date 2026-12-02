@@ -40,7 +40,7 @@ describe("A start in a folder whose runner runs", () => {
     const result = await runMuxa(["-c", "sleep 30", "web"], { cwd });
     expect(result.stderr).toBe("");
     expect(result.code).toBe(0);
-    expect(executed(result.stdout)).toEqual(["reload --yes", "attach", "runner stop"]);
+    expect(executed(result.stdout)).toEqual(["reload --yes", ".", "runner stop"]);
   });
 
   it("adds a new name to the runner and starts it, beside the processes that run", async () => {
@@ -48,7 +48,7 @@ describe("A start in a folder whose runner runs", () => {
     const result = await runMuxa(["-c", "sleep 30", "api"], { cwd });
     expect(result.code).toBe(0);
     expect(dekitTasksOf(result.stdout)?.map((task) => task.label)).toEqual(["web", "api"]);
-    expect(executed(result.stdout)).toEqual(["reload --yes", "start api", "attach", "runner stop"]);
+    expect(executed(result.stdout)).toEqual(["reload --yes", "start api", ".", "runner stop"]);
   });
 
   it("answers No to the question with no terminal on its input, and exits 1", async () => {
@@ -66,12 +66,7 @@ describe("A start in a folder whose runner runs", () => {
     expect(run.output()).toContain(QUESTION);
     run.type("y");
     expect(await run.exited()).toBe(0);
-    expect(executed(run.output())).toEqual([
-      "reload --yes",
-      "restart web",
-      "attach",
-      "runner stop",
-    ]);
+    expect(executed(run.output())).toEqual(["reload --yes", "restart web", ".", "runner stop"]);
   });
 
   it("starts again a process of the same command that has ended", async () => {
@@ -81,7 +76,7 @@ describe("A start in a folder whose runner runs", () => {
     await waitUntil(() => !/ready|running|starting/.test(state()), "web ends");
     const result = await runMuxa(["-c", "true", "web"], { cwd });
     expect(result.stderr).toBe("");
-    expect(executed(result.stdout)).toEqual(["reload --yes", "start web", "attach", "runner stop"]);
+    expect(executed(result.stdout)).toEqual(["reload --yes", "start web", ".", "runner stop"]);
   });
 
   for (const [label, key] of [
@@ -103,5 +98,5 @@ it("starts the runner with no question when it does not run", async () => {
   const { cwd } = createProjectWithRunner({ running: false });
   const result = await runMuxa(["-c", "sleep 60", "web"], { cwd });
   expect(result.code).toBe(0);
-  expect(executed(result.stdout)).toEqual(["up", "reload --yes", "attach", "runner stop"]);
+  expect(executed(result.stdout)).toEqual(["up", "reload --yes", ".", "runner stop"]);
 });
