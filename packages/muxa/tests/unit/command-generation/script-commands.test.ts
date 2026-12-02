@@ -1,7 +1,12 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
-import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
+import {
+  cleanupFixture,
+  createNpmWorkspace,
+  createPackageJson,
+  createTempWorkspace,
+} from "@tests/helpers/fixture-helpers";
 import { getMuxaCommand, getMuxaProcesses } from "@tests/helpers/muxa-runner";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -16,27 +21,13 @@ describe("Command Generation > Script Commands (-s flag)", () => {
     cleanupFixture(tempDir);
   });
 
-  it("should run script from workspace package", async () => {
-    fs.writeFileSync(
-      path.join(tempDir, "package.json"),
-      JSON.stringify({ name: "test", workspaces: ["packages/*"] }, null, 2),
-    );
+  function createBackendWorkspace(scripts: Record<string, string>): void {
+    createNpmWorkspace(tempDir, ["packages/*"]);
+    createPackageJson(tempDir, "packages/backend", "@test/backend", { scripts });
+  }
 
-    fs.mkdirSync(path.join(tempDir, "packages", "backend"), { recursive: true });
-    fs.writeFileSync(
-      path.join(tempDir, "packages", "backend", "package.json"),
-      JSON.stringify(
-        {
-          name: "@test/backend",
-          scripts: {
-            dev: "nodemon server.js",
-            build: "tsc",
-          },
-        },
-        null,
-        2,
-      ),
-    );
+  it("should run script from workspace package", async () => {
+    createBackendWorkspace({ dev: "nodemon server.js", build: "tsc" });
 
     const result = await getMuxaProcesses(["-s", "backend", "dev"], tempDir);
     expect(result.processes).toMatchObject([
@@ -49,23 +40,7 @@ describe("Command Generation > Script Commands (-s flag)", () => {
   });
 
   it("should use custom name for scripts", async () => {
-    fs.writeFileSync(
-      path.join(tempDir, "package.json"),
-      JSON.stringify({ name: "test", workspaces: ["packages/*"] }, null, 2),
-    );
-
-    fs.mkdirSync(path.join(tempDir, "packages", "backend"), { recursive: true });
-    fs.writeFileSync(
-      path.join(tempDir, "packages", "backend", "package.json"),
-      JSON.stringify(
-        {
-          name: "@test/backend",
-          scripts: { dev: "nodemon" },
-        },
-        null,
-        2,
-      ),
-    );
+    createBackendWorkspace({ dev: "nodemon" });
 
     const result = await getMuxaProcesses(["-s", "backend", "dev", "api"], tempDir);
     expect(result.processes).toMatchObject([{ name: "api" }]);
@@ -73,16 +48,7 @@ describe("Command Generation > Script Commands (-s flag)", () => {
 
   it("should detect yarn and use yarn run", async () => {
     fs.writeFileSync(path.join(tempDir, "yarn.lock"), "");
-    fs.writeFileSync(
-      path.join(tempDir, "package.json"),
-      JSON.stringify({ name: "test", workspaces: ["packages/*"] }, null, 2),
-    );
-
-    fs.mkdirSync(path.join(tempDir, "packages", "backend"), { recursive: true });
-    fs.writeFileSync(
-      path.join(tempDir, "packages", "backend", "package.json"),
-      JSON.stringify({ name: "@test/backend", scripts: { dev: "nodemon" } }, null, 2),
-    );
+    createBackendWorkspace({ dev: "nodemon" });
 
     const result = await withFakePackageManager("yarn", (PATH) =>
       getMuxaProcesses(["-s", "backend", "dev"], tempDir, { PATH }),
@@ -91,20 +57,7 @@ describe("Command Generation > Script Commands (-s flag)", () => {
   });
 
   it("should run script from root with .", async () => {
-    fs.writeFileSync(
-      path.join(tempDir, "package.json"),
-      JSON.stringify(
-        {
-          name: "test-root",
-          scripts: {
-            build: "webpack",
-            test: "jest",
-          },
-        },
-        null,
-        2,
-      ),
-    );
+    createPackageJson(tempDir, ".", "test-root", { scripts: { build: "webpack", test: "jest" } });
 
     const result = await getMuxaProcesses(["-s", ".", "build"], tempDir);
     expect(result.error).toBeNull();
@@ -115,19 +68,7 @@ describe("Command Generation > Script Commands (-s flag)", () => {
   });
 
   it("should use custom name for root script", async () => {
-    fs.writeFileSync(
-      path.join(tempDir, "package.json"),
-      JSON.stringify(
-        {
-          name: "test-root",
-          scripts: {
-            dev: "nodemon",
-          },
-        },
-        null,
-        2,
-      ),
-    );
+    createPackageJson(tempDir, ".", "test-root", { scripts: { dev: "nodemon" } });
 
     const result = await getMuxaProcesses(["-s", ".", "dev", "myapp"], tempDir);
     expect(result.error).toBeNull();
@@ -135,23 +76,7 @@ describe("Command Generation > Script Commands (-s flag)", () => {
   });
 
   it("should error on missing script", async () => {
-    fs.writeFileSync(
-      path.join(tempDir, "package.json"),
-      JSON.stringify({ name: "test", workspaces: ["packages/*"] }, null, 2),
-    );
-
-    fs.mkdirSync(path.join(tempDir, "packages", "backend"), { recursive: true });
-    fs.writeFileSync(
-      path.join(tempDir, "packages", "backend", "package.json"),
-      JSON.stringify(
-        {
-          name: "@test/backend",
-          scripts: { build: "tsc" },
-        },
-        null,
-        2,
-      ),
-    );
+    createBackendWorkspace({ build: "tsc" });
 
     const result = await getMuxaCommand(["-s", "backend", "dev"], tempDir);
     expect(result.error).toContain("Script 'dev' not found");

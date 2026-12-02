@@ -1,7 +1,11 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fixturesPath } from "@tests/helpers/constants";
-import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
+import {
+  cleanupFixture,
+  createMonorepoFixture,
+  createRootPackageWorkspace,
+} from "@tests/helpers/fixture-helpers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildCommands } from "@/command-builder";
 import { detectPackageManager, type PackageManager } from "@/package-manager";
@@ -144,14 +148,7 @@ describe("buildCommands", () => {
     });
 
     it("should handle root package scripts with '.'", () => {
-      tempDir = createMonorepoFixture({
-        type: "npm",
-        packages: [],
-      });
-      // Add a build script to the root package.json
-      const rootPkgJson = JSON.parse(fs.readFileSync(path.join(tempDir, "package.json"), "utf8"));
-      rootPkgJson.scripts = { build: "echo building" };
-      fs.writeFileSync(path.join(tempDir, "package.json"), JSON.stringify(rootPkgJson, null, 2));
+      tempDir = createRootPackageWorkspace({ workspaces: [], scripts: { build: "echo building" } });
 
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
@@ -292,20 +289,19 @@ describe("buildCommands", () => {
       );
     });
 
-    it("should work with different package managers", () => {
-      const packageManagers: Array<PackageManager> = ["npm", "yarn", "pnpm", "bun"];
-
-      for (const pm of packageManagers) {
-        const testDir = createMonorepoFixture({
+    it.each<PackageManager>(["npm", "yarn", "pnpm", "bun"])(
+      "should work with the %s package manager",
+      (pm) => {
+        tempDir = createMonorepoFixture({
           type: pm,
           packages: [
             { path: "packages/test", name: "@test/package", scripts: { start: "node ." } },
           ],
         });
 
-        process.chdir(testDir);
+        process.chdir(tempDir);
         const workspace = discoverWorkspaces();
-        const packageManager = detectPackageManager(testDir);
+        const packageManager = detectPackageManager(tempDir);
 
         const parsed: ParseResult = {
           mode: "advanced",
@@ -315,11 +311,8 @@ describe("buildCommands", () => {
         const result = buildCommands(parsed, workspace, packageManager);
         expect(result[0]?.command).toContain(packageManager.runCommand);
         expect(result[0]?.command).toContain("start");
-
-        process.chdir(originalCwd);
-        cleanupFixture(testDir);
-      }
-    });
+      },
+    );
   });
 
   describe("multiple commands", () => {

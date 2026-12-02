@@ -1,36 +1,31 @@
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
+import {
+  cleanupFixture,
+  createNpmWorkspace,
+  createPackageJson,
+  createTempWorkspace,
+} from "@tests/helpers/fixture-helpers";
 import { getMuxaProcesses } from "@tests/helpers/muxa-runner";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("Command Generation > Mixed Commands", () => {
+  let tempDir: string;
+
+  beforeEach(() => {
+    tempDir = createTempWorkspace("muxa-mixed");
+  });
+
+  afterEach(() => {
+    cleanupFixture(tempDir);
+  });
+
   it("should mix workspace, script, and regular commands", async () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "muxa-mixed-"));
-
-    fs.writeFileSync(
-      path.join(tempDir, "package.json"),
-      JSON.stringify({ name: "test", workspaces: ["packages/*"] }, null, 2),
-    );
-
-    fs.mkdirSync(path.join(tempDir, "packages", "backend"), { recursive: true });
-    fs.writeFileSync(
-      path.join(tempDir, "packages", "backend", "package.json"),
-      JSON.stringify(
-        {
-          name: "@test/backend",
-          scripts: { dev: "nodemon" },
-        },
-        null,
-        2,
-      ),
-    );
-
-    fs.mkdirSync(path.join(tempDir, "packages", "frontend"), { recursive: true });
-    fs.writeFileSync(
-      path.join(tempDir, "packages", "frontend", "package.json"),
-      JSON.stringify({ name: "@test/frontend" }, null, 2),
-    );
+    createNpmWorkspace(tempDir, ["packages/*"]);
+    createPackageJson(tempDir, "packages/backend", "@test/backend", {
+      scripts: { dev: "nodemon" },
+    });
+    createPackageJson(tempDir, "packages/frontend", "@test/frontend");
 
     const result = await getMuxaProcesses(
       [
@@ -70,7 +65,5 @@ describe("Command Generation > Mixed Commands", () => {
         log: path.join(root, ".muxa", "logs", "db.log"),
       },
     ]);
-
-    fs.rmSync(tempDir, { recursive: true, force: true });
   });
 });
