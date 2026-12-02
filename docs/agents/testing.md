@@ -6,7 +6,7 @@ How muxa's tests are built, and the fixture monorepos they need.
 
 - `bun run build` in `packages/muxa` comes first: the integration tests start the built `packages/muxa/dist/index.js`, not the source.
 - The tests run with Vitest on Node, not `bun test`. `bun run test` at the repo root runs every test of `packages/muxa`, `checks/` and `maintenance/` (the projects in `vitest.config.ts`) and writes branch coverage to `coverage/`; `bun run test` in `packages/muxa` runs muxa's tests alone, with `MUXA_TEST_MODE=true`.
-- The tests use Node's APIs, never Bun's (`Bun.spawn`, `Bun.sleep`), because Vitest runs them on Node. `toStartWith` and `toEndWith` come from `packages/muxa/tests/matchers.ts`.
+- The tests use Node's APIs, never Bun's (`Bun.spawn`, `Bun.sleep`), because Vitest runs them on Node.
 - The integration tests start muxa with the Node that runs the tests (`muxaRuntime` in `packages/muxa/tests/helpers/constants.ts`). Coverage counts those muxa processes too: the build writes a source map, and `coverage.autoAttachSubprocess` reads it, so the report shows `src/` files.
 - `runInTerminal` opens its pseudo-terminal with `node-pty`.
 - Imports use `@/` for `packages/muxa/src/` and `@tests/` for `packages/muxa/tests/`.
@@ -39,7 +39,7 @@ Would write /…/.muxa/basic-npm-monorepo/dekit.yaml:
     - "command": "add"
       "target": "@muxa/muxad"
       "spec":
-        "cmd": ["/…/bun", "/…/packages/muxa/dist/index.js"]
+        "cmd": ["/…/node", "/…/packages/muxa/dist/index.js"]
         "cwd": "/…/.muxa/basic-npm-monorepo"
         "env":
           "MUXA_MUXAD": "1"
