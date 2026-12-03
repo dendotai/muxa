@@ -74,6 +74,16 @@ const until = (name: string) => `until [ -e ${name} ]; do sleep 0.1; done`;
 const size = (file: string) => fs.statSync(file, { throwIfNoEntry: false })?.size;
 const read = (file: string) => fs.readFileSync(file, "latin1");
 
+/** A rotation deletes the `.1` file before it renames the new one into place, so it can be missing */
+const readIfExists = (file: string) => {
+  try {
+    return read(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
+    throw error;
+  }
+};
+
 /** Start a process with each name, wait until muxa checked the sizes, and quit */
 async function runProcesses(names: string[], options: Parameters<typeof runInTerminal>[1]) {
   const run = runInTerminal(
@@ -224,7 +234,7 @@ describe("rotation of a log file", () => {
     const file = path.join(dir, "web.log");
     const run = runInTerminal(["-c", numbers(1, 100_000_000), "web"], { cwd });
     // Each rotation brings another first line; a new file can get the inode of the old one
-    const older = () => (size(`${file}.1`) ? read(`${file}.1`).slice(0, 200) : "");
+    const older = () => readIfExists(`${file}.1`).slice(0, 200);
 
     const ROTATIONS = 5;
     const lost: number[] = [];
@@ -234,7 +244,7 @@ describe("rotation of a log file", () => {
       await waitUntil(() => (size(file) ?? Infinity) < 500 * KB, "web is empty", 1000);
       await waitUntil(() => (size(file) ?? 0) > 10 * KB, "web writes on");
       // The last line before the rotation and the first one after it can be one line, cut in two
-      const text = read(`${file}.1`).slice(-10 * KB) + read(file).slice(0, 10 * KB);
+      const text = readIfExists(`${file}.1`).slice(-10 * KB) + read(file).slice(0, 10 * KB);
       const lines = (text.match(/^\d{99}(?=\r$)/gm) ?? []).map(Number);
       const gaps = lines.slice(1).map((line, i) => line - (lines[i] ?? 0) - 1);
       lost.push(gaps.reduce((sum, gap) => sum + gap, 0));
@@ -271,12 +281,9 @@ describe("muxa logs beside a rotation", () => {
     const decoder = new TextDecoder();
     let text = decoder.decode((await reader.next()).value);
     for (const go of ["go", "again"]) {
-      const first = size(`${file}.1`) ? read(`${file}.1`).slice(0, 200) : "";
+      const first = readIfExists(`${file}.1`).slice(0, 200);
       fs.writeFileSync(path.join(cwd, go), "");
-      await waitUntil(
-        () => (size(`${file}.1`) ? read(`${file}.1`).slice(0, 200) : "") !== first,
-        "web rotates",
-      );
+      await waitUntil(() => readIfExists(`${file}.1`).slice(0, 200) !== first, "web rotates");
       await waitUntil(() => (size(file) ?? Infinity) < 4 * MB, "web is empty");
     }
     for (let chunk = await reader.next(); !chunk.done; chunk = await reader.next()) {
