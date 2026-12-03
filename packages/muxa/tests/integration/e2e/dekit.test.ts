@@ -187,13 +187,21 @@ describe("a second start in the same folder", () => {
     expect(runnerRuns(dekitBinaryPath(), root)).toBe(false);
   });
 
-  it("stops every process when its terminal closes", async () => {
+  it.each([
+    { signal: "SIGHUP", when: "its terminal closes" },
+    { signal: "SIGTERM", when: "it gets SIGTERM" },
+  ] as const)("stops every process and resets the terminal when $when", async ({ signal }) => {
     const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
     const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
     const run = runInTerminal(["-c", "sleep 30", "web"], { cwd });
     await run.waitFor(/web/);
-    run.kill("SIGHUP");
-    await run.exited();
+    const before = run.rawOutput().length;
+    run.kill(signal);
+    expect(await run.exited()).toBe(0);
+    const after = run.rawOutput().slice(before);
+    // Mouse tracking off and the alternate screen left, else the shell prints each mouse move
+    expect(after).toContain("\x1b[?1000l");
+    expect(after).toContain("\x1b[?1049l");
     expect(run.output()).not.toContain("keep running");
     expect(runnerRuns(dekitBinaryPath(), root)).toBe(false);
   });

@@ -352,11 +352,14 @@ async function main() {
       process.exit(code || 0);
     });
 
-    // A closed terminal sends SIGHUP; without a handler muxa dies before it stops the runner
+    // A closed terminal sends SIGHUP; without a handler muxa dies before it stops the runner.
+    // dekit's screen resets the terminal when its runner stops, but not when it gets SIGTERM, which
+    // leaves mouse tracking on in the shell
     for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
       process.on(signal, () => {
+        if (stopOnExit) return;
         stopOnExit = true;
-        attach.kill("SIGTERM");
+        spawn(dekit, stopRunner(root), { env, stdio: "ignore" });
       });
     }
   } catch (error) {
