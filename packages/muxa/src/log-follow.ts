@@ -34,49 +34,147 @@ export function positionAt(offset: number, part: FilePart): ReadPosition {
   return { offset, lastBytes };
 }
 
-/**
- * The bytes that a process adds to its log file after `position`, for ever, and an empty buffer
- * whenever there are none yet. `older` is the open `.log.1` file from when `position` was read.
- */
-export async function* newOutput(
-  file: string,
-  position: ReadPosition,
-  older: number | undefined,
-): AsyncGenerator<Buffer> {
-  for (;;) {
-    // A deleted file keeps its space on the disk while it is open
-    if (older !== undefined && !fs.existsSync(`${file}.1`)) {
-      fs.closeSync(older);
-      older = undefined;
-    }
-    const bytes = readNext(file, position);
-    // After the read, because a rotation can come before it
-    if (bytes && !isRotated(file, older)) {
-      position = advance(position, bytes);
-      yield bytes;
-      if (bytes.length === 0) await sleep(LOOK_INTERVAL_MS);
-      continue;
-    }
+export interface KeptFilesLimit {
+  /** The most bytes that the open `.log.1` files keep on the disk */
+  maxSize: number;
+  /** Called with the bytes of a `.log.1` file that is closed before they are printed */
+  onLost(size: number): void;
+}
 
-    // muxa empties the log file after a rotation has copied it, so the `.log.1` file is whole
-    const copy = openIfExists(`${file}.1`);
-    const isNew = fileId(copy) !== fileId(older);
-    if (older !== undefined) fs.closeSync(older);
-    older = copy;
-    // A rotation loses the lines written between its last copy and the empty log file
-    if (copy !== undefined && !endsBefore(copy, position)) {
-      // More than one rotation came while the reader of muxa's output stopped it
-      if (readAfter(copy, position) === undefined) position = LOG_START;
-      if (isNew || position.offset > 0) {
-        for (let rest = readAfter(copy, position); rest?.length; rest = readAfter(copy, position)) {
-          position = advance(position, rest);
-          yield rest;
+/**
+ * The bytes that a process adds to its log file after the position of `rotated`, for ever, and an
+ * empty buffer whenever there are none yet
+ */
+export async function* newOutput(file: string, rotated: RotatedFiles): AsyncGenerator<Buffer> {
+  try {
+    for (;;) {
+      rotated.look();
+      rotated.closeDeleted();
+      const bytes = readNext(file, rotated.position);
+      // After the read, because a rotation can come before it
+      if (bytes && !rotated.isRotated()) {
+        rotated.position = advance(rotated.position, bytes);
+        yield bytes;
+        if (bytes.length === 0) await sleep(LOOK_INTERVAL_MS);
+        continue;
+      }
+
+      // muxa empties the log file after a rotation has copied it, so the `.log.1` file is whole
+      const { copy, isNew } = rotated.next();
+      // A rotation loses the lines written between its last copy and the empty log file
+      if (copy !== undefined && !endsBefore(copy, rotated.position)) {
+        // The bytes before the position were in a file that the limit closed
+        if (readAfter(copy, rotated.position) === undefined) rotated.position = LOG_START;
+        if (isNew || rotated.position.offset > 0) {
+          rotated.printingCopy = true;
+          for (
+            let rest = readAfter(copy, rotated.position);
+            rest?.length;
+            rest = readAfter(copy, rotated.position)
+          ) {
+            rotated.position = advance(rotated.position, rest);
+            yield rest;
+          }
+          rotated.printingCopy = false;
         }
       }
+      rotated.position = LOG_START;
+      // The next `.log.1` file holds the lines before those of the log file
+      if (rotated.isWaiting()) continue;
+      // Also when the log file is deleted: the next run of muxa writes a new one
+      await sleep(LOOK_INTERVAL_MS);
     }
-    position = LOG_START;
-    // Also when the log file is deleted: the next run of muxa writes a new one
-    await sleep(LOOK_INTERVAL_MS);
+  } finally {
+    rotated.close();
+  }
+}
+
+/**
+ * The `.log.1` files of a log file, each open from when a look finds it until `newOutput` prints
+ * it, because the next rotation deletes it. An open file that is deleted keeps its space on the
+ * disk.
+ */
+export class RotatedFiles {
+  /** The `.log.1` files of later rotations, oldest first */
+  private readonly waiting: number[] = [];
+  // On a timer of its own, because muxa waits while the reader of its output stops reading
+  private readonly timer = setInterval(() => this.look(), LOOK_INTERVAL_MS);
+  /** Whether `position` is in the printed `.log.1` file, not in the log file */
+  printingCopy = false;
+
+  constructor(
+    private readonly file: string,
+    public position: ReadPosition,
+    /** The `.log.1` file from when `position` was read, open so a later rotation can be told from it */
+    private printed: number | undefined,
+    private readonly limit: KeptFilesLimit,
+  ) {}
+
+  /** Open the `.log.1` file of a rotation that came since the last look */
+  look(): void {
+    const fd = openIfExists(`${this.file}.1`);
+    if (fd === undefined) return;
+    // A new file cannot get the id of an open one
+    if (fileId(fd) === fileId(this.waiting.at(-1) ?? this.printed)) {
+      fs.closeSync(fd);
+      return;
+    }
+    this.waiting.push(fd);
+    const open = [this.printed, ...this.waiting];
+    let size = open.reduce<number>(
+      (sum, fd) => sum + (fd === undefined ? 0 : fs.fstatSync(fd).size),
+      0,
+    );
+    while (size > this.limit.maxSize && this.waiting.length > 1) {
+      const oldest = this.waiting.shift() as number;
+      size -= fs.fstatSync(oldest).size;
+      const lost = this.notPrinted(oldest);
+      if (lost > 0) this.limit.onLost(lost);
+      fs.closeSync(oldest);
+    }
+  }
+
+  closeDeleted(): void {
+    if (this.printed === undefined || this.isWaiting() || fs.existsSync(`${this.file}.1`)) return;
+    fs.closeSync(this.printed);
+    this.printed = undefined;
+  }
+
+  isWaiting(): boolean {
+    return this.waiting.length > 0;
+  }
+
+  /** Whether a rotation emptied the log file since the printed `.log.1` file */
+  isRotated(): boolean {
+    const [next] = this.waiting;
+    if (next === undefined) return false;
+    if (this.waiting.length > 1) return true;
+    // Until the rotation empties the log file, it starts with the `.log.1` file
+    return withFile(this.file, true, (current) => !startsWith(current, next));
+  }
+
+  /** The oldest `.log.1` file that is not printed yet, else the printed one */
+  next(): { copy: number | undefined; isNew: boolean } {
+    const copy = this.waiting.shift();
+    if (copy === undefined) return { copy: this.printed, isNew: false };
+    if (this.printed !== undefined) fs.closeSync(this.printed);
+    this.printed = copy;
+    return { copy, isNew: true };
+  }
+
+  /** The bytes of the oldest waiting `.log.1` file that are not printed yet */
+  private notPrinted(fd: number): number {
+    const { size } = fs.fstatSync(fd);
+    if (this.printingCopy || readAfter(fd, this.position) === undefined) return size;
+    // Its start was printed from the log file before the rotation copied it
+    return size - this.position.offset;
+  }
+
+  close(): void {
+    clearInterval(this.timer);
+    for (const fd of [this.printed, ...this.waiting.splice(0)])
+      if (fd !== undefined) fs.closeSync(fd);
+    this.printed = undefined;
   }
 }
 
@@ -116,15 +214,6 @@ function endsBefore(fd: number, { offset, lastBytes }: ReadPosition): boolean {
   return readBytes(fd, size - compared, size).equals(lastBytes.subarray(end - compared, end));
 }
 
-/** Whether a rotation emptied the log file since `older` was its `.log.1` file */
-function isRotated(file: string, older: number | undefined): boolean {
-  return withBoth(
-    file,
-    // A new file cannot get the id of an open one
-    (current, copy) => fileId(copy) !== fileId(older) && !startsWith(current, copy),
-  );
-}
-
 /**
  * Wait while a log file and its `.log.1` file hold the same lines: a rotation that copied the log
  * file empties it next. Output that repeats itself can look the same, so the wait has an end.
@@ -135,12 +224,18 @@ export async function rotationEnd(file: string): Promise<void> {
 }
 
 function withBoth(file: string, check: (current: number, older: number) => boolean): boolean {
-  const older = openIfExists(`${file}.1`);
-  const current = openIfExists(file);
+  return withFile(`${file}.1`, false, (older) =>
+    withFile(file, false, (current) => check(current, older)),
+  );
+}
+
+function withFile<T>(file: string, missing: T, use: (fd: number) => T): T {
+  const fd = openIfExists(file);
+  if (fd === undefined) return missing;
   try {
-    return current !== undefined && older !== undefined && check(current, older);
+    return use(fd);
   } finally {
-    for (const fd of [older, current]) if (fd !== undefined) fs.closeSync(fd);
+    fs.closeSync(fd);
   }
 }
 

@@ -10,9 +10,12 @@ export interface FollowRun {
   errors(): Promise<string>;
   waitFor(text: string, timeout?: number): Promise<void>;
   running(): boolean;
-  /** Let muxa read nothing until `resume`, as a reader that stops does when the pipe is full */
+  /** Stop muxa until `resume`, as a reader that stops does when the pipe is full */
   pause(): void;
   resume(): void;
+  /** Read nothing from the pipe until `readAgain`, while muxa runs, as a pager does */
+  stopReading(): void;
+  readAgain(): void;
   /** Stop muxa as Ctrl-C does */
   interrupt(): Promise<void>;
 }
@@ -32,10 +35,12 @@ export function followLogs(args: string[], cwd: string): FollowRun {
   running.add(proc);
   void once(proc, "exit").then(() => running.delete(proc));
   let output = "";
-  const ended = (async () => {
-    const decoder = new TextDecoder();
-    for await (const chunk of proc.stdout) output += decoder.decode(chunk, { stream: true });
-  })();
+  const decoder = new TextDecoder();
+  // A paused socket stops reading from the pipe, so the pipe fills
+  proc.stdout.on("data", (chunk: Buffer) => {
+    output += decoder.decode(chunk, { stream: true });
+  });
+  const ended = once(proc.stdout, "end");
 
   return {
     output: () => output,
@@ -56,6 +61,8 @@ export function followLogs(args: string[], cwd: string): FollowRun {
     running: () => proc.exitCode === null && proc.signalCode === null,
     pause: () => proc.kill("SIGSTOP"),
     resume: () => proc.kill("SIGCONT"),
+    stopReading: () => proc.stdout.pause(),
+    readAgain: () => proc.stdout.resume(),
     async interrupt() {
       proc.kill("SIGINT");
       await ended;

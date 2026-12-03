@@ -16,14 +16,18 @@ const START_2 = "=== muxa started 2026-01-31 10:00:00+01:00 ===\n";
 /** Longer than muxa waits before it looks at the log files again */
 const NEXT_LOOK_MS = 400;
 
+/** More than a pipe and the buffers of muxa and its reader hold */
+const FILLER = `${"f".repeat(98)}\r\n`.repeat(4000);
+const asPrinted = (text: string) => text.replaceAll("\r\n", "\n");
+
 let created: string[] = [];
 afterEach(() => {
   created.forEach(cleanupFixture);
   created = [];
 });
 
-function project(files: Record<string, string>) {
-  const cwd = createRootPackageWorkspace();
+function project(files: Record<string, string>, settings?: object) {
+  const cwd = createRootPackageWorkspace(settings && { muxa: settings });
   created.push(cwd);
   const dir = path.join(cwd, ".muxa", "logs");
   fs.mkdirSync(dir, { recursive: true });
@@ -275,6 +279,44 @@ describe("CLI > muxa logs -f", () => {
       expect(output).toBe(`${START_1}1\n${"3\n".repeat(100)}4\nlast\n`);
     });
 
+    it("rotations while its reader stops reading", async () => {
+      const output = await follow(async (log, append, run) => {
+        run.stopReading();
+        append(FILLER);
+        // muxa writes until the pipe is full, and waits for its reader
+        await sleep(NEXT_LOOK_MS);
+        append("2\r\n");
+        await rotate(log);
+        await sleep(NEXT_LOOK_MS);
+        append("3\r\n");
+        await rotate(log);
+        await sleep(NEXT_LOOK_MS);
+        append("4\r\n");
+        await rotate(log);
+        await sleep(NEXT_LOOK_MS);
+        run.readAgain();
+      });
+      expect(output).toBe(`${START_1}1\n${asPrinted(FILLER)}2\n3\n4\nlast\n`);
+    });
+
+    it("rotations while its reader stops reading the current run", async () => {
+      const { cwd, log, append } = project({ "web.log": `${START_1}${FILLER}` });
+      const run = followLogs(["web", "-f"], cwd);
+      run.stopReading();
+      await sleep(NEXT_LOOK_MS);
+      append("1\r\n");
+      await rotate(log);
+      await sleep(NEXT_LOOK_MS);
+      append("2\r\n");
+      await rotate(log);
+      await sleep(NEXT_LOOK_MS);
+      append("3\r\n");
+      run.readAgain();
+      await run.waitFor("3\n", 10_000);
+      await run.interrupt();
+      expect(run.output()).toBe(`${START_1}${asPrinted(FILLER)}1\n2\n3\n`);
+    });
+
     it("an emptied log file that is soon longer than before", async () => {
       const output = await follow((log, append, run) => {
         run.pause();
@@ -325,6 +367,34 @@ describe("CLI > muxa logs -f", () => {
       );
       expect(output).toBe("0\n1\n2\nlast\n");
     });
+  });
+
+  it("keeps the rotated files of a stopped reader up to logs.maxSizePerProcess", async () => {
+    const { cwd, log, append } = project(
+      { "web.log": `${START_1}1\r\n` },
+      { logs: { maxSizePerProcess: "600KB" } },
+    );
+    const KEPT = `${"k".repeat(98)}\r\n`.repeat(4000);
+    const run = followLogs(["web", "-f"], cwd);
+    await run.waitFor("1\n");
+    run.stopReading();
+    append(FILLER);
+    await sleep(NEXT_LOOK_MS);
+    await rotate(log);
+    await sleep(NEXT_LOOK_MS);
+    append(KEPT);
+    await rotate(log);
+    await sleep(NEXT_LOOK_MS);
+    append("2\r\n");
+    run.readAgain();
+    await run.waitFor("2\n", 10_000);
+    await run.interrupt();
+    const output = run.output();
+    expect(output.endsWith(`${asPrinted(KEPT)}2\n`)).toBe(true);
+    expect(output).not.toContain(asPrinted(FILLER));
+    expect(await run.errors()).toMatch(
+      /^muxa: \d+\.\d KB of web's output was lost while the reader stopped\n$/,
+    );
   });
 
   it("stops without an error when its reader closes the pipe", async () => {

@@ -209,7 +209,7 @@ muxa logs web | grep -i warning
 - A line that rewrites itself, such as a progress bar, shows only its last state.
 - With `-f` or `--follow`, before or after the process, it prints on as the process writes, until `Ctrl+C`. It goes on when muxa quits and starts again, and when a log file [rotates](/configuration#log-size-limits). A line shows when it ends; a line without an end, such as a question, shows after 2 seconds with no new output.
 - A process that the last start did not run prints the output of its own last run.
-- When the program that reads the output of `muxa logs -f` stops reading, such as a pager, muxa waits for it. Lines that rotate away twice meanwhile are lost.
+- When the program that reads the output of `muxa logs -f` stops reading, such as a pager, muxa waits for it and keeps each rotated log file open until its lines are printed, so the file keeps its space on the disk, up to [`logs.maxSizePerProcess`](/configuration#log-size-limits) in all. Past that, it closes the oldest and prints the lost size on stderr: `muxa: 312.5 KB of web's output was lost while the reader stopped`.
 - When muxa emptied the log to keep the files under their [size limits](/configuration#log-size-limits), and nothing new is in it, `muxa logs` says so on stderr and exits with 0, or waits for new output with `-f`.
 - When two processes have one name, `muxa logs` stops with an error. The second one also answers to the name with the number that the process list shows: `muxa logs 'web (2)'`.
 - It works in a process that muxa runs, so an agent started with `muxa -c 'npm run dev' web -c claude agent` can read `web`. A process from `-s` or `-w` runs in its package's folder: go to the folder of the muxa command first.
