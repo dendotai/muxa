@@ -1,6 +1,8 @@
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
+import { once } from "node:events";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import type { Readable } from "node:stream";
 import { text as streamText } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
@@ -409,5 +411,53 @@ describe("CLI > muxa logs -f", () => {
     clearInterval(timer);
     expect(output).toBe("1\ndone\n");
     expect(await streamText(proc.stderr)).toBe("");
+  });
+
+  describe("stops soon after its reader closes, when the process writes nothing more", () => {
+    /** The time from the first output to the exit of `proc`, or `undefined` when it runs on */
+    async function msToExit(proc: ChildProcess): Promise<number | undefined> {
+      const firstOutputAt = await once(proc.stdout as Readable, "data").then(() => Date.now());
+      const exited = await Promise.race([
+        once(proc, "exit").then(() => true),
+        sleep(3000).then(() => false),
+      ]);
+      return exited ? Date.now() - firstOutputAt : undefined;
+    }
+
+    it("a pipe, such as head", async () => {
+      const { cwd } = project({ "web.log": "1\r\n" });
+      // In its own process group, so the test can kill a muxa that does not stop, with its shell
+      const proc = spawn(
+        "sh",
+        [
+          "-c",
+          `{ "$0" "$1" logs web -f; echo "muxa exit $?" >&2; } | head -1`,
+          muxaRuntime,
+          muxaPath,
+        ],
+        { cwd, stdio: ["ignore", "pipe", "pipe"], detached: true },
+      );
+      const stderr = streamText(proc.stderr);
+      // `head` exits once it printed its line
+      const ms = await msToExit(proc);
+      if (ms === undefined) process.kill(-(proc.pid as number), "SIGKILL");
+      expect(ms).toBeLessThan(1000);
+      expect(await stderr).toBe("muxa exit 0\n");
+    });
+
+    it("a socket, as a program that starts muxa from Node gets", async () => {
+      const { cwd } = project({ "web.log": "1\r\n" });
+      const proc = spawn(muxaRuntime, [muxaPath, "logs", "web", "-f"], {
+        cwd,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      const stderr = streamText(proc.stderr);
+      void once(proc.stdout, "data").then(() => proc.stdout.destroy());
+      const ms = await msToExit(proc);
+      if (ms === undefined) proc.kill("SIGKILL");
+      expect(ms).toBeLessThan(1000);
+      expect(proc.exitCode).toBe(0);
+      expect(await stderr).toBe("");
+    });
   });
 });

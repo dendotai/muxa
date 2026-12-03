@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import * as fs from "node:fs";
@@ -96,15 +97,61 @@ export async function printLog(cwd: string, nameOrCommand: string, follow = fals
     return;
   }
 
+  const checkReader = exitWhenReaderCloses();
   let showUnfinishedAt = Date.now() + UNFINISHED_LINE_MS;
   for await (const bytes of newOutput(file, rotated)) {
     await write(lines.add(bytes));
-    if (bytes.length > 0) showUnfinishedAt = Date.now() + UNFINISHED_LINE_MS;
-    else if (Date.now() >= showUnfinishedAt) {
+    if (bytes.length > 0) {
+      showUnfinishedAt = Date.now() + UNFINISHED_LINE_MS;
+      continue;
+    }
+    checkReader();
+    if (Date.now() >= showUnfinishedAt) {
       await write(lines.unfinished());
       showUnfinishedAt = Infinity;
     }
   }
+}
+
+/**
+ * Exit with 0 when the reader of a pipe or socket on stdout, such as `grep -m1`, closes it while
+ * muxa has nothing to write, because a write is the only other way muxa learns of it (`EPIPE`).
+ * Returns the check to run each time muxa finds no new output.
+ */
+function exitWhenReaderCloses(): () => void {
+  const stdout = fs.fstatSync(1);
+  if (stdout.isFIFO() && process.platform === "linux") {
+    exitWithTail();
+    return () => {};
+  }
+  if (!stdout.isFIFO() && !stdout.isSocket()) return () => {};
+  return () => {
+    try {
+      fs.writeSync(1, "");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EPIPE") process.exit(0);
+    }
+  };
+}
+
+/**
+ * Linux accepts a write of no bytes to a pipe with no reader, and Node has no `poll`. `tail` with
+ * `--pid` looks at its stdout and ends when the reader closes: GNU `tail` on SIGPIPE at once, the
+ * uutils `tail` with code 0 at its next look, which `-s` makes 0.1 s.
+ * `--pid` ends it when muxa dies. A `tail` with no `--pid`, such as busybox's, fails at once, and
+ * muxa ends at its next write.
+ */
+function exitWithTail(): void {
+  const tail = spawn("tail", ["-f", "-s", "0.1", `--pid=${process.pid}`, "/dev/null"], {
+    stdio: ["ignore", 1, "ignore"],
+  });
+  tail.on("error", () => {});
+  tail.on("exit", (code, signal) => {
+    if (signal === "SIGPIPE" || code === 0) process.exit(0);
+  });
+  // Keeps no event loop alive; the `exit` listener ends it with muxa
+  tail.unref();
+  process.on("exit", () => tail.kill());
 }
 
 /** The path of the log file of the process with this name, or with this command and no name */
