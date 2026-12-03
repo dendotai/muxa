@@ -9,7 +9,7 @@ muxad watches three things: the size of each log file, `muxad.json` (what each s
 - **Exits:** dekit's runner tells the subscribers on its socket about every task change; its screen and `dekit wait` use this. No CLI command or `dekit.yaml` hook reports the exit of one task: the only hooks are `on_init` and `on_idle`.
 - **Log sizes and `muxad.json`:** a file watch (`fs.watch`) on the log folder and on the runner root reports each write. On macOS, 200 appended lines gave 39 events.
 
-ADR 0010 rejected dekit's socket protocol for adding tasks, because it may change before dekit's first release. muxa already runs dekit's canary (ADR 0009), and a fix after a canary update that changes the protocol is the accepted price of that choice. dekit is open source, so the protocol is read from its code.
+ADR 0010 rejected dekit's socket protocol for adding tasks, because it may change before dekit's first release. muxa takes each dekit release through Renovate's weekly PR, and a fix after a dekit update that changes the protocol is the accepted price of that choice. dekit is open source, so the protocol is read from its code.
 
 ## Decision
 
@@ -23,7 +23,7 @@ muxad acts on events, not on a timer.
 ## Consequences
 
 - **Positive:** a change is seen when it happens, not up to a second later, and muxad does no work while nothing changes.
-- **Accepted trade-off:** a dekit canary that changes the socket protocol breaks the exit subscription until muxa is fixed; the PR that moves the canary pin runs muxa's tests on it.
+- **Accepted trade-off:** a dekit release that changes the socket protocol breaks the exit subscription until muxa is fixed; the update PR that moves `@dekit/cli` runs muxa's tests on it.
 - **Accepted trade-off:** until the log size check and `muxad.json` move to file watches, muxad runs a timer beside the socket subscription.
 
 ## Rejected

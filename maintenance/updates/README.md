@@ -18,7 +18,6 @@ Each update PR runs every check in `.github/workflows/ci.yml` on the new version
 - Node's version is `.node-version`. `actions/setup-node` reads it in every workflow, and Renovate bumps it.
 - The `test` job in `ci.yml` runs as a matrix over its runners and over two Node versions: the newest release of the oldest major that `engines.node` accepts, and `.node-version`. The `github-actions` manager reads a version only from a literal `runs-on:` or `node-version:`, so two regex rules read the matrix lists.
 - A rule keeps the matrix's oldest Node on its major (`allowedVersions: "<23"`), so the run keeps testing what `engines.node` promises. A release that raises `engines.node` moves that line and that rule together.
-- Renovate leaves the `@den-ai/dekit-canary-*` packages alone: [`update-dekit-canary.yml`](../../.github/workflows/update-dekit-canary.yml) updates them (ADR 0009), and npm tags each new canary `latest`, so Renovate would open a second PR for the same version.
 - Every update PR that bumps `wrangler` runs `maintenance/updates/compatibility-date.mjs`, which writes the date of the `workerd` version in `bun.lock` into `compatibility_date` in `apps/docs/wrangler.jsonc` (`1.20260625.1` → `2026-06-25`). Local `wrangler` falls back to the newest date its runtime supports, so this keeps prod on the date the PR's checks ran. A hand bump of `wrangler` that leaves the date behind is fixed by the next update PR. Renovate runs only the commands that `RENOVATE_ALLOWED_COMMANDS` in `.github/workflows/renovate.yml` matches, so a new task command adds its pattern there.
 - `semantic-release` runs through `npx`, outside `package.json`, so a rule finds `semantic-release@<version>` in the workflows and bumps every line together. The `semantic-release-dry-run` job in `ci.yml` runs that version with `--dry-run` on each PR, so a version that cannot load the release config fails its update PR, not the next release.
 
@@ -40,7 +39,7 @@ An update that needs a code change gets the fix as commits by hand in the PR's o
 
 ## The GitHub App
 
-Renovate and `update-dekit-canary.yml` run as one GitHub App, which the repository reads from the `RENOVATE_CLIENT_ID` variable and the `RENOVATE_PRIVATE_KEY` secret. The app needs these repository permissions:
+Renovate runs as a GitHub App, which the repository reads from the `RENOVATE_CLIENT_ID` variable and the `RENOVATE_PRIVATE_KEY` secret. The app needs these repository permissions:
 
 - Read and write: Checks, Commit statuses, Contents, Issues, Pull requests, Workflows.
 - Read: Administration, Dependabot alerts, Metadata.
@@ -54,7 +53,7 @@ Renovate keeps no record of the updates it proposed: each run proposes the newes
 
 ## Exact pins
 
-Every `dependencies` and `devDependencies` entry is an exact version. `@den-ai/muxa` is published to npm with no `dependencies`: its build bundles the packages it runs, so an exact version forces no copy on its users.
+Every `dependencies` and `devDependencies` entry is an exact version. `@den-ai/muxa` is published to npm with one dependency, `@dekit/cli`: its build bundles every other package it runs, so an exact version forces no copy of those on its users, and the exact `@dekit/cli` gives its users the dekit version that muxa's tests ran on.
 
 ## Version pins with no update job
 

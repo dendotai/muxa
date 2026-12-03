@@ -20,11 +20,6 @@
       }
     },
     {
-      "description": "update-dekit-canary.yml updates the canary (ADR 0009). npm tags each new canary latest, so Renovate would open a second PR for the same version.",
-      "matchPackageNames": ["@den-ai/dekit-canary-*"],
-      "enabled": false
-    },
-    {
       "description": "The `test` job in ci.yml runs on Node 22, the oldest Node that `engines.node` accepts, so the line stays on 22.x.",
       "matchManagers": ["custom.regex"],
       "matchDepNames": ["node"],
