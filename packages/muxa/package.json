@@ -32,7 +32,7 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "@den-ai/yeah-no": "1.1.1",
+    "@den-ai/yeah-no": "1.1.2",
     "@total-typescript/tsconfig": "1.0.4",
     "@types/bun": "1.4.5",
     "@types/node": "26.6.11",

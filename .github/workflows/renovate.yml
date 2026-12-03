@@ -39,7 +39,7 @@ jobs:
       - uses: renovatebot/github-action@6ade2f452bcca36cb9f578a9ca21cb1f16894fa5 # v48.0.1
         with:
           token: ${{ steps.app-token.outputs.token }}
-          renovate-version: 45.9.0
+          renovate-version: 45.12.1
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           # Commits through the GitHub API, which signs them as the app, so a branch rule that requires signed commits accepts them.
