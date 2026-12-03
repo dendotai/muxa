@@ -234,9 +234,8 @@ async function main() {
           ...join.restart.map((task) => ["-C", root, "restart", task]),
         ]
       : [["-C", root, "up"], reload];
-    // `.` opens the console of this runner alone; `attach` lists every runner on the machine and
-    // stays open while another project runs
-    const attachCommand = ["-C", root, "."];
+    // With no command, dekit opens the console of this project's runner
+    const attachCommand = ["-C", root];
     const quoted = (args: string[]) => `dekit ${args.map((arg) => `'${arg}'`).join(" ")}`;
     for (const args of startCommands) debugLog(`Executing: ${quoted(args)}`);
 

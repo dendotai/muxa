@@ -64,11 +64,11 @@
         "yaml": "2.9.1",
       },
       "optionalDependencies": {
-        "@den-ai/dekit-canary-darwin-arm64": "0.0.0-canary.20261125.g7d56bc2",
-        "@den-ai/dekit-canary-darwin-x64": "0.0.0-canary.20261125.g7d56bc2",
-        "@den-ai/dekit-canary-linux-arm64": "0.0.0-canary.20261125.g7d56bc2",
-        "@den-ai/dekit-canary-linux-x64": "0.0.0-canary.20261125.g7d56bc2",
-        "@den-ai/dekit-canary-win32-x64": "0.0.0-canary.20261125.g7d56bc2",
+        "@den-ai/dekit-canary-darwin-arm64": "0.0.0-canary.20261202.gbdabe9e",
+        "@den-ai/dekit-canary-darwin-x64": "0.0.0-canary.20261202.gbdabe9e",
+        "@den-ai/dekit-canary-linux-arm64": "0.0.0-canary.20261202.gbdabe9e",
+        "@den-ai/dekit-canary-linux-x64": "0.0.0-canary.20261202.gbdabe9e",
+        "@den-ai/dekit-canary-win32-x64": "0.0.0-canary.20261202.gbdabe9e",
       },
     },
   },
@@ -191,15 +191,15 @@
 
     "@cspotcode/source-map-support": ["@cspotcode/source-map-support@0.8.1", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.9" } }, "sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw=="],
 
-    "@den-ai/dekit-canary-darwin-arm64": ["@den-ai/dekit-canary-darwin-arm64@0.0.0-canary.20261125.g7d56bc2", "", { "os": "darwin", "cpu": "arm64" }, "sha512-+v2R635RHV21NHGtPi3KhTMt4DNLZzPRid3/f3PKy7keEccygBFH4swY7IoBiEIFxb2puCjwhGcCgabWKwlGLw=="],
+    "@den-ai/dekit-canary-darwin-arm64": ["@den-ai/dekit-canary-darwin-arm64@0.0.0-canary.20261202.gbdabe9e", "", { "os": "darwin", "cpu": "arm64" }, "sha512-4NTqPZmoqlJLrbodPkHIRvXzbYvxLn0VgBVQ9tuRaAQUeEbpyR1pG0wcKOBCRdSUrf+NU7mpQPN10KoUQ1o90A=="],
 
-    "@den-ai/dekit-canary-darwin-x64": ["@den-ai/dekit-canary-darwin-x64@0.0.0-canary.20261125.g7d56bc2", "", { "os": "darwin", "cpu": "x64" }, "sha512-UpgwR/WlsU4q0UDM3CC719wIj4/RJNo0k2r86Yk+s3UdWe3+6AFznqOaY/Ab27G6nO4WeYFQn7UPmWW6cBQiqQ=="],
+    "@den-ai/dekit-canary-darwin-x64": ["@den-ai/dekit-canary-darwin-x64@0.0.0-canary.20261202.gbdabe9e", "", { "os": "darwin", "cpu": "x64" }, "sha512-jCXrBiTOuWLU78zfBG9mXd6AEm+qclqttUh48Vos0F9HgtmLc+Ooq5FYJ0UT44zP/4ntSxTGaJWo0zVr4ACmHg=="],
 
-    "@den-ai/dekit-canary-linux-arm64": ["@den-ai/dekit-canary-linux-arm64@0.0.0-canary.20261125.g7d56bc2", "", { "os": "linux", "cpu": "arm64" }, "sha512-K+IGLDAMTlnq04YkBW2m2FruucAouJJ3cKdD2IGSEoIyUNch/2WvE/MfUgFZaX01tS9O6880wgy0M6UOflzOFg=="],
+    "@den-ai/dekit-canary-linux-arm64": ["@den-ai/dekit-canary-linux-arm64@0.0.0-canary.20261202.gbdabe9e", "", { "os": "linux", "cpu": "arm64" }, "sha512-0WsDROX7auGv2XWqiINV2RvylfCkOR6IJlJWjBtsSSs70uJXiRVYq4+/QbhO/UvrK/MrA5Hoe7bYyBMd+r5g0g=="],
 
-    "@den-ai/dekit-canary-linux-x64": ["@den-ai/dekit-canary-linux-x64@0.0.0-canary.20261125.g7d56bc2", "", { "os": "linux", "cpu": "x64" }, "sha512-Msgqvu3L5xWZ/d5Gs87CYaVAUNixlTAGfGEaWntpON+6vq9pnvVigMnhuaHolQgNpCEKJMV6xmEg65+zWvrDJA=="],
+    "@den-ai/dekit-canary-linux-x64": ["@den-ai/dekit-canary-linux-x64@0.0.0-canary.20261202.gbdabe9e", "", { "os": "linux", "cpu": "x64" }, "sha512-MqtSJ5hCT+6cPqTzGEaf/Z2qgOnMJtKu1vc7dXDD7WFzS4HoWJLN9OtStLIL1otx8hLoMoGluBdFHee3sWvXxQ=="],
 
-    "@den-ai/dekit-canary-win32-x64": ["@den-ai/dekit-canary-win32-x64@0.0.0-canary.20261125.g7d56bc2", "", { "os": "win32", "cpu": "x64" }, "sha512-Hjl2qeKm7KBln4aaOe0kJ43bispQMXBZuPB6U7+cYW2uvd30YHRC44crOwlicQLv6Mso2b8mladDSoQpdqkzTw=="],
+    "@den-ai/dekit-canary-win32-x64": ["@den-ai/dekit-canary-win32-x64@0.0.0-canary.20261202.gbdabe9e", "", { "os": "win32", "cpu": "x64" }, "sha512-uinZONeBL3d2Wrobn0bS7nkJElkvOyKeW/quUDC6MvsZN0oGWra0lhoczsrFhix7FwbcN56IQaS8XIRkXms9Yw=="],
 
     "@den-ai/muxa": ["@den-ai/muxa@workspace:packages/muxa"],
 

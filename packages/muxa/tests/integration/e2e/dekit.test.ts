@@ -162,7 +162,7 @@ describe("a second start in the same folder", () => {
       { cwd },
     );
     await first.waitFor(/from-web/);
-    await first.waitFor(/ended\s+DOWN \(0\)/);
+    await first.waitFor(/ended\s+DOWN(?! \()/);
     first.type("q");
     await first.waitFor(/Detach/);
     first.type("d");
@@ -242,7 +242,7 @@ describe("log files of a dekit session", () => {
       [["echo 1; echo"], [{ name: "echo 1; echo", file: "echo_1__echo.log" }]],
     ] as const) {
       const run = runInTerminal([...args], { cwd });
-      await run.waitFor(new RegExp(`(DOWN \\(0\\)[\\s\\S]*){${processes.length}}`));
+      await run.waitFor(new RegExp(`(DOWN(?! \\()[\\s\\S]*){${processes.length}}`));
       expect(await quit(run)).toBe(0);
       expect(JSON.parse(readLog(cwd, "processes.json")).slice(0, processes.length)).toEqual([
         ...processes,
@@ -263,7 +263,7 @@ describe("log files of a dekit session", () => {
       cwd,
     });
     await run.waitFor(/shown-end/);
-    await run.waitFor(/other\s+DOWN \(0\)/);
+    await run.waitFor(/other\s+DOWN(?! \()/);
     expect(run.output()).not.toContain("hidden-");
     expect(await quit(run)).toBe(0);
 
@@ -281,7 +281,7 @@ describe("log files of a dekit session", () => {
     for (const word of ["first", "second"]) {
       const run = runInTerminal(["-c", `echo ${word}-run`, "api"], { cwd });
       await run.waitFor(new RegExp(`${word}-run`));
-      await run.waitFor(/api\s+DOWN \(0\)/);
+      await run.waitFor(/api\s+DOWN(?! \()/);
       expect(await quit(run)).toBe(0);
     }
     const [beforeFirst, first, second] = readLog(cwd, "api.log").split(startLine);
@@ -297,7 +297,7 @@ describe("log files of a dekit session", () => {
       names.flatMap((name, i) => ["-c", `echo output-${i}`, name]),
       { cwd },
     );
-    await run.waitFor(/server\.log\s+DOWN \(0\)/);
+    await run.waitFor(/server\.log\s+DOWN(?! \()/);
     expect(await quit(run)).toBe(0);
 
     const { "a_b.log": spaced, ...logs } = readLogs(cwd);
@@ -322,7 +322,7 @@ describe("log files of a dekit session", () => {
     const cwd = createRootFolder();
     const long = `echo long,${"x".repeat(300)}`;
     const run = runInTerminal(["echo same", "echo same", long], { cwd });
-    await run.waitFor(/(DOWN \(0\)[\s\S]*){3}/);
+    await run.waitFor(/(DOWN(?! \()[\s\S]*){3}/);
     expect(await quit(run)).toBe(0);
 
     expect(readLogs(cwd)).toEqual({
@@ -340,7 +340,7 @@ describe("log files of a dekit session", () => {
     for (const [i, args] of runs.entries()) {
       const advanced = i === 2 ? [...args, ...commands.flatMap((c) => ["-c", c])] : args;
       const run = runInTerminal(advanced, { cwd });
-      await run.waitFor(new RegExp(`(DOWN \\(0\\)[\\s\\S]*){${i === 2 ? 4 : args.length}}`));
+      await run.waitFor(new RegExp(`(DOWN(?! \\()[\\s\\S]*){${i === 2 ? 4 : args.length}}`));
       expect(await quit(run)).toBe(0);
       for (const [j, command] of commands.entries()) {
         if (i > 0 || j < 2) expect(await printLog(cwd, command)).toBe(`start ${outputs[j]}\n`);
@@ -351,7 +351,7 @@ describe("log files of a dekit session", () => {
   it("print by a duplicate name only with the number from the process list", async () => {
     const cwd = createRootFolder();
     const run = runInTerminal(["echo same", "echo same"], { cwd });
-    await run.waitFor(/(DOWN \(0\)[\s\S]*){2}/);
+    await run.waitFor(/(DOWN(?! \()[\s\S]*){2}/);
     expect(await quit(run)).toBe(0);
     expect(await printLog(cwd, "echo same")).toBe(
       "Error: 2 processes are named 'echo same'. Start each with its own name.\n",
@@ -369,7 +369,7 @@ describe("log files of a dekit session", () => {
         order.flatMap((name) => ["-c", `echo output-of-${name}`, name]),
         { cwd },
       );
-      await run.waitFor(new RegExp(`(DOWN \\(0\\)[\\s\\S]*){${names.length}}`));
+      await run.waitFor(new RegExp(`(DOWN(?! \\()[\\s\\S]*){${names.length}}`));
       expect(await quit(run)).toBe(0);
 
       for (const { name, file } of JSON.parse(readLog(cwd, "processes.json"))) {
@@ -388,7 +388,7 @@ describe("log files of a dekit session", () => {
     ]);
 
     const run = runInTerminal(["-c", "echo hi", "api"], { cwd });
-    await run.waitFor(/api\s+DOWN \(0\)/);
+    await run.waitFor(/api\s+DOWN(?! \()/);
     expect(await quit(run)).toBe(0);
     expect(await printLog(cwd, ".web")).toBe("start output-of-.web\n");
   });
@@ -398,7 +398,7 @@ describe("log files of a dekit session", () => {
     const run = runInTerminal(["-c", "echo 1", "-c", "echo 1", "-c", "echo 2", ".echo_1__2_"], {
       cwd,
     });
-    await run.waitFor(/(DOWN \(0\)[\s\S]*){3}/);
+    await run.waitFor(/(DOWN(?! \()[\s\S]*){3}/);
     expect(await quit(run)).toBe(0);
     expect(await printLog(cwd, "echo 1 (2)")).toBe("start 1\n");
     expect(await printLog(cwd, ".echo_1__2_")).toBe("start 2\n");
@@ -411,7 +411,7 @@ describe("log files of a dekit session", () => {
         names.flatMap((name) => ["-c", `echo from-${name}`, name]),
         { cwd },
       );
-      await run.waitFor(new RegExp(`(DOWN \\(0\\)[\\s\\S]*){${names.length}}`));
+      await run.waitFor(new RegExp(`(DOWN(?! \\()[\\s\\S]*){${names.length}}`));
       expect(await quit(run)).toBe(0);
     };
     const processes = () => JSON.parse(readLog(cwd, "processes.json"));
@@ -436,7 +436,7 @@ describe("log files of a dekit session", () => {
     const cwd = createRootFolder();
     for (const name of ["web", "api"]) {
       const run = runInTerminal(["-c", `echo from-${name}`, name], { cwd });
-      await run.waitFor(/DOWN \(0\)/);
+      await run.waitFor(/DOWN(?! \()/);
       expect(await quit(run)).toBe(0);
     }
     expect(await printLog(cwd, "web")).toBe("start from-web\n");
@@ -448,7 +448,7 @@ describe("log files of a dekit session", () => {
     fs.mkdirSync(logDir(cwd), { recursive: true });
     fs.writeFileSync(path.join(logDir(cwd), "api.log"), "killed mid-line");
     const run = runInTerminal(["-c", "echo hi", "api"], { cwd });
-    await run.waitFor(/api\s+DOWN \(0\)/);
+    await run.waitFor(/api\s+DOWN(?! \()/);
     expect(await quit(run)).toBe(0);
     expect(readLog(cwd, "api.log").replace(startLine, "start ")).toBe(
       "killed mid-line\nstart hi\r\n",
@@ -463,7 +463,7 @@ describe("log files of a dekit session", () => {
     const cwd = createRootFolder();
     const before = Math.floor(Date.now() / 1000) * 1000;
     const run = runInTerminal(["-c", "echo hi", "api"], { cwd, env: { TZ: zone } });
-    await run.waitFor(/api\s+DOWN \(0\)/);
+    await run.waitFor(/api\s+DOWN(?! \()/);
     expect(await quit(run)).toBe(0);
 
     const line = readLog(cwd, "api.log").match(
@@ -479,7 +479,7 @@ describe("log files of a dekit session", () => {
     const cwd = createRootFolder();
     fs.writeFileSync(path.join(cwd, ".gitignore"), "dist/\n");
     const run = runInTerminal(["-c", "echo hi", "api"], { cwd });
-    await run.waitFor(/api\s+DOWN \(0\)/);
+    await run.waitFor(/api\s+DOWN(?! \()/);
     expect(await quit(run)).toBe(0);
     expect(fs.readFileSync(path.join(cwd, ".muxa", ".gitignore"), "utf-8")).toBe("*\n");
     expect(fs.readFileSync(path.join(cwd, ".gitignore"), "utf-8")).toBe("dist/\n");
@@ -506,7 +506,7 @@ describe("log files of a dekit session", () => {
         HOME: home,
         XDG_STATE_HOME: "",
       }));
-      await run.waitFor(/api\s+DOWN \(0\)/);
+      await run.waitFor(/api\s+DOWN(?! \()/);
       expect(await quit(run)).toBe(0);
 
       const logs = path.join(home, ".local", "state", "muxa", "logs");
@@ -520,7 +520,7 @@ describe("log files of a dekit session", () => {
         HOME: home,
         XDG_STATE_HOME: path.join(home, "state"),
       }));
-      await run.waitFor(/api\s+DOWN \(0\)/);
+      await run.waitFor(/api\s+DOWN(?! \()/);
       expect(await quit(run)).toBe(0);
       expectLog(path.join(home, "state", "muxa", "logs", folderName(cwd), "api.log"));
       expect(fs.existsSync(path.join(home, ".local", "state", "muxa"))).toBe(false);
@@ -532,7 +532,7 @@ describe("log files of a dekit session", () => {
         HOME: home,
         XDG_STATE_HOME: path.join(home, "state"),
       }));
-      await run.waitFor(/api\s+DOWN \(0\)/);
+      await run.waitFor(/api\s+DOWN(?! \()/);
       expect(await quit(run)).toBe(0);
       const logs = path.join(home, "state", "muxa", "logs");
       const [folder] = fs.readdirSync(logs);
@@ -558,7 +558,7 @@ describe("log files of a dekit session", () => {
       const run = start();
       await run.waitFor(question);
       run.type("y");
-      await run.waitFor(/api\s+DOWN \(0\)/);
+      await run.waitFor(/api\s+DOWN(?! \()/);
       expect(await quit(run)).toBe(0);
     });
 
@@ -636,7 +636,7 @@ describe("-k, --kill-others", () => {
   it("leaves running a process that had ended before a second start turned it on", async () => {
     const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
     const first = runInTerminal(["-c", "exit 0", "ended", "-c", "sleep 30", "web"], { cwd });
-    await first.waitFor(/ended\s+DOWN \(0\)/);
+    await first.waitFor(/ended\s+DOWN(?! \()/);
 
     const second = runInTerminal(["-k", "-c", "sleep 31", "api"], { cwd });
     await second.waitFor(/api/);
