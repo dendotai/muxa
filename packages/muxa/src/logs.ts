@@ -137,7 +137,7 @@ function exitWhenReaderCloses(): () => void {
 /**
  * Linux accepts a write of no bytes to a pipe with no reader, and Node has no `poll`. `tail` with
  * `--pid` looks at its stdout and ends when the reader closes: GNU `tail` on SIGPIPE at once, the
- * uutils `tail` of Ubuntu 25.10 and later with code 0 at its next look, which `-s` makes 0.1 s.
+ * uutils `tail` with code 0 at its next look, which `-s` makes 0.1 s.
  * `--pid` ends it when muxa dies. A `tail` with no `--pid`, such as busybox's, fails at once, and
  * muxa ends at its next write.
  */
