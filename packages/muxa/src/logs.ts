@@ -135,18 +135,19 @@ function exitWhenReaderCloses(): () => void {
 }
 
 /**
- * Linux accepts a write of no bytes to a pipe with no reader, and Node has no `poll`. GNU `tail`
- * polls its stdout and ends on SIGPIPE when the reader closes; `--pid` ends it within a second when
- * muxa dies. A `tail` with no `--pid`, such as busybox's, fails at once, and muxa ends at its next
- * write.
+ * Linux accepts a write of no bytes to a pipe with no reader, and Node has no `poll`. `tail` with
+ * `--pid` looks at its stdout and ends when the reader closes: GNU `tail` on SIGPIPE at once, the
+ * uutils `tail` of Ubuntu 25.10 and later with code 0 at its next look, which `-s` makes 0.1 s.
+ * `--pid` ends it when muxa dies. A `tail` with no `--pid`, such as busybox's, fails at once, and
+ * muxa ends at its next write.
  */
 function exitWithTail(): void {
-  const tail = spawn("tail", ["-f", `--pid=${process.pid}`, "/dev/null"], {
+  const tail = spawn("tail", ["-f", "-s", "0.1", `--pid=${process.pid}`, "/dev/null"], {
     stdio: ["ignore", 1, "ignore"],
   });
   tail.on("error", () => {});
-  tail.on("exit", (_code, signal) => {
-    if (signal === "SIGPIPE") process.exit(0);
+  tail.on("exit", (code, signal) => {
+    if (signal === "SIGPIPE" || code === 0) process.exit(0);
   });
   // Keeps no event loop alive; the `exit` listener ends it with muxa
   tail.unref();
