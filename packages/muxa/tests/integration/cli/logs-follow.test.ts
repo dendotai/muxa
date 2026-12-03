@@ -42,14 +42,19 @@ function project(files: Record<string, string>, settings?: object) {
  * As muxa rotates a log file, with this output of the process added during the copy, and `lost`
  * added after it, which the rotation loses
  */
-async function rotate(log: string, meanwhile = "", pause = 0, lost = "") {
+async function rotate(
+  log: string,
+  meanwhile = "",
+  pause: number | (() => Promise<void>) = 0,
+  lost = "",
+) {
   fs.rmSync(`${log}.1`, { force: true });
   fs.copyFileSync(log, `${log}.1.tmp`);
   fs.renameSync(`${log}.1.tmp`, `${log}.1`);
   fs.appendFileSync(log, meanwhile);
   fs.appendFileSync(`${log}.1`, meanwhile);
   fs.appendFileSync(log, lost);
-  await sleep(pause);
+  await (typeof pause === "number" ? sleep(pause) : pause());
   fs.truncateSync(log);
 }
 
@@ -248,13 +253,14 @@ describe("CLI > muxa logs -f", () => {
     });
 
     it("a rotation that loses lines after muxa printed them", async () => {
-      const output = await follow(async (log, append) => {
+      const lost = "lost\r\n".repeat(50);
+      const output = await follow(async (log, append, run) => {
         append("2\r\n");
-        await rotate(log, "3\r\n", NEXT_LOOK_MS, "lost\r\n".repeat(50));
+        await rotate(log, "3\r\n", () => run.waitFor(asPrinted(lost)), lost);
         await sleep(NEXT_LOOK_MS);
         append("4\r\n");
       });
-      expect(output).toBe(`${START_1}1\n2\n3\n${"lost\n".repeat(50)}4\nlast\n`);
+      expect(output).toBe(`${START_1}1\n2\n3\n${asPrinted(lost)}4\nlast\n`);
     });
 
     it("a rotation while muxa is stopped", async () => {
