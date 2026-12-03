@@ -4,7 +4,7 @@ import { confirm } from "@den-ai/yeah-no";
 import { dekitBinaryPath } from "./dekit";
 import { LOG_FILE_NAME } from "./log-files";
 import { rootsIn, runnerRuns } from "./runner";
-import { muxaStateDir } from "./utils";
+import { formatSize, muxaStateDir } from "./utils";
 
 function logFolderListFile(): string {
   return path.join(muxaStateDir(), "log-folders");
@@ -74,18 +74,6 @@ function readLogFolder(dekit: string, dir: string): LogFolder {
       return { file, size: fs.statSync(file).size };
     });
   return { dir, runs, files, size: files.reduce((sum, { size }) => sum + size, 0) };
-}
-
-function formatSize(bytes: number): string {
-  const units = ["KB", "MB", "GB"];
-  if (bytes < 1024) return `${bytes} B`;
-  let size = bytes / 1024;
-  let unit = 0;
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024;
-    unit++;
-  }
-  return `${size.toFixed(1)} ${units[unit]}`;
 }
 
 export async function runClean(yes: boolean): Promise<void> {

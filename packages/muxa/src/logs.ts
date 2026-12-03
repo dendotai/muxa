@@ -26,8 +26,11 @@ import {
   newOutput,
   positionAt,
   type ReadPosition,
+  RotatedFiles,
   rotationEnd,
 } from "./log-follow";
+import { readSettings, resolveLogLimits } from "./settings";
+import { formatSize } from "./utils";
 
 /**
  * The codes of a terminal (ECMA-48): a string such as a title, a control sequence, another escape
@@ -75,16 +78,26 @@ export async function printLog(cwd: string, nameOrCommand: string, follow = fals
   const write = async (text: string) => {
     if (text && !out.write(text)) await once(out, "drain");
   };
+  // Before the first write, because a reader such as a pager stops on its first screen
+  const rotated = follow
+    ? new RotatedFiles(file, position, older, {
+        maxSize: resolveLogLimits(cwd, readSettings(cwd)).maxSizePerProcess,
+        onLost: (size) =>
+          console.error(
+            `muxa: ${formatSize(size)} of ${nameOrCommand}'s output was lost while the reader stopped`,
+          ),
+      })
+    : undefined;
   for (const bytes of readParts(parts)) await write(lines.add(bytes));
   // An open file that is deleted keeps its space on the disk
   for (const { fd } of parts) if (fd !== older) fs.closeSync(fd);
-  if (!follow) {
+  if (!rotated) {
     await write(lines.end());
     return;
   }
 
   let showUnfinishedAt = Date.now() + UNFINISHED_LINE_MS;
-  for await (const bytes of newOutput(file, position, older)) {
+  for await (const bytes of newOutput(file, rotated)) {
     await write(lines.add(bytes));
     if (bytes.length > 0) showUnfinishedAt = Date.now() + UNFINISHED_LINE_MS;
     else if (Date.now() >= showUnfinishedAt) {
