@@ -15,6 +15,6 @@
       "@tests/*": ["./tests/*"]
     }
   },
-  "include": ["src/**/*", "tests/**/*", "scripts/**/*", "package.json"],
-  "exclude": ["node_modules", "dist", "scripts/update-dekit-canary.ts"]
+  "include": ["src/**/*", "tests/**/*", "package.json"],
+  "exclude": ["node_modules", "dist"]
 }

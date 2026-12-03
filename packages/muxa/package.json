@@ -53,11 +53,7 @@
   "files": [
     "dist"
   ],
-  "optionalDependencies": {
-    "@den-ai/dekit-canary-darwin-arm64": "0.0.0-canary.20261202.gbdabe9e",
-    "@den-ai/dekit-canary-darwin-x64": "0.0.0-canary.20261202.gbdabe9e",
-    "@den-ai/dekit-canary-linux-arm64": "0.0.0-canary.20261202.gbdabe9e",
-    "@den-ai/dekit-canary-linux-x64": "0.0.0-canary.20261202.gbdabe9e",
-    "@den-ai/dekit-canary-win32-x64": "0.0.0-canary.20261202.gbdabe9e"
+  "dependencies": {
+    "@dekit/cli": "0.11.0"
   }
 }

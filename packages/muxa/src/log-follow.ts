@@ -48,10 +48,11 @@ export interface KeptFilesLimit {
 export async function* newOutput(file: string, rotated: RotatedFiles): AsyncGenerator<Buffer> {
   try {
     for (;;) {
-      rotated.look();
       rotated.closeDeleted();
       const bytes = readNext(file, rotated.position);
-      // After the read, because a rotation can come before it
+      // After the read, because a rotation can come before it: it renames its `.log.1` file into
+      // place before it empties the log file
+      rotated.look();
       if (bytes && !rotated.isRotated()) {
         rotated.position = advance(rotated.position, bytes);
         yield bytes;
