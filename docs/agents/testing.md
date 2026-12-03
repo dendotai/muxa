@@ -45,7 +45,7 @@ Would write /…/.muxa/basic-npm-monorepo/dekit.yaml:
           "MUXA_MUXAD": "1"
 Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'up'
 Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'reload' '--yes'
-Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' '.'
+Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo'
 Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'runner' 'stop'
 FORCE_COLOR=1
 ```

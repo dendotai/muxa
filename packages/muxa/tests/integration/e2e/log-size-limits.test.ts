@@ -90,7 +90,7 @@ async function runProcesses(names: string[], options: Parameters<typeof runInTer
     names.flatMap((name) => ["-c", "true", name]),
     options,
   );
-  await run.waitFor(new RegExp(`(DOWN \\(0\\)[^]*){${names.length}}`));
+  await run.waitFor(new RegExp(`(DOWN(?! \\()[^]*){${names.length}}`));
   expect(await quit(run)).toBe(0);
   return run;
 }
@@ -99,7 +99,7 @@ describe("rotation of a log file", () => {
   it("brings no warning when the log folder is deleted during the run", async () => {
     const { cwd } = createProject();
     const run = runInTerminal(["-c", "echo hi", "web"], { cwd });
-    await run.waitFor(/DOWN \(0\)/);
+    await run.waitFor(/DOWN(?! \()/);
     cleanupFixture(path.join(cwd, ".muxa", "logs"));
     // Two checks of the sizes
     await sleep(2100);
