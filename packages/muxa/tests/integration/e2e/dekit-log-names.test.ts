@@ -1,14 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import {
-  createRootFolder,
-  logDir,
-  printLog,
-  readLog,
-  readLogs,
-  startLine,
-} from "@tests/helpers/dekit-session";
-import { deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
+import { logDir, printLog, readLog, readLogs, startLine } from "@tests/helpers/dekit-session";
+import { createRootFolder, deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

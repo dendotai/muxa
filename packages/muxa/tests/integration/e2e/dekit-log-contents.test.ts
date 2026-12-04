@@ -3,10 +3,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { text as streamText } from "node:stream/consumers";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
-import { createRootFolder, logDir, readLog, startLine } from "@tests/helpers/dekit-session";
+import { logDir, readLog, startLine } from "@tests/helpers/dekit-session";
 import {
-  createTempWorkspace,
-  deleteAfterTest,
+  createRootFolder,
+  createTempFolder,
   deleteCreatedFolders,
 } from "@tests/helpers/fixture-helpers";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
@@ -98,8 +98,7 @@ describe("log files of a dekit session", () => {
   describe("in a folder with no package.json", () => {
     const start = (folder: string, env: (home: string) => Record<string, string>) => {
       // The real path, as muxa gets it from process.cwd()
-      const home = fs.realpathSync(createTempWorkspace());
-      deleteAfterTest(home);
+      const home = fs.realpathSync(createTempFolder());
       const cwd = path.join(home, folder);
       fs.mkdirSync(cwd, { recursive: true });
       const run = runInTerminal(["-c", "echo hi", "api"], { cwd, env: env(home) });

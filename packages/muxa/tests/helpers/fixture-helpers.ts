@@ -108,6 +108,14 @@ export function deleteCreatedFolders(): void {
   created = [];
 }
 
+export function createRootFolder(extras?: PackageExtras): string {
+  return deleteAfterTest(createRootPackageWorkspace(extras));
+}
+
+export function createTempFolder(prefix?: string): string {
+  return deleteAfterTest(createTempWorkspace(prefix));
+}
+
 /** A runner outlives a muxa that a test killed, and the deletion of its root */
 function stopRunnersIn(dir: string): void {
   const dekit = dekitBinaryPath();

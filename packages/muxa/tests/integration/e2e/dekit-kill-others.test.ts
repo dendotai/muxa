@@ -2,9 +2,9 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createRootFolder } from "@tests/helpers/dekit-session";
 import {
   cleanupFixture,
+  createRootFolder,
   createRootPackageWorkspace,
   deleteCreatedFolders,
 } from "@tests/helpers/fixture-helpers";
