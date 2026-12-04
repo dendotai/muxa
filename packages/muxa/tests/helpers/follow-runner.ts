@@ -16,6 +16,8 @@ export interface FollowRun {
   /** Read nothing from the pipe until `readAgain`, while muxa runs, as a pager does */
   stopReading(): void;
   readAgain(): void;
+  /** Wait until muxa prints something that the stopped reader holds unread */
+  waitForUnread(timeout?: number): Promise<void>;
   /** Stop muxa as Ctrl-C does */
   interrupt(): Promise<void>;
 }
@@ -36,7 +38,7 @@ export function followLogs(args: string[], cwd: string): FollowRun {
   void once(proc, "exit").then(() => running.delete(proc));
   let output = "";
   const decoder = new TextDecoder();
-  // A paused socket stops reading from the pipe, so the pipe fills
+  // A paused socket reads one buffer more and then stops reading from the pipe, so the pipe fills
   proc.stdout.on("data", (chunk: Buffer) => {
     output += decoder.decode(chunk, { stream: true });
   });
@@ -73,6 +75,16 @@ export function followLogs(args: string[], cwd: string): FollowRun {
     resume: () => proc.kill("SIGCONT"),
     stopReading: () => proc.stdout.pause(),
     readAgain: () => proc.stdout.resume(),
+    async waitForUnread(timeout = 5000) {
+      const deadline = Date.now() + timeout;
+      while (proc.stdout.readableLength === 0) {
+        if (proc.exitCode !== null || Date.now() > deadline) {
+          proc.kill("SIGKILL");
+          throw new Error("muxa printed nothing for the stopped reader");
+        }
+        await sleep(20);
+      }
+    },
     async interrupt() {
       proc.kill("SIGINT");
       await ended;

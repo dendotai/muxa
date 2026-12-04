@@ -310,6 +310,8 @@ describe("CLI > muxa logs -f", () => {
       const { cwd, log, append } = project({ "web.log": `${START_1}${FILLER}` });
       const run = followLogs(["web", "-f"], cwd);
       run.stopReading();
+      // A rotation before muxa opens the log would skip the current run
+      await run.waitForUnread();
       await sleep(NEXT_LOOK_MS);
       append("1\r\n");
       await rotate(log);
