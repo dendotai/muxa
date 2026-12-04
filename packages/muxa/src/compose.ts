@@ -30,9 +30,11 @@ export const ADDED_SUFFIX = " *";
 /**
  * `--ansi never` keeps the log file plain, and `--menu=false` keeps Compose's key menu out of it.
  * `--exit-code-from` exits with the container's code, which `up` alone does not.
+ * `--no-deps`: each dependency runs as its own process, and a second `up` of it can re-create
+ * the container that process started, or run a completed job again (#126).
  */
 export function composeCommand(service: string): string {
-  return `docker compose --ansi never up --menu=false --no-log-prefix --exit-code-from ${service} ${service}`;
+  return `docker compose --ansi never up --menu=false --no-log-prefix --no-deps --exit-code-from ${service} ${service}`;
 }
 
 /** The services of the Compose file in `cwd`; read from Compose's own output, so muxa needs no YAML package */
@@ -60,8 +62,8 @@ export function readComposeServices(cwd: string): Record<string, ComposeFileServ
 
 /**
  * The processes of the services that `-d` names, then of each service they need that no `-d` names.
- * A dependent starts only once its dependency is ready, at least attached, because two `up` that
- * both start one container clash on its name.
+ * A dependent starts only once its dependency is ready, at least attached, because its
+ * `up --no-deps` neither starts the dependency nor waits for it.
  */
 export function composeProcesses(
   named: string[],

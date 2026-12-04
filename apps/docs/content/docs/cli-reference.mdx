@@ -120,7 +120,7 @@ muxa -d postgres -d redis -s backend dev
 muxa -d postgres db
 ```
 
-- muxa runs `docker compose --ansi never up --menu=false --no-log-prefix --exit-code-from <service> <service>`, so the log file is plain text and the process exits with the container's exit code.
+- muxa runs `docker compose --ansi never up --menu=false --no-log-prefix --no-deps --exit-code-from <service> <service>`, so the log file is plain text, the process starts only its own container, and it exits with the container's exit code.
 - A service that a named service depends on (`depends_on`), and that no `-d` names, runs as a process too, named after the service. Its tab name ends with ` *`, as in `db *`; `muxa logs db`, `muxa stop db` and `muxa restart db` take the plain name.
 - A service starts after the services it depends on are ready: healthy when the Compose file gives them a healthcheck, otherwise attached. A dependency with `condition: service_completed_successfully` must end before its dependents start.
 - A service that a running service needs starts again right after `muxa stop`. To keep it stopped, stop the services that need it first. `muxa restart` of a service also restarts the services that need it.

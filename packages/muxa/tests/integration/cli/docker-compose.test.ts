@@ -15,7 +15,7 @@ const COMPOSE_CONFIG = {
 };
 
 const up = (service: string) =>
-  `docker compose --ansi never up --menu=false --no-log-prefix --exit-code-from ${service} ${service}`;
+  `docker compose --ansi never up --menu=false --no-log-prefix --no-deps --exit-code-from ${service} ${service}`;
 
 describe("muxa -d, Docker Compose services", () => {
   let dir: string;
