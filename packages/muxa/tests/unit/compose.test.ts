@@ -8,9 +8,9 @@ const needs = (...services: string[]): ComposeFileService => ({
 });
 
 describe("composeCommand", () => {
-  it("attaches the one service, with a plain log and the container's exit code", () => {
+  it("starts and attaches the one service, with a plain log and the container's exit code", () => {
     expect(composeCommand("db")).toBe(
-      "docker compose --ansi never up --menu=false --no-log-prefix --exit-code-from db db",
+      "docker compose --ansi never up --menu=false --no-log-prefix --no-deps --exit-code-from db db",
     );
   });
 });
