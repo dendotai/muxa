@@ -94,6 +94,28 @@ export function cleanupFixture(dir: string): void {
   }
 }
 
+// Folders made for one test; a test file that calls `deleteAfterTest` runs `deleteCreatedFolders`
+// in its `afterEach`
+let created: string[] = [];
+
+export function deleteAfterTest(dir: string): string {
+  created.push(dir);
+  return dir;
+}
+
+export function deleteCreatedFolders(): void {
+  created.forEach(cleanupFixture);
+  created = [];
+}
+
+export function createRootFolder(extras?: PackageExtras): string {
+  return deleteAfterTest(createRootPackageWorkspace(extras));
+}
+
+export function createTempFolder(prefix?: string): string {
+  return deleteAfterTest(createTempWorkspace(prefix));
+}
+
 /** A runner outlives a muxa that a test killed, and the deletion of its root */
 function stopRunnersIn(dir: string): void {
   const dekit = dekitBinaryPath();
