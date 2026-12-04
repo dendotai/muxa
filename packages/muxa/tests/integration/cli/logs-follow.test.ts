@@ -1,62 +1,25 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import * as fs from "node:fs";
-import * as path from "node:path";
 import type { Readable } from "node:stream";
 import { text as streamText } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
-import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
-import { type FollowRun, followLogs } from "@tests/helpers/follow-runner";
+import { followLogs } from "@tests/helpers/follow-runner";
+import {
+  asPrinted,
+  deleteCreated,
+  FILLER,
+  NEXT_LOOK_MS,
+  project,
+  rotate,
+  START_1,
+  START_2,
+} from "@tests/helpers/logs-follow";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
 import { afterEach, describe, expect, it } from "vitest";
 
-const START_1 = "=== muxa started 2026-01-31 09:30:00+01:00 ===\n";
-const START_2 = "=== muxa started 2026-01-31 10:00:00+01:00 ===\n";
-
-/** Longer than muxa waits before it looks at the log files again */
-const NEXT_LOOK_MS = 400;
-
-/** More than a pipe and the buffers of muxa and its reader hold */
-const FILLER = `${"f".repeat(98)}\r\n`.repeat(4000);
-const asPrinted = (text: string) => text.replaceAll("\r\n", "\n");
-
-let created: string[] = [];
-afterEach(() => {
-  created.forEach(cleanupFixture);
-  created = [];
-});
-
-function project(files: Record<string, string>, settings?: object) {
-  const cwd = createRootPackageWorkspace(settings && { muxa: settings });
-  created.push(cwd);
-  const dir = path.join(cwd, ".muxa", "logs");
-  fs.mkdirSync(dir, { recursive: true });
-  for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, file), text);
-  const log = path.join(dir, "web.log");
-  return { cwd, log, append: (text: string | Buffer) => fs.appendFileSync(log, text) };
-}
-
-/**
- * As muxa rotates a log file, with this output of the process added during the copy, and `lost`
- * added after it, which the rotation loses
- */
-async function rotate(
-  log: string,
-  meanwhile = "",
-  pause: number | (() => Promise<void>) = 0,
-  lost = "",
-) {
-  fs.rmSync(`${log}.1`, { force: true });
-  fs.copyFileSync(log, `${log}.1.tmp`);
-  fs.renameSync(`${log}.1.tmp`, `${log}.1`);
-  fs.appendFileSync(log, meanwhile);
-  fs.appendFileSync(`${log}.1`, meanwhile);
-  fs.appendFileSync(log, lost);
-  await (typeof pause === "number" ? sleep(pause) : pause());
-  fs.truncateSync(log);
-}
+afterEach(deleteCreated);
 
 describe("CLI > muxa logs -f", () => {
   it.each([[["web", "-f"]], [["-f", "web"]], [["web", "--follow"]], [["--follow", "web"]]])(
@@ -163,219 +126,6 @@ describe("CLI > muxa logs -f", () => {
     await run.waitFor("1\n");
     await run.interrupt();
     expect(run.output()).toBe("1\n");
-  });
-
-  describe("prints each line once across", () => {
-    const follow = async (
-      change: (
-        log: string,
-        append: (text: string | Buffer) => void,
-        run: FollowRun,
-      ) => Promise<void> | void,
-      files: Record<string, string> = { "web.log": `${START_1}1\r\n` },
-    ) => {
-      const { cwd, log, append } = project(files);
-      const run = followLogs(["web", "-f"], cwd);
-      await run.waitFor("1\n");
-      await change(log, append, run);
-      append("last\r\n");
-      await run.waitFor("last\n");
-      await run.interrupt();
-      return run.output();
-    };
-
-    it("a rotation that comes before muxa read the last lines", async () => {
-      const output = await follow(async (log, append) => {
-        append("2\r\nthr");
-        await rotate(log, "ee\r\n4\r\n");
-        append("5\r\n");
-      });
-      expect(output).toBe(`${START_1}1\n2\nthree\n4\n5\nlast\n`);
-    });
-
-    it("a rotation that muxa looks at while it runs", async () => {
-      const output = await follow(async (log, append) => {
-        append("2\r\n");
-        await rotate(log, "3\r\n", NEXT_LOOK_MS);
-        await sleep(NEXT_LOOK_MS);
-        append("4\r\n");
-      });
-      expect(output).toBe(`${START_1}1\n2\n3\n4\nlast\n`);
-    });
-
-    it("a rotation after which the log file is as long as before", async () => {
-      const output = await follow(async (log, append) => {
-        await rotate(log);
-        append(`${"x".repeat(START_1.length + 10)}\r\n`);
-      });
-      expect(output).toBe(`${START_1}1\n${"x".repeat(START_1.length + 10)}\nlast\n`);
-    });
-
-    it("rotations of equal lines", async () => {
-      const output = await follow(
-        async (log, append) => {
-          for (let i = 0; i < 2; i++) {
-            append("1\r\n".repeat(10));
-            await rotate(log);
-            append("1\r\n".repeat(5));
-            await sleep(NEXT_LOOK_MS);
-          }
-        },
-        { "web.log": "1\r\n".repeat(10) },
-      );
-      expect(output).toBe(`${"1\n".repeat(40)}last\n`);
-    });
-
-    it("a rotation of an empty log file that was filled meanwhile", async () => {
-      const output = await follow(
-        async (log, append) => {
-          append("2\r\n3\r\n");
-          await rotate(log);
-          append("4\r\n");
-        },
-        { "web.log.1": "1\r\n", "web.log": "" },
-      );
-      expect(output).toBe("1\n2\n3\n4\nlast\n");
-    });
-
-    it("many rotations", async () => {
-      const COUNT = 8;
-      const output = await follow(async (log, append) => {
-        for (let i = 2; i <= COUNT; i++) {
-          append(`${i}\r\n`);
-          await rotate(log, `${i} and a half\r\n`);
-          await sleep(NEXT_LOOK_MS);
-        }
-      });
-      const lines = Array.from({ length: COUNT - 1 }, (_, i) => `${i + 2}\n${i + 2} and a half\n`);
-      expect(output).toBe(`${START_1}1\n${lines.join("")}last\n`);
-    });
-
-    it("a rotation that loses lines after muxa printed them", async () => {
-      const lost = "lost\r\n".repeat(50);
-      const output = await follow(async (log, append, run) => {
-        append("2\r\n");
-        await rotate(log, "3\r\n", () => run.waitFor(asPrinted(lost)), lost);
-        await sleep(NEXT_LOOK_MS);
-        append("4\r\n");
-      });
-      expect(output).toBe(`${START_1}1\n2\n3\n${asPrinted(lost)}4\nlast\n`);
-    });
-
-    it("a rotation while muxa is stopped", async () => {
-      const output = await follow(async (log, append, run) => {
-        run.pause();
-        append("2\r\n");
-        await rotate(log, "3\r\n");
-        append("4\r\n".repeat(100));
-        run.resume();
-      });
-      expect(output).toBe(`${START_1}1\n2\n3\n${"4\n".repeat(100)}last\n`);
-    });
-
-    it("two rotations while muxa is stopped, without the lines that the first one left", async () => {
-      const output = await follow(async (log, append, run) => {
-        run.pause();
-        append("2\r\n");
-        await rotate(log);
-        append("3\r\n".repeat(100));
-        await rotate(log);
-        append("4\r\n");
-        run.resume();
-      });
-      expect(output).toBe(`${START_1}1\n${"3\n".repeat(100)}4\nlast\n`);
-    });
-
-    it("rotations while its reader stops reading", async () => {
-      const output = await follow(async (log, append, run) => {
-        run.stopReading();
-        append(FILLER);
-        // muxa writes until the pipe is full, and waits for its reader
-        await sleep(NEXT_LOOK_MS);
-        append("2\r\n");
-        await rotate(log);
-        await sleep(NEXT_LOOK_MS);
-        append("3\r\n");
-        await rotate(log);
-        await sleep(NEXT_LOOK_MS);
-        append("4\r\n");
-        await rotate(log);
-        await sleep(NEXT_LOOK_MS);
-        run.readAgain();
-      });
-      expect(output).toBe(`${START_1}1\n${asPrinted(FILLER)}2\n3\n4\nlast\n`);
-    });
-
-    it("rotations while its reader stops reading the current run", async () => {
-      const { cwd, log, append } = project({ "web.log": `${START_1}${FILLER}` });
-      const run = followLogs(["web", "-f"], cwd);
-      run.stopReading();
-      // A rotation before muxa opens the log would skip the current run
-      await run.waitForUnread();
-      await sleep(NEXT_LOOK_MS);
-      append("1\r\n");
-      await rotate(log);
-      await sleep(NEXT_LOOK_MS);
-      append("2\r\n");
-      await rotate(log);
-      await sleep(NEXT_LOOK_MS);
-      append("3\r\n");
-      run.readAgain();
-      await run.waitFor("3\n", 10_000);
-      await run.interrupt();
-      expect(run.output()).toBe(`${START_1}${asPrinted(FILLER)}1\n2\n3\n`);
-    });
-
-    it("an emptied log file that is soon longer than before", async () => {
-      const output = await follow((log, append, run) => {
-        run.pause();
-        fs.truncateSync(log);
-        append("2\r\n".repeat(100));
-        run.resume();
-      });
-      expect(output).toBe(`${START_1}1\n${"2\n".repeat(100)}last\n`);
-    });
-
-    it("a rotation that muxa starts in", async () => {
-      const { cwd, log, append } = project({ "web.log": "1\r\n2\r\n", "web.log.1": "0\r\n" });
-      const rotation = rotate(log, "", 600);
-      const run = followLogs(["web", "-f"], cwd);
-      await rotation;
-      append("3\r\n");
-      await run.waitFor("3\n");
-      await run.interrupt();
-      expect(run.output()).toBe("1\n2\n3\n");
-    });
-
-    it("a log that has only its older part left", async () => {
-      const output = await follow(() => sleep(NEXT_LOOK_MS), { "web.log.1": "1\r\n" });
-      expect(output).toBe("1\nlast\n");
-    });
-
-    it("an emptied log file beside an older one", async () => {
-      const output = await follow(
-        async (log, append) => {
-          fs.truncateSync(log);
-          await sleep(NEXT_LOOK_MS);
-          append("2\r\n");
-        },
-        { "web.log.1": "0\r\n", "web.log": "1\r\n" },
-      );
-      expect(output).toBe("0\n1\n2\nlast\n");
-    });
-
-    it("log files that are deleted", async () => {
-      const output = await follow(
-        async (log, append) => {
-          fs.rmSync(log);
-          fs.rmSync(`${log}.1`);
-          await sleep(NEXT_LOOK_MS);
-          append("2\r\n");
-        },
-        { "web.log.1": "0\r\n", "web.log": "1\r\n" },
-      );
-      expect(output).toBe("0\n1\n2\nlast\n");
-    });
   });
 
   it("keeps the rotated files of a stopped reader up to logs.maxSizePerProcess", async () => {
