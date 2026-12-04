@@ -39,7 +39,7 @@ describe("log files of a dekit session", () => {
       names.flatMap((name, i) => ["-c", `echo output-${i}`, name]),
       { cwd },
     );
-    await run.waitFor(/server\.log\s+DOWN(?! \()/);
+    await run.waitFor(new RegExp(`(DOWN(?! \\()[\\s\\S]*){${names.length}}`));
     expect(await quit(run)).toBe(0);
 
     const { "a_b.log": spaced, ...logs } = readLogs(cwd);
