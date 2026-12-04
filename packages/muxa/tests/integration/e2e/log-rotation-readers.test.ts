@@ -3,10 +3,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
+import { deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
 import { followLogs } from "@tests/helpers/follow-runner";
 import {
   createProject,
-  deleteCreated,
   KB,
   LINE,
   MB,
@@ -21,7 +21,7 @@ import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-afterEach(deleteCreated);
+afterEach(deleteCreatedFolders);
 
 // Each run starts dekit, and muxa checks the sizes once per second
 vi.setConfig({ testTimeout: 30000 });

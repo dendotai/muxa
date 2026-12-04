@@ -2,8 +2,12 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createRootFolder, deleteCreated } from "@tests/helpers/dekit-session";
-import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
+import { createRootFolder } from "@tests/helpers/dekit-session";
+import {
+  cleanupFixture,
+  createRootPackageWorkspace,
+  deleteCreatedFolders,
+} from "@tests/helpers/fixture-helpers";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
@@ -11,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { dekitBinaryPath } from "@/dekit";
 import { runnerRuns } from "@/runner";
 
-afterEach(deleteCreated);
+afterEach(deleteCreatedFolders);
 
 // Each run starts dekit and waits for its screen, which takes longer than a test-mode run
 vi.setConfig({ testTimeout: 15000 });

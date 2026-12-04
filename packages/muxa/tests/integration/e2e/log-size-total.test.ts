@@ -1,10 +1,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { createPackageJson } from "@tests/helpers/fixture-helpers";
+import { createPackageJson, deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
 import {
   createHome,
   createProject,
-  deleteCreated,
   KB,
   LINE,
   MB,
@@ -20,7 +19,7 @@ import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-afterEach(deleteCreated);
+afterEach(deleteCreatedFolders);
 
 // Each run starts dekit, and muxa checks the sizes once per second
 vi.setConfig({ testTimeout: 30000 });

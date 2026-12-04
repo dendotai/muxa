@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
+import { createRootPackageWorkspace, deleteAfterTest } from "@tests/helpers/fixture-helpers";
 
 export const START_1 = "=== muxa started 2026-01-31 09:30:00+01:00 ===\n";
 export const START_2 = "=== muxa started 2026-01-31 10:00:00+01:00 ===\n";
@@ -13,17 +13,9 @@ export const NEXT_LOOK_MS = 400;
 export const FILLER = `${"f".repeat(98)}\r\n`.repeat(4000);
 export const asPrinted = (text: string) => text.replaceAll("\r\n", "\n");
 
-// Folders a test made, deleted after it by `deleteCreated` in each test file's `afterEach`
-let created: string[] = [];
-
-export function deleteCreated() {
-  created.forEach(cleanupFixture);
-  created = [];
-}
-
 export function project(files: Record<string, string>, settings?: object) {
   const cwd = createRootPackageWorkspace(settings && { muxa: settings });
-  created.push(cwd);
+  deleteAfterTest(cwd);
   const dir = path.join(cwd, ".muxa", "logs");
   fs.mkdirSync(dir, { recursive: true });
   for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, file), text);

@@ -2,17 +2,17 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   createRootFolder,
-  deleteCreated,
   logDir,
   printLog,
   readLog,
   readLogs,
   startLine,
 } from "@tests/helpers/dekit-session";
+import { deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-afterEach(deleteCreated);
+afterEach(deleteCreatedFolders);
 
 // Each run starts dekit and waits for its screen, which takes longer than a test-mode run
 vi.setConfig({ testTimeout: 15000 });

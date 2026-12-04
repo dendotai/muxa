@@ -1,9 +1,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
-  cleanupFixture,
   createRootPackageWorkspace,
   createTempWorkspace,
+  deleteAfterTest,
 } from "@tests/helpers/fixture-helpers";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { expect } from "vitest";
@@ -12,17 +12,9 @@ export const START_LINE = "=== muxa started 2026-01-31 09:30:00+01:00 ===\n".len
 export const KB = 1024;
 export const MB = 1024 * KB;
 
-// Folders a test made, deleted after it by `deleteCreated` in each test file's `afterEach`
-let created: string[] = [];
-
-export function deleteCreated() {
-  created.forEach(cleanupFixture);
-  created = [];
-}
-
 export function createProject(logs?: { maxSizePerProcess?: string; maxSizeTotal?: string }) {
   const cwd = createRootPackageWorkspace(logs && { muxa: { logs } });
-  created.push(cwd);
+  deleteAfterTest(cwd);
   const dir = path.join(cwd, ".muxa", "logs");
   fs.mkdirSync(dir, { recursive: true });
   return { cwd, dir };
@@ -31,7 +23,7 @@ export function createProject(logs?: { maxSizePerProcess?: string; maxSizeTotal?
 /** A folder with no package.json, in a home folder of its own */
 export function createHome(settings?: { logs: { maxSizeTotal: string } }) {
   const home = fs.realpathSync(createTempWorkspace());
-  created.push(home);
+  deleteAfterTest(home);
   const cwd = path.join(home, "work");
   fs.mkdirSync(cwd);
   const logs = path.join(home, ".local", "state", "muxa", "logs");

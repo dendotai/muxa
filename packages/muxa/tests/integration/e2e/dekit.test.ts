@@ -2,8 +2,12 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fixturesPath } from "@tests/helpers/constants";
-import { createRootFolder, deleteCreated } from "@tests/helpers/dekit-session";
-import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
+import { createRootFolder } from "@tests/helpers/dekit-session";
+import {
+  cleanupFixture,
+  createTempWorkspace,
+  deleteCreatedFolders,
+} from "@tests/helpers/fixture-helpers";
 import { followLogs } from "@tests/helpers/follow-runner";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
@@ -18,7 +22,7 @@ const basicNpm = createTempWorkspace("muxa-basic-npm");
 fs.cpSync(path.join(fixturesPath, "basic-npm"), basicNpm, { recursive: true });
 afterAll(() => cleanupFixture(basicNpm));
 afterEach(() => cleanupFixture(path.join(basicNpm, ".muxa")));
-afterEach(deleteCreated);
+afterEach(deleteCreatedFolders);
 
 // Each run starts dekit and waits for its screen, which takes longer than a test-mode run
 vi.setConfig({ testTimeout: 15000 });

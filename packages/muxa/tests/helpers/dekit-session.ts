@@ -1,24 +1,11 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
+import { createRootPackageWorkspace, deleteAfterTest } from "@tests/helpers/fixture-helpers";
 import { runMuxa } from "@tests/helpers/muxa-runner";
-
-// Folders a test made or wrote in, deleted after it by `deleteCreated` in each test file's `afterEach`
-let created: string[] = [];
-
-export function deleteAfter(dir: string) {
-  created.push(dir);
-}
-
-export function deleteCreated() {
-  created.forEach(cleanupFixture);
-  created = [];
-}
 
 export function createRootFolder(...extras: Parameters<typeof createRootPackageWorkspace>) {
   const dir = createRootPackageWorkspace(...extras);
-  deleteAfter(dir);
-  return dir;
+  return deleteAfterTest(dir);
 }
 
 export const startLine = /=== muxa started [\d-]+ [\d:]+[+-]\d\d:\d\d ===\n/g;
