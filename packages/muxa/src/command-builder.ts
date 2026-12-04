@@ -7,6 +7,7 @@ import {
   composeProcesses,
   readComposeServices,
 } from "./compose";
+import { imageCommand, imageTabName, volumePrefix } from "./image";
 import { MAX_TAB_NAME_LENGTH, type ProcessNames, separateLogFiles } from "./log-files";
 import { type PackageManagerInfo, validateDenoTask, validateScript } from "./package-manager";
 import type { ParsedCommand, ParseResult } from "./parser";
@@ -68,7 +69,7 @@ export function buildCommands(
     commands.push({
       ...(composed
         ? fromCompose(composed, cmd.name)
-        : transformCommand(cmd, workspace, packageManager)),
+        : transformCommand(cmd, workspace, packageManager, cwd)),
       ...(cmd.deps && { deps: cmd.deps }),
       ...(cmd.ready && { ready: cmd.ready }),
     });
@@ -88,6 +89,7 @@ function transformCommand(
   cmd: ParsedCommand,
   workspace: WorkspaceConfig,
   packageManager: PackageManagerInfo,
+  cwd: string,
 ): TransformedCommand {
   let command: string;
   let name: string;
@@ -96,6 +98,13 @@ function transformCommand(
   switch (cmd.type) {
     case "compose":
       throw new Error("A Compose service is built by buildCommands");
+
+    case "image": {
+      if (!cmd.image) throw new Error("Image command missing image");
+      name = cmd.name || imageTabName(cmd.image);
+      command = imageCommand(cmd.image, cmd.env ?? [], volumePrefix(cwd, name));
+      break;
+    }
 
     case "command": {
       // Simple command execution

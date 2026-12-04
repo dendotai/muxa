@@ -158,12 +158,11 @@ describe("CLI > muxa logs -f", () => {
   it("goes on when the log is empty", async () => {
     const { cwd, append } = project({ "web.log": "" });
     const run = followLogs(["web", "-f"], cwd);
-    await sleep(NEXT_LOOK_MS);
+    await run.waitForError("The log of 'web' is empty.");
     append("1\r\n");
     await run.waitFor("1\n");
     await run.interrupt();
     expect(run.output()).toBe("1\n");
-    expect(await run.errors()).toMatch(/^The log of 'web' is empty\./);
   });
 
   describe("prints each line once across", () => {
