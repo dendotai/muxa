@@ -181,25 +181,36 @@ describe("CLI > muxa logs -f", () => {
       return exited ? Date.now() - firstOutputAt : undefined;
     }
 
-    it("a pipe, such as head", async () => {
-      const { cwd } = project({ "web.log": "1\r\n" });
-      // In its own process group, so the test can kill a muxa that does not stop, with its shell
-      const proc = spawn(
-        "sh",
-        [
-          "-c",
-          `{ "$0" "$1" logs web -f; echo "muxa exit $?" >&2; } | head -1`,
-          muxaRuntime,
-          muxaPath,
-        ],
-        { cwd, stdio: ["ignore", "pipe", "pipe"], detached: true },
-      );
-      const stderr = streamText(proc.stderr);
-      // `head` exits once it printed its line
-      const ms = await msToExit(proc);
-      if (ms === undefined) process.kill(-(proc.pid as number), "SIGKILL");
-      expect(ms).toBeLessThan(1000);
-      expect(await stderr).toBe("muxa exit 0\n");
+    it.each([
+      { name: "such as head", writer: undefined },
+      {
+        name: "while another program writes to /dev/null",
+        writer: "while :; do echo x > /dev/null; sleep 0.05; done",
+      },
+    ])("a pipe, $name", async ({ writer }) => {
+      const background = writer ? spawn("sh", ["-c", writer], { stdio: "ignore" }) : undefined;
+      try {
+        const { cwd } = project({ "web.log": "1\r\n" });
+        // In its own process group, so the test can kill a muxa that does not stop, with its shell
+        const proc = spawn(
+          "sh",
+          [
+            "-c",
+            `{ "$0" "$1" logs web -f; echo "muxa exit $?" >&2; } | head -1`,
+            muxaRuntime,
+            muxaPath,
+          ],
+          { cwd, stdio: ["ignore", "pipe", "pipe"], detached: true },
+        );
+        const stderr = streamText(proc.stderr);
+        // `head` exits once it printed its line
+        const ms = await msToExit(proc);
+        if (ms === undefined) process.kill(-(proc.pid as number), "SIGKILL");
+        expect(ms).toBeLessThan(1000);
+        expect(await stderr).toBe("muxa exit 0\n");
+      } finally {
+        background?.kill();
+      }
     });
 
     it("a socket, as a program that starts muxa from Node gets", async () => {

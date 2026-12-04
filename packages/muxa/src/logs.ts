@@ -140,11 +140,23 @@ function exitWhenReaderCloses(): () => void {
  * uutils `tail` with code 0 at its next look, which `-s` makes 0.1 s.
  * `--pid` ends it when muxa dies. A `tail` with no `--pid`, such as busybox's, fails at once, and
  * muxa ends at its next write.
+ * The uutils `tail` looks only after 0.1 s with no write to the file it follows, and a write to
+ * `/dev/null` by any program counts. So it follows a file of its own that no program can open: an
+ * empty file deleted once open, which it reaches through its fd 3.
  */
 function exitWithTail(): void {
-  const tail = spawn("tail", ["-f", "-s", "0.1", `--pid=${process.pid}`, "/dev/null"], {
-    stdio: ["ignore", 1, "ignore"],
+  const file = path.join(os.tmpdir(), `muxa-${randomUUID()}`);
+  let quiet: number;
+  try {
+    quiet = fs.openSync(file, "wx", 0o600);
+    fs.unlinkSync(file);
+  } catch {
+    return;
+  }
+  const tail = spawn("tail", ["-f", "-s", "0.1", `--pid=${process.pid}`, "/dev/fd/3"], {
+    stdio: ["ignore", 1, "ignore", quiet],
   });
+  fs.closeSync(quiet);
   tail.on("error", () => {});
   tail.on("exit", (code, signal) => {
     if (signal === "SIGPIPE" || code === 0) process.exit(0);
