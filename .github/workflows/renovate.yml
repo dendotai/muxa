@@ -41,6 +41,8 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           renovate-version: 45.12.1
         env:
+          # Renovate skips an empty value, so the PRs open with no assignee until the organization variable is set.
+          RENOVATE_ASSIGNEES: ${{ vars.WORKFLOW_DEFAULT_ASSIGNEE }}
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           # Commits through the GitHub API, which signs them as the app, so a branch rule that requires signed commits accepts them.
           RENOVATE_PLATFORM_COMMIT: enabled
@@ -61,10 +63,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: Renovate missed an expected version pin
+          WORKFLOW_DEFAULT_ASSIGNEE: ${{ vars.WORKFLOW_DEFAULT_ASSIGNEE }}
         run: |
           issue=$(gh issue list --state open --label needs-human --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
           if [ -n "$issue" ]; then
             gh issue comment "$issue" --body-file /tmp/check-renovate.txt
           else
-            gh issue create --title "$TITLE" --label needs-human --body-file /tmp/check-renovate.txt
+            gh issue create --title "$TITLE" --label needs-human ${WORKFLOW_DEFAULT_ASSIGNEE:+--assignee "$WORKFLOW_DEFAULT_ASSIGNEE"} --body-file /tmp/check-renovate.txt
           fi
