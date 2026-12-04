@@ -16,6 +16,10 @@ _Avoid_: app, tab, task
 A service of the folder's Docker Compose file that `-d` names. muxa runs each one as its own process.
 _Avoid_: container
 
+**Image**:
+A Docker image that `-i` names. muxa runs each one as its own process.
+_Avoid_: container
+
 **Dependency**:
 A process that another process names with `--dep`. muxa starts it first, and the other process starts once it is ready.
 

@@ -34,8 +34,12 @@ export interface ParsedCommand {
   script?: string;
   /** The Docker Compose service (for -d flag) */
   service?: string;
+  /** The Docker image (for -i flag) */
+  image?: string;
+  /** The env values of the image's container, `KEY=value` (for -i flag) */
+  env?: string[];
   /** Type of command */
-  type: "command" | "script" | "workspace" | "compose";
+  type: "command" | "script" | "workspace" | "compose" | "image";
   /** The tab names of the processes that must be ready before it starts (`--dep`) */
   deps?: string[];
   /** When it counts as ready, so the processes that name it in `--dep` start (`--ready`) */
@@ -242,6 +246,35 @@ export function parseArguments(argv: string[]): ParseResult {
       if (name) cmd.name = name;
       result.commands.push(cmd);
       i += cmd.name ? 3 : 2;
+      continue;
+    }
+
+    if (arg === "-i" || arg === "--image") {
+      if (!inAdvancedMode && result.commands.length > 0) {
+        throw new ParseError("Cannot mix basic and advanced arguments");
+      }
+      inAdvancedMode = true;
+      result.mode = "advanced";
+
+      i++;
+      const env: string[] = [];
+      for (let value = valueAt(argv, i); value?.includes("="); value = valueAt(argv, i)) {
+        env.push(value);
+        i++;
+      }
+      const image = valueAt(argv, i);
+      if (!image) {
+        throw new ParseError(
+          env.length > 0
+            ? "Option -i requires an image after the env values"
+            : "Option -i requires an image",
+        );
+      }
+      const cmd: ParsedCommand = { command: "", image, env, type: "image" };
+      const name = valueAt(argv, i + 1);
+      if (name) cmd.name = name;
+      result.commands.push(cmd);
+      i += cmd.name ? 2 : 1;
       continue;
     }
 

@@ -377,6 +377,8 @@ Usage:
   muxa -s <package> <script> [name] ... Run package.json scripts
   muxa -w <package> <command> [name] ...Run commands in workspace context
   muxa -d <service> [name] ...          Run Docker Compose services
+  muxa -i [KEY=value ...] <image> [name] ...
+                                        Run Docker images
   muxa workspaces                       List all workspace packages
   muxa migrate [--dry-run] [--yes]      Try muxa in place of each parallel script, then replace it
   muxa check                            List the scripts muxa migrate replaces
@@ -400,6 +402,9 @@ Examples:
   # Compose services beside a workspace script
   muxa -d postgres -d redis -s backend dev
 
+  # A Docker image with no Compose file
+  muxa -i POSTGRES_PASSWORD=password postgres:16 -s backend dev
+
   # Stop the server when the tests end
   muxa -k 'npm run server' 'npm run e2e'
 
@@ -412,6 +417,7 @@ Options:
   -w, --workspace   Run command in workspace directory
   -d, --docker-compose
                     Run a service of the folder's Docker Compose file, and the services it needs
+  -i, --image       Run a Docker image, with its ports on 127.0.0.1 and its data kept between runs
   -k, --kill-others When one process exits, stop every process and exit with its code
 
 Options of the process before them:

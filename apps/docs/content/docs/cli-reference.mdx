@@ -17,6 +17,7 @@ muxa -c <command> [name] [-c ...]
 muxa -s <package> <script> [name] [-s ...]
 muxa -w <package> <command> [name] [-w ...]
 muxa -d <service> [name] [-d ...]
+muxa -i [KEY=value ...] <image> [name] [-i ...]
 muxa -k <command> [<command> ...]
 muxa workspaces
 muxa migrate [--dry-run] [--yes]
@@ -126,6 +127,24 @@ muxa -d postgres db
 - `muxa stop` and quitting stop the containers and keep them: muxa never runs `docker compose down`.
 - With `-k`, a container that exits with code N makes muxa exit with N.
 - The [limitations](https://github.com/dendotai/muxa/blob/main/docs/limitations.md) list the known gaps of Compose services.
+
+### `-i, --image [KEY=value ...] <image> [name]`
+
+Run a Docker image as a process, with no Compose file, beside the other processes. Each image has its own tab, log file, `muxa logs`, `muxa stop` and `muxa restart`. The tab name is the last part of the image name, with no tag or digest: `postgres:16` gives `postgres`, `ghcr.io/acme/api:1.2` gives `api`.
+
+```bash
+# Postgres beside the backend; env values come before the image
+muxa -i POSTGRES_PASSWORD=password postgres:16 -s backend dev
+
+# Two of one image need a second name
+muxa -i redis:7 -i redis:7 cache
+```
+
+- muxa runs `docker run --rm --init`, so `muxa stop` and quitting stop the container and remove it, also when the image's program ignores the stop signal.
+- An image that is not on the computer is pulled first, in its tab.
+- Each port of the image's `EXPOSE` is published on the same port of `127.0.0.1` only: `postgres:16` gets `127.0.0.1:5432`. To publish another port, run `docker run` with `-c`.
+- Each data folder of the image (`VOLUME`) gets a named volume, so the data stays between runs: `muxa-<folder>-<hash>-<tab name>-<data folder>`, where `<folder>` is the folder you run muxa from, as `muxa-shop-3f2a-postgres-var-lib-postgresql-data`. The hash of the folder's path keeps two clones of one repo apart. `muxa clean` leaves the volumes; `docker volume rm` deletes one.
+- With `-k`, a container that exits with code N makes muxa exit with N.
 
 ### `--dep <tab name>` and `--ready <check>`
 

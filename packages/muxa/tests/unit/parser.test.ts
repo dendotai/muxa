@@ -285,6 +285,48 @@ describe("Parser", () => {
       );
     });
   });
+
+  describe("-i, --image", () => {
+    it("runs each image, beside other processes", () => {
+      for (const flag of ["-i", "--image"]) {
+        const result = parseArguments([flag, "postgres:16", flag, "redis", "-s", "backend", "dev"]);
+        expect(result.mode).toBe("advanced");
+        expect(result.commands).toEqual([
+          { command: "", image: "postgres:16", env: [], type: "image" },
+          { command: "", image: "redis", env: [], type: "image" },
+          { command: "", target: "backend", script: "dev", type: "script" },
+        ]);
+      }
+    });
+
+    it("takes env values before the image and an optional name after it", () => {
+      expect(
+        parseArguments(["-i", "POSTGRES_PASSWORD=password", "PGPORT=5433", "postgres:16", "db"])
+          .commands,
+      ).toEqual([
+        {
+          command: "",
+          image: "postgres:16",
+          env: ["POSTGRES_PASSWORD=password", "PGPORT=5433"],
+          type: "image",
+          name: "db",
+        },
+      ]);
+    });
+
+    it("needs an image, also after env values", () => {
+      expect(() => parseArguments(["-i"])).toThrow("Option -i requires an image");
+      expect(() => parseArguments(["-i", "POSTGRES_PASSWORD=password"])).toThrow(
+        "Option -i requires an image after the env values",
+      );
+    });
+
+    it("cannot follow a basic command", () => {
+      expect(() => parseArguments(["cmd1", "-i", "postgres"])).toThrow(
+        "Cannot mix basic and advanced arguments",
+      );
+    });
+  });
 });
 
 describe("--dep and --ready", () => {

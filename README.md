@@ -134,6 +134,7 @@ muxa -c 'npm run build && npm test' -c 'echo "Done" || exit 1'
 - `-s, --script <package> <script> [name]` - Run a package's `package.json` script
 - `-w, --workspace <package> <command> [name]` - Run any command in a package's folder
 - `-d, --docker-compose <service> [name]` - Run a service of the folder's Docker Compose file, and each service it depends on
+- `-i, --image [KEY=value ...] <image> [name]` - Run a Docker image, with its ports on `127.0.0.1` and its data kept between runs
 - `-k, --kill-others` - When one process exits, stop every process and exit with its code
 - `--dep <tab name>` - After a process's parts: start it once that process is ready
 - `--ready <check>` - After a process's parts: when it counts as ready, as `tcp:5432` or `http://localhost:3000/health`
@@ -145,7 +146,7 @@ muxa -c 'npm run build && npm test' -c 'echo "Done" || exit 1'
 
 `-s` takes no script arguments; use `-w backend 'npm run test -- --watch'` for those.
 
-Without a name in the command, the tab name is the command (`-c` and basic mode), the package's folder and the script (`-s`: `backend:dev`, or `.:dev` for `.`), the package's folder (`-w`), or the Compose service (`-d`). A name holds no comma and does not start with `-`. When two processes have one name, given in the command or taken from a package, muxa asks before it starts them.
+Without a name in the command, the tab name is the command (`-c` and basic mode), the package's folder and the script (`-s`: `backend:dev`, or `.:dev` for `.`), the package's folder (`-w`), the Compose service (`-d`), or the last part of the image name, with no tag (`-i`: `postgres:16` gives `postgres`). A name holds no comma and does not start with `-`. When two processes have one name, given in the command or taken from a package, muxa asks before it starts them.
 
 ## Keys
 
