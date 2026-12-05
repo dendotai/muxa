@@ -3,7 +3,7 @@ import { dirLayout, recordLogDir } from "./dir-layout";
 import { startRun } from "./log-dir";
 import { offerLogsLine } from "./logs-line";
 import { type EndedProcess, type MuxadHandle, startMuxad } from "./muxad";
-import { DENO_MISSING_ERROR, detectPackageManager } from "./package-manager";
+import { DENO_MISSING_ERROR } from "./package-manager";
 import type { ParseResult } from "./parser";
 import { duplicateNames } from "./process-names";
 import { planProcesses } from "./processes";
@@ -48,7 +48,7 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   const workspace = discoverWorkspaces(cwd);
   debugLog(`Found ${uniquePackages(workspace).length} workspace packages`);
 
-  const packageManager = detectPackageManager(workspace.root);
+  const { packageManager } = workspace;
   debugLog(`Detected package manager: ${packageManager.type}`);
   const runsScripts = parsed.commands.some((cmd) => cmd.type === "script");
   if (packageManager.type === "deno" && !packageManager.available && runsScripts) {
