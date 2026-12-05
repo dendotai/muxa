@@ -26,7 +26,7 @@ export interface StartContext {
   forceColor: string | undefined;
   /** `MUXA_TEST_SKIP_LOGS_LINE_QUESTION` */
   skipLogsLineQuestion: boolean;
-  /** Without one, the Runner picks the real dekit, or test mode's */
+  /** Test mode's dekit or a test's; without one, the real dekit */
   dekit?: Dekit;
 }
 

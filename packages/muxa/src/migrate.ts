@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
 import { type Conversion, convertScript, shellWords } from "./migrate-scripts";
 import { detectPackageManager, getRunCommand, type PackageManager } from "./package-manager";
+import { isTestMode } from "./test-mode";
 import { escapeRegex, listText } from "./utils";
 import { discoverWorkspaces } from "./workspace";
 
@@ -206,7 +207,7 @@ async function addMuxaDependency(
     console.log(`The new script needs muxa. To add it later, run: ${shown}`);
     return;
   }
-  if (process.env.MUXA_TEST_MODE === "true") {
+  if (isTestMode()) {
     console.log(`Would execute: ${shown}`);
     return;
   }

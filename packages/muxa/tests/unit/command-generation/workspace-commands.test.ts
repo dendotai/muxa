@@ -6,7 +6,7 @@ import {
   createPackageJson,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
-import { getMuxaProcesses } from "@tests/helpers/muxa-runner";
+import { startProcesses } from "@tests/helpers/start-config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("Command Generation > Workspace Commands (-w flag)", () => {
@@ -23,7 +23,7 @@ describe("Command Generation > Workspace Commands (-w flag)", () => {
   });
 
   it("should transform workspace command with cd", async () => {
-    const result = await getMuxaProcesses(["-w", "backend", "npm run dev"], tempDir);
+    const result = await startProcesses(["-w", "backend", "npm run dev"], tempDir);
     expect(result.processes).toMatchObject([
       {
         name: "backend",
@@ -36,7 +36,7 @@ describe("Command Generation > Workspace Commands (-w flag)", () => {
   it("should handle multiple workspace commands", async () => {
     createPackageJson(tempDir, "packages/frontend", "@test/frontend");
 
-    const result = await getMuxaProcesses(
+    const result = await startProcesses(
       ["-w", "backend", "npm run dev", "-w", "frontend", "npm start"],
       tempDir,
     );
@@ -49,7 +49,7 @@ describe("Command Generation > Workspace Commands (-w flag)", () => {
   });
 
   it("should use custom names for workspaces", async () => {
-    const result = await getMuxaProcesses(["-w", "backend", "npm run dev", "api"], tempDir);
+    const result = await startProcesses(["-w", "backend", "npm run dev", "api"], tempDir);
     expect(result.processes).toMatchObject([
       {
         name: "api",
@@ -60,7 +60,7 @@ describe("Command Generation > Workspace Commands (-w flag)", () => {
   });
 
   it("should escape quotes in workspace commands", async () => {
-    const result = await getMuxaProcesses(["-w", "backend", "echo 'hello world'"], tempDir);
+    const result = await startProcesses(["-w", "backend", "echo 'hello world'"], tempDir);
     expect(result.processes).toMatchObject([{ name: "backend", command: "echo 'hello world'" }]);
   });
 });

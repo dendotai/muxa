@@ -9,6 +9,7 @@ import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
 import { MUXAD_ENV } from "./runner";
 import { checkNestedExecution, runStart } from "./start";
+import { isTestMode, testModeDekit } from "./test-mode";
 import { formatError } from "./utils";
 import { discoverWorkspaces, formatWorkspaceList } from "./workspace";
 
@@ -83,9 +84,10 @@ async function main() {
         ask: confirm,
         output: console,
         interactive: process.stdin.isTTY === true,
-        testMode: process.env.MUXA_TEST_MODE === "true",
+        testMode: isTestMode(),
         forceColor: process.env.FORCE_COLOR,
         skipLogsLineQuestion: Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION),
+        dekit: isTestMode() ? testModeDekit() : undefined,
       }),
     );
   } catch (error) {

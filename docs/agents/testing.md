@@ -47,21 +47,16 @@ Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'up'
 Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'reload' '--yes'
 Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo'
 Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'runner' 'stop'
-FORCE_COLOR=1
 ```
 
 - `muxa clean` and `muxa migrate` change their files in test mode too; `muxa migrate` prints `Would execute:` with the package manager command that adds muxa to `devDependencies`, in place of running it.
-- `getMuxaProcesses` in `packages/muxa/tests/helpers/muxa-runner.ts` starts muxa in test mode and returns its processes, read from the printed `dekit.yaml`: the name as typed, the command without the `sh -c` around it, the directory, and the log file; `processesOf` reads them from the output of another runner.
+- `isTestMode` in `packages/muxa/src/test-mode.ts` is the one reader of `MUXA_TEST_MODE`, and `testModeDekit` there is test mode's `Dekit`.
+- `startConfig` in `packages/muxa/tests/helpers/start-config.ts` calls `runStart` in the test process with `scriptedDekit` and test mode on, and returns the `dekit.yaml` it recorded or the error it stopped on; the command-generation and environment suites use it, so a config change fails with a diff in milliseconds.
+  - `startProcesses` returns the processes of that `dekit.yaml`: the name as typed, the command without the `sh -c` around it, the directory, and the log file; `startCommand` returns the `cmd` of the first task.
   - A test of a name, a command, or a directory reads them here, so a change to how muxa starts dekit changes only the helper.
-  - A test of the tasks themselves (the shell wrapping, the log field, `mouse_scroll_speed`) reads `dekitConfigOf` or `dekitTasksOf`; `getMuxaCommand` returns the `cmd` of the first task.
+- `processesOf` in `packages/muxa/tests/helpers/muxa-runner.ts` reads the same processes from the printed `dekit.yaml` of a CLI run, and `dekitConfigOf` or `dekitTasksOf` the tasks themselves (the shell wrapping, the log field, `mouse_scroll_speed`).
 - `runMuxa` in `packages/muxa/tests/helpers/muxa-runner.ts` starts muxa in test mode and returns its output.
 - `scriptedDekit` in `packages/muxa/tests/helpers/scripted-dekit.ts` is a `Dekit` for unit tests: it records each dekit command and answers from the test, so a test of the Runner module (`packages/muxa/tests/unit/runner.test.ts`), of `restart`, `stop`, and `start`, or of a start through `runStart` (`packages/muxa/tests/unit/start.test.ts`) needs no dekit binary and no terminal.
-- Test mode still asks a runner that runs in the directory for its tasks (`dekit ls`), and `restart`, `stop`, and `start` act on it, so a test can start a runner with `dekit up` and drive it through `runMuxa`.
-- `runInTerminal` in `packages/muxa/tests/helpers/terminal-runner.ts` starts muxa in a pseudo-terminal with `MUXA_TEST_MODE` unset, so muxa starts the real dekit; use it for a test that needs a TTY or a keypress.
-  - A runner outlives a muxa that a test kills, so `cleanupFixture` stops each runner whose root is inside the directory it deletes.
-  - It sets `MUXA_TEST_SKIP_LOGS_LINE_QUESTION=1`, so muxa skips the question about a `muxa logs` line in `CLAUDE.md`; a test of that question passes the variable as `""`.
-- `followLogs` in `packages/muxa/tests/helpers/follow-runner.ts` starts `muxa logs … -f` with its output in a pipe. `stopReading` and `readAgain` stop and restart the reading of the pipe while muxa runs, as a pager does; `pause` and `resume` stop muxa itself with `SIGSTOP`.
-
 ## Fixture monorepos
 
 Two kinds:
@@ -93,7 +88,7 @@ The directories in `packages/muxa/tests/fixtures/`:
 - A detected manager that is not in `PATH`: `packages/muxa/tests/integration/cli/package-manager-fallback.test.ts` sets `PATH` to the runtime's directory only, and muxa falls back to `npm run`.
 - The run command of each manager (`npm run`, `yarn run`, `pnpm run`, `bun run`).
   - A test of yarn or pnpm wraps its muxa run in `withFakePackageManager` from `packages/muxa/tests/helpers/fake-package-manager.ts`, so it passes whether or not that manager is installed: the helper puts an empty executable script of that name at the front of the `PATH` it hands the test, and muxa's `which` finds it.
-  - A muxa run takes that `PATH` through the `env` option of `runMuxa` or `getMuxaProcesses`; a unit test that calls `discoverWorkspaces` sets `process.env.PATH` and restores it.
+  - A muxa run takes that `PATH` through the `env` option of `runMuxa` or `startProcesses`; a unit test that calls `discoverWorkspaces` sets `process.env.PATH` and restores it.
 - A Compose service (`-d`): a test wraps its muxa run in `withFakeDocker` from `packages/muxa/tests/helpers/fake-docker.ts`, which puts a `docker` script at the front of `PATH` that answers `docker compose config --format json` with the config the test gives, or fails with the text it gives.
 - An image (`-i`): test mode starts no process, so `packages/muxa/tests/unit/image.test.ts` runs the script of `imageCommand` with `sh` and a fake `docker` in `PATH` that logs each call and answers `docker image inspect -f` as Docker does.
 - A name that matches several packages, a scoped package, and a workspace listed as a plain directory.

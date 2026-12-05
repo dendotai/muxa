@@ -159,16 +159,6 @@ describe("E2E: Command Generation and Validation", () => {
       expect(result.code).not.toBe(0);
       expect(result.stderr).toContain("Nested muxa execution detected");
     });
-
-    it("should set MUXA_RUNNING in test mode", async () => {
-      const result = await runMuxa(["-c", "echo test"], {
-        cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
-      });
-
-      expect(result.code).toBe(0);
-      expect(result.stdout).toContain("MUXA_RUNNING=1");
-    });
   });
 
   describe("Real script execution (single command)", () => {

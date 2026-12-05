@@ -1,4 +1,4 @@
-import { getMuxaProcesses, getMuxaCommand as getTaskCommand } from "@tests/helpers/muxa-runner";
+import { startCommand as getTaskCommand, startProcesses } from "@tests/helpers/start-config";
 import { describe, expect, it } from "vitest";
 
 /** The command of the first process as one line: `sh -c <command>` when muxa runs it in a shell */
@@ -111,7 +111,7 @@ describe("Command Generation > Quote Escaping", () => {
     });
 
     it("should handle quotes in tab names", async () => {
-      const result = await getMuxaProcesses(["-c", "echo test", "tab's name"]);
+      const result = await startProcesses(["-c", "echo test", "tab's name"]);
       expect(result.processes).toMatchObject([{ name: "tab's name", command: "echo test" }]);
     });
 

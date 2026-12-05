@@ -6,7 +6,7 @@ import {
   createPackageJson,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
-import { getMuxaProcesses } from "@tests/helpers/muxa-runner";
+import { startProcesses } from "@tests/helpers/start-config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("Command Generation > Mixed Commands", () => {
@@ -27,7 +27,7 @@ describe("Command Generation > Mixed Commands", () => {
     });
     createPackageJson(tempDir, "packages/frontend", "@test/frontend");
 
-    const result = await getMuxaProcesses(
+    const result = await startProcesses(
       [
         "-s",
         "backend",
