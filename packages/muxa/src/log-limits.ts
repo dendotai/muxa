@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { copyFrom, fileKey, LOG_FILE_NAME } from "./log-files";
+import { copyFrom, LOG_FILE_NAME } from "./log-files";
+import { fileKey } from "./process-names";
 import type { LogLimits } from "./settings";
 
 interface SizedFile {

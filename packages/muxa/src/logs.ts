@@ -9,15 +9,10 @@ import { folderLayout } from "./folder-layout";
 import {
   copyFrom,
   fileId,
-  fileKey,
-  hasSuffix,
-  type LoggedProcess,
   lastStartLineOffset,
   logFileExists,
-  logFileName,
   openIfExists,
   readProcesses,
-  withSuffix,
 } from "./log-files";
 import {
   CHUNK,
@@ -29,7 +24,7 @@ import {
   RotatedFiles,
   rotationEnd,
 } from "./log-follow";
-import { possibleTabNames } from "./processes";
+import { fileKey, findProcess, possibleLogFiles } from "./process-names";
 import { readSettings, resolveLogLimits } from "./settings";
 import { formatSize } from "./utils";
 
@@ -177,12 +172,13 @@ function resolveLogFile(cwd: string, nameOrCommand: string): string {
   const processes = readProcesses(dir);
   const taken = new Set(processes.map(({ file }) => fileKey(file)));
   const unlisted = files.filter((file) => !taken.has(fileKey(file)));
+  const listed = processes.map((process) => ({
+    ...process,
+    taskPath: process.file.replace(/\.log$/, ""),
+  }));
   const file =
-    findProcess(processes, nameOrCommand) ??
-    possibleTabNames(nameOrCommand)
-      .flatMap((tabName) => [withSuffix(nameOrCommand, tabName), tabName])
-      .map(logFileName)
-      .find((candidate) => unlisted.includes(candidate));
+    findProcess(listed, nameOrCommand)?.file ??
+    possibleLogFiles(nameOrCommand).find((candidate) => unlisted.includes(candidate));
   if (file && logFileExists(path.join(dir, file))) {
     return path.join(dir, file);
   }
@@ -194,30 +190,6 @@ function resolveLogFile(cwd: string, nameOrCommand: string): string {
   throw new Error(
     `No log file for '${nameOrCommand}' in ${shortLogDir}\nAvailable processes: ${[...new Set(available)].join(", ")}`,
   );
-}
-
-/** The log file of the process with this name, this command, or this name in the process list */
-export function findProcess(processes: LoggedProcess[], nameOrCommand: string): string | undefined {
-  const named = (name: string) =>
-    [
-      processes.filter((process) => process.name === name),
-      processes.filter((process) => possibleTabNames(process.name).includes(name)),
-      processes.filter(
-        (process) => hasSuffix(name, process.name) && logFileName(name) === process.file,
-      ),
-    ].find((matches) => matches.length > 0) ?? [];
-
-  const matches = named(nameOrCommand);
-  if (matches.length > 1) {
-    throw new Error(
-      `${matches.length} processes are named '${nameOrCommand}'. Start each with its own name.`,
-    );
-  }
-  if (matches[0]) return matches[0].file;
-
-  // dekit adds a number to a duplicate name
-  const [, name, number] = /^(.+) \((\d+)\)$/s.exec(nameOrCommand) ?? [];
-  return name ? named(name)[Number(number) - 1]?.file : undefined;
 }
 
 /** The log files in `dir`, with a file that has only its older part left */

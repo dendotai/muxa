@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { ensureMuxaFolder, type FolderLayout, MAX_FILE_NAME_LENGTH } from "./folder-layout";
+import { ensureMuxaFolder, type FolderLayout } from "./folder-layout";
+import { fileKey } from "./process-names";
 
 /** The process of each log file, in a file beside them: a log file's name alone does not give the process's name */
 const PROCESSES_FILE = "processes.json";
@@ -12,19 +12,10 @@ const START_LINE = /(?<=\n)=== muxa started \d{4}-\d\d-\d\d \d\d:\d\d:\d\d[+-]\d
 /** A log file, its older part, or the copy for the older part that a killed rotation left */
 export const LOG_FILE_NAME = /^(.*\.log)(\.1(?:\.tmp)?)?$/s;
 
-/** dekit names a log file after the tab name, one ASCII character for each of its characters */
-export const MAX_TAB_NAME_LENGTH = MAX_FILE_NAME_LENGTH;
-
 /** A process with its name as the user typed it, or its command */
 export interface LoggedProcess {
   name: string;
   file: string;
-}
-
-/** The name of a process as the user typed it, or its command, and its tab name */
-export interface ProcessNames {
-  typed: string;
-  tabName: string;
 }
 
 /**
@@ -108,65 +99,9 @@ function isLoggedProcess(value: unknown): value is LoggedProcess {
   return typeof process?.name === "string" && typeof process.file === "string";
 }
 
-/**
- * Add a suffix to each tab name that would give the log file of another name (ADR 0007). `names`
- * holds the typed name and the tab name of each process.
- */
-export function separateLogFiles(names: [typed: string, tabName: string][]): ProcessNames[] {
-  const clashing = clashingNames(names);
-  for (let length = 3; ; length++) {
-    const separate = names.map(([typed, tabName]): [string, string] => [
-      typed,
-      clashing.has(typed) ? withSuffix(typed, tabName, length) : tabName,
-    ]);
-    // A longer suffix is for a name that happens to equal one with a suffix
-    if (clashingNames(separate).size === 0) {
-      return separate.map(([typed, tabName]) => ({ typed, tabName }));
-    }
-  }
-}
-
-/** The typed names that cannot keep their tab name, because another name keeps it or its log file */
-function clashingNames(names: [typed: string, tabName: string][]): Set<string> {
-  const numbered = logFileNames(names.map(([, tabName]) => tabName));
-  const claims = names.flatMap(([typed, tabName], i) => {
-    const file = logFileName(tabName);
-    const rank = `${typed}.log` === file ? 0 : typed === tabName ? 1 : 2;
-    const keys = [`tab ${tabName}`, `file ${fileKey(file)}`, `file ${fileKey(numbered[i] ?? "")}`];
-    return keys.map((key) => ({ typed, key, rank }));
-  });
-  const keepers = new Map<string, string>();
-  for (const { typed, key } of [...claims].sort((a, b) => a.rank - b.rank)) {
-    if (!keepers.has(key)) keepers.set(key, typed);
-  }
-  return new Set(
-    claims.filter(({ typed, key }) => keepers.get(key) !== typed).map(({ typed }) => typed),
-  );
-}
-
-export function withSuffix(typed: string, tabName: string, length = 3): string {
-  const suffix = `-${suffixHash(typed).slice(-length)}`;
-  return tabName.slice(0, MAX_TAB_NAME_LENGTH - suffix.length) + suffix;
-}
-
-/** Whether `tabName` is a name with the suffix of `typed` */
-export function hasSuffix(tabName: string, typed: string): boolean {
-  const suffix = /-([a-z0-9]{3,})$/.exec(tabName)?.[1];
-  return suffix !== undefined && suffixHash(typed).endsWith(suffix);
-}
-
-function suffixHash(typed: string): string {
-  return BigInt(`0x${createHash("sha256").update(typed).digest("hex")}`).toString(36);
-}
-
 /** Whether a log file exists, or at least its older part */
 export function logFileExists(file: string): boolean {
   return fs.existsSync(file) || fs.existsSync(`${file}.1`);
-}
-
-/** Two files with one key are one file: the file system of macOS takes `Web.log` and `web.log` for one */
-export function fileKey(file: string): string {
-  return process.platform === "darwin" ? file.toLowerCase() : file;
 }
 
 export function openIfExists(file: string): number | undefined {
@@ -183,41 +118,6 @@ export function fileId(file: number | string | undefined): number | undefined {
   return typeof file === "number"
     ? fs.fstatSync(file).ino
     : fs.statSync(file, { throwIfNoEntry: false })?.ino;
-}
-
-/** The log file name of each process, in the order dekit gets them */
-export function logFilesOf(names: ProcessNames[]): string[] {
-  return logFileNames(names.map(({ tabName }) => tabName));
-}
-
-/** The log file of a process with this tab name and no other process beside it */
-export function logFileName(tabName: string): string {
-  return logFileNames([tabName])[0] ?? "";
-}
-
-/**
- * The log file of each process, named as dekit names it: dekit numbers duplicate names, turns each
- * name into a path, numbers duplicate paths, and names the file after the path, without dots at its
- * ends and without a `.log` of its own.
- */
-function logFileNames(tabNames: string[]): string[] {
-  const names = new Set<string>();
-  const paths = new Set<string>();
-  return tabNames.map((tabName) => {
-    const name = firstFree(names, tabName, (n) => `${tabName} (${n})`);
-    const base = name.replace(/[^A-Za-z0-9\-_.]/gu, "_") || "task";
-    const taskPath = firstFree(paths, base, (n) => `${base}-${n}`);
-    const file = `${taskPath.replace(/^\.+|\.+$/g, "") || "task"}.log`;
-    return file.replace(/(\.log)+$/, ".log");
-  });
-}
-
-/** Adds `base` to `taken`, or the first free `numbered` form of it, and returns the one added. */
-function firstFree(taken: Set<string>, base: string, numbered: (n: number) => string): string {
-  let candidate = base;
-  for (let n = 2; taken.has(candidate); n++) candidate = numbered(n);
-  taken.add(candidate);
-  return candidate;
 }
 
 /** A process that was killed can leave its last line without a line end. */
