@@ -29,7 +29,7 @@ describe("CLI > Log files", () => {
     });
   });
 
-  it("gives the root folder a log folder of its own", async () => {
+  it("gives the root directory a log directory of its own", async () => {
     const result = await runMuxa(["echo hi"], { cwd: "/", env: { XDG_STATE_HOME: "/state" } });
     expect(result.code).toBe(0);
     expect(processesOf(result.stdout)[0]?.log).toBe("/state/muxa/logs/_/echo_hi.log");
@@ -45,7 +45,7 @@ describe("CLI > Log files", () => {
     ]);
   });
 
-  it("puts the log files in the home folder when the folder has no package.json", async () => {
+  it("puts the log files in the home directory when the directory has no package.json", async () => {
     const result = await runMuxa(["echo hi"], {
       cwd: track(createTempWorkspace()),
       env: { HOME: "/home/me", XDG_STATE_HOME: "relative/is-ignored" },

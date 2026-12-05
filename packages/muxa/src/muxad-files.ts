@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { absoluteLogDir } from "./folder-layout";
+import { absoluteLogDir } from "./dir-layout";
 import { logLimitsCheck } from "./log-limits";
 import type { LogLimits } from "./settings";
 import { formatError } from "./utils";
@@ -23,7 +23,7 @@ interface KillOthersFile {
   endedBefore: string[];
 }
 
-/** What muxad limits: `logDir` as `FolderLayout.shortLogDir` gives it, and the full paths of the log files */
+/** What muxad limits: `logDir` as `DirLayout.shortLogDir` gives it, and the full paths of the log files */
 export interface MuxadConfig {
   cwd: string;
   logDir: string;

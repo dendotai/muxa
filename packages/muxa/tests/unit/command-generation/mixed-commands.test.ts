@@ -49,19 +49,19 @@ describe("Command Generation > Mixed Commands", () => {
       {
         name: "api",
         command: "npm run dev",
-        folder: path.join(root, "packages", "backend"),
+        dir: path.join(root, "packages", "backend"),
         log: path.join(root, ".muxa", "logs", "api.log"),
       },
       {
         name: "web",
         command: "npm start",
-        folder: path.join(root, "packages", "frontend"),
+        dir: path.join(root, "packages", "frontend"),
         log: path.join(root, ".muxa", "logs", "web.log"),
       },
       {
         name: "db",
         command: "docker-compose up",
-        folder: root,
+        dir: root,
         log: path.join(root, ".muxa", "logs", "db.log"),
       },
     ]);

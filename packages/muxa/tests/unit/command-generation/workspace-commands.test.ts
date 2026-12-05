@@ -28,7 +28,7 @@ describe("Command Generation > Workspace Commands (-w flag)", () => {
       {
         name: "backend",
         command: "npm run dev",
-        folder: path.join(fs.realpathSync(tempDir), "packages", "backend"),
+        dir: path.join(fs.realpathSync(tempDir), "packages", "backend"),
       },
     ]);
   });
@@ -43,8 +43,8 @@ describe("Command Generation > Workspace Commands (-w flag)", () => {
 
     const root = fs.realpathSync(tempDir);
     expect(result.processes).toMatchObject([
-      { name: "backend", command: "npm run dev", folder: path.join(root, "packages", "backend") },
-      { name: "frontend", command: "npm start", folder: path.join(root, "packages", "frontend") },
+      { name: "backend", command: "npm run dev", dir: path.join(root, "packages", "backend") },
+      { name: "frontend", command: "npm start", dir: path.join(root, "packages", "frontend") },
     ]);
   });
 
@@ -54,7 +54,7 @@ describe("Command Generation > Workspace Commands (-w flag)", () => {
       {
         name: "api",
         command: "npm run dev",
-        folder: path.join(fs.realpathSync(tempDir), "packages", "backend"),
+        dir: path.join(fs.realpathSync(tempDir), "packages", "backend"),
       },
     ]);
   });

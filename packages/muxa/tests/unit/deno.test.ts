@@ -8,7 +8,7 @@ import {
   writeDenoConfig,
 } from "@tests/helpers/fixture-helpers";
 import { afterEach, describe, expect, it } from "vitest";
-import { isProjectFolder } from "@/folder-layout";
+import { isProjectDir } from "@/dir-layout";
 import { detectPackageManager, validateDenoTask } from "@/package-manager";
 import { readSettings, resolveProcessListTitle } from "@/settings";
 import { discoverWorkspaces } from "@/workspace";
@@ -16,7 +16,7 @@ import { discoverWorkspaces } from "@/workspace";
 let dir: string;
 afterEach(() => cleanupFixture(dir));
 
-/** discoverWorkspaces reads the current folder and finds deno with `which` */
+/** discoverWorkspaces reads the current directory and finds deno with `which` */
 async function discoverIn(cwd: string) {
   const previous = { cwd: process.cwd(), PATH: process.env.PATH };
   return withFakePackageManager("deno", (PATH) => {
@@ -182,7 +182,7 @@ describe("Deno: task check", () => {
   });
 });
 
-describe("Deno: project folder and Settings", () => {
+describe("Deno: project directory and Settings", () => {
   it.each(["deno.json", "deno.jsonc"])("reads Settings from the muxa key of %s", (file) => {
     dir = createTempWorkspace();
     writeDenoConfig(
@@ -192,7 +192,7 @@ describe("Deno: project folder and Settings", () => {
       file,
     );
 
-    expect(isProjectFolder(dir)).toBe(true);
+    expect(isProjectDir(dir)).toBe(true);
     expect(readSettings(dir)).toEqual({ mouseScrollSpeed: 2 });
     expect(resolveProcessListTitle(dir, {})).toBe("@app/root");
   });

@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { createRootFolder, createTempFolder } from "@tests/helpers/fixture-helpers";
+import { createRootDir, createTempDir } from "@tests/helpers/fixture-helpers";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { expect } from "vitest";
 
@@ -9,15 +9,15 @@ export const KB = 1024;
 export const MB = 1024 * KB;
 
 export function createProject(logs?: { maxSizePerProcess?: string; maxSizeTotal?: string }) {
-  const cwd = createRootFolder(logs && { muxa: { logs } });
+  const cwd = createRootDir(logs && { muxa: { logs } });
   const dir = path.join(cwd, ".muxa", "logs");
   fs.mkdirSync(dir, { recursive: true });
   return { cwd, dir };
 }
 
-/** A folder with no package.json, in a home folder of its own */
+/** A directory with no package.json, in a home directory of its own */
 export function createHome(settings?: { logs: { maxSizeTotal: string } }) {
-  const home = fs.realpathSync(createTempFolder());
+  const home = fs.realpathSync(createTempDir());
   const cwd = path.join(home, "work");
   fs.mkdirSync(cwd);
   const logs = path.join(home, ".local", "state", "muxa", "logs");

@@ -6,7 +6,7 @@ describe("Fixture Tests > single-dir", () => {
     const result = await runMuxaInFixture("single-dir", ["-w", "api", "npm run dev"]);
     expect(result.code).toBe(0);
     expect(processesOf(result.stdout)).toMatchObject([
-      { command: "npm run dev", folder: expect.stringMatching(/\/single-dir\/api$/) },
+      { command: "npm run dev", dir: expect.stringMatching(/\/single-dir\/api$/) },
     ]);
   });
 

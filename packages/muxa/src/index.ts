@@ -110,7 +110,7 @@ Usage:
   muxa check                            List the scripts muxa migrate replaces
   muxa logs <process> [-f]              Print a process's output since the last start
   muxa restart|stop|start <process>     Restart, stop, or start a process of the running muxa
-  muxa clean [-y]                       Delete the log files of every folder where muxa ran
+  muxa clean [-y]                       Delete the log files of every directory where muxa ran
 
 Examples:
   # Simple commands (like concurrently)
@@ -142,7 +142,7 @@ Options:
   -s, --script      Run package.json script in workspace
   -w, --workspace   Run command in workspace directory
   -d, --docker-compose
-                    Run a service of the folder's Docker Compose file, and the services it needs
+                    Run a service of the directory's Docker Compose file, and the services it needs
   -i, --image       Run a Docker image, with its ports on 127.0.0.1 and its data kept between runs
   -k, --kill-others When one process exits, stop every process and exit with its code
 

@@ -16,7 +16,7 @@ describe("imageTabName", () => {
 });
 
 describe("volumePrefix", () => {
-  it("names the folder, a hash of its path, and the tab, in the characters Docker takes", () => {
+  it("names the directory, a hash of its path, and the tab, in the characters Docker takes", () => {
     expect(volumePrefix("/work/shop", "postgres")).toMatch(/^muxa-shop-[0-9a-f]{4}-postgres$/);
     expect(volumePrefix("/work/my shop", "db 2")).toMatch(/^muxa-my-shop-[0-9a-f]{4}-db-2$/);
   });

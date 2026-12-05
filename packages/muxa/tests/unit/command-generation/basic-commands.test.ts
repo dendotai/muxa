@@ -5,8 +5,8 @@ describe("Command Generation > Basic Commands", () => {
   it("should generate simple basic commands", async () => {
     const result = await getMuxaProcesses(["echo hello", "echo world"]);
     expect(result.processes).toMatchObject([
-      { name: "echo hello", command: "echo hello", folder: process.cwd() },
-      { name: "echo world", command: "echo world", folder: process.cwd() },
+      { name: "echo hello", command: "echo hello", dir: process.cwd() },
+      { name: "echo world", command: "echo world", dir: process.cwd() },
     ]);
   });
 

@@ -4,9 +4,9 @@ import * as path from "node:path";
 import { fixturesPath } from "@tests/helpers/constants";
 import {
   cleanupFixture,
-  createRootFolder,
+  createRootDir,
   createTempWorkspace,
-  deleteCreatedFolders,
+  deleteCreatedDirs,
 } from "@tests/helpers/fixture-helpers";
 import { followLogs } from "@tests/helpers/follow-runner";
 import { runMuxa } from "@tests/helpers/muxa-runner";
@@ -22,12 +22,12 @@ const basicNpm = createTempWorkspace("muxa-basic-npm");
 fs.cpSync(path.join(fixturesPath, "basic-npm"), basicNpm, { recursive: true });
 afterAll(() => cleanupFixture(basicNpm));
 afterEach(() => cleanupFixture(path.join(basicNpm, ".muxa")));
-afterEach(deleteCreatedFolders);
+afterEach(deleteCreatedDirs);
 
 // Each run starts dekit and waits for its screen, which takes longer than a test-mode run
 vi.setConfig({ testTimeout: 15000 });
 
-/** The process that runs in the runner root and is not dekit: muxad, whose task has the root as its folder */
+/** The process that runs in the runner root and is not dekit: muxad, whose task has the root as its directory */
 function muxadPid(root: string): number | undefined {
   const lsof = spawnSync("lsof", ["-a", "-d", "cwd", "-F", "pc", root], {
     encoding: "utf8",
@@ -50,7 +50,7 @@ describe("muxa on dekit", () => {
     expect(await quit(run)).toBe(0);
   });
 
-  it("runs a workspace script in its package folder", async () => {
+  it("runs a workspace script in its package directory", async () => {
     const run = runInTerminal(["-s", "packages/backend", "dev"], { cwd: basicNpm });
     await run.waitFor(/backend:dev/);
     await run.waitFor(/Backend running on port 3000/);
@@ -59,7 +59,7 @@ describe("muxa on dekit", () => {
   });
 
   it("starts with Settings in dekit.yaml", async () => {
-    const cwd = createRootFolder({
+    const cwd = createRootDir({
       muxa: { mouseScrollSpeed: 1, processListTitle: "Dev stack" },
     });
     const run = runInTerminal(["echo hi"], { cwd });
@@ -76,7 +76,7 @@ describe("muxa on dekit", () => {
   });
 
   it("runs muxad hidden from the screen and from a plain dekit ls, and stops it with the runner", async () => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
     const run = runInTerminal(["-c", "sleep 30", "web"], { cwd });
     await run.waitFor(/web/);
@@ -94,7 +94,7 @@ describe("muxa on dekit", () => {
   });
 });
 
-describe("a second start in the same folder", () => {
+describe("a second start in the same directory", () => {
   const startLines = (cwd: string) =>
     (
       fs
@@ -103,7 +103,7 @@ describe("a second start in the same folder", () => {
     ).length;
 
   it("joins the runner of the first while its screen is open, and replaces a process after a yes", async () => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
     const tasks = () =>
       (
@@ -136,7 +136,7 @@ describe("a second start in the same folder", () => {
   });
 
   it("opens the screen on the processes that d left running", async () => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
     const first = runInTerminal(
       [
@@ -179,7 +179,7 @@ describe("a second start in the same folder", () => {
   });
 
   it("names a process that waits on its dependency among the ones d leaves running", async () => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
     const run = runInTerminal(
       ["-c", "sleep 30", "db", "--ready", "file:never", "-c", "sleep 31", "api", "--dep", "db"],
@@ -198,7 +198,7 @@ describe("a second start in the same folder", () => {
     { signal: "SIGHUP", when: "its terminal closes" },
     { signal: "SIGTERM", when: "it gets SIGTERM" },
   ] as const)("stops every process and resets the terminal when $when", async ({ signal }) => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
     const run = runInTerminal(["-c", "sleep 30", "web"], { cwd });
     await run.waitFor(/web/);
@@ -216,7 +216,7 @@ describe("a second start in the same folder", () => {
   it.each([{ keys: ["q", "s"] }, { keys: ["Q"] }])(
     "stops every process after Save and quit by $keys",
     async ({ keys }) => {
-      const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+      const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
       const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
       const run = runInTerminal(["-c", "sleep 30", "web"], { cwd });
       await run.waitFor(/web/);

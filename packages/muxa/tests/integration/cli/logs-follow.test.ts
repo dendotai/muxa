@@ -4,7 +4,7 @@ import type { Readable } from "node:stream";
 import { text as streamText } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
-import { deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
+import { deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { followLogs } from "@tests/helpers/follow-runner";
 import {
   asPrinted,
@@ -19,7 +19,7 @@ import { runMuxa } from "@tests/helpers/muxa-runner";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
 import { afterEach, describe, expect, it } from "vitest";
 
-afterEach(deleteCreatedFolders);
+afterEach(deleteCreatedDirs);
 
 describe("CLI > muxa logs -f", () => {
   it.each([[["web", "-f"]], [["-f", "web"]], [["web", "--follow"]], [["--follow", "web"]]])(

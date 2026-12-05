@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { MAX_FILE_NAME_LENGTH } from "./folder-layout";
+import { MAX_FILE_NAME_LENGTH } from "./dir-layout";
 import { fileKey } from "./log-files";
 import { escapeShellCommand, needsShellWrapping } from "./shell";
 
@@ -12,7 +12,7 @@ export interface ProcessNames {
   typed: string;
   /** `typed` cut to a length a log file name can hold, with a suffix when it would share a log file (ADR 0007) */
   tabName: string;
-  /** The log file name, inside the log folder */
+  /** The log file name, inside the log directory */
   logFile: string;
   /** The dekit.yaml task path: the log file name without `.log` */
   taskPath: string;

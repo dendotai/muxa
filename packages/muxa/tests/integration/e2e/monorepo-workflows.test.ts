@@ -149,10 +149,10 @@ describe("Monorepo Workflows", () => {
 
       expect(result.code).toBe(0);
       const commands = processesOf(result.stdout).map(({ command }) => command);
-      expect(processesOf(result.stdout).map(({ folder }) => folder)).toContainEqual(
+      expect(processesOf(result.stdout).map(({ dir }) => dir)).toContainEqual(
         expect.stringMatching(/\/packages\/backend$/),
       );
-      expect(processesOf(result.stdout).map(({ folder }) => folder)).toContainEqual(
+      expect(processesOf(result.stdout).map(({ dir }) => dir)).toContainEqual(
         expect.stringMatching(/\/packages\/frontend$/),
       );
       expect(commands).toContain("npm run migrate");

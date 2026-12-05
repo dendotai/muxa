@@ -52,7 +52,7 @@ export interface ScriptCommand extends ProcessOptions {
   script: string;
 }
 
-/** A command in a package's folder (`-w`) */
+/** A command in a package's directory (`-w`) */
 export interface PackageCommand extends ProcessOptions {
   type: "workspace";
   target: string;
@@ -92,7 +92,7 @@ export interface ParseResult {
   workspaces?: boolean;
   /** A verb and the process it acts on */
   verbCall?: VerbCall;
-  /** Delete the log files of every folder where muxa ran */
+  /** Delete the log files of every directory where muxa ran */
   clean?: boolean;
   /** Migration command */
   migrate?: boolean;

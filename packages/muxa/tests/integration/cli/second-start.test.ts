@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { dekitBinaryPath } from "@/dekit";
 
 const TERMINAL_ENV = { MUXA_TEST_MODE: "true" };
-const QUESTION = 'web already runs "sleep 30" in this folder. Replace it with "sleep 60"?';
+const QUESTION = 'web already runs "sleep 30" in this directory. Replace it with "sleep 60"?';
 
 let toDelete: string[] = [];
 afterEach(() => {
@@ -34,7 +34,7 @@ const executed = (stdout: string) =>
     ...stdout.matchAll(/^Would execute: dekit '-C' '[^']*'(?: '([^']*)')?(?: '([^']*)')?\r?$/gm),
   ].map(([, verb, arg]) => (verb ? (arg ? `${verb} ${arg}` : verb) : "console"));
 
-describe("A start in a folder whose runner runs", () => {
+describe("A start in a directory whose runner runs", () => {
   it("opens the screen with no question when its processes run with the same commands", async () => {
     const { cwd } = createProjectWithRunner();
     const result = await runMuxa(["-c", "sleep 30", "web"], { cwd });

@@ -108,7 +108,7 @@ describe("The question about a muxa logs line in CLAUDE.md", () => {
     await startWithoutQuestion(project({ "AGENTS.md": "Run muxa logs api.\n" }));
   });
 
-  it("does not ask in a folder with no package.json", async () => {
+  it("does not ask in a directory with no package.json", async () => {
     const cwd = createTempWorkspace();
     toDelete.push(cwd);
     await startWithoutQuestion(cwd);

@@ -1,5 +1,5 @@
-import { recordLogFolder } from "./clean";
-import { type FolderLayout, folderLayout } from "./folder-layout";
+import { recordLogDir } from "./clean";
+import { type DirLayout, dirLayout } from "./dir-layout";
 import { reportEndedProcess } from "./kill-others";
 import { startLogFiles } from "./log-files";
 import { offerLogsLine } from "./logs-line";
@@ -20,7 +20,7 @@ import {
 } from "./utils";
 import { discoverWorkspaces, uniquePackages } from "./workspace";
 
-/** What a start reads from outside muxa: the folder, the user, and the environment */
+/** What a start reads from outside muxa: the directory, the user, and the environment */
 export interface StartContext {
   cwd: string;
   ask: Ask;
@@ -37,7 +37,7 @@ export interface StartContext {
   dekit?: Dekit;
 }
 
-/** Start the processes of `parsed` in the runner of the folder, and return muxa's exit code */
+/** Start the processes of `parsed` in the runner of the directory, and return muxa's exit code */
 export async function runStart(parsed: ParseResult, context: StartContext): Promise<number> {
   const { cwd, ask, output } = context;
 
@@ -86,7 +86,7 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   const started = join && new Set([...join.start, ...join.restart]);
   const startedProcesses = processes.filter(({ taskPath }) => !started || started.has(taskPath));
 
-  let layout: FolderLayout | undefined = folderLayout(cwd);
+  let layout: DirLayout | undefined = dirLayout(cwd);
 
   // A script or CI job that starts muxa never waits on input
   if (context.interactive && !context.skipLogsLineQuestion) {
@@ -105,11 +105,11 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
     try {
       logFiles = startLogFiles(layout, startedProcesses);
       try {
-        recordLogFolder(layout.logDir);
+        recordLogDir(layout.logDir);
       } catch (error) {
-        // Only `muxa clean` misses the folder
+        // Only `muxa clean` misses the directory
         debugLog(
-          `muxa cannot add ${layout.shortLogDir} to the log folder list: ${formatError(error)}`,
+          `muxa cannot add ${layout.shortLogDir} to the log directory list: ${formatError(error)}`,
         );
       }
     } catch (error) {

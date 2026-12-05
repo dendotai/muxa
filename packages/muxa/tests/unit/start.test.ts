@@ -1,10 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import {
-  createRootFolder,
-  createTempFolder,
-  deleteCreatedFolders,
-} from "@tests/helpers/fixture-helpers";
+import { createRootDir, createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import {
   lsJson,
   type ScriptedDekit,
@@ -17,17 +13,17 @@ import { parseArguments } from "@/parser";
 import { runStart } from "@/start";
 
 beforeEach(() => {
-  // The start adds its Log folder to the log folder list in the user's state folder
-  vi.stubEnv("XDG_STATE_HOME", createTempFolder("muxa-state"));
+  // The start adds its Log directory to the log directory list in the user's state directory
+  vi.stubEnv("XDG_STATE_HOME", createTempDir("muxa-state"));
 });
 afterEach(() => {
-  deleteCreatedFolders();
+  deleteCreatedDirs();
   vi.unstubAllEnvs();
 });
 
-/** A project folder named `root` in its package.json, with the runner root of that title */
-const projectFolder = () => {
-  const cwd = createRootFolder();
+/** A project directory named `root` in its package.json, with the runner root of that title */
+const projectDir = () => {
+  const cwd = createRootDir();
   const root = path.join(cwd, ".muxa", "root");
   fs.mkdirSync(root, { recursive: true });
   return { cwd, root };
@@ -83,11 +79,11 @@ describe("a second start", () => {
   };
 
   it("restarts a process of the same name with another command after a yes", async () => {
-    const { cwd, root } = projectFolder();
+    const { cwd, root } = projectDir();
     const dekit = runningWeb(cwd, root);
     const { code, lines } = await start(cwd, ["-c", "echo 2", "web"], dekit, [true]);
     expect(lines[0]).toBe(
-      'ask: web already runs "echo 1" in this folder. Replace it with "echo 2"?',
+      'ask: web already runs "echo 1" in this directory. Replace it with "echo 2"?',
     );
     expect(dekit.calls).toContain("restart web");
     expect(dekit.calls).not.toContain("up");
@@ -95,7 +91,7 @@ describe("a second start", () => {
   });
 
   it("exits with code 1 and starts nothing after a no", async () => {
-    const { cwd, root } = projectFolder();
+    const { cwd, root } = projectDir();
     const dekit = runningWeb(cwd, root);
     const { code } = await start(cwd, ["-c", "echo 2", "web"], dekit, [false]);
     expect(code).toBe(1);
@@ -104,11 +100,11 @@ describe("a second start", () => {
   });
 });
 
-describe("a Log folder muxa cannot write", () => {
+describe("a Log directory muxa cannot write", () => {
   const unwritable = () => {
-    const folder = projectFolder();
-    fs.writeFileSync(path.join(folder.cwd, ".muxa", "logs"), "");
-    return folder;
+    const dir = projectDir();
+    fs.writeFileSync(path.join(dir.cwd, ".muxa", "logs"), "");
+    return dir;
   };
   const stopped = () => scriptedDekit({ read: () => statusJson(false) });
 
@@ -135,7 +131,7 @@ describe("a Log folder muxa cannot write", () => {
 
 describe("after the screen closes", () => {
   it("with -k, reports the process that ended and exits with its code", async () => {
-    const { cwd, root } = projectFolder();
+    const { cwd, root } = projectDir();
     const dekit = scriptedDekit({
       read: () => statusJson(false),
       onAttach: () =>
@@ -150,7 +146,7 @@ describe("after the screen closes", () => {
   });
 
   it("warns with the log-limits error muxad wrote during the run", async () => {
-    const { cwd, root } = projectFolder();
+    const { cwd, root } = projectDir();
     const dekit = scriptedDekit({
       read: () => statusJson(false),
       onAttach: () => fs.writeFileSync(path.join(root, "log-limits-error.txt"), "disk full"),
@@ -165,7 +161,7 @@ describe("after the screen closes", () => {
 
 describe("two processes with one name", () => {
   it("asks whether to continue, and exits with code 1 after a no", async () => {
-    const { cwd } = projectFolder();
+    const { cwd } = projectDir();
     const dekit = scriptedDekit();
     const { code, lines } = await start(
       cwd,

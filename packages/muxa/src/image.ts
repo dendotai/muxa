@@ -11,18 +11,18 @@ export function imageTabName(image: string): string {
   return (name.slice(name.lastIndexOf("/") + 1).split(":")[0] ?? name) || image;
 }
 
-/** The hash of the folder path keeps two clones of one repo apart */
-export function volumePrefix(folder: string, tabName: string): string {
-  const hash = createHash("sha256").update(folder).digest("hex").slice(0, 4);
-  return `muxa-${path.basename(folder)}-${hash}-${tabName}`.replace(NOT_IN_VOLUME_NAME, "-");
+/** The hash of the directory path keeps two clones of one repo apart */
+export function volumePrefix(dir: string, tabName: string): string {
+  const hash = createHash("sha256").update(dir).digest("hex").slice(0, 4);
+  return `muxa-${path.basename(dir)}-${hash}-${tabName}`.replace(NOT_IN_VOLUME_NAME, "-");
 }
 
 /**
  * The shell script of an image process. The image is inspected inside the process, after the
- * pull, because a missing image has no ports or data folders to read before then. Each value is
- * read as one line and passed as one argument, so a data folder with a space or a `*` works.
+ * pull, because a missing image has no ports or data directories to read before then. Each value is
+ * read as one line and passed as one argument, so a data directory with a space or a `*` works.
  * - `--init`: an image whose main program ignores SIGTERM stops on `muxa stop` too.
- * - A named volume per data folder, which `--rm` keeps, so the data stays between runs.
+ * - A named volume per data directory, which `--rm` keeps, so the data stays between runs.
  * - `exec`: the process exits with the container's exit code.
  */
 export function imageCommand(image: string, env: string[], prefix: string): string {

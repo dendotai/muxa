@@ -34,7 +34,7 @@ describe("Command Generation > Script Commands (-s flag)", () => {
       {
         name: "backend:dev",
         command: "npm run dev",
-        folder: path.join(fs.realpathSync(tempDir), "packages", "backend"),
+        dir: path.join(fs.realpathSync(tempDir), "packages", "backend"),
       },
     ]);
   });
@@ -63,7 +63,7 @@ describe("Command Generation > Script Commands (-s flag)", () => {
     expect(result.error).toBeNull();
     // Should use .:build as the default name (ADR 0005)
     expect(result.processes).toMatchObject([
-      { name: ".:build", command: "npm run build", folder: fs.realpathSync(tempDir) },
+      { name: ".:build", command: "npm run build", dir: fs.realpathSync(tempDir) },
     ]);
   });
 

@@ -22,9 +22,9 @@ const track = (dir: string) => {
   return fs.realpathSync(dir);
 };
 
-const listFile = (state: string) => path.join(state, "muxa", "log-folders");
+const listFile = (state: string) => path.join(state, "muxa", "log-directories");
 
-/** A project with log files in `.muxa/logs`, listed in the log folder list of `state` */
+/** A project with log files in `.muxa/logs`, listed in the log directory list of `state` */
 function projectWithLogs(state: string, files: Record<string, string>) {
   const cwd = track(createRootPackageWorkspace({ muxa: { processListTitle: "dev" } }));
   const logDir = path.join(cwd, ".muxa", "logs");
@@ -42,7 +42,7 @@ const clean = (state: string, args: string[] = []) =>
   runMuxa(["clean", ...args], { env: { XDG_STATE_HOME: state } });
 
 describe("muxa clean", () => {
-  it("deletes the log files of every listed folder after -y, and keeps other files", async () => {
+  it("deletes the log files of every listed directory after -y, and keeps other files", async () => {
     const state = track(createTempWorkspace());
     const { cwd, logDir } = projectWithLogs(state, {
       "web.log": "x".repeat(100),
@@ -67,10 +67,10 @@ describe("muxa clean", () => {
     expect(fs.readdirSync(logDir)).toEqual([]);
   });
 
-  it("lists each folder with its size, and drops a folder that no longer exists", async () => {
+  it("lists each directory with its size, and drops a directory that no longer exists", async () => {
     const state = track(createTempWorkspace());
     const first = projectWithLogs(state, { "web.log": "x".repeat(2048) });
-    fs.appendFileSync(listFile(state), "/no/such/folder\n");
+    fs.appendFileSync(listFile(state), "/no/such/directory\n");
     const second = projectWithLogs(state, { "api.log": "x".repeat(3) });
 
     const result = await clean(state, ["-y"]);
@@ -96,7 +96,7 @@ describe("muxa clean", () => {
     expect(fs.readdirSync(logDir)).toEqual(["web.log"]);
   });
 
-  it("says so when no folder has log files", async () => {
+  it("says so when no directory has log files", async () => {
     const state = track(createTempWorkspace());
     const result = await clean(state, ["-y"]);
     expect(result).toMatchObject({ code: 0, stdout: "No log files to delete.\n", stderr: "" });
@@ -143,8 +143,8 @@ describe("muxa clean", () => {
   });
 });
 
-describe("the log folder list", () => {
-  it("gets the log folder at each start, once", async () => {
+describe("the log directory list", () => {
+  it("gets the log directory at each start, once", async () => {
     const state = track(createTempWorkspace());
     const cwd = track(createRootPackageWorkspace({ muxa: { processListTitle: "dev" } }));
     for (let start = 0; start < 2; start++) {
@@ -160,7 +160,7 @@ describe("the log folder list", () => {
 
   it("does not stop a start that cannot write it", async () => {
     const state = track(createTempWorkspace());
-    // A file where the list's folder would be
+    // A file where the list's directory would be
     fs.writeFileSync(path.join(state, "muxa"), "");
     const cwd = track(createRootPackageWorkspace({ muxa: { processListTitle: "dev" } }));
     const run = runInTerminal(["-c", "echo hello-from-web", "web"], {

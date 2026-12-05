@@ -67,7 +67,7 @@ describe("CLI > muxa logs", () => {
     expect(result.stdout).toBe("1\n2\n");
   });
 
-  it("prints the log when the temporary folder is missing", async () => {
+  it("prints the log when the temporary directory is missing", async () => {
     const cwd = projectWithLogs({ "web.log": "1\r\n" });
     const result = await runMuxa(["logs", "web"], { cwd, env: { TMPDIR: "/nonexistent" } });
     expect(result).toEqual({ code: 0, stderr: "", stdout: "1\n" });
@@ -103,12 +103,12 @@ describe("CLI > muxa logs", () => {
     expect(result.stdout).toBe(START_2 + line.replace("\r", "").repeat(5000));
   });
 
-  it("reads the home log folder in a folder with no package.json", async () => {
+  it("reads the home log directory in a directory with no package.json", async () => {
     const home = fs.realpathSync(track(createTempWorkspace()));
     const cwd = path.join(home, "work");
     fs.mkdirSync(cwd);
-    const folder = cwd.slice(1).replaceAll("_", "__").replaceAll("/", "_");
-    writeLogs(path.join(home, "state", "muxa", "logs", folder), { "web.log": `${START_1}hi\r\n` });
+    const dir = cwd.slice(1).replaceAll("_", "__").replaceAll("/", "_");
+    writeLogs(path.join(home, "state", "muxa", "logs", dir), { "web.log": `${START_1}hi\r\n` });
     const result = await runMuxa(["logs", "web"], {
       cwd,
       env: { XDG_STATE_HOME: path.join(home, "state") },
@@ -266,7 +266,7 @@ describe("CLI > muxa logs", () => {
     },
   );
 
-  it("says when the folder has no log files", async () => {
+  it("says when the directory has no log files", async () => {
     const result = await runMuxa(["logs", "web"], { cwd: track(createRootPackageWorkspace()) });
     expect(result).toEqual({
       code: 1,

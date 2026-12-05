@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { ADDED_DEPENDENCY_TAG, ADDED_SUFFIX } from "./compose";
 import { dekitBinaryPath } from "./dekit";
-import { ensureMuxaFolder, folderLayout, isProjectFolder } from "./folder-layout";
+import { dirLayout, ensureMuxaDir, isProjectDir } from "./dir-layout";
 import type { ReadyCheck } from "./parser";
 import type { Process } from "./processes";
 import { watchRunnerTasks } from "./runner-events";
@@ -104,7 +104,7 @@ export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
         child.on("exit", resolve);
       }),
     writeConfig(file, yaml, cwd) {
-      if (isProjectFolder(cwd)) ensureMuxaFolder(cwd);
+      if (isProjectDir(cwd)) ensureMuxaDir(cwd);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, yaml);
     },
@@ -252,7 +252,7 @@ export interface AttachResult {
 
 export type ControlVerb = "restart" | "stop" | "start";
 
-/** dekit's runner of one root: every process of one folder under one title (ADR 0010) */
+/** dekit's runner of one root: every process of one directory under one title (ADR 0010) */
 export interface Runner {
   readonly root: string;
   /** In the order of its screen, or undefined when it does not run */
@@ -260,7 +260,7 @@ export interface Runner {
   runs(): boolean;
   compare(processes: Process[], cwd: string): Comparison;
   /**
-   * Write dekit.yaml, stop a runner of the folder under another title, run `beforeStart` unless the
+   * Write dekit.yaml, stop a runner of the directory under another title, run `beforeStart` unless the
    * Dekit starts no process, then start
    * the processes: all of them, or with `join` the ones a second start starts and restarts.
    */
@@ -291,15 +291,15 @@ export function openRunner(
   const chosen =
     dekit ??
     (process.env.MUXA_TEST_MODE === "true" ? testModeDekit(dekitEnv) : realDekit(dekitEnv));
-  return runnerAt(path.join(folderLayout(cwd).runnersFolder, folderName(title)), chosen);
+  return runnerAt(path.join(dirLayout(cwd).runnersDir, dirName(title)), chosen);
 }
 
 /** The runner of every muxa that started in `cwd`, under any title */
-export function folderRunners(cwd: string, dekit?: Dekit): Runner[] {
-  return runnersIn(folderLayout(cwd).runnersFolder, dekit);
+export function dirRunners(cwd: string, dekit?: Dekit): Runner[] {
+  return runnersIn(dirLayout(cwd).runnersDir, dekit);
 }
 
-/** The runners whose roots are in `parent`: its folders with a dekit.yaml */
+/** The runners whose roots are in `parent`: its directories with a dekit.yaml */
 export function runnersIn(parent: string, dekit?: Dekit): Runner[] {
   return rootsIn(parent).map((root) => runnerAt(root, dekit));
 }
@@ -454,11 +454,11 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
 }
 
 /**
- * The title with each character a folder name cannot hold, on any OS, turned into `_`. dekit names
- * the runner on its screen after the root's folder, so its name is the process list title.
+ * The title with each character a directory name cannot hold, on any OS, turned into `_`. dekit names
+ * the runner on its screen after the root's directory, so its name is the process list title.
  */
-function folderName(title: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: a folder name cannot hold control characters
+function dirName(title: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: a directory name cannot hold control characters
   const name = title.replace(/[/\\:*?"<>|\u0000-\u001f]/g, "_");
   return name === "" || name === "." || name === ".." ? "_" : name;
 }
@@ -502,7 +502,7 @@ export function buildDekitConfig(
         label: `${process.typed}${process.added ? ADDED_SUFFIX : ""}`,
         // dekit runs no shell: a string is split into words, and a shell's syntax in it is an error
         cmd: process.needsShell ? ["sh", "-c", process.command] : process.command,
-        cwd: process.folder ?? cwd,
+        cwd: process.dir ?? cwd,
         autostart: true,
       };
       if (logDir) task.log = { file: path.join(logDir, process.logFile), mode: "append" };

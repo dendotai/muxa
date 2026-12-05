@@ -37,14 +37,14 @@ export function createPackageJson(
   fs.writeFileSync(path.join(packageDir, "package.json"), JSON.stringify(packageJson, null, 2));
 }
 
-// Create a temporary folder whose root package.json holds `extras`
+// Create a temporary directory whose root package.json holds `extras`
 export function createRootPackageWorkspace(extras?: PackageExtras): string {
   const dir = createTempWorkspace("muxa-settings");
   createPackageJson(dir, ".", "root", extras);
   return dir;
 }
 
-// Write a deno.json, or `file`, in a folder: an object as JSON, a string as it is (comments included)
+// Write a deno.json, or `file`, in a directory: an object as JSON, a string as it is (comments included)
 export function writeDenoConfig(
   rootDir: string,
   relativePath: string,
@@ -94,7 +94,7 @@ export function cleanupFixture(dir: string): void {
   }
 }
 
-// Folders made for one test; a test file that calls `deleteAfterTest` runs `deleteCreatedFolders`
+// Directories made for one test; a test file that calls `deleteAfterTest` runs `deleteCreatedDirs`
 // in its `afterEach`
 let created: string[] = [];
 
@@ -103,16 +103,16 @@ export function deleteAfterTest(dir: string): string {
   return dir;
 }
 
-export function deleteCreatedFolders(): void {
+export function deleteCreatedDirs(): void {
   created.forEach(cleanupFixture);
   created = [];
 }
 
-export function createRootFolder(extras?: PackageExtras): string {
+export function createRootDir(extras?: PackageExtras): string {
   return deleteAfterTest(createRootPackageWorkspace(extras));
 }
 
-export function createTempFolder(prefix?: string): string {
+export function createTempDir(prefix?: string): string {
   return deleteAfterTest(createTempWorkspace(prefix));
 }
 

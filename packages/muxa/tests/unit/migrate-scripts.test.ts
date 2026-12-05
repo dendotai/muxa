@@ -79,7 +79,7 @@ describe("convertScript", () => {
       });
     });
 
-    it("keeps cd into a folder that is not a workspace package as a command", () => {
+    it("keeps cd into a directory that is not a workspace package as a command", () => {
       expect(convert(`concurrently "cd docs && npm start" "npm run api"`)).toEqual({
         command: "muxa 'cd docs && npm start' 'npm run api'",
         patterns: [],

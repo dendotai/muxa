@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { ensureMuxaFolder, isProjectFolder } from "./folder-layout";
+import { ensureMuxaDir, isProjectDir } from "./dir-layout";
 import type { Ask } from "./utils";
 
 const LOGS_LINE = "For a process's output under muxa, run `muxa logs <process>`.";
@@ -9,10 +9,10 @@ const DECLINED_FILE = path.join(".muxa", "claude-md-line-declined");
 
 /**
  * Ask once whether to add a line about `muxa logs` to the CLAUDE.md in `cwd`. A no is stored in
- * `.muxa/`, which only a project folder has.
+ * `.muxa/`, which only a project directory has.
  */
 export async function offerLogsLine(cwd: string, ask: Ask): Promise<void> {
-  if (!isProjectFolder(cwd) || fs.existsSync(path.join(cwd, DECLINED_FILE))) return;
+  if (!isProjectDir(cwd) || fs.existsSync(path.join(cwd, DECLINED_FILE))) return;
   const file = path.join(cwd, "CLAUDE.md");
   const text = readIfExists(file);
   if (
@@ -27,7 +27,7 @@ export async function offerLogsLine(cwd: string, ask: Ask): Promise<void> {
     const gap = text === "" || text.endsWith("\n\n") ? "" : text.endsWith("\n") ? "\n" : "\n\n";
     fs.appendFileSync(file, `${gap}${LOGS_LINE}\n`);
   } else {
-    ensureMuxaFolder(cwd);
+    ensureMuxaDir(cwd);
     fs.writeFileSync(path.join(cwd, DECLINED_FILE), "");
   }
 }

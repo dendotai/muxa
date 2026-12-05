@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { ensureMuxaFolder, type FolderLayout } from "./folder-layout";
+import { type DirLayout, ensureMuxaDir } from "./dir-layout";
 
 /** The process of each log file, in a file beside them: a log file's name alone does not give the process's name */
 const PROCESSES_FILE = "processes.json";
@@ -38,13 +38,13 @@ export function taskLogFile(taskPath: string): string {
  * `started` are in the order dekit gets them. Returns the paths of the log files.
  */
 export function startLogFiles(
-  layout: FolderLayout,
+  layout: DirLayout,
   started: { typed: string; logFile: string }[],
 ): string[] {
   const dir = layout.logDir;
   fs.mkdirSync(dir, { recursive: true });
 
-  if (layout.project) ensureMuxaFolder(layout.cwd);
+  if (layout.project) ensureMuxaDir(layout.cwd);
 
   const processes = started.map(
     ({ typed, logFile }): ProcessesFileEntry => ({ name: typed, file: logFile }),

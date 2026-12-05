@@ -1,4 +1,4 @@
-// Reads a folder's deno.json or deno.jsonc, which both allow comments and trailing commas
+// Reads a directory's deno.json or deno.jsonc, which both allow comments and trailing commas
 
 import * as fs from "node:fs";
 import * as path from "node:path";

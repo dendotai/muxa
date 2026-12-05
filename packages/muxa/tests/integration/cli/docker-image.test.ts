@@ -9,7 +9,7 @@ describe("muxa -i, Docker images", () => {
   let dir: string;
 
   beforeEach(() => {
-    // muxa runs in the real path: on macOS the temporary folder is a link
+    // muxa runs in the real path: on macOS the temporary directory is a link
     dir = fs.realpathSync(createRootPackageWorkspace());
   });
 
@@ -42,16 +42,16 @@ describe("muxa -i, Docker images", () => {
           ["POSTGRES_PASSWORD=password"],
           volumePrefix(dir, "postgres"),
         ),
-        folder: dir,
+        dir,
         log: path.join(dir, ".muxa/logs/postgres.log"),
       },
       {
         name: "cache",
         command: imageCommand("redis:7", [], volumePrefix(dir, "cache")),
-        folder: dir,
+        dir,
         log: path.join(dir, ".muxa/logs/cache.log"),
       },
-      { name: "web", command: "echo web", folder: dir, log: path.join(dir, ".muxa/logs/web.log") },
+      { name: "web", command: "echo web", dir, log: path.join(dir, ".muxa/logs/web.log") },
     ]);
   });
 });

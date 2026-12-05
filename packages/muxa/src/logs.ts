@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { folderLayout } from "./folder-layout";
+import { dirLayout } from "./dir-layout";
 import {
   copyFrom,
   fileId,
@@ -165,7 +165,7 @@ function exitWithTail(): void {
 
 /** The path of the log file of the process with this name, or with this command and no name */
 function resolveLogFile(cwd: string, nameOrCommand: string): string {
-  const { logDir: dir, shortLogDir } = folderLayout(cwd);
+  const { logDir: dir, shortLogDir } = dirLayout(cwd);
   const files = listLogFiles(dir);
   if (files.length === 0) {
     throw new Error(`No log files in ${shortLogDir}. muxa writes them when it starts processes.`);

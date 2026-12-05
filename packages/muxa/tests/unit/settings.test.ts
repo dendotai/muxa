@@ -1,24 +1,20 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import {
-  createRootFolder,
-  createTempFolder,
-  deleteCreatedFolders,
-} from "@tests/helpers/fixture-helpers";
+import { createRootDir, createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readSettings, resolveProcessListTitle } from "@/settings";
 
-afterEach(deleteCreatedFolders);
+afterEach(deleteCreatedDirs);
 
 function workspaceWithRawPackageJson(content: string): string {
-  const dir = createTempFolder("muxa-settings");
+  const dir = createTempDir("muxa-settings");
   fs.writeFileSync(path.join(dir, "package.json"), content);
   return dir;
 }
 
 describe("readSettings", () => {
   it("returns no Settings when package.json has no muxa key", () => {
-    expect(readSettings(createRootFolder())).toEqual({});
+    expect(readSettings(createRootDir())).toEqual({});
   });
 
   it("returns no Settings when package.json is not valid JSON", () => {
@@ -32,26 +28,26 @@ describe("readSettings", () => {
   });
 
   it("reads mouseScrollSpeed", () => {
-    expect(readSettings(createRootFolder({ muxa: { mouseScrollSpeed: 1 } }))).toEqual({
+    expect(readSettings(createRootDir({ muxa: { mouseScrollSpeed: 1 } }))).toEqual({
       mouseScrollSpeed: 1,
     });
   });
 
   it("rejects an unknown key and names the known keys", () => {
-    expect(() => readSettings(createRootFolder({ muxa: { mouseScrolSpeed: 1 } }))).toThrow(
+    expect(() => readSettings(createRootDir({ muxa: { mouseScrolSpeed: 1 } }))).toThrow(
       `Unknown key 'mouseScrolSpeed' in package.json 'muxa'. Known keys: mouseScrollSpeed, processListTitle`,
     );
   });
 
   it("reads processListTitle", () => {
-    expect(readSettings(createRootFolder({ muxa: { processListTitle: "Dev" } }))).toEqual({
+    expect(readSettings(createRootDir({ muxa: { processListTitle: "Dev" } }))).toEqual({
       processListTitle: "Dev",
     });
   });
 
   it("rejects a processListTitle that is empty or not a string", () => {
     for (const value of ["", "  ", 5]) {
-      expect(() => readSettings(createRootFolder({ muxa: { processListTitle: value } }))).toThrow(
+      expect(() => readSettings(createRootDir({ muxa: { processListTitle: value } }))).toThrow(
         `'muxa.processListTitle' in package.json must be a non-empty string`,
       );
     }
@@ -59,21 +55,21 @@ describe("readSettings", () => {
 
   it("rejects a mouseScrollSpeed that is not a whole number of 1 or more", () => {
     for (const value of [0, -1, 1.5, "fast"]) {
-      expect(() => readSettings(createRootFolder({ muxa: { mouseScrollSpeed: value } }))).toThrow(
+      expect(() => readSettings(createRootDir({ muxa: { mouseScrollSpeed: value } }))).toThrow(
         `'muxa.mouseScrollSpeed' in package.json must be a whole number of 1 or more`,
       );
     }
   });
 
   it("rejects a muxa key that is not an object", () => {
-    expect(() => readSettings(createRootFolder({ muxa: 1 }))).toThrow(
+    expect(() => readSettings(createRootDir({ muxa: 1 }))).toThrow(
       `'muxa' in package.json must be an object`,
     );
   });
 });
 
 describe("readSettings for log size limits", () => {
-  const settingsWith = (logs: unknown) => readSettings(createRootFolder({ muxa: { logs } }));
+  const settingsWith = (logs: unknown) => readSettings(createRootDir({ muxa: { logs } }));
 
   it("reads sizes in KB, MB, and GB as bytes", () => {
     expect(settingsWith({ maxSizePerProcess: "512KB", maxSizeTotal: "1.5 gb" })).toEqual({
@@ -103,11 +99,11 @@ describe("readSettings for log size limits", () => {
   });
 });
 
-describe("readSettings in a folder with no package.json", () => {
+describe("readSettings in a directory with no package.json", () => {
   const { XDG_CONFIG_HOME } = process.env;
   let configHome: string;
   beforeEach(() => {
-    configHome = createTempFolder("muxa-config");
+    configHome = createTempDir("muxa-config");
     process.env.XDG_CONFIG_HOME = configHome;
   });
   afterEach(() => {
@@ -120,7 +116,7 @@ describe("readSettings in a folder with no package.json", () => {
     fs.mkdirSync(path.dirname(file()), { recursive: true });
     fs.writeFileSync(file(), content);
   };
-  const read = () => readSettings(createTempFolder("muxa-settings"));
+  const read = () => readSettings(createTempDir("muxa-settings"));
 
   it("returns no Settings when there is no settings.json", () => {
     expect(read()).toEqual({});
@@ -137,9 +133,9 @@ describe("readSettings in a folder with no package.json", () => {
     });
   });
 
-  it("is not read in a folder with a package.json", () => {
+  it("is not read in a directory with a package.json", () => {
     writeSettings(`{ "mouseScrollSpeed": 2 }`);
-    expect(readSettings(createRootFolder())).toEqual({});
+    expect(readSettings(createRootDir())).toEqual({});
     expect(readSettings(workspaceWithRawPackageJson("not JSON"))).toEqual({});
   });
 
@@ -165,21 +161,21 @@ describe("readSettings in a folder with no package.json", () => {
 
 describe("resolveProcessListTitle", () => {
   it("uses processListTitle from Settings first", () => {
-    const dir = createRootFolder();
+    const dir = createRootDir();
     expect(resolveProcessListTitle(dir, { processListTitle: "Dev" })).toBe("Dev");
   });
 
   it("uses the name in package.json", () => {
-    expect(resolveProcessListTitle(createRootFolder(), {})).toBe("root");
+    expect(resolveProcessListTitle(createRootDir(), {})).toBe("root");
   });
 
-  it("uses the folder name when package.json has no name", () => {
+  it("uses the directory name when package.json has no name", () => {
     const dir = workspaceWithRawPackageJson(`{ "private": true }`);
     expect(resolveProcessListTitle(dir, {})).toBe(path.basename(dir));
   });
 
-  it("uses the folder name when there is no package.json", () => {
-    const dir = createTempFolder("muxa-settings");
+  it("uses the directory name when there is no package.json", () => {
+    const dir = createTempDir("muxa-settings");
     expect(resolveProcessListTitle(dir, {})).toBe(path.basename(dir));
   });
 });
