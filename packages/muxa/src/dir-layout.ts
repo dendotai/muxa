@@ -11,6 +11,11 @@ const PROJECT_LOG_DIR = ".muxa/logs";
  */
 export const MAX_FILE_NAME_LENGTH = 200;
 
+/** Two files with one key are one file: the file system of macOS takes `Web.log` and `web.log` for one */
+export function fileKey(file: string): string {
+  return process.platform === "darwin" ? file.toLowerCase() : file;
+}
+
 /** Where muxa keeps the log files and the runners of the processes started in `cwd` */
 export interface DirLayout {
   cwd: string;

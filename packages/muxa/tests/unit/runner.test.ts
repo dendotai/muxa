@@ -22,7 +22,6 @@ const processOf = (typed: string, command: string, more: Partial<Process> = {}):
     command,
     needsShell: false,
     taskPath,
-    logFile: `${taskPath}.log`,
     deps: [],
     added: false,
     job: false,

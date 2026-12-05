@@ -93,7 +93,6 @@ describe("planProcesses", () => {
         command: "echo hello",
         needsShell: false,
         taskPath: "test",
-        logFile: "test.log",
         deps: [],
         added: false,
         job: false,

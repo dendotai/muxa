@@ -11,53 +11,11 @@ export interface Output {
 }
 
 /**
- * Check for duplicate tab names and prompt if found
- */
-export async function checkDuplicateNames(
-  names: string[],
-  ask: Ask,
-  output: Output,
-): Promise<boolean> {
-  const seen = new Set<string>();
-  const duplicates = new Set<string>();
-
-  for (const name of names) {
-    if (seen.has(name)) {
-      duplicates.add(name);
-    }
-    seen.add(name);
-  }
-
-  if (duplicates.size > 0) {
-    const dupList = Array.from(duplicates).join(", ");
-    output.error(
-      `Warning: Duplicate tab name${duplicates.size > 1 ? "s" : ""} detected: ${dupList}`,
-    );
-    return await ask("Continue with duplicate names?", { default: false });
-  }
-
-  return true;
-}
-
-/**
  * Debug log if MUXA_DEBUG is set
  */
 export function debugLog(message: string): void {
   if (process.env.MUXA_DEBUG) {
     console.error(`[muxa debug] ${message}`);
-  }
-}
-
-/**
- * Check if muxa is already running (nested execution)
- */
-export function checkNestedExecution(): void {
-  if (process.env.MUXA_RUNNING) {
-    throw new Error(
-      "Nested muxa execution detected. " +
-        "muxa is already running in a parent process. " +
-        "This usually happens when a script tries to run muxa.",
-    );
   }
 }
 

@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { MAX_FILE_NAME_LENGTH } from "./dir-layout";
-import { fileKey } from "./log-files";
+import { fileKey, MAX_FILE_NAME_LENGTH } from "./dir-layout";
 import { escapeShellCommand, needsShellWrapping } from "./shell";
 
 /** dekit names a log file after the tab name, one ASCII character for each of its characters */
@@ -12,9 +11,7 @@ export interface ProcessNames {
   typed: string;
   /** `typed` cut to a length a log file name can hold, with a suffix when it would share a log file (ADR 0007) */
   tabName: string;
-  /** The log file name, inside the log directory */
-  logFile: string;
-  /** The dekit.yaml task path: the log file name without `.log` */
+  /** The dekit.yaml task path, which names the log file */
   taskPath: string;
 }
 
@@ -32,11 +29,10 @@ export function nameProcesses<T extends Pick<ProcessNames, "typed">>(
   processes: T[],
 ): (T & ProcessNames)[] {
   const tabNameOf = separateLogFiles(processes.map(({ typed }) => typed));
-  const logFileOf = logFileNamer();
+  const taskPathOf = taskPathNamer();
   return processes.map((process) => {
     const tabName = tabNameOf(process.typed);
-    const logFile = logFileOf(tabName);
-    return { ...process, tabName, logFile, taskPath: logFile.replace(/\.log$/, "") };
+    return { ...process, tabName, taskPath: taskPathOf(tabName) };
   });
 }
 
@@ -68,13 +64,18 @@ export function findProcess<T extends NamedProcess>(
 }
 
 /**
- * The log files a process with this name or this command can have, most likely first, for a log
+ * The task paths a process with this name or this command can have, most likely first, for a log
  * file that no list of processes names
  */
-export function possibleLogFiles(nameOrCommand: string): string[] {
+export function possibleTaskPaths(nameOrCommand: string): string[] {
   return possibleTabNames(nameOrCommand)
     .flatMap((tabName) => [withSuffix(nameOrCommand, tabName), tabName])
-    .map(logFileName);
+    .map(taskPathOf);
+}
+
+/** Each name that comes more than once in `names`, in the order of its second time */
+export function duplicateNames(names: string[]): string[] {
+  return [...new Set(names.filter((name, i) => names.indexOf(name) !== i))];
 }
 
 /**
@@ -106,13 +107,13 @@ function separateLogFiles(typedNames: string[]): (typed: string) => string {
 
 /** The typed names that cannot keep their tab name, because another name keeps it or its log file */
 function clashingNames(names: [typed: string, tabName: string][]): Set<string> {
-  const numberedOf = logFileNamer();
+  const numberedOf = taskPathNamer();
   const claims = names.flatMap(([typed, tabName]) => {
-    const file = logFileName(tabName);
-    const rank = `${typed}.log` === file ? 0 : typed === tabName ? 1 : 2;
+    const taskPath = taskPathOf(tabName);
+    const rank = typed === taskPath ? 0 : typed === tabName ? 1 : 2;
     const keys = [
       `tab ${tabName}`,
-      `file ${fileKey(file)}`,
+      `file ${fileKey(taskPath)}`,
       `file ${fileKey(numberedOf(tabName))}`,
     ];
     return keys.map((key) => ({ typed, key, rank }));
@@ -141,29 +142,25 @@ function suffixHash(typed: string): string {
   return BigInt(`0x${createHash("sha256").update(typed).digest("hex")}`).toString(36);
 }
 
-/** The log file of a process with this tab name and no other process beside it */
-function logFileName(tabName: string): string {
-  return logFileNamer()(tabName);
-}
-
+/** The task path of a process with this tab name and no other process beside it */
 function taskPathOf(tabName: string): string {
-  return logFileName(tabName).replace(/\.log$/, "");
+  return taskPathNamer()(tabName);
 }
 
 /**
- * Names the log file of each process it gets, in the order dekit gets them, as dekit names it:
- * dekit numbers duplicate names, turns each name into a path, numbers duplicate paths, and names
- * the file after the path, without dots at its ends and without a `.log` of its own.
+ * Names the task path of each process it gets, in the order dekit gets them, as dekit names it:
+ * dekit numbers duplicate names, turns each name into a path, and numbers duplicate paths. The
+ * task path has no dots at its ends and does not end with `.log`, so its log file name has a
+ * single `.log`.
  */
-function logFileNamer(): (tabName: string) => string {
+function taskPathNamer(): (tabName: string) => string {
   const names = new Set<string>();
   const paths = new Set<string>();
   return (tabName) => {
     const name = firstFree(names, tabName, (n) => `${tabName} (${n})`);
     const base = name.replace(/[^A-Za-z0-9\-_.]/gu, "_") || "task";
     const taskPath = firstFree(paths, base, (n) => `${base}-${n}`);
-    const file = `${taskPath.replace(/^\.+|\.+$/g, "") || "task"}.log`;
-    return file.replace(/(\.log)+$/, ".log");
+    return (taskPath.replace(/^\.+|\.+$/g, "") || "task").replace(/(\.log)+$/, "");
   };
 }
 
