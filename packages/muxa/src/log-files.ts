@@ -66,17 +66,22 @@ export interface ProcessNames {
 
 /**
  * Start a run in the log file of each process: a start line, after the output of earlier runs.
- * `logDir` is from `resolveLogDir`, and `names` are in the order dekit gets them. Returns the paths
+ * `logDir` is from `resolveLogDir`, and `started` are in the order dekit gets them. Returns the paths
  * of the log files.
  */
-export function startLogFiles(cwd: string, logDir: string, names: ProcessNames[]): string[] {
+export function startLogFiles(
+  cwd: string,
+  logDir: string,
+  started: { typed: string; logFile: string }[],
+): string[] {
   const dir = path.resolve(cwd, logDir);
   fs.mkdirSync(dir, { recursive: true });
 
   if (logDir === PROJECT_LOG_DIR) ensureMuxaFolder(cwd);
 
-  const files = logFilesOf(names);
-  const processes = files.map((file, i): LoggedProcess => ({ name: names[i]?.typed ?? "", file }));
+  const processes = started.map(
+    ({ typed, logFile }): LoggedProcess => ({ name: typed, file: logFile }),
+  );
   const earlier = readProcesses(dir).filter(
     (old) =>
       logFileExists(path.join(dir, old.file)) &&
@@ -92,7 +97,7 @@ export function startLogFiles(cwd: string, logDir: string, names: ProcessNames[]
   } finally {
     for (const fd of opened) fs.closeSync(fd);
   }
-  return files.map((file) => path.join(dir, file));
+  return processes.map(({ file }) => path.join(dir, file));
 }
 
 /**
@@ -276,9 +281,4 @@ function localDateTime(date: Date): string {
   const local = atOffset(date.getTime(), minutesFromUtc).slice(0, 19).replace("T", " ");
   const offset = atOffset(0, Math.abs(minutesFromUtc)).slice(11, 16);
   return `${local}${minutesFromUtc < 0 ? "-" : "+"}${offset}`;
-}
-
-/** The dekit.yaml task path of each process */
-export function taskPaths(names: ProcessNames[]): string[] {
-  return logFilesOf(names).map((file) => file.replace(/\.log$/, ""));
 }

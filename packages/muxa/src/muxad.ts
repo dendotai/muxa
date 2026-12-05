@@ -7,9 +7,6 @@ import { LogLimiter } from "./log-limits";
 import type { LogLimits } from "./settings";
 import { formatError } from "./utils";
 
-/** Set on muxad's task, so muxa's program runs as muxad and no first word is reserved for it */
-export const MUXAD_ENV = "MUXA_MUXAD";
-
 const CHECK_INTERVAL_MS = 1000;
 /** In the runner root; each start writes it, so a second start's processes join the checks */
 const CONFIG_FILE = "muxad.json";

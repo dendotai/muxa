@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import * as path from "node:path";
-import { escapeShellCommand } from "./command-builder";
+import { escapeShellCommand } from "./shell";
 
 /** The characters Docker takes in a volume name are `[a-zA-Z0-9_.-]` */
 const NOT_IN_VOLUME_NAME = /[^a-zA-Z0-9_.-]/g;

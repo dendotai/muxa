@@ -1,11 +1,10 @@
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { TransformedCommand } from "./command-builder";
 import { ADDED_DEPENDENCY_TAG, ADDED_SUFFIX } from "./compose";
-import { homeFolderName, logFilesOf, type ProcessNames, taskPaths } from "./log-files";
-import { MUXAD_ENV } from "./muxad";
-import { startOrder } from "./start-order";
+import { homeFolderName } from "./log-files";
+import type { ReadyCheck } from "./parser";
+import type { Process } from "./processes";
 import { ensureMuxaFolder, isProjectFolder, muxaStateDir } from "./utils";
 
 /** A task of dekit.yaml, with the keys muxa writes */
@@ -21,14 +20,6 @@ export interface DekitTask {
   tags?: string[];
   type?: "job";
 }
-
-/** The one check of a task's `ready`, as `dekit help config/tasks` lists them, less `sd_notify` */
-export type ReadyCheck =
-  | { tcp: string }
-  | { http: string }
-  | { log: string }
-  | { cmd: string | string[] }
-  | { file: string };
 
 /** A command of dekit's hooks, as `dekit help config/hooks` lists them */
 export type DekitHookCommand =
@@ -51,6 +42,9 @@ export interface MuxadStart {
   cmd: string[];
   cwd: string;
 }
+
+/** Set on muxad's task, so muxa's program runs as muxad and no first word is reserved for it */
+export const MUXAD_ENV = "MUXA_MUXAD";
 
 /** In a space of its own, which dekit's screen and a plain `dekit ls` leave out */
 export const MUXAD_TASK = "@muxa/muxad";
@@ -77,12 +71,11 @@ function folderName(title: string): string {
 }
 
 /**
- * The dekit.yaml of the processes. `logDir` is absolute, or undefined when muxa writes no log files;
- * `names` are in the order of `commands`. With `muxad`, the runner adds muxad when it loads.
+ * The dekit.yaml of the processes. `logDir` is absolute, or undefined when muxa writes no log files.
+ * With `muxad`, the runner adds muxad when it loads.
  */
 export function buildDekitConfig(
-  commands: TransformedCommand[],
-  names: ProcessNames[],
+  processes: Process[],
   {
     cwd,
     logDir,
@@ -97,28 +90,21 @@ export function buildDekitConfig(
     muxad?: MuxadStart;
   },
 ): DekitConfig {
-  const files = logFilesOf(names);
-  const paths = taskPaths(names);
-  const deps = startOrder(commands, names);
-  const waitedOn = new Set(deps.flat());
   const tasks = Object.fromEntries(
-    commands.map((command, i): [string, DekitTask] => {
-      const file = files[i] ?? "";
-      const compose = command.compose;
+    processes.map((process): [string, DekitTask] => {
       const task: DekitTask = {
-        label: `${names[i]?.typed ?? ""}${compose?.added ? ADDED_SUFFIX : ""}`,
+        label: `${process.typed}${process.added ? ADDED_SUFFIX : ""}`,
         // dekit runs no shell: a string is split into words, and a shell's syntax in it is an error
-        cmd: command.needsShell ? ["sh", "-c", command.command] : command.command,
-        cwd: command.folder ?? cwd,
+        cmd: process.needsShell ? ["sh", "-c", process.command] : process.command,
+        cwd: process.folder ?? cwd,
         autostart: true,
       };
-      if (logDir) task.log = { file: path.join(logDir, file), mode: "append" };
-      if (deps[i]?.length) task.deps = deps[i];
-      const ready = command.ready ?? (waitedOn.has(paths[i] ?? "") ? compose?.ready : undefined);
-      if (ready) task.ready = ready;
-      if (compose?.added) task.tags = [ADDED_DEPENDENCY_TAG];
-      if (compose?.job) task.type = "job";
-      return [paths[i] ?? "", task];
+      if (logDir) task.log = { file: path.join(logDir, process.logFile), mode: "append" };
+      if (process.deps.length) task.deps = process.deps;
+      if (process.ready) task.ready = process.ready;
+      if (process.added) task.tags = [ADDED_DEPENDENCY_TAG];
+      if (process.job) task.type = "job";
+      return [process.taskPath, task];
     }),
   );
   return {
