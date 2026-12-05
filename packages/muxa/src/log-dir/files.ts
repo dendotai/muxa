@@ -1,15 +1,15 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { type DirLayout, ensureMuxaDir } from "./dir-layout";
+import { type DirLayout, ensureMuxaDir, fileKey } from "../dir-layout";
 
 /** The process of each log file, in a file beside them: a log file's name alone does not give the process's name */
 const PROCESSES_FILE = "processes.json";
 
-/** `startLogFiles` ends it with `\n` alone; the same text in a process's output ends with `\r\n` */
+/** `startRun` ends it with `\n` alone; the same text in a process's output ends with `\r\n` */
 const START_LINE = /(?<=\n)=== muxa started \d{4}-\d\d-\d\d \d\d:\d\d:\d\d[+-]\d\d:\d\d ===(?=\n)/g;
 
 /** A log file, its older part, or the copy for the older part that a killed rotation left */
-export const LOG_FILE_NAME = /^(.*\.log)(\.1(?:\.tmp)?)?$/s;
+const LOG_FILE_NAME = /^(.*\.log)(\.1(?:\.tmp)?)?$/s;
 
 /** A process in `processes.json`: its name as the user typed it, or its command, and its log file */
 interface ProcessesFileEntry {
@@ -23,9 +23,14 @@ export interface LoggedProcess {
   taskPath: string;
 }
 
-/** Two files with one key are one file: the file system of macOS takes `Web.log` and `web.log` for one */
-export function fileKey(file: string): string {
-  return process.platform === "darwin" ? file.toLowerCase() : file;
+/** A file of a Log directory */
+export interface LogDirFile {
+  /** The full path */
+  file: string;
+  /** The log file of its process, inside the Log directory */
+  logFile: string;
+  /** `current`: the log file; `older`: its `.log.1` file; `copy`: the copy for the `.log.1` file that a rotation writes */
+  part: "current" | "older" | "copy";
 }
 
 /** The log file name of a task path: muxa names each log file `<task path>.log` */
@@ -33,20 +38,41 @@ export function taskLogFile(taskPath: string): string {
   return `${taskPath}.log`;
 }
 
+/** The older part of a log file, which a Rotation writes */
+export function olderPart(file: string): string {
+  return `${file}.1`;
+}
+
+/** The copy that a Rotation writes before it renames it to the older part */
+export function rotationCopy(file: string): string {
+  return `${olderPart(file)}.tmp`;
+}
+
+/** The log files of `dir` with their older parts and copies, and no other file */
+export function listLogFiles(dir: string): LogDirFile[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry): LogDirFile[] => {
+    const [, logFile, older] = LOG_FILE_NAME.exec(entry.name) ?? [];
+    if (!entry.isFile() || logFile === undefined) return [];
+    const part = older === undefined ? "current" : older === ".1" ? "older" : "copy";
+    return [{ file: path.join(dir, entry.name), logFile, part }];
+  });
+}
+
 /**
  * Start a run in the log file of each process: a start line, after the output of earlier runs.
  * `started` are in the order dekit gets them. Returns the paths of the log files.
  */
-export function startLogFiles(
+export function startRun(
   layout: DirLayout,
-  started: { typed: string; logFile: string }[],
+  started: { typed: string; taskPath: string }[],
 ): string[] {
   const dir = layout.logDir;
   ensureMuxaDir(layout);
   fs.mkdirSync(dir, { recursive: true });
 
   const processes = started.map(
-    ({ typed, logFile }): ProcessesFileEntry => ({ name: typed, file: logFile }),
+    ({ typed, taskPath }): ProcessesFileEntry => ({ name: typed, file: taskLogFile(taskPath) }),
   );
   const earlier = readProcesses(dir)
     .map(({ name, taskPath }): ProcessesFileEntry => ({ name, file: taskLogFile(taskPath) }))
@@ -122,7 +148,7 @@ function isProcessesFileEntry(value: unknown): value is ProcessesFileEntry {
 
 /** Whether a log file exists, or at least its older part */
 export function logFileExists(file: string): boolean {
-  return fs.existsSync(file) || fs.existsSync(`${file}.1`);
+  return fs.existsSync(file) || fs.existsSync(olderPart(file));
 }
 
 export function openIfExists(file: string): number | undefined {

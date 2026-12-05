@@ -5,28 +5,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { type DirLayout, dirLayout } from "./dir-layout";
-import {
-  copyFrom,
-  fileId,
-  fileKey,
-  lastStartLineOffset,
-  logFileExists,
-  openIfExists,
-  readProcesses,
-  taskLogFile,
-} from "./log-files";
-import {
-  CHUNK,
-  type FilePart,
-  LOG_START,
-  newOutput,
-  positionAt,
-  type ReadPosition,
-  RotatedFiles,
-  rotationEnd,
-} from "./log-follow";
-import { findProcess, possibleLogFiles } from "./process-names";
+import { dirLayout } from "./dir-layout";
+import { findLogFile, readCurrentRun } from "./log-dir";
 import { readSettings, resolveLogLimits } from "./settings";
 import { formatSize } from "./utils";
 
@@ -57,9 +37,20 @@ const UNFINISHED_LINE_MS = 2000;
  */
 export async function printLog(cwd: string, nameOrCommand: string, follow = false): Promise<void> {
   const layout = dirLayout(cwd);
-  const file = resolveLogFile(layout, nameOrCommand);
-  const { parts, position, older } = await currentRun(file);
-  if (parts.every(({ start, end }) => start === end)) {
+  const file = findLogFile(layout, nameOrCommand);
+  const run = await readCurrentRun(
+    file,
+    follow
+      ? {
+          maxSize: resolveLogLimits(layout, readSettings(layout)).maxSizePerProcess,
+          onLost: (size) =>
+            console.error(
+              `muxa: ${formatSize(size)} of ${nameOrCommand}'s output was lost while the reader stopped`,
+            ),
+        }
+      : undefined,
+  );
+  if (run.empty) {
     // On stderr, so a pipe gets only the output of the process
     console.error(
       `The log of '${nameOrCommand}' is empty. muxa empties logs to keep them under logs.maxSizeTotal.`,
@@ -77,27 +68,15 @@ export async function printLog(cwd: string, nameOrCommand: string, follow = fals
   const write = async (text: string) => {
     if (text && !out.write(text)) await once(out, "drain");
   };
-  // Before the first write, because a reader such as a pager stops on its first screen
-  const rotated = follow
-    ? new RotatedFiles(file, position, older, {
-        maxSize: resolveLogLimits(layout, readSettings(layout)).maxSizePerProcess,
-        onLost: (size) =>
-          console.error(
-            `muxa: ${formatSize(size)} of ${nameOrCommand}'s output was lost while the reader stopped`,
-          ),
-      })
-    : undefined;
-  for (const bytes of readParts(parts)) await write(lines.add(bytes));
-  // An open file that is deleted keeps its space on the disk
-  for (const { fd } of parts) if (fd !== older) fs.closeSync(fd);
-  if (!rotated) {
+  for (const bytes of run.output()) await write(lines.add(bytes));
+  if (!run.newOutput) {
     await write(lines.end());
     return;
   }
 
   const checkReader = exitWhenReaderCloses();
   let showUnfinishedAt = Date.now() + UNFINISHED_LINE_MS;
-  for await (const bytes of newOutput(file, rotated)) {
+  for await (const bytes of run.newOutput) {
     await write(lines.add(bytes));
     if (bytes.length > 0) {
       showUnfinishedAt = Date.now() + UNFINISHED_LINE_MS;
@@ -162,112 +141,6 @@ function exitWithTail(): void {
   // Keeps no event loop alive; the `exit` listener ends it with muxa
   tail.unref();
   process.on("exit", () => tail.kill());
-}
-
-/** The path of the log file of the process with this name, or with this command and no name */
-function resolveLogFile(layout: DirLayout, nameOrCommand: string): string {
-  const { logDir: dir, shortLogDir } = layout;
-  const files = listLogFiles(dir);
-  if (files.length === 0) {
-    throw new Error(`No log files in ${shortLogDir}. muxa writes them when it starts processes.`);
-  }
-
-  const processes = readProcesses(dir);
-  const taken = new Set(processes.map(({ taskPath }) => fileKey(taskLogFile(taskPath))));
-  const unlisted = files.filter((file) => !taken.has(fileKey(file)));
-  const listed = findProcess(processes, nameOrCommand);
-  const file =
-    (listed && taskLogFile(listed.taskPath)) ??
-    possibleLogFiles(nameOrCommand).find((candidate) => unlisted.includes(candidate));
-  if (file && logFileExists(path.join(dir, file))) {
-    return path.join(dir, file);
-  }
-
-  const available = [
-    ...processes.map(({ name }) => name),
-    ...unlisted.map((name) => name.replace(/\.log$/, "")),
-  ];
-  throw new Error(
-    `No log file for '${nameOrCommand}' in ${shortLogDir}\nAvailable processes: ${[...new Set(available)].join(", ")}`,
-  );
-}
-
-/** The log files in `dir`, with a file that has only its older part left */
-function listLogFiles(dir: string): string[] {
-  if (!fs.existsSync(dir)) return [];
-  const files = fs.readdirSync(dir).filter((file) => /\.log(\.1)?$/.test(file));
-  return [...new Set(files.map((file) => file.replace(/\.1$/, "")))].sort();
-}
-
-interface CurrentRun {
-  /** The parts of the log files that hold the run, oldest first */
-  parts: FilePart[];
-  /** The end of the last part */
-  position: ReadPosition;
-  /** The open `.log.1` file, which tells a later rotation from this one */
-  older: number | undefined;
-}
-
-async function currentRun(file: string): Promise<CurrentRun> {
-  await rotationEnd(file);
-  const older = openIfExists(`${file}.1`);
-  const olderId = fileId(older);
-  const current = openIfExists(file);
-
-  const parts: FilePart[] = [];
-  let position = LOG_START;
-  for (const fd of [current, older]) {
-    if (fd === undefined) continue;
-    const { size, offset } = lastStartLineOffset(fd);
-    const start = offset ?? 0;
-    if (fd === current) {
-      const part = copyPart(fd, start);
-      parts.push(part);
-      position = positionAt(start + part.end - part.start, part);
-    } else {
-      parts.unshift({ fd, start, end: size });
-    }
-    if (offset !== undefined) break;
-  }
-  if (current !== undefined && !parts.some(({ fd }) => fd === current)) fs.closeSync(current);
-  // A new file cannot get the id of an open one, so another id means a rotation came meanwhile
-  if (![undefined, olderId].includes(fileId(`${file}.1`))) {
-    for (const fd of new Set([older, ...parts.map(({ fd }) => fd)])) {
-      if (fd !== undefined) fs.closeSync(fd);
-    }
-    return currentRun(file);
-  }
-  return { parts, position, older };
-}
-
-/**
- * A copy of the log file from `start`, because a rotation empties it while a slow reader takes the
- * output. The older file needs none: a rotation deletes it, and it stays readable while it is open.
- */
-function copyPart(fd: number, start: number): FilePart {
-  let copy: number | undefined;
-  try {
-    const file = path.join(os.tmpdir(), `muxa-${randomUUID()}.log`);
-    copy = fs.openSync(file, "wx+", 0o600);
-    // An open file stays readable, and no way out of muxa leaves it behind
-    fs.unlinkSync(file);
-    return { fd: copy, start: 0, end: copyFrom(fd, start, copy) - start };
-  } catch {
-    // With no room for a copy, only a rotation during the output can take lines from it
-    if (copy !== undefined) fs.closeSync(copy);
-    return { fd, start, end: fs.fstatSync(fd).size };
-  }
-}
-
-function* readParts(parts: FilePart[]): Generator<Buffer> {
-  const chunk = Buffer.alloc(CHUNK);
-  for (const { fd, start, end } of parts) {
-    for (let offset = start, length: number; offset < end; offset += length) {
-      length = fs.readSync(fd, chunk, 0, Math.min(chunk.length, end - offset), offset);
-      if (length === 0) break;
-      yield chunk.subarray(0, length);
-    }
-  }
 }
 
 /** Makes the text to print from the bytes of a log file, line by line */

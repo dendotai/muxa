@@ -8,8 +8,8 @@ import { runMuxad } from "./muxad";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
 import { MUXAD_ENV } from "./runner";
-import { runStart } from "./start";
-import { checkNestedExecution, formatError } from "./utils";
+import { checkNestedExecution, runStart } from "./start";
+import { formatError } from "./utils";
 import { discoverWorkspaces, formatWorkspaceList } from "./workspace";
 
 // Main execution

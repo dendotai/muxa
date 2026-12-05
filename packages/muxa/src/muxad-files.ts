@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { logLimitsCheck } from "./log-limits";
+import { logLimitsCheck } from "./log-dir";
 import type { LogLimits } from "./settings";
 import { formatError } from "./utils";
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { MAX_FILE_NAME_LENGTH } from "@/dir-layout";
-import { findProcess, nameProcesses, possibleLogFiles } from "@/process-names";
+import { duplicateNames, findProcess, nameProcesses, possibleTaskPaths } from "@/process-names";
 
 const named = (...typed: string[]) => nameProcesses(typed.map((name) => ({ typed: name })));
 const listed = (...typed: string[]) =>
@@ -15,11 +15,10 @@ describe("nameProcesses", () => {
 
   it("names each process after the name as typed", () => {
     expect(named("api", "npm run dev")).toEqual([
-      { typed: "api", tabName: "api", logFile: "api.log", taskPath: "api" },
+      { typed: "api", tabName: "api", taskPath: "api" },
       {
         typed: "npm run dev",
         tabName: "npm run dev",
-        logFile: "npm_run_dev.log",
         taskPath: "npm_run_dev",
       },
     ]);
@@ -27,21 +26,21 @@ describe("nameProcesses", () => {
 
   it("keeps the fields of each process it gets", () => {
     expect(nameProcesses([{ typed: "api", command: "bun dev" }])).toEqual([
-      { typed: "api", command: "bun dev", tabName: "api", logFile: "api.log", taskPath: "api" },
+      { typed: "api", command: "bun dev", tabName: "api", taskPath: "api" },
     ]);
   });
 
   it("numbers the file of a second process with one name, as dekit does", () => {
     expect(named("web", "web")).toEqual([
-      { typed: "web", tabName: "web", logFile: "web.log", taskPath: "web" },
-      { typed: "web", tabName: "web", logFile: "web__2_.log", taskPath: "web__2_" },
+      { typed: "web", tabName: "web", taskPath: "web" },
+      { typed: "web", tabName: "web", taskPath: "web__2_" },
     ]);
   });
 
   it("adds a suffix to a name that would give the log file of another (ADR 0007)", () => {
     expect(named(".web", "web")).toEqual([
-      { typed: ".web", tabName: ".web-oyv", logFile: "web-oyv.log", taskPath: "web-oyv" },
-      { typed: "web", tabName: "web", logFile: "web.log", taskPath: "web" },
+      { typed: ".web", tabName: ".web-oyv", taskPath: "web-oyv" },
+      { typed: "web", tabName: "web", taskPath: "web" },
     ]);
   });
 
@@ -49,7 +48,7 @@ describe("nameProcesses", () => {
     const [process] = named("x".repeat(MAX_FILE_NAME_LENGTH + 50));
 
     expect(process?.tabName).toBe("x".repeat(MAX_FILE_NAME_LENGTH));
-    expect(process?.logFile).toBe(`${"x".repeat(MAX_FILE_NAME_LENGTH)}.log`);
+    expect(process?.taskPath).toBe("x".repeat(MAX_FILE_NAME_LENGTH));
   });
 
   it("adds a suffix to a name that differs only in case on macOS", () => {
@@ -105,8 +104,18 @@ describe("findProcess", () => {
   });
 });
 
-describe("possibleLogFiles", () => {
-  it("gives the log file with a suffix before the one without", () => {
-    expect(possibleLogFiles(".web")).toEqual(["web-oyv.log", "web.log"]);
+describe("possibleTaskPaths", () => {
+  it("gives the task path with a suffix before the one without", () => {
+    expect(possibleTaskPaths(".web")).toEqual(["web-oyv", "web"]);
+  });
+});
+
+describe("duplicateNames", () => {
+  it("gives each name that comes more than once, once, in the order of its second time", () => {
+    expect(duplicateNames(["api", "web", "db", "web", "api", "web"])).toEqual(["web", "api"]);
+  });
+
+  it("gives none for names that differ", () => {
+    expect(duplicateNames(["api", "web"])).toEqual([]);
   });
 });

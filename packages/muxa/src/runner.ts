@@ -1,13 +1,19 @@
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { ADDED_DEPENDENCY_TAG, ADDED_SUFFIX } from "./compose";
 import { dekitBinaryPath } from "./dekit";
 import { type DirLayout, ensureMuxaDir } from "./dir-layout";
+import { logFilePath } from "./log-dir";
 import type { ReadyCheck } from "./parser";
 import type { Process } from "./processes";
 import { watchRunnerTasks } from "./runner-events";
 import { debugLog, formatError } from "./utils";
+
+/** The tag of an added dependency's task, so muxa names it without the ` *` of its tab */
+const ADDED_DEPENDENCY_TAG = "added-dependency";
+
+/** The tab name of an added dependency ends with it */
+const ADDED_SUFFIX = " *";
 
 /** A task of dekit.yaml, with the keys muxa writes */
 export interface DekitTask {
@@ -507,7 +513,7 @@ export function buildDekitConfig(
         cwd: process.dir ?? cwd,
         autostart: true,
       };
-      if (logDir) task.log = { file: path.join(logDir, process.logFile), mode: "append" };
+      if (logDir) task.log = { file: logFilePath(logDir, process.taskPath), mode: "append" };
       if (process.deps.length) task.deps = process.deps;
       if (process.ready) task.ready = process.ready;
       if (process.added) task.tags = [ADDED_DEPENDENCY_TAG];

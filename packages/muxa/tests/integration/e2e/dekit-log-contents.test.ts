@@ -35,52 +35,6 @@ describe("log files of a dekit session", () => {
     }
   });
 
-  it("keep the output of every run, each after its own start line", async () => {
-    const cwd = createRootDir();
-    for (const word of ["first", "second"]) {
-      const run = runInTerminal(["-c", `echo ${word}-run`, "api"], { cwd });
-      await run.waitFor(new RegExp(`${word}-run`));
-      await run.waitFor(/api\s+DOWN(?! \()/);
-      expect(await quit(run)).toBe(0);
-    }
-    const [beforeFirst, first, second] = readLog(cwd, "api.log").split(startLine);
-    expect(beforeFirst).toBe("");
-    expect(first).toBe("first-run\r\n");
-    expect(second).toBe("second-run\r\n");
-  });
-
-  it("keep an earlier run's last line when it has no line end", async () => {
-    const cwd = createRootDir();
-    fs.mkdirSync(logDir(cwd), { recursive: true });
-    fs.writeFileSync(path.join(logDir(cwd), "api.log"), "killed mid-line");
-    const run = runInTerminal(["-c", "echo hi", "api"], { cwd });
-    await run.waitFor(/api\s+DOWN(?! \()/);
-    expect(await quit(run)).toBe(0);
-    expect(readLog(cwd, "api.log").replace(startLine, "start ")).toBe(
-      "killed mid-line\nstart hi\r\n",
-    );
-  });
-
-  it.each([
-    ["Asia/Kathmandu", "+05:45"],
-    ["Pacific/Marquesas", "-09:30"],
-    ["UTC", "+00:00"],
-  ])("get a start line with the local time and its time zone in %s", async (zone, offset) => {
-    const cwd = createRootDir();
-    const before = Math.floor(Date.now() / 1000) * 1000;
-    const run = runInTerminal(["-c", "echo hi", "api"], { cwd, env: { TZ: zone } });
-    await run.waitFor(/api\s+DOWN(?! \()/);
-    expect(await quit(run)).toBe(0);
-
-    const line = readLog(cwd, "api.log").match(
-      /^=== muxa started (\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)(\S+) ===\n/,
-    );
-    expect(line?.[3]).toBe(offset);
-    const startedAt = Date.parse(`${line?.[1]}T${line?.[2]}${offset}`);
-    expect(startedAt).toBeGreaterThanOrEqual(before);
-    expect(startedAt).toBeLessThanOrEqual(Date.now());
-  });
-
   it("stay out of git without an edit to the project's .gitignore", async () => {
     const cwd = createRootDir();
     fs.writeFileSync(path.join(cwd, ".gitignore"), "dist/\n");

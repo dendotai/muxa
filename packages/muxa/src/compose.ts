@@ -21,12 +21,6 @@ export interface ComposeProcess {
   job: boolean;
 }
 
-/** The tag of an added dependency's task, so muxa names it without the ` *` of its tab */
-export const ADDED_DEPENDENCY_TAG = "added-dependency";
-
-/** The tab name of an added dependency ends with it */
-export const ADDED_SUFFIX = " *";
-
 /**
  * `--ansi never` keeps the log file plain, and `--menu=false` keeps Compose's key menu out of it.
  * `--exit-code-from` exits with the container's code, which `up` alone does not.

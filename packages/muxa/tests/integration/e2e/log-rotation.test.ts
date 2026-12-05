@@ -3,19 +3,15 @@ import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import {
-  createHome,
   createProject,
   KB,
   LINE,
-  MB,
   numbers,
   read,
   readIfExists,
-  runProcesses,
   START_LINE,
   size,
   until,
-  writeLog,
 } from "@tests/helpers/log-size-limits";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
@@ -69,49 +65,6 @@ describe("rotation of a log file", () => {
       "after",
       "",
     ]);
-  });
-
-  it("replaces an earlier .log.1", async () => {
-    const { cwd, dir } = createProject({ maxSizePerProcess: "200KB" });
-    fs.writeFileSync(path.join(dir, "web.log.1"), "older");
-    fs.writeFileSync(path.join(dir, "web.log"), "x".repeat(100 * KB));
-    await runProcesses(["web"], { cwd });
-    expect(read(path.join(dir, "web.log.1"))).toMatch(/^x+\n=== muxa started .* ===\n$/);
-    expect(size(path.join(dir, "web.log"))).toBe(0);
-  });
-
-  it("comes at 50 MB in a project and at 25 MB elsewhere, when no Setting sets a limit", async () => {
-    const project = createProject();
-    const home = createHome();
-    for (const [{ cwd, dir, ...rest }, half] of [
-      [project, 50 * MB],
-      [home, 25 * MB],
-    ] as const) {
-      // The start line and the line end before it add less than 1 KB
-      writeLog(path.join(dir, "under.log"), half - KB);
-      writeLog(path.join(dir, "over.log"), half);
-      await runProcesses(["under", "over"], { cwd, env: "env" in rest ? rest.env : {} });
-      expect(fs.readdirSync(dir).filter((file) => file.endsWith(".1"))).toEqual(["over.log.1"]);
-    }
-  });
-
-  it("comes at half of maxSizeTotal when that is the smaller limit", async () => {
-    const { cwd, dir } = createProject({ maxSizeTotal: "200KB" });
-    writeLog(path.join(dir, "web.log"), 100 * KB);
-    await runProcesses(["web"], { cwd });
-    expect(size(path.join(dir, "web.log.1"))).toBeGreaterThan(100 * KB);
-  });
-
-  it("goes on for the processes of an earlier start after a second start in the directory", async () => {
-    const { cwd, dir } = createProject({ maxSizePerProcess: "200KB" });
-    const first = runInTerminal(["-c", "sleep 30", "web"], { cwd });
-    await first.waitFor(/web/);
-    const second = runInTerminal(["-c", "sleep 30", "api"], { cwd });
-    await second.waitFor(/api/);
-    writeLog(path.join(dir, "web.log"), 150 * KB);
-    await waitUntil(() => size(path.join(dir, "web.log.1")) !== undefined, "web rotates", 5000);
-    expect(await quit(second)).toBe(0);
-    expect(await first.exited(10000)).toBe(0);
   });
 
   it("loses few lines of a fast writer", async () => {

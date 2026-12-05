@@ -1,8 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { logDirsInTotal } from "./dir-layout";
-import { copyFrom, fileKey, LOG_FILE_NAME } from "./log-files";
-import type { LogLimits } from "./settings";
+import { fileKey, logDirsInTotal } from "../dir-layout";
+import type { LogLimits } from "../settings";
+import { copyFrom, listLogFiles, olderPart, rotationCopy } from "./files";
 
 interface SizedFile {
   file: string;
@@ -61,7 +61,7 @@ class LogLimiter {
     }
 
     const files: SizedFile[] = [];
-    for (const dir of dirs) attempt(() => files.push(...listLogFiles(dir)));
+    for (const dir of dirs) attempt(() => files.push(...sizedLogFiles(dir)));
     let total = files.reduce((sum, { size }) => sum + size, 0);
     const { maxSizeTotal } = this.limits;
     if (total >= maxSizeTotal) {
@@ -83,12 +83,12 @@ class LogLimiter {
 
 /** Move the content of a log file that dekit writes to its `.1` file (ADR 0002) */
 function rotate(file: string): void {
-  const older = `${file}.1`;
+  const older = olderPart(file);
   // Before the copy, so the files take no more than the limit
   fs.rmSync(older, { force: true });
 
   // `muxa logs` takes a new `.1` file for one that holds the whole log file
-  const copy = `${older}.tmp`;
+  const copy = rotationCopy(file);
   const from = fs.openSync(file, "r+");
   let to: number | undefined;
   try {
@@ -108,17 +108,13 @@ function rotate(file: string): void {
   }
 }
 
-function listLogFiles(dir: string): SizedFile[] {
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const [, log, older] = LOG_FILE_NAME.exec(entry.name) ?? [];
-    if (!entry.isFile() || log === undefined) return [];
-    const file = path.join(dir, entry.name);
+function sizedLogFiles(dir: string): SizedFile[] {
+  return listLogFiles(dir).flatMap(({ file, logFile, part }) => {
     const stat = fs.statSync(file, { throwIfNoEntry: false });
     if (!stat || stat.size === 0) return [];
-    const processKey = fileKey(path.join(dir, log));
+    const processKey = fileKey(path.join(dir, logFile));
     const { size, mtimeMs: changedAt } = stat;
-    return [{ file, processKey, isOlder: older !== undefined, size, changedAt }];
+    return [{ file, processKey, isOlder: part !== "current", size, changedAt }];
   });
 }
 

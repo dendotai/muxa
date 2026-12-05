@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { fileId, openIfExists } from "./log-files";
+import { fileId, olderPart, openIfExists } from "./files";
 
 /** A rotation comes at most once per second, so a look in between sees each one */
 const LOOK_INTERVAL_MS = 100;
@@ -113,7 +113,7 @@ export class RotatedFiles {
 
   /** Open the `.log.1` file of a rotation that came since the last look */
   look(): void {
-    const fd = openIfExists(`${this.file}.1`);
+    const fd = openIfExists(olderPart(this.file));
     if (fd === undefined) return;
     // A new file cannot get the id of an open one
     if (fileId(fd) === fileId(this.waiting.at(-1) ?? this.printed)) {
@@ -136,7 +136,8 @@ export class RotatedFiles {
   }
 
   closeDeleted(): void {
-    if (this.printed === undefined || this.isWaiting() || fs.existsSync(`${this.file}.1`)) return;
+    if (this.printed === undefined || this.isWaiting() || fs.existsSync(olderPart(this.file)))
+      return;
     fs.closeSync(this.printed);
     this.printed = undefined;
   }
@@ -225,7 +226,7 @@ export async function rotationEnd(file: string): Promise<void> {
 }
 
 function withBoth(file: string, check: (current: number, older: number) => boolean): boolean {
-  return withFile(`${file}.1`, false, (older) =>
+  return withFile(olderPart(file), false, (older) =>
     withFile(file, false, (current) => check(current, older)),
   );
 }

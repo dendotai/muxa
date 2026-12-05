@@ -26,10 +26,8 @@ export interface Process {
   needsShell: boolean;
   /** The package directory that `-s` or `-w` names; with none, the process runs in the current directory */
   dir?: string;
-  /** The dekit.yaml task path */
+  /** The dekit.yaml task path, which names the log file */
   taskPath: string;
-  /** The log file name, inside the log directory */
-  logFile: string;
   /** The task paths that must be ready, or done for a job, before it starts */
   deps: string[];
   ready?: ReadyCheck;
@@ -51,7 +49,7 @@ interface Planned {
 }
 
 /** A process with its names and files, before its start order is known */
-type Named = Planned & Pick<Process, "typed" | "tabName" | "logFile" | "taskPath">;
+type Named = Planned & Pick<Process, "typed" | "tabName" | "taskPath">;
 
 /**
  * The processes of the parsed command, in the order dekit gets them: the named ones, then the

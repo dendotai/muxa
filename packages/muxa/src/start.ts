@@ -1,22 +1,16 @@
 import { dirLayout, recordLogDir } from "./dir-layout";
 import { reportEndedProcess } from "./kill-others";
-import { startLogFiles } from "./log-files";
+import { startRun } from "./log-dir";
 import { offerLogsLine } from "./logs-line";
 import { collectReports, type MuxadConfig, prepareStart } from "./muxad-files";
 import { DENO_MISSING_ERROR, detectPackageManager } from "./package-manager";
 import type { ParseResult } from "./parser";
+import { duplicateNames } from "./process-names";
 import { planProcesses } from "./processes";
 import { type AttachResult, type Dekit, type Join, openRunner } from "./runner";
 import { joinRunner } from "./second-start";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
-import {
-  type Ask,
-  checkDuplicateNames,
-  debugLog,
-  formatError,
-  listText,
-  type Output,
-} from "./utils";
+import { type Ask, debugLog, formatError, listText, type Output } from "./utils";
 import { discoverWorkspaces, uniquePackages } from "./workspace";
 
 /** What a start reads from outside muxa: the directory, the user, and the environment */
@@ -34,6 +28,17 @@ export interface StartContext {
   skipLogsLineQuestion: boolean;
   /** Without one, the Runner picks the real dekit, or test mode's */
   dekit?: Dekit;
+}
+
+/** Every process muxa starts has `MUXA_RUNNING`, so a script that runs muxa inside one stops here */
+export function checkNestedExecution(): void {
+  if (process.env.MUXA_RUNNING) {
+    throw new Error(
+      "Nested muxa execution detected. " +
+        "muxa is already running in a parent process. " +
+        "This usually happens when a script tries to run muxa.",
+    );
+  }
 }
 
 /** Start the processes of `parsed` in the runner of the directory, and return muxa's exit code */
@@ -62,8 +67,13 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   const settings = readSettings(layout);
   const processListTitle = resolveProcessListTitle(cwd, settings);
 
-  const names = processes.map(({ name }) => name).filter((name) => name);
-  if (names.length > 0 && !(await checkDuplicateNames(names, ask, output))) return 1;
+  const duplicates = duplicateNames(processes.map(({ name }) => name).filter((name) => name));
+  if (duplicates.length > 0) {
+    output.error(
+      `Warning: Duplicate tab name${duplicates.length > 1 ? "s" : ""} detected: ${duplicates.join(", ")}`,
+    );
+    if (!(await ask("Continue with duplicate names?", { default: false }))) return 1;
+  }
 
   const processEnv: { MUXA_RUNNING: "1"; FORCE_COLOR?: "1" } = { MUXA_RUNNING: "1" };
   if (!context.forceColor) processEnv.FORCE_COLOR = "1";
@@ -102,7 +112,7 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   // Test mode starts nothing, so its run gets no start line
   if (!context.testMode) {
     try {
-      logFiles = startLogFiles(layout, startedProcesses);
+      logFiles = startRun(layout, startedProcesses);
       try {
         recordLogDir(layout);
       } catch (error) {
