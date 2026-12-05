@@ -1,11 +1,23 @@
 import * as os from "node:os";
 import * as path from "node:path";
-import { confirm } from "@den-ai/yeah-no";
+
+/** A yes/no question with its default answer, as `confirm` from `@den-ai/yeah-no` asks it */
+export type Ask = (question: string, options: { default: boolean }) => Promise<boolean>;
+
+/** Where a command prints its lines: `log` to stdout, `error` to stderr */
+export interface Output {
+  log(message: string): void;
+  error(message: string): void;
+}
 
 /**
  * Check for duplicate tab names and prompt if found
  */
-export async function checkDuplicateNames(names: string[]): Promise<boolean> {
+export async function checkDuplicateNames(
+  names: string[],
+  ask: Ask,
+  output: Output,
+): Promise<boolean> {
   const seen = new Set<string>();
   const duplicates = new Set<string>();
 
@@ -18,10 +30,10 @@ export async function checkDuplicateNames(names: string[]): Promise<boolean> {
 
   if (duplicates.size > 0) {
     const dupList = Array.from(duplicates).join(", ");
-    console.error(
+    output.error(
       `Warning: Duplicate tab name${duplicates.size > 1 ? "s" : ""} detected: ${dupList}`,
     );
-    return await confirm("Continue with duplicate names?", { default: false });
+    return await ask("Continue with duplicate names?", { default: false });
   }
 
   return true;
