@@ -52,12 +52,12 @@ describe("git hooks", () => {
       expect(hooksPath(repo)).toBe("");
     });
 
-    test("passes in a folder with no git repo, so `bun install` passes there", () => {
+    test("passes in a directory with no git repo, so `bun install` passes there", () => {
       expect(install(tempDir(), false).status).toBe(0);
     });
   });
 
-  // Finder puts a `.DS_Store` in a folder it opens.
+  // Finder puts a `.DS_Store` in a directory it opens.
   const hooks = readdirSync(HOOKS_DIR).filter((name) => !name.startsWith("."));
 
   for (const hook of hooks) {

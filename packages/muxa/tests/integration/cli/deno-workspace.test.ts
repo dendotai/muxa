@@ -16,7 +16,7 @@ describe("CLI > Deno workspace", () => {
 
   afterEach(() => cleanupFixture(fixtureDir));
 
-  // muxa reports real paths, and macOS's temporary folder is a link into /private
+  // muxa reports real paths, and macOS's temporary directory is a link into /private
   const createDenoFixture = () =>
     fs.realpathSync(
       createMonorepoFixture({
@@ -27,7 +27,7 @@ describe("CLI > Deno workspace", () => {
       }),
     );
 
-  it("runs a member's task with deno task in the member folder, under .muxa/", async () => {
+  it("runs a member's task with deno task in the member directory, under .muxa/", async () => {
     fixtureDir = createDenoFixture();
 
     const result = await withFakePackageManager("deno", (PATH) =>
@@ -39,7 +39,7 @@ describe("CLI > Deno workspace", () => {
       {
         name: "api:dev",
         command: "deno task dev",
-        folder: path.join(fixtureDir, "packages/api"),
+        dir: path.join(fixtureDir, "packages/api"),
         log: expect.stringContaining(path.join(fixtureDir, ".muxa", "logs")),
       },
     ]);
@@ -59,7 +59,7 @@ describe("CLI > Deno workspace", () => {
 
     expect(result.code).toBe(0);
     expect(processesOf(result.stdout)).toMatchObject([
-      { name: ".:check", command: "deno task check", folder: fixtureDir },
+      { name: ".:check", command: "deno task check", dir: fixtureDir },
     ]);
   });
 
@@ -73,7 +73,7 @@ describe("CLI > Deno workspace", () => {
 
     expect(result.code).toBe(0);
     expect(processesOf(result.stdout)).toMatchObject([
-      { name: ".:dev", command: "deno task dev", folder: fixtureDir },
+      { name: ".:dev", command: "deno task dev", dir: fixtureDir },
     ]);
   });
 

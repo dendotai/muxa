@@ -35,11 +35,11 @@ muxa -s api dev -s web dev -c "docker-compose up postgres" db
      └── flag: run a package's script
 ```
 
-| Process                              | Tab name  | Why                                      | The `concurrently` part         |
-| ------------------------------------ | --------- | ---------------------------------------- | ------------------------------- |
-| `-s api dev`                         | `api:dev` | the package's folder name and the script | `"npm run dev --workspace=api"` |
-| `-s web dev`                         | `web:dev` | the package's folder name and the script | `"npm run dev --workspace=web"` |
-| `-c "docker-compose up postgres" db` | `db`      | the name after the command               | `"docker-compose up postgres"`  |
+| Process                              | Tab name  | Why                                         | The `concurrently` part         |
+| ------------------------------------ | --------- | ------------------------------------------- | ------------------------------- |
+| `-s api dev`                         | `api:dev` | the package's directory name and the script | `"npm run dev --workspace=api"` |
+| `-s web dev`                         | `web:dev` | the package's directory name and the script | `"npm run dev --workspace=web"` |
+| `-c "docker-compose up postgres" db` | `db`      | the name after the command                  | `"docker-compose up postgres"`  |
 
 A name after the script (`-s api dev backend`) replaces the default one, and `-c` without a name uses the command. In `concurrently`, the names are a list of their own (`-n "api,web,db"`).
 
@@ -106,8 +106,8 @@ muxa -s backend dev api -s frontend start web
 # Using different package identifiers
 muxa -s @myapp/backend dev        # by package.json name
 muxa -s packages/backend dev      # by relative path
-muxa -s backend dev               # by folder name (if unique)
-muxa -s . dev                     # the folder you run muxa from
+muxa -s backend dev               # by directory name (if unique)
+muxa -s . dev                     # the directory you run muxa from
 
 # Mix with regular commands
 muxa -s backend dev -c 'echo "Starting servers..."'
@@ -130,10 +130,10 @@ muxa -c 'npm run build && npm test' -c 'echo "Done" || exit 1'
 
 ## Command Line Options
 
-- `-c, --command <command> [name]` - Run any command in the folder you run muxa from
+- `-c, --command <command> [name]` - Run any command in the directory you run muxa from
 - `-s, --script <package> <script> [name]` - Run a package's `package.json` script
-- `-w, --workspace <package> <command> [name]` - Run any command in a package's folder
-- `-d, --docker-compose <service> [name]` - Run a service of the folder's Docker Compose file, and each service it depends on
+- `-w, --workspace <package> <command> [name]` - Run any command in a package's directory
+- `-d, --docker-compose <service> [name]` - Run a service of the directory's Docker Compose file, and each service it depends on
 - `-i, --image [KEY=value ...] <image> [name]` - Run a Docker image, with its ports on `127.0.0.1` and its data kept between runs
 - `-k, --kill-others` - When one process exits, stop every process and exit with its code
 - `--dep <tab name>` - After a process's parts: start it once that process is ready
@@ -146,25 +146,25 @@ muxa -c 'npm run build && npm test' -c 'echo "Done" || exit 1'
 
 `-s` takes no script arguments; use `-w backend 'npm run test -- --watch'` for those.
 
-Without a name in the command, the tab name is the command (`-c` and basic mode), the package's folder and the script (`-s`: `backend:dev`, or `.:dev` for `.`), the package's folder (`-w`), the Compose service (`-d`), or the last part of the image name, with no tag (`-i`: `postgres:16` gives `postgres`). A name holds no comma and does not start with `-`. When two processes have one name, given in the command or taken from a package, muxa asks before it starts them.
+Without a name in the command, the tab name is the command (`-c` and basic mode), the package's directory and the script (`-s`: `backend:dev`, or `.:dev` for `.`), the package's directory (`-w`), the Compose service (`-d`), or the last part of the image name, with no tag (`-i`: `postgres:16` gives `postgres`). A name holds no comma and does not start with `-`. When two processes have one name, given in the command or taken from a package, muxa asks before it starts them.
 
 ## Keys
 
-| Key                                 | Effect                                                          |
-| ----------------------------------- | --------------------------------------------------------------- |
-| `j`, `k`, `Down`, `Up`, or a click  | Select a process                                                |
-| `Ctrl+A`                            | Switch between the process list and the output, to type into it |
-| `Ctrl+C`                            | Send `Ctrl+C` to the selected process                           |
-| `s` `x` `r`                         | Start, stop, restart the selected process                       |
-| `Page Up`, `Page Down`, mouse wheel | Scroll the output                                               |
-| `z`                                 | Show only the output; `Ctrl+A` goes back                        |
-| `v`                                 | Copy mode                                                       |
-| `p`                                 | All commands                                                    |
-| `q`, then `x` or `s`; or `Q`        | Quit: stop every process and exit                               |
-| `q`, then `d`                       | Detach: exit and leave every process running                    |
-| `q`, then `r`                       | Switch project: open the screen of a runner in another folder   |
+| Key                                 | Effect                                                           |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| `j`, `k`, `Down`, `Up`, or a click  | Select a process                                                 |
+| `Ctrl+A`                            | Switch between the process list and the output, to type into it  |
+| `Ctrl+C`                            | Send `Ctrl+C` to the selected process                            |
+| `s` `x` `r`                         | Start, stop, restart the selected process                        |
+| `Page Up`, `Page Down`, mouse wheel | Scroll the output                                                |
+| `z`                                 | Show only the output; `Ctrl+A` goes back                         |
+| `v`                                 | Copy mode                                                        |
+| `p`                                 | All commands                                                     |
+| `q`, then `x` or `s`; or `Q`        | Quit: stop every process and exit                                |
+| `q`, then `d`                       | Detach: exit and leave every process running                     |
+| `q`, then `r`                       | Switch project: open the screen of a runner in another directory |
 
-Every other process keeps running when one exits, and muxa stays open until you quit. After Detach, `muxa` in the same folder opens the screen on the running processes again.
+Every other process keeps running when one exits, and muxa stays open until you quit. After Detach, `muxa` in the same directory opens the screen on the running processes again.
 
 ## Logs for Agents
 
@@ -180,7 +180,7 @@ muxa offers to add it once at start, when neither `CLAUDE.md` nor `AGENTS.md` me
 
 ## Settings
 
-Optional. Add a `muxa` key to the `package.json` in the folder you run muxa from, or to its `deno.json` or `deno.jsonc` when it has no `package.json`:
+Optional. Add a `muxa` key to the `package.json` in the directory you run muxa from, or to its `deno.json` or `deno.jsonc` when it has no `package.json`:
 
 ```json
 {
@@ -196,10 +196,10 @@ Optional. Add a `muxa` key to the `package.json` in the folder you run muxa from
 ```
 
 - `mouseScrollSpeed` - Lines to scroll per mouse or touchpad scroll event, a whole number of 1 or more. dekit scrolls 5 by default.
-- `processListTitle` - Heading above the process list, a non-empty string. By default, the `name` in that file, or the folder name.
+- `processListTitle` - Heading above the process list, a non-empty string. By default, the `name` in that file, or the directory name.
 - `logs.maxSizePerProcess`, `logs.maxSizeTotal` - Size limits for the log files, as a number with `KB`, `MB`, or `GB`. The values above are the defaults in a project.
 
-In a folder with none of these files, muxa reads the same keys from `~/.config/muxa/settings.json`. There, the default limits are `50MB` and, for all such folders together, `200MB`.
+In a directory with none of these files, muxa reads the same keys from `~/.config/muxa/settings.json`. There, the default limits are `50MB` and, for all such directories together, `200MB`.
 
 ## Environment Variables
 
@@ -251,9 +251,9 @@ muxa -c 'npm run dev' -c 'npm run test'
 
 - The `name` in its `package.json`, or in its `deno.json` in a Deno workspace (`@myapp/backend`)
 - Its relative path (`packages/backend`, `./packages/backend`)
-- Its folder name (`backend`), when only one package has it
+- Its directory name (`backend`), when only one package has it
 
-If several packages have the folder name, muxa shows them all:
+If several packages have the directory name, muxa shows them all:
 
 ```text
 Error: Ambiguous package identifier 'backend'
@@ -263,11 +263,11 @@ Found multiple matches:
 Please use the full package name or path.
 ```
 
-muxa reads the workspaces (`package.json`, `pnpm-workspace.yaml`, or the `workspace` field of `deno.json`) of the folder you run it from, with the glob patterns the package managers read: `packages/*`, `packages/**`, `{a,b}`, `tools/cli`, and `!` to leave a folder out.
+muxa reads the workspaces (`package.json`, `pnpm-workspace.yaml`, or the `workspace` field of `deno.json`) of the directory you run it from, with the glob patterns the package managers read: `packages/*`, `packages/**`, `{a,b}`, `tools/cli`, and `!` to leave a directory out.
 
 ### Package Manager Detection
 
-`-s` runs a script with the first match, in the folder you run muxa from:
+`-s` runs a script with the first match, in the directory you run muxa from:
 
 1. A lockfile: `bun.lock` or `bun.lockb`, `yarn.lock`, `pnpm-lock.yaml`, then `package-lock.json`
 2. Deno, with `deno.lock`, a `deno.json` or `deno.jsonc` with a `workspace` field, or either file with no `package.json`: `deno task <task>`
@@ -290,7 +290,7 @@ dekit runs a command without a shell. muxa runs a command through `sh -c` when i
 - A `#` at the start of a word, or a line break
 - A shell keyword or builtin as its first word (`if`, `cd`, `exit`, `export`)
 
-Commands from `-s` and `-w` follow the same rules; they run in the package folder.
+Commands from `-s` and `-w` follow the same rules; they run in the package directory.
 
 ## Examples
 

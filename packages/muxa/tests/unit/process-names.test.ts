@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { MAX_FILE_NAME_LENGTH } from "@/folder-layout";
+import { MAX_FILE_NAME_LENGTH } from "@/dir-layout";
 import { findProcess, nameProcesses, possibleLogFiles } from "@/process-names";
 
 const named = (...typed: string[]) => nameProcesses(typed.map((name) => ({ typed: name })));

@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { logDirsInTotal } from "./folder-layout";
+import { logDirsInTotal } from "./dir-layout";
 import { copyFrom, fileKey, LOG_FILE_NAME } from "./log-files";
 import type { LogLimits } from "./settings";
 
@@ -16,7 +16,7 @@ interface SizedFile {
 
 /**
  * The check of the log sizes that muxad does again and again, for the log files of the full path
- * `logDir` and the folders that share its `maxSizeTotal`
+ * `logDir` and the directories that share its `maxSizeTotal`
  */
 export function logLimitsCheck(logDir: string, logFiles: string[], limits: LogLimits): () => void {
   const limiter = new LogLimiter(logDir, logFiles, limits);
@@ -37,7 +37,7 @@ class LogLimiter {
 
   /**
    * Rotate each log file of the runner that reached half of its limit, then free the space above
-   * `maxSizeTotal` in `dirs`. An error on one file or folder leaves the others in their limits, and
+   * `maxSizeTotal` in `dirs`. An error on one file or directory leaves the others in their limits, and
    * the first error is thrown at the end.
    */
   enforce(dirs: string[]): void {
@@ -50,7 +50,7 @@ class LogLimiter {
       }
     };
 
-    // Without the folder, there are no log files to limit
+    // Without the directory, there are no log files to limit
     if (!fs.existsSync(this.logDir)) return;
 
     for (const file of this.logFiles) {

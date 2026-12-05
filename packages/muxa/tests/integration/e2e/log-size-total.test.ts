@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { createPackageJson, deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
+import { createPackageJson, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import {
   createHome,
   createProject,
@@ -19,7 +19,7 @@ import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-afterEach(deleteCreatedFolders);
+afterEach(deleteCreatedDirs);
 
 // Each run starts dekit, and muxa checks the sizes once per second
 vi.setConfig({ testTimeout: 30000 });
@@ -86,9 +86,9 @@ describe("total size of the log files", () => {
     expect(size(path.join(dir, "past.log"))).toBe(199 * MB);
   });
 
-  it("is 200 MB in all folders with no package.json together, when no Setting sets it", async () => {
+  it("is 200 MB in all directories with no package.json together, when no Setting sets it", async () => {
     const { cwd, logs, env } = createHome();
-    const other = path.join(logs, "another_folder");
+    const other = path.join(logs, "another_dir");
     writeLog(path.join(other, "web.log"), 199 * MB, 1);
     await runProcesses(["web"], { cwd, env });
     expect(size(path.join(other, "web.log"))).toBe(199 * MB);
@@ -98,11 +98,11 @@ describe("total size of the log files", () => {
     expect(size(path.join(other, "api.log"))).toBe(1 * MB);
   });
 
-  it("comes from settings.json in a folder with no package.json", async () => {
+  it("comes from settings.json in a directory with no package.json", async () => {
     const { cwd, logs, env } = createHome({ logs: { maxSizeTotal: "100KB" } });
-    writeLog(path.join(logs, "another_folder", "web.log"), 100 * KB, 1);
+    writeLog(path.join(logs, "another_dir", "web.log"), 100 * KB, 1);
     await runProcesses(["web"], { cwd, env });
-    expect(size(path.join(logs, "another_folder", "web.log"))).toBe(0);
+    expect(size(path.join(logs, "another_dir", "web.log"))).toBe(0);
   });
 
   it("counts only log files, and follows no link", async () => {
@@ -117,19 +117,19 @@ describe("total size of the log files", () => {
     expect(size(path.join(cwd, "mine.log"))).toBeGreaterThan(200 * KB);
   });
 
-  it("frees only as much as needed beside a file and a folder that muxa cannot change", async () => {
+  it("frees only as much as needed beside a file and a directory that muxa cannot change", async () => {
     const { cwd, logs, env } = createHome({ logs: { maxSizeTotal: "100KB" } });
-    const locked = path.join(logs, "locked_folder");
-    writeLog(path.join(logs, "another_folder", "locked.log"), 200 * KB, 3);
-    writeLog(path.join(logs, "another_folder", "old.log"), 60 * KB, 2);
-    writeLog(path.join(logs, "another_folder", "past.log"), 60 * KB, 1);
+    const locked = path.join(logs, "locked_dir");
+    writeLog(path.join(logs, "another_dir", "locked.log"), 200 * KB, 3);
+    writeLog(path.join(logs, "another_dir", "old.log"), 60 * KB, 2);
+    writeLog(path.join(logs, "another_dir", "past.log"), 60 * KB, 1);
     writeLog(path.join(locked, "web.log"), 200 * KB, 4);
-    fs.chmodSync(path.join(logs, "another_folder", "locked.log"), 0o444);
+    fs.chmodSync(path.join(logs, "another_dir", "locked.log"), 0o444);
     fs.chmodSync(locked, 0o000);
     const run = await runProcesses(["web"], { cwd, env });
     fs.chmodSync(locked, 0o755);
-    expect(size(path.join(logs, "another_folder", "old.log"))).toBe(0);
-    expect(size(path.join(logs, "another_folder", "past.log"))).toBe(60 * KB);
+    expect(size(path.join(logs, "another_dir", "old.log"))).toBe(0);
+    expect(size(path.join(logs, "another_dir", "past.log"))).toBe(60 * KB);
     expect(run.output()).toContain("under their size limits: EACCES");
   });
 
@@ -147,7 +147,7 @@ describe("total size of the log files", () => {
     },
   );
 
-  // Two muxa runs in one folder share one runner, and the second one's tasks replace the first one's until #87
+  // Two muxa runs in one directory share one runner, and the second one's tasks replace the first one's until #87
   it.skip("frees the .log.1 files of the run before the log of another run that is open", async () => {
     const { cwd, dir } = createProject();
     const file = path.join(dir, "other.log");

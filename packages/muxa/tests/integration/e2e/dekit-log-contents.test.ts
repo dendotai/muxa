@@ -4,22 +4,18 @@ import * as path from "node:path";
 import { text as streamText } from "node:stream/consumers";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { logDir, readLog, startLine } from "@tests/helpers/dekit-session";
-import {
-  createRootFolder,
-  createTempFolder,
-  deleteCreatedFolders,
-} from "@tests/helpers/fixture-helpers";
+import { createRootDir, createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-afterEach(deleteCreatedFolders);
+afterEach(deleteCreatedDirs);
 
 // Each run starts dekit and waits for its screen, which takes longer than a test-mode run
 vi.setConfig({ testTimeout: 15000 });
 
 describe("log files of a dekit session", () => {
   it("hold a process that is not selected and the lines that scrolled off", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     const count = (word: string) =>
       `for i in $(seq 1 200); do echo ${word}-$i.; done; echo ${word}-end`;
     const run = runInTerminal(["-c", count("shown"), "selected", "-c", count("hidden"), "other"], {
@@ -40,7 +36,7 @@ describe("log files of a dekit session", () => {
   });
 
   it("keep the output of every run, each after its own start line", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     for (const word of ["first", "second"]) {
       const run = runInTerminal(["-c", `echo ${word}-run`, "api"], { cwd });
       await run.waitFor(new RegExp(`${word}-run`));
@@ -54,7 +50,7 @@ describe("log files of a dekit session", () => {
   });
 
   it("keep an earlier run's last line when it has no line end", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     fs.mkdirSync(logDir(cwd), { recursive: true });
     fs.writeFileSync(path.join(logDir(cwd), "api.log"), "killed mid-line");
     const run = runInTerminal(["-c", "echo hi", "api"], { cwd });
@@ -70,7 +66,7 @@ describe("log files of a dekit session", () => {
     ["Pacific/Marquesas", "-09:30"],
     ["UTC", "+00:00"],
   ])("get a start line with the local time and its time zone in %s", async (zone, offset) => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     const before = Math.floor(Date.now() / 1000) * 1000;
     const run = runInTerminal(["-c", "echo hi", "api"], { cwd, env: { TZ: zone } });
     await run.waitFor(/api\s+DOWN(?! \()/);
@@ -86,7 +82,7 @@ describe("log files of a dekit session", () => {
   });
 
   it("stay out of git without an edit to the project's .gitignore", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     fs.writeFileSync(path.join(cwd, ".gitignore"), "dist/\n");
     const run = runInTerminal(["-c", "echo hi", "api"], { cwd });
     await run.waitFor(/api\s+DOWN(?! \()/);
@@ -95,11 +91,11 @@ describe("log files of a dekit session", () => {
     expect(fs.readFileSync(path.join(cwd, ".gitignore"), "utf-8")).toBe("dist/\n");
   });
 
-  describe("in a folder with no package.json", () => {
-    const start = (folder: string, env: (home: string) => Record<string, string>) => {
+  describe("in a directory with no package.json", () => {
+    const start = (dir: string, env: (home: string) => Record<string, string>) => {
       // The real path, as muxa gets it from process.cwd()
-      const home = fs.realpathSync(createTempFolder());
-      const cwd = path.join(home, folder);
+      const home = fs.realpathSync(createTempDir());
+      const cwd = path.join(home, dir);
       fs.mkdirSync(cwd, { recursive: true });
       const run = runInTerminal(["-c", "echo hi", "api"], { cwd, env: env(home) });
       return { home, cwd, run };
@@ -108,9 +104,9 @@ describe("log files of a dekit session", () => {
       const log = fs.readFileSync(file, "utf-8");
       expect(log.replace(startLine, "start ")).toBe("start hi\r\n");
     };
-    const folderName = (cwd: string) => cwd.slice(1).replaceAll("_", "__").replaceAll("/", "_");
+    const dirName = (cwd: string) => cwd.slice(1).replaceAll("_", "__").replaceAll("/", "_");
 
-    it("are in ~/.local/state, in a folder of their own", async () => {
+    it("are in ~/.local/state, in a directory of their own", async () => {
       const { home, cwd, run } = start("Загрузки/my_files", (home) => ({
         HOME: home,
         XDG_STATE_HOME: "",
@@ -119,8 +115,8 @@ describe("log files of a dekit session", () => {
       expect(await quit(run)).toBe(0);
 
       const logs = path.join(home, ".local", "state", "muxa", "logs");
-      expect(fs.readdirSync(logs)).toEqual([`${folderName(home)}_Загрузки_my__files`]);
-      expectLog(path.join(logs, folderName(cwd), "api.log"));
+      expect(fs.readdirSync(logs)).toEqual([`${dirName(home)}_Загрузки_my__files`]);
+      expectLog(path.join(logs, dirName(cwd), "api.log"));
       expect(fs.existsSync(path.join(cwd, ".muxa"))).toBe(false);
     });
 
@@ -131,11 +127,11 @@ describe("log files of a dekit session", () => {
       }));
       await run.waitFor(/api\s+DOWN(?! \()/);
       expect(await quit(run)).toBe(0);
-      expectLog(path.join(home, "state", "muxa", "logs", folderName(cwd), "api.log"));
+      expectLog(path.join(home, "state", "muxa", "logs", dirName(cwd), "api.log"));
       expect(fs.existsSync(path.join(home, ".local", "state", "muxa"))).toBe(false);
     });
 
-    it("are in a folder with a short enough name for a deep path", async () => {
+    it("are in a directory with a short enough name for a deep path", async () => {
       const deep = Array.from({ length: 30 }, (_, i) => `папка-${i}-x`).join("/");
       const { home, run } = start(deep, (home) => ({
         HOME: home,
@@ -144,19 +140,19 @@ describe("log files of a dekit session", () => {
       await run.waitFor(/api\s+DOWN(?! \()/);
       expect(await quit(run)).toBe(0);
       const logs = path.join(home, "state", "muxa", "logs");
-      const [folder] = fs.readdirSync(logs);
-      expect(folder).toMatch(/_папка-28-x_папка-29-x$/);
-      expect(Buffer.byteLength(folder ?? "")).toBeLessThanOrEqual(200);
-      expect(folder).not.toContain("\uFFFD");
-      expectLog(path.join(logs, folder ?? "", "api.log"));
+      const [dir] = fs.readdirSync(logs);
+      expect(dir).toMatch(/_папка-28-x_папка-29-x$/);
+      expect(Buffer.byteLength(dir ?? "")).toBeLessThanOrEqual(200);
+      expect(dir).not.toContain("\uFFFD");
+      expectLog(path.join(logs, dir ?? "", "api.log"));
     });
   });
 
   describe("that muxa cannot write", () => {
     const createUnwritable = () => {
-      const cwd = createRootFolder();
+      const cwd = createRootDir();
       fs.mkdirSync(path.join(cwd, ".muxa"));
-      fs.writeFileSync(path.join(cwd, ".muxa", "logs"), "a file where the folder goes");
+      fs.writeFileSync(path.join(cwd, ".muxa", "logs"), "a file where the directory goes");
       return cwd;
     };
     const start = () => runInTerminal(["-c", "echo hi", "api"], { cwd: createUnwritable() });
@@ -180,7 +176,7 @@ describe("log files of a dekit session", () => {
     });
 
     it("leave the files that muxa can write without a start line", async () => {
-      const cwd = createRootFolder();
+      const cwd = createRootDir();
       fs.mkdirSync(path.join(logDir(cwd), "web.log"), { recursive: true });
       fs.writeFileSync(path.join(logDir(cwd), "api.log"), "earlier\n");
       const run = runInTerminal(["-c", "echo hi", "api", "-c", "echo hi", "web"], { cwd });

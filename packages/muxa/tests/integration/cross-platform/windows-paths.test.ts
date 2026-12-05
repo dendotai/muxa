@@ -28,7 +28,7 @@ describe("Windows Paths", () => {
     });
 
     it("should handle UNC paths", () => {
-      const uncPath = "\\\\server\\share\\folder";
+      const uncPath = "\\\\server\\share\\directory";
       const normalized = path.normalize(uncPath);
 
       expect(normalized).toBeTruthy();

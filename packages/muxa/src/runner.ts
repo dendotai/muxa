@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { ADDED_DEPENDENCY_TAG, ADDED_SUFFIX } from "./compose";
 import { dekitBinaryPath } from "./dekit";
-import { ensureMuxaFolder, folderLayout, isProjectFolder } from "./folder-layout";
+import { type DirLayout, ensureMuxaDir } from "./dir-layout";
 import type { ReadyCheck } from "./parser";
 import type { Process } from "./processes";
 import { watchRunnerTasks } from "./runner-events";
@@ -75,8 +75,8 @@ export interface Dekit {
   spawn(args: string[], options?: { detached?: boolean }): void;
   /** The console on this terminal, until it closes; dekit's exit code */
   attach(args: string[]): Promise<number | null>;
-  /** dekit.yaml, for the processes of `cwd` */
-  writeConfig(file: string, yaml: string, cwd: string): void;
+  /** dekit.yaml, for the processes of the layout's directory */
+  writeConfig(file: string, yaml: string, layout: DirLayout): void;
 }
 
 /** `env` is every variable of the dekit commands that change the runner */
@@ -103,8 +103,8 @@ export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
         child.on("error", reject);
         child.on("exit", resolve);
       }),
-    writeConfig(file, yaml, cwd) {
-      if (isProjectFolder(cwd)) ensureMuxaFolder(cwd);
+    writeConfig(file, yaml, layout) {
+      ensureMuxaDir(layout);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, yaml);
     },
@@ -233,7 +233,7 @@ export interface Comparison {
 }
 
 export interface StartOptions {
-  cwd: string;
+  layout: DirLayout;
   /** Absolute, or undefined when muxa writes no log files */
   logDir?: string;
   /** The variables of every process */
@@ -252,7 +252,7 @@ export interface AttachResult {
 
 export type ControlVerb = "restart" | "stop" | "start";
 
-/** dekit's runner of one root: every process of one folder under one title (ADR 0010) */
+/** dekit's runner of one root: every process of one directory under one title (ADR 0010) */
 export interface Runner {
   readonly root: string;
   /** In the order of its screen, or undefined when it does not run */
@@ -260,7 +260,7 @@ export interface Runner {
   runs(): boolean;
   compare(processes: Process[], cwd: string): Comparison;
   /**
-   * Write dekit.yaml, stop a runner of the folder under another title, run `beforeStart` unless the
+   * Write dekit.yaml, stop a runner of the directory under another title, run `beforeStart` unless the
    * Dekit starts no process, then start
    * the processes: all of them, or with `join` the ones a second start starts and restarts.
    */
@@ -280,9 +280,9 @@ export interface RunnerWatchHandlers {
   onError(message: string): void;
 }
 
-/** The runner of `cwd`'s processes under `title`; `env` is the variables of every process */
+/** The runner of the layout's processes under `title`; `env` is the variables of every process */
 export function openRunner(
-  cwd: string,
+  layout: DirLayout,
   title: string,
   env: Record<string, string>,
   dekit?: Dekit,
@@ -291,15 +291,15 @@ export function openRunner(
   const chosen =
     dekit ??
     (process.env.MUXA_TEST_MODE === "true" ? testModeDekit(dekitEnv) : realDekit(dekitEnv));
-  return runnerAt(path.join(folderLayout(cwd).runnersFolder, folderName(title)), chosen);
+  return runnerAt(path.join(layout.runnersDir, dirName(title)), chosen);
 }
 
-/** The runner of every muxa that started in `cwd`, under any title */
-export function folderRunners(cwd: string, dekit?: Dekit): Runner[] {
-  return runnersIn(folderLayout(cwd).runnersFolder, dekit);
+/** The runner of every muxa that started in the layout's directory, under any title */
+export function dirRunners(layout: DirLayout, dekit?: Dekit): Runner[] {
+  return runnersIn(layout.runnersDir, dekit);
 }
 
-/** The runners whose roots are in `parent`: its folders with a dekit.yaml */
+/** The runners whose roots are in `parent`: its directories with a dekit.yaml */
 export function runnersIn(parent: string, dekit?: Dekit): Runner[] {
   return rootsIn(parent).map((root) => runnerAt(root, dekit));
 }
@@ -370,8 +370,10 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
     },
 
     start(processes, options, join, beforeStart) {
+      const { layout, ...rest } = options;
       const config = buildDekitConfig(processes, {
-        ...options,
+        ...rest,
+        cwd: layout.cwd,
         // Also with no log files, so a later start with -k finds muxad in the runner
         muxad: { cmd: [process.execPath, path.resolve(process.argv[1] ?? "")], cwd: root },
       });
@@ -388,7 +390,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
         : [["-C", root, "up"], reload];
       for (const args of startCommands) debugLog(`Executing: ${quoted(args)}`);
 
-      dekit.writeConfig(configFile, toYaml(config), options.cwd);
+      dekit.writeConfig(configFile, toYaml(config), layout);
       // A change of the title moves the root, and the runner under the old one would keep running the same processes
       for (const other of runnersIn(path.dirname(root), dekit)) {
         if (other.root !== root && other.runs()) run(stopRunner(other.root));
@@ -454,11 +456,11 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
 }
 
 /**
- * The title with each character a folder name cannot hold, on any OS, turned into `_`. dekit names
- * the runner on its screen after the root's folder, so its name is the process list title.
+ * The title with each character a directory name cannot hold, on any OS, turned into `_`. dekit names
+ * the runner on its screen after the root's directory, so its name is the process list title.
  */
-function folderName(title: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: a folder name cannot hold control characters
+function dirName(title: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: a directory name cannot hold control characters
   const name = title.replace(/[/\\:*?"<>|\u0000-\u001f]/g, "_");
   return name === "" || name === "." || name === ".." ? "_" : name;
 }
@@ -502,7 +504,7 @@ export function buildDekitConfig(
         label: `${process.typed}${process.added ? ADDED_SUFFIX : ""}`,
         // dekit runs no shell: a string is split into words, and a shell's syntax in it is an error
         cmd: process.needsShell ? ["sh", "-c", process.command] : process.command,
-        cwd: process.folder ?? cwd,
+        cwd: process.dir ?? cwd,
         autostart: true,
       };
       if (logDir) task.log = { file: path.join(logDir, process.logFile), mode: "append" };

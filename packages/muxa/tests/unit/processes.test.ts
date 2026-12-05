@@ -47,7 +47,7 @@ describe("planProcesses", () => {
       expect(result[0]?.name).toBe("backend:dev");
       expect(result[0]?.needsShell).toBe(false);
       expect(result[0]?.command).toBe("npm run dev");
-      expect(result[0]?.folder).toMatch(/\/packages\/backend$/);
+      expect(result[0]?.dir).toMatch(/\/packages\/backend$/);
     });
 
     it("should work with scoped packages", () => {
@@ -64,7 +64,7 @@ describe("planProcesses", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("auth:build");
-      expect(result[0]?.folder).toMatch(/\/libs\/auth$/);
+      expect(result[0]?.dir).toMatch(/\/libs\/auth$/);
     });
   });
 
@@ -153,7 +153,7 @@ describe("planProcesses", () => {
       expect(result[0]?.name).toBe("api:dev");
       expect(result[0]?.needsShell).toBe(false);
       expect(result[0]?.command).toBe("npm run dev");
-      expect(result[0]?.folder).toMatch(/\/packages\/api$/);
+      expect(result[0]?.dir).toMatch(/\/packages\/api$/);
     });
 
     it("should handle root package scripts with '.'", () => {
@@ -171,7 +171,7 @@ describe("planProcesses", () => {
       const result = planProcesses(parsed, workspace, packageManager);
       expect(result[0]?.name).toBe(".:build");
       expect(result[0]?.command).toBe("npm run build");
-      expect(result[0]?.folder).toBe(workspace.root);
+      expect(result[0]?.dir).toBe(workspace.root);
     });
 
     it("should throw error for invalid script", () => {
@@ -215,7 +215,7 @@ describe("planProcesses", () => {
       expect(result[0]?.name).toBe("list");
       expect(result[0]?.needsShell).toBe(false);
       expect(result[0]?.command).toBe("ls -la");
-      expect(result[0]?.folder).toMatch(/\/packages\/web$/);
+      expect(result[0]?.dir).toMatch(/\/packages\/web$/);
     });
 
     it("should use directory name as default name", () => {

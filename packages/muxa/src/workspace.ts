@@ -288,14 +288,14 @@ function collectPackages(
     fs
       .globSync(globs, { cwd: root, exclude: ["**/node_modules", "**/node_modules/**"] })
       .map((p) => path.normalize(p));
-  const folders = new Set(glob(patterns.filter((p) => !p.startsWith("!"))));
-  // A `!` pattern removes the folders it matches, not the packages inside them, as npm and pnpm do,
+  const dirs = new Set(glob(patterns.filter((p) => !p.startsWith("!"))));
+  // A `!` pattern removes the directories it matches, not the packages inside them, as npm and pnpm do,
   // wherever it stands (docs/limitations.md)
   const negated = patterns.filter((p) => p.startsWith("!")).map((p) => p.slice(1));
-  for (const folder of glob(negated)) folders.delete(folder);
+  for (const dir of glob(negated)) dirs.delete(dir);
   // The root is listed on its own, after the workspace's packages
-  folders.delete(".");
-  for (const folder of [...folders].sort()) addPackage(path.join(root, folder));
+  dirs.delete(".");
+  for (const dir of [...dirs].sort()) addPackage(path.join(root, dir));
 
   // Now map all packages, checking for conflicts
   const dirNameConflicts = new Map<string, WorkspaceInfo[]>();

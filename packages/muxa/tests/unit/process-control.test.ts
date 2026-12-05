@@ -11,8 +11,8 @@ afterEach(() => {
   toDelete = [];
 });
 
-/** A folder with a runner root under `dev`, as after a start */
-const folderRunning = () => {
+/** A directory with a runner root under `dev`, as after a start */
+const dirRunning = () => {
   const cwd = createRootPackageWorkspace();
   toDelete.push(cwd);
   fs.mkdirSync(path.join(cwd, ".muxa", "dev"), { recursive: true });
@@ -21,7 +21,7 @@ const folderRunning = () => {
 };
 
 it("stops with dekit's error when dekit does not answer the command", () => {
-  const cwd = folderRunning();
+  const cwd = dirRunning();
   const dekit = scriptedDekit({
     read: () => lsJson({ path: "web", state: "ready", live: true, spec: { label: "web" } }),
     fail: () => "Error: socket closed",
@@ -32,7 +32,7 @@ it("stops with dekit's error when dekit does not answer the command", () => {
 });
 
 it("names the running processes when none has the name", () => {
-  const cwd = folderRunning();
+  const cwd = dirRunning();
   const dekit = scriptedDekit({
     read: () =>
       lsJson(
@@ -41,12 +41,12 @@ it("names the running processes when none has the name", () => {
       ),
   });
   expect(() => controlProcess(cwd, "stop", "api", dekit)).toThrow(
-    "No muxa in this folder runs 'api'. Start it with muxa first.\nRunning processes: web, db",
+    "No muxa in this directory runs 'api'. Start it with muxa first.\nRunning processes: web, db",
   );
 });
 
 it("acts on an added dependency by its name without the ` *`", () => {
-  const cwd = folderRunning();
+  const cwd = dirRunning();
   const dekit = scriptedDekit({
     read: () =>
       lsJson({ path: "db", state: "ready", spec: { label: "db *", tags: ["added-dependency"] } }),

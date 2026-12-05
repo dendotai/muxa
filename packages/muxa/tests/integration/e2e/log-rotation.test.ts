@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
+import { deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import {
   createHome,
   createProject,
@@ -22,7 +22,7 @@ import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-afterEach(deleteCreatedFolders);
+afterEach(deleteCreatedDirs);
 
 // Each run starts dekit, and muxa checks the sizes once per second
 vi.setConfig({ testTimeout: 30000 });
@@ -102,7 +102,7 @@ describe("rotation of a log file", () => {
     expect(size(path.join(dir, "web.log.1"))).toBeGreaterThan(100 * KB);
   });
 
-  it("goes on for the processes of an earlier start after a second start in the folder", async () => {
+  it("goes on for the processes of an earlier start after a second start in the directory", async () => {
     const { cwd, dir } = createProject({ maxSizePerProcess: "200KB" });
     const first = runInTerminal(["-c", "sleep 30", "web"], { cwd });
     await first.waitFor(/web/);

@@ -438,7 +438,7 @@ describe("Workspace", () => {
       cleanupFixture(tempDir);
     });
 
-    /** The folders of the packages muxa finds, the root left out */
+    /** The directories of the packages muxa finds, the root left out */
     const packagePaths = (): string[] => {
       process.chdir(tempDir);
       return uniquePackages(discoverWorkspaces())
@@ -476,7 +476,7 @@ describe("Workspace", () => {
       expect(packagePaths()).toEqual(["packages/a", "packages/b"]);
     });
 
-    it("leaves out a folder that a `!` pattern in package.json names", () => {
+    it("leaves out a directory that a `!` pattern in package.json names", () => {
       createNpmWorkspace(tempDir, ["packages/*", "!packages/old"]);
       createPackageJson(tempDir, "packages/a", "a");
       createPackageJson(tempDir, "packages/old", "old");
@@ -484,7 +484,7 @@ describe("Workspace", () => {
       expect(packagePaths()).toEqual(["packages/a"]);
     });
 
-    it("keeps a package inside a folder that a `!` pattern leaves out", () => {
+    it("keeps a package inside a directory that a `!` pattern leaves out", () => {
       createNpmWorkspace(tempDir, ["packages/**", "!packages/old"]);
       createPackageJson(tempDir, "packages/a", "a");
       createPackageJson(tempDir, "packages/old", "old");
@@ -493,7 +493,7 @@ describe("Workspace", () => {
       expect(packagePaths()).toEqual(["packages/a", "packages/old/sub"]);
     });
 
-    it("leaves out a folder that a `!` pattern in pnpm-workspace.yaml names", () => {
+    it("leaves out a directory that a `!` pattern in pnpm-workspace.yaml names", () => {
       createPnpmWorkspace(tempDir, ["packages/*", "!packages/old"]);
       createPackageJson(tempDir, "packages/a", "a");
       createPackageJson(tempDir, "packages/old", "old");

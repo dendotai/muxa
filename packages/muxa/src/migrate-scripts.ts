@@ -4,7 +4,7 @@ import { escapeShellCommand } from "./shell";
 import { escapeRegex } from "./utils";
 
 export interface ConvertContext {
-  /** The folders of the packages, relative to the root, that `cd X &&` can name */
+  /** The directories of the packages, relative to the root, that `cd X &&` can name */
   packagePaths: string[];
   /** The scripts of the package.json, in file order, that a pattern expands to */
   scripts: Record<string, string>;
@@ -253,11 +253,11 @@ function convertBackground(script: string, tokens: Token[], ctx: ConvertContext)
 /** `cd X && cmd` runs `cmd` in package X, as `-w X 'cmd'` */
 function cdProcess(command: string, ctx: ConvertContext): Process {
   const tokens = tokenize(command);
-  const [cd, folder, and, rest] = tokens ?? [];
-  if (cd?.value !== "cd" || folder?.type !== "word" || and?.value !== "&&" || !rest) {
+  const [cd, dir, and, rest] = tokens ?? [];
+  if (cd?.value !== "cd" || dir?.type !== "word" || and?.value !== "&&" || !rest) {
     return { command };
   }
-  const pkg = folder.value.replace(/^\.\//, "").replace(/\/+$/, "");
+  const pkg = dir.value.replace(/^\.\//, "").replace(/\/+$/, "");
   if (!ctx.packagePaths.includes(pkg)) return { command };
   return { command: command.slice(rest.start), package: pkg };
 }

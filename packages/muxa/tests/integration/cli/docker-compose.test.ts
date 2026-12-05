@@ -21,7 +21,7 @@ describe("muxa -d, Docker Compose services", () => {
   let dir: string;
 
   beforeEach(() => {
-    // muxa runs in the real path: on macOS the temporary folder is a link
+    // muxa runs in the real path: on macOS the temporary directory is a link
     dir = fs.realpathSync(createRootPackageWorkspace());
   });
 
@@ -39,10 +39,10 @@ describe("muxa -d, Docker Compose services", () => {
       {
         name: "redis",
         command: up("redis"),
-        folder: dir,
+        dir,
         log: path.join(dir, ".muxa/logs/redis.log"),
       },
-      { name: "web", command: "echo web", folder: dir, log: path.join(dir, ".muxa/logs/web.log") },
+      { name: "web", command: "echo web", dir, log: path.join(dir, ".muxa/logs/web.log") },
     ]);
   });
 

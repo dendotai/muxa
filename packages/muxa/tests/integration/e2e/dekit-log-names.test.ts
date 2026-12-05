@@ -1,18 +1,18 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { logDir, printLog, readLog, readLogs, startLine } from "@tests/helpers/dekit-session";
-import { createRootFolder, deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
+import { createRootDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-afterEach(deleteCreatedFolders);
+afterEach(deleteCreatedDirs);
 
 // Each run starts dekit and waits for its screen, which takes longer than a test-mode run
 vi.setConfig({ testTimeout: 15000 });
 
 describe("log files of a dekit session", () => {
   it("are beside a processes.json with the name and the log file of each process", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     for (const [args, processes] of [
       [
         ["-c", "echo hi", "backend:dev", "-c", "echo hi,; echo"],
@@ -33,7 +33,7 @@ describe("log files of a dekit session", () => {
   });
 
   it("hold a process's output and start line in one file, whatever its tab name", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     const names = ["backend:dev", "a b", "a/b", "web", ".dots.", "...", "é🙂", "server.log"];
     const run = runInTerminal(
       names.flatMap((name, i) => ["-c", `echo output-${i}`, name]),
@@ -61,7 +61,7 @@ describe("log files of a dekit session", () => {
   });
 
   it("are named by the command in basic mode, also for a repeated or a long command", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     const long = `echo long,${"x".repeat(300)}`;
     const run = runInTerminal(["echo same", "echo same", long], { cwd });
     await run.waitFor(/(DOWN(?! \()[\s\S]*){3}/);
@@ -75,7 +75,7 @@ describe("log files of a dekit session", () => {
   });
 
   it("print by the command, as written, of a process with no name", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     const commands = ["echo one,two", "echo a; echo b", `echo ${"x".repeat(300)}`];
     const outputs = ["one,two", "a\nb", "x".repeat(300)];
     const runs = [commands.slice(0, 2), commands, ["-c", "echo hi", "api"]];
@@ -91,7 +91,7 @@ describe("log files of a dekit session", () => {
   });
 
   it("print by a duplicate name only with the number from the process list", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     const run = runInTerminal(["echo same", "echo same"], { cwd });
     await run.waitFor(/(DOWN(?! \()[\s\S]*){2}/);
     expect(await quit(run)).toBe(0);
@@ -102,7 +102,7 @@ describe("log files of a dekit session", () => {
   });
 
   it("are separate for names that would give one log file, and the same at each start", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     const names = [".web", "web", "web.log"];
     if (process.platform === "darwin") names.push("Web");
     const files = new Set<string>();
@@ -136,7 +136,7 @@ describe("log files of a dekit session", () => {
   });
 
   it("are separate for a name that equals the number dekit adds", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     const run = runInTerminal(["-c", "echo 1", "-c", "echo 1", "-c", "echo 2", ".echo_1__2_"], {
       cwd,
     });
@@ -147,7 +147,7 @@ describe("log files of a dekit session", () => {
   });
 
   it("stay in processes.json while they exist and no later process takes them", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     const start = async (names: string[]) => {
       const run = runInTerminal(
         names.flatMap((name) => ["-c", `echo from-${name}`, name]),
@@ -175,7 +175,7 @@ describe("log files of a dekit session", () => {
   });
 
   it("print for a process that only an earlier run started", async () => {
-    const cwd = createRootFolder();
+    const cwd = createRootDir();
     for (const name of ["web", "api"]) {
       const run = runInTerminal(["-c", `echo from-${name}`, name], { cwd });
       await run.waitFor(/DOWN(?! \()/);

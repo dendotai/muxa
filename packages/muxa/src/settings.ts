@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { readDenoConfig } from "./deno-config";
-import { isProjectFolder } from "./folder-layout";
+import type { DirLayout } from "./dir-layout";
 import { formatError, xdgHome } from "./utils";
 
 export interface Settings {
@@ -22,7 +22,7 @@ const PROJECT_LOG_LIMITS: LogLimits = {
   maxSizePerProcess: 100 * BYTES.MB,
   maxSizeTotal: 500 * BYTES.MB,
 };
-/** The total is for all folders with no package.json together */
+/** The total is for all directories with no package.json together */
 const HOME_LOG_LIMITS: LogLimits = {
   maxSizePerProcess: 50 * BYTES.MB,
   maxSizeTotal: 200 * BYTES.MB,
@@ -110,10 +110,10 @@ function readPackageJson(dir: string): { name?: unknown; muxa?: unknown } | null
   }
 }
 
-export function readSettings(dir: string): Settings {
-  if (!isProjectFolder(dir)) return readHomeSettings();
+export function readSettings(layout: DirLayout): Settings {
+  if (!layout.project) return readHomeSettings();
 
-  const source = settingsSource(dir);
+  const source = settingsSource(layout.cwd);
   if (source?.raw === undefined) return {};
   return parseObject<Settings>(source.raw, { file: source.file, keys: ["muxa"] }, SETTINGS);
 }
@@ -128,7 +128,7 @@ function settingsSource(dir: string): { file: string; raw: unknown; name: unknow
   return config && { file: path.basename(config.file), raw: config.muxa, name: config.name };
 }
 
-/** The Settings of every folder that no project owns */
+/** The Settings of every directory that no project owns */
 function readHomeSettings(): Settings {
   const configHome = xdgHome(process.env.XDG_CONFIG_HOME, ".config");
   const file = path.join(configHome, "muxa", "settings.json");
@@ -144,8 +144,8 @@ function readHomeSettings(): Settings {
   return parseObject<Settings>(raw, { file, keys: [] }, SETTINGS);
 }
 
-export function resolveLogLimits(dir: string, settings: Settings): LogLimits {
-  return { ...(isProjectFolder(dir) ? PROJECT_LOG_LIMITS : HOME_LOG_LIMITS), ...settings.logs };
+export function resolveLogLimits(layout: DirLayout, settings: Settings): LogLimits {
+  return { ...(layout.project ? PROJECT_LOG_LIMITS : HOME_LOG_LIMITS), ...settings.logs };
 }
 
 export function resolveProcessListTitle(dir: string, settings: Settings): string {

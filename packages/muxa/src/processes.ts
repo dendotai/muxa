@@ -21,14 +21,14 @@ export interface Process {
   typed: string;
   /** `typed` cut to a length a log file name can hold, with a suffix when it would share a log file (ADR 0007) */
   tabName: string;
-  /** The command as it runs inside `folder` */
+  /** The command as it runs inside `dir` */
   command: string;
   needsShell: boolean;
-  /** The package folder that `-s` or `-w` names; with none, the process runs in the current folder */
-  folder?: string;
+  /** The package directory that `-s` or `-w` names; with none, the process runs in the current directory */
+  dir?: string;
   /** The dekit.yaml task path */
   taskPath: string;
-  /** The log file name, inside the log folder */
+  /** The log file name, inside the log directory */
   logFile: string;
   /** The task paths that must be ready, or done for a job, before it starts */
   deps: string[];
@@ -44,7 +44,7 @@ interface Planned {
   name: string;
   command: string;
   needsShell: boolean;
-  folder?: string;
+  dir?: string;
   deps: string[];
   ready?: ReadyCheck;
   compose?: ComposeProcess;
@@ -137,25 +137,25 @@ function planCommand(
       return withCommand(cmd.command, cmd.name || "");
     case "script": {
       const info = resolvePackage(cmd.target, workspace);
-      const folder = path.join(workspace.root, info.path);
+      const dir = path.join(workspace.root, info.path);
       if (packageManager.type === "deno") {
-        validateDenoTask(cmd.script, folder, info.name, workspace.root);
+        validateDenoTask(cmd.script, dir, info.name, workspace.root);
       } else {
-        validateScript(cmd.script, folder, info.name);
+        validateScript(cmd.script, dir, info.name);
       }
       // The root package's default name is a literal "." (ADR 0005)
       const packageName = cmd.target === "." ? "." : info.dirName;
       return {
         ...withCommand(`${packageManager.runCommand} ${cmd.script}`, cmd.name || ""),
         name: cmd.name || `${packageName}:${cmd.script}`,
-        folder,
+        dir,
       };
     }
     case "workspace": {
       const info = resolvePackage(cmd.target, workspace);
       return {
         ...withCommand(cmd.command, cmd.name || info.dirName),
-        folder: path.join(workspace.root, info.path),
+        dir: path.join(workspace.root, info.path),
       };
     }
   }

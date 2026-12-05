@@ -1,4 +1,4 @@
-# 0005. Default tab names come from the package's folder name
+# 0005. Default tab names come from the package's directory name
 
 **Status:** Accepted
 
@@ -11,15 +11,15 @@ A process with no name in the command gets one from muxa. The tab name shows in 
 When the command gives no name:
 
 - `-c` and basic mode: the command itself (`npm run dev`), with each comma turned into a space, because dekit splits `--names` at commas; a name over 200 characters is shortened to 200, because dekit names the log file after it
-- `-s`: the package's folder name, a colon, and the script (`backend:dev`); the root is `.` (`.:build`)
-- `-w`: the package's folder name alone (`mobile`)
+- `-s`: the package's directory name, a colon, and the script (`backend:dev`); the root is `.` (`.:build`)
+- `-w`: the package's directory name alone (`mobile`)
 
-Below the root, the folder name is used however the package was named in the command: `-s @myapp/backend dev` and `-s ./packages/backend dev` both give `backend:dev`.
+Below the root, the directory name is used however the package was named in the command: `-s @myapp/backend dev` and `-s ./packages/backend dev` both give `backend:dev`.
 
 ## Consequences
 
 - **Positive:** short tabs with no repeated scope, and the same tab name for every way of naming one package.
-- **Accepted trade-off:** two packages in folders of one name (`packages/backend`, `tools/backend`) get the same default name, which brings up the duplicate-name prompt; the user names one of them.
+- **Accepted trade-off:** two packages in directories of one name (`packages/backend`, `tools/backend`) get the same default name, which brings up the duplicate-name prompt; the user names one of them.
 
 ## Rejected
 

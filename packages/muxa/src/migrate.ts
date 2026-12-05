@@ -104,11 +104,11 @@ function filesRunningWithNoTerminal(cwd: string, name: string): string[] {
     cwd,
     encoding: "utf8",
   }).stdout?.trim();
-  const folders = [".github/workflows", ".githooks", ".husky", ...(hooksPath ? [hooksPath] : [])];
+  const dirs = [".github/workflows", ".githooks", ".husky", ...(hooksPath ? [hooksPath] : [])];
   const runs = new RegExp(`\\brun(?:-script)?\\s+${escapeRegex(name)}(?![\\w:-])`);
   const files = new Set<string>();
-  for (const folder of folders) {
-    const dir = path.resolve(cwd, folder);
+  for (const relative of dirs) {
+    const dir = path.resolve(cwd, relative);
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });

@@ -19,7 +19,7 @@ describe("Package manager fallback", () => {
 
     const result = await runMuxa(["-s", "web", "dev"], {
       cwd: fixtureDir,
-      // Only the runtime's folder, so pnpm and `which` are not found
+      // Only the runtime's directory, so pnpm and `which` are not found
       env: { PATH: path.dirname(muxaRuntime), MUXA_DEBUG: "" },
     });
 

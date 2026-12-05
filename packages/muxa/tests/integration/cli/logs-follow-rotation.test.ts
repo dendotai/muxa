@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
+import { deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { type FollowRun, followLogs } from "@tests/helpers/follow-runner";
 import {
   asPrinted,
@@ -12,7 +12,7 @@ import {
 } from "@tests/helpers/logs-follow";
 import { afterEach, describe, expect, it } from "vitest";
 
-afterEach(deleteCreatedFolders);
+afterEach(deleteCreatedDirs);
 
 describe("CLI > muxa logs -f", () => {
   describe("prints each line once across", () => {

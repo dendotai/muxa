@@ -4,9 +4,9 @@ import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   cleanupFixture,
-  createRootFolder,
+  createRootDir,
   createRootPackageWorkspace,
-  deleteCreatedFolders,
+  deleteCreatedDirs,
 } from "@tests/helpers/fixture-helpers";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { dekitBinaryPath } from "@/dekit";
 import { runnerAt } from "@/runner";
 
-afterEach(deleteCreatedFolders);
+afterEach(deleteCreatedDirs);
 
 // Each run starts dekit and waits for its screen, which takes longer than a test-mode run
 vi.setConfig({ testTimeout: 15000 });
@@ -33,7 +33,7 @@ describe("-k, --kill-others", () => {
   afterAll(() => cleanupFixture(otherProject));
 
   it("stops every process when one exits with an error, and exits with its code", async () => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const run = runInTerminal(["-k", "-c", "sleep 1; exit 3", "failing", "-c", "sleep 30", "web"], {
       cwd,
     });
@@ -55,7 +55,7 @@ describe("-k, --kill-others", () => {
   }, 30000);
 
   it("exits with 128 plus the number of the signal that stopped a process", async () => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const run = runInTerminal(["-k", "-c", "sleep 1; kill -9 $$", "web", "-c", "sleep 30", "api"], {
       cwd,
     });
@@ -65,7 +65,7 @@ describe("-k, --kill-others", () => {
   });
 
   it("leaves running a process that had ended before a second start turned it on", async () => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const first = runInTerminal(["-c", "exit 0", "ended", "-c", "sleep 30", "web"], { cwd });
     await first.waitFor(/ended\s+DOWN(?! \()/);
 
@@ -79,7 +79,7 @@ describe("-k, --kill-others", () => {
   });
 
   it("stops every process when one exits with code 0", async () => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const run = runInTerminal(["-k", "sleep 1", "sleep 30"], { cwd });
 
     expect(await run.exited(10000), run.output()).toBe(0);
@@ -88,8 +88,8 @@ describe("-k, --kill-others", () => {
   });
 
   it("stops every process without log files", async () => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
-    // A file in the place of the log folder, so muxa cannot write log files
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
+    // A file in the place of the log directory, so muxa cannot write log files
     fs.mkdirSync(path.join(cwd, ".muxa"));
     fs.writeFileSync(path.join(cwd, ".muxa", "logs"), "");
     const run = runInTerminal(["-k", "-c", "sleep 1; exit 4", "failing", "-c", "sleep 30", "web"], {
@@ -103,7 +103,7 @@ describe("-k, --kill-others", () => {
   });
 
   it("keeps the other processes running after muxa stop", async () => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const run = runInTerminal(["-k", "-c", "sleep 30", "web", "-c", "sleep 31", "api"], { cwd });
     await run.waitFor(/api/);
 
@@ -118,7 +118,7 @@ describe("-k, --kill-others", () => {
   });
 
   it("stops every process after Detach", async () => {
-    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const run = runInTerminal(["-k", "-c", "sleep 3", "short", "-c", "sleep 30", "web"], { cwd });
     await run.waitFor(/web/);
     run.type("q");

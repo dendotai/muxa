@@ -292,7 +292,7 @@ describe("Script Restrictions", () => {
 
       expect(result.code).toBe(0);
       expect(processesOf(result.stdout)).toMatchObject([
-        { command: "npm run dev", folder: expect.stringMatching(/\/backend$/) },
+        { command: "npm run dev", dir: expect.stringMatching(/\/backend$/) },
       ]);
     });
 
@@ -305,7 +305,7 @@ describe("Script Restrictions", () => {
       // Should work if shared package exists
       if (result.code === 0) {
         expect(processesOf(result.stdout)).toMatchObject([
-          { folder: expect.stringMatching(/\/shared$/) },
+          { dir: expect.stringMatching(/\/shared$/) },
         ]);
       } else {
         expect(result.stderr).toContain("shared");

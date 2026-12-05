@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { createTempFolder, deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
+import { createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   collectReports,
@@ -19,21 +19,20 @@ describe("muxad files", () => {
   let cwd: string;
 
   const config = (logFiles: string[]): MuxadConfig => ({
-    cwd,
-    logDir: ".muxa/logs",
+    logDir: path.join(cwd, ".muxa/logs"),
     logFiles,
     limits: { maxSizePerProcess: 10 * MB, maxSizeTotal: 100 * MB },
   });
   const file = (name: string) => path.join(root, name);
 
   beforeEach(() => {
-    cwd = createTempFolder("muxa-muxad-files");
+    cwd = createTempDir("muxa-muxad-files");
     root = path.join(cwd, ".muxa", "app");
     fs.mkdirSync(path.join(cwd, ".muxa", "logs"), { recursive: true });
     fs.mkdirSync(root, { recursive: true });
   });
 
-  afterEach(deleteCreatedFolders);
+  afterEach(deleteCreatedDirs);
 
   it("writes kill-others.json with the tasks that ended before a start with -k", () => {
     prepareStart(root, { endedBefore: ["api"], runnerRuns: true });
@@ -130,7 +129,7 @@ describe("muxad files", () => {
     const check = logLimitsChecker(root);
     const logDir = path.join(cwd, ".muxa", "logs");
 
-    // A file where the Log folder should be fails the check
+    // A file where the Log directory should be fails the check
     fs.rmSync(logDir, { recursive: true });
     fs.writeFileSync(logDir, "");
     check();
@@ -143,7 +142,7 @@ describe("muxad files", () => {
   });
 
   it("returns the first check's error, which collect reports when muxad wrote none", () => {
-    // A file where the Log folder should be fails the check
+    // A file where the Log directory should be fails the check
     fs.rmSync(path.join(cwd, ".muxa", "logs"), { recursive: true });
     fs.writeFileSync(path.join(cwd, ".muxa", "logs"), "");
 

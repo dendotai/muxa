@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { cleanupFixture, deleteCreatedFolders } from "@tests/helpers/fixture-helpers";
+import { cleanupFixture, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import {
   createProject,
   KB,
@@ -16,13 +16,13 @@ import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-afterEach(deleteCreatedFolders);
+afterEach(deleteCreatedDirs);
 
 // Each run starts dekit, and muxa checks the sizes once per second
 vi.setConfig({ testTimeout: 30000 });
 
 describe("rotation of a log file", () => {
-  it("brings no warning when the log folder is deleted during the run", async () => {
+  it("brings no warning when the log directory is deleted during the run", async () => {
     const { cwd } = createProject();
     const run = runInTerminal(["-c", "echo hi", "web"], { cwd });
     await run.waitFor(/DOWN(?! \()/);

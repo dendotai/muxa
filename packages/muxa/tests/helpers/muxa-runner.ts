@@ -274,8 +274,8 @@ export interface MuxaProcess {
   name: string;
   /** The command, without the shell muxa runs it in */
   command: string;
-  /** The absolute folder the command runs in */
-  folder: string;
+  /** The absolute directory the command runs in */
+  dir: string;
   /** The absolute path of its log file, or null when muxa writes no log files */
   log: string | null;
 }
@@ -285,7 +285,7 @@ export interface MuxaProcessesResult {
   error: string | null;
 }
 
-/** The dekit.yaml in test mode's output and the folder muxa would write it in, or null when it printed none */
+/** The dekit.yaml in test mode's output and the directory muxa would write it in, or null when it printed none */
 export function dekitConfigOf(stdout: string): {
   root: string;
   config: DekitConfig;
@@ -309,12 +309,12 @@ export function processesOf(stdout: string): MuxaProcess[] {
     name: label,
     command:
       Array.isArray(cmd) && cmd[0] === "sh" && cmd[1] === "-c" ? String(cmd[2]) : String(cmd),
-    folder: cwd,
+    dir: cwd,
     log: log?.file ?? null,
   }));
 }
 
-// Tests of names, commands, and folders read them here, so a change to how muxa starts dekit changes only this helper
+// Tests of names, commands, and directories read them here, so a change to how muxa starts dekit changes only this helper
 export async function getMuxaProcesses(
   args: string[],
   cwd?: string,
