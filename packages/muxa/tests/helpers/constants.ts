@@ -33,33 +33,3 @@ export function mockPlatform(platform: NodeJS.Platform): () => void {
     });
   };
 }
-
-// Environment mocking
-export function withEnv(
-  env: Record<string, string>,
-  fn: () => void | Promise<void>,
-): void | Promise<void> {
-  const original = { ...process.env };
-  Object.assign(process.env, env);
-
-  const cleanup = () => {
-    for (const key in process.env) {
-      if (!(key in original)) {
-        delete process.env[key];
-      }
-    }
-    Object.assign(process.env, original);
-  };
-
-  try {
-    const result = fn();
-    if (result instanceof Promise) {
-      return result.finally(cleanup);
-    }
-    cleanup();
-    return result;
-  } catch (error) {
-    cleanup();
-    throw error;
-  }
-}
