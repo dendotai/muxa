@@ -1,30 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { findEndedTask, forgetRunningTasks, reportEndedProcess } from "@/kill-others";
-import type { RunnerTask } from "@/runner";
+import type { RunnerProcess } from "@/runner";
 
-const task = (path: string, state: RunnerTask["state"], exitCode?: number): RunnerTask => ({
-  path,
-  state,
-  spec: { label: path },
-  ...(exitCode === undefined ? {} : { exit_code: exitCode }),
+/** A process of the runner; with an exit code, it exited by itself */
+const task = (taskPath: string, exitCode?: number): RunnerProcess => ({
+  taskPath,
+  name: taskPath,
+  live: exitCode === undefined,
+  ...(exitCode === undefined ? {} : { exit: { code: exitCode, signal: null } }),
 });
 
 describe("findEndedTask", () => {
   it("finds a task that exited by itself", () => {
-    const tasks = [task("web", "ready"), task("api", "exited", 3)];
-    expect(findEndedTask(tasks, new Set())?.path).toBe("api");
+    const tasks = [task("web"), task("api", 3)];
+    expect(findEndedTask(tasks, new Set())?.taskPath).toBe("api");
   });
 
-  it("leaves out a task that a stop made idle, and muxad's own task", () => {
-    const tasks = [task("web", "idle"), task("@muxa/muxad", "exited", 1)];
-    expect(findEndedTask(tasks, new Set())).toBeUndefined();
+  it("leaves out a task that a stop made idle", () => {
+    expect(findEndedTask([{ ...task("web"), live: false }], new Set())).toBeUndefined();
   });
 
   it("leaves out a task that had ended before -k, until it runs again", () => {
     const ignored = new Set(["api"]);
-    expect(findEndedTask([task("api", "exited", 0)], ignored)).toBeUndefined();
-    forgetRunningTasks([task("api", "running")], ignored);
-    expect(findEndedTask([task("api", "exited", 0)], ignored)?.path).toBe("api");
+    expect(findEndedTask([task("api", 0)], ignored)).toBeUndefined();
+    forgetRunningTasks([task("api")], ignored);
+    expect(findEndedTask([task("api", 0)], ignored)?.taskPath).toBe("api");
   });
 });
 

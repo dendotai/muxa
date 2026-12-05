@@ -1,11 +1,13 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { ADDED_DEPENDENCY_TAG, ADDED_SUFFIX } from "./compose";
+import { dekitBinaryPath } from "./dekit";
 import { homeFolderName } from "./log-files";
 import type { ReadyCheck } from "./parser";
 import type { Process } from "./processes";
-import { ensureMuxaFolder, isProjectFolder, muxaStateDir } from "./utils";
+import { watchRunnerTasks } from "./runner-events";
+import { debugLog, ensureMuxaFolder, formatError, isProjectFolder, muxaStateDir } from "./utils";
 
 /** A task of dekit.yaml, with the keys muxa writes */
 export interface DekitTask {
@@ -22,7 +24,7 @@ export interface DekitTask {
 }
 
 /** A command of dekit's hooks, as `dekit help config/hooks` lists them */
-export type DekitHookCommand =
+type DekitHookCommand =
   | { command: "batch"; commands: DekitHookCommand[] }
   | { command: "remove"; target: string }
   | {
@@ -38,7 +40,7 @@ export interface DekitConfig {
 }
 
 /** How dekit starts muxad: muxa's own program, in the runner root */
-export interface MuxadStart {
+interface MuxadStart {
   cmd: string[];
   cwd: string;
 }
@@ -47,14 +49,408 @@ export interface MuxadStart {
 export const MUXAD_ENV = "MUXA_MUXAD";
 
 /** In a space of its own, which dekit's screen and a plain `dekit ls` leave out */
-export const MUXAD_TASK = "@muxa/muxad";
+const MUXAD_TASK = "@muxa/muxad";
+
+/** What a dekit command returned */
+export interface DekitResult {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+  /** Why the command did not start */
+  error?: Error;
+}
 
 /**
- * The folder of the runner for the processes of `cwd` (ADR 0010). dekit names the runner on its
- * screen after this folder, so its name is the process list title.
+ * How the Runner reaches dekit. The real one runs the dekit binary; test mode prints each command
+ * that changes something; unit tests answer from a script.
  */
-export function runnerRoot(cwd: string, title: string): string {
-  return path.join(runnersFolder(cwd), folderName(title));
+export interface Dekit {
+  /** False in test mode, which starts no process and writes no file */
+  readonly startsProcesses: boolean;
+  /** A command that only reads */
+  read(args: string[]): DekitResult;
+  /** A command that changes the runner */
+  run(args: string[]): DekitResult;
+  /** A command that changes the runner, with no wait for it; `detached` gives it a process group of its own */
+  spawn(args: string[], options?: { detached?: boolean }): void;
+  /** The console on this terminal, until it closes; dekit's exit code */
+  attach(args: string[]): Promise<number | null>;
+  /** dekit.yaml, for the processes of `cwd` */
+  writeConfig(file: string, yaml: string, cwd: string): void;
+}
+
+/** `env` is every variable of the dekit commands that change the runner */
+export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
+  const binary = dekitBinaryPath();
+  const result = (args: string[], withEnv?: boolean): DekitResult => {
+    const { status, stdout, stderr, error } = spawnSync(binary, args, {
+      encoding: "utf8",
+      ...(withEnv && { env }),
+    });
+    return { status, stdout: stdout ?? "", stderr: stderr ?? "", ...(error && { error }) };
+  };
+  return {
+    startsProcesses: true,
+    read: (args) => result(args),
+    run: (args) => result(args, true),
+    spawn(args, { detached = false } = {}) {
+      const child = spawn(binary, args, { env, stdio: "ignore", detached });
+      if (detached) child.unref();
+    },
+    attach: (args) =>
+      new Promise((resolve, reject) => {
+        const child = spawn(binary, args, { stdio: "inherit", env });
+        child.on("error", reject);
+        child.on("exit", resolve);
+      }),
+    writeConfig(file, yaml, cwd) {
+      if (isProjectFolder(cwd)) ensureMuxaFolder(cwd);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, yaml);
+    },
+  };
+}
+
+/** The environment variables test mode prints, for the tests that check what a process gets */
+const PRINTED_ENV = [
+  "FORCE_COLOR",
+  "CUSTOM_ENV",
+  "SPECIAL_VAR",
+  "NODE_ENV",
+  "PATH",
+  "HOME",
+  "NO_COLOR",
+  "CI",
+  "GITHUB_ACTIONS",
+];
+
+/**
+ * Test mode: reads go to the real dekit, so a test can drive a runner it started; each command
+ * that changes something is printed, and the console ends muxa with the variables it would get.
+ */
+export function testModeDekit(env: NodeJS.ProcessEnv): Dekit {
+  const real = realDekit(env);
+  const print = (args: string[]): DekitResult => {
+    console.log(`Would execute: ${quoted(args)}`);
+    return { status: 0, stdout: "", stderr: "" };
+  };
+  return {
+    startsProcesses: false,
+    read: real.read,
+    run: print,
+    spawn: print,
+    async attach(args) {
+      print(args);
+      print(stopRunner(args[1] ?? ""));
+      for (const [key, value] of Object.entries(env)) {
+        if (key.startsWith("MUXA_") || key.startsWith("TEST_") || PRINTED_ENV.includes(key)) {
+          console.log(`${key}=${value}`);
+        }
+      }
+      process.exit(0);
+    },
+    writeConfig(file, yaml) {
+      console.log(`Would write ${file}:`);
+      process.stdout.write(yaml);
+    },
+  };
+}
+
+const quoted = (args: string[]) => `dekit ${args.map((arg) => `'${arg}'`).join(" ")}`;
+
+const stopRunner = (root: string) => ["-C", root, "runner", "stop"];
+
+/** A task state, as `dekit help cli/ls` lists them */
+type TaskState =
+  | "idle"
+  | "starting"
+  | "running"
+  | "ready"
+  | "stopping"
+  | "backoff"
+  | "done"
+  | "exited";
+
+/** A task as `dekit ls --json` and the runner's `watch` events give it */
+export interface DekitTaskState {
+  path: string;
+  state: TaskState;
+  /** While dekit runs the task, or keeps it running, with no one acting */
+  live?: boolean;
+  spec: Partial<DekitTask>;
+  /** From the last run of a task that is `done`, `exited`, or in `backoff` */
+  exit_code?: number | null;
+  signal?: number | null;
+}
+
+/** A process of a runner */
+export interface RunnerProcess {
+  taskPath: string;
+  /** The name as typed, which the tab shows */
+  name: string;
+  /** dekit runs it, or keeps it running, with no one acting: it waits on a dependency, or it restarts */
+  live: boolean;
+  /** Set when it exited by itself: a stop that muxa or the user asked for leaves it idle */
+  exit?: { code: number | null; signal: number | null };
+}
+
+function processOf(task: DekitTaskState): RunnerProcess {
+  const label = task.spec.label ?? task.path;
+  const name =
+    task.spec.tags?.includes(ADDED_DEPENDENCY_TAG) && label.endsWith(ADDED_SUFFIX)
+      ? label.slice(0, -ADDED_SUFFIX.length)
+      : label;
+  return {
+    taskPath: task.path,
+    name,
+    live: task.live === true,
+    ...(task.state === "exited" && {
+      exit: { code: task.exit_code ?? null, signal: task.signal ?? null },
+    }),
+  };
+}
+
+/** What a start does in a runner that runs: the task paths it starts and the ones it restarts */
+export interface Join {
+  start: string[];
+  restart: string[];
+}
+
+/** A process whose task in the runner runs another command */
+export interface TaskChange {
+  taskPath: string;
+  label: string;
+  /** The commands as the user typed them, without the `sh -c` that muxa wraps them in */
+  current: string;
+  next: string;
+}
+
+/** The processes of a second start, against the tasks of the runner that runs */
+export interface Comparison {
+  /** New processes, and ones with the same command that no longer run */
+  start: string[];
+  changed: TaskChange[];
+}
+
+export interface StartOptions {
+  cwd: string;
+  /** Absolute, or undefined when muxa writes no log files */
+  logDir?: string;
+  /** The variables of every process */
+  env: Record<string, string>;
+  mouseScrollSpeed?: number;
+}
+
+/** What is left after the screen closed */
+export interface AttachResult {
+  code: number | null;
+  /** The names of the processes that run on after Detach */
+  leftRunning: string[];
+  /** Why the runner did not stop */
+  stopError?: string;
+}
+
+export type ControlVerb = "restart" | "stop" | "start";
+
+/** dekit's runner of one root: every process of one folder under one title (ADR 0010) */
+export interface Runner {
+  readonly root: string;
+  /** In the order of its screen, or undefined when it does not run */
+  processes(): RunnerProcess[] | undefined;
+  runs(): boolean;
+  compare(processes: Process[], cwd: string): Comparison;
+  /**
+   * Write dekit.yaml, stop a runner of the folder under another title, run `beforeStart` unless the
+   * Dekit starts no process, then start
+   * the processes: all of them, or with `join` the ones a second start starts and restarts.
+   */
+  start(processes: Process[], options: StartOptions, join?: Join, beforeStart?: () => void): void;
+  /** Open the console; once it closes, stop the runner unless Detach left processes running */
+  attach(): Promise<AttachResult>;
+  control(verb: ControlVerb, taskPath: string): void;
+  /** Stop the runner in a process group of its own, with no wait */
+  stop(): void;
+  watch(handlers: RunnerWatchHandlers): void;
+}
+
+export interface RunnerWatchHandlers {
+  /** Every process of the runner, each time one changes */
+  onChange(processes: RunnerProcess[]): void;
+  /** The runner refused the watch, so no change comes again */
+  onError(message: string): void;
+}
+
+/** The runner of `cwd`'s processes under `title`; `env` is the variables of every process */
+export function openRunner(
+  cwd: string,
+  title: string,
+  env: Record<string, string>,
+  dekit?: Dekit,
+): Runner {
+  const dekitEnv = { ...process.env, ...env };
+  const chosen =
+    dekit ??
+    (process.env.MUXA_TEST_MODE === "true" ? testModeDekit(dekitEnv) : realDekit(dekitEnv));
+  return runnerAt(path.join(runnersFolder(cwd), folderName(title)), chosen);
+}
+
+/** The runner of every muxa that started in `cwd`, under any title */
+export function folderRunners(cwd: string, dekit?: Dekit): Runner[] {
+  return runnersIn(runnersFolder(cwd), dekit);
+}
+
+/** The runners whose roots are in `parent`: its folders with a dekit.yaml */
+export function runnersIn(parent: string, dekit?: Dekit): Runner[] {
+  return rootsIn(parent).map((root) => runnerAt(root, dekit));
+}
+
+export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
+  const configFile = path.join(root, "dekit.yaml");
+  let tasks: DekitTaskState[] | undefined;
+
+  const readTasks = (): DekitTaskState[] | undefined => {
+    // Without the file, no muxa started a runner here, and dekit need not be asked
+    if (!fs.existsSync(configFile)) return undefined;
+    const result = dekit.read(["-C", root, "ls", "--json"]);
+    if (result.status !== 0) return undefined;
+    try {
+      return (JSON.parse(result.stdout) as { tasks: DekitTaskState[] }).tasks;
+    } catch {
+      return undefined;
+    }
+  };
+  /** The tasks as the first question found them, which every step of one start works from */
+  const runningTasks = () => {
+    tasks ??= readTasks();
+    return tasks;
+  };
+
+  const status = (): { status?: unknown; socket?: string } | undefined => {
+    const result = dekit.read(["-C", root, "runner", "status", "--json"]);
+    if (result.status !== 0) return undefined;
+    try {
+      return JSON.parse(result.stdout) as { status?: unknown; socket?: string };
+    } catch {
+      return undefined;
+    }
+  };
+  const runs = () => status()?.status === "running";
+
+  // The screen hides what dekit prints, so muxa shows it only when a command fails
+  const run = (args: string[]) => {
+    const result = dekit.run(args);
+    if (result.error) throw new Error(`muxa cannot start dekit: ${result.error.message}`);
+    if (result.status !== 0) {
+      throw new Error(`${quoted(args)} failed: ${(result.stderr || result.stdout).trim()}`);
+    }
+  };
+
+  return {
+    root,
+    processes: () => runningTasks()?.map(processOf),
+    runs,
+
+    compare(processes, cwd) {
+      const comparison: Comparison = { start: [], changed: [] };
+      const running = runningTasks() ?? [];
+      const config = buildDekitConfig(processes, { cwd, env: {} });
+      for (const [taskPath, task] of Object.entries(config.tasks)) {
+        const runnerTask = running.find(({ path: p }) => p === taskPath);
+        if (!runnerTask) comparison.start.push(taskPath);
+        else if (!sameCommand(runnerTask.spec, task)) {
+          comparison.changed.push({
+            taskPath,
+            label: task.label,
+            current: commandText(runnerTask.spec.cmd),
+            next: commandText(task.cmd),
+          });
+        } else if (!runnerTask.live) comparison.start.push(taskPath);
+      }
+      return comparison;
+    },
+
+    start(processes, options, join, beforeStart) {
+      const config = buildDekitConfig(processes, {
+        ...options,
+        // Also with no log files, so a later start with -k finds muxad in the runner
+        muxad: { cmd: [process.execPath, path.resolve(process.argv[1] ?? "")], cwd: root },
+      });
+      const running = join && runningTasks();
+      if (running) config.tasks = mergeTasks(running, config.tasks);
+      const reload = ["-C", root, "reload", "--yes"];
+      // `up` would start again a process of an earlier start that ended, and a reload adds a new one idle
+      const startCommands = join
+        ? [
+            reload,
+            ...join.start.map((task) => ["-C", root, "start", task]),
+            ...join.restart.map((task) => ["-C", root, "restart", task]),
+          ]
+        : [["-C", root, "up"], reload];
+      for (const args of startCommands) debugLog(`Executing: ${quoted(args)}`);
+
+      dekit.writeConfig(configFile, toYaml(config), options.cwd);
+      // A change of the title moves the root, and the runner under the old one would keep running the same processes
+      for (const other of runnersIn(path.dirname(root), dekit)) {
+        if (other.root !== root && other.runs()) run(stopRunner(other.root));
+      }
+      if (dekit.startsProcesses) beforeStart?.();
+      for (const args of startCommands) run(args);
+    },
+
+    async attach() {
+      let stopOnExit = false;
+      // A closed terminal sends SIGHUP; without a handler muxa dies before it stops the runner.
+      // dekit's screen resets the terminal when its runner stops, but not when it gets SIGTERM, which
+      // leaves mouse tracking on in the shell
+      const onSignal = () => {
+        if (stopOnExit) return;
+        stopOnExit = true;
+        dekit.spawn(stopRunner(root));
+      };
+      const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+      for (const signal of signals) process.on(signal, onSignal);
+      try {
+        // With no command, dekit opens the console of this project's runner
+        const result: AttachResult = { code: await dekit.attach(["-C", root]), leftRunning: [] };
+        try {
+          // A deleted root fails every dekit command
+          fs.mkdirSync(root, { recursive: true });
+          // A runner that a quit choice stops takes no new client, so `dekit ls` waits for it to go and
+          // fails; after Detach it answers
+          const left = stopOnExit ? undefined : readTasks()?.filter((task) => task.live);
+          if (left?.length) result.leftRunning = left.map((task) => processOf(task).name);
+          else if (runs()) run(stopRunner(root));
+        } catch (error) {
+          // A quit choice can finish stopping the runner between the check and the stop
+          if (runs()) result.stopError = formatError(error);
+        }
+        return result;
+      } finally {
+        for (const signal of signals) process.off(signal, onSignal);
+      }
+    },
+
+    control(verb, taskPath) {
+      const result = dekit.run(["-C", root, verb, taskPath]);
+      if (result.error || result.status !== 0) {
+        throw new Error(result.error?.message ?? (result.stderr || result.stdout).trim());
+      }
+    },
+
+    stop() {
+      dekit.spawn(stopRunner(root), { detached: true });
+    },
+
+    watch(handlers) {
+      watchRunnerTasks(() => status()?.socket, {
+        onChange(changed) {
+          // Leaves out muxad's own task and any other in a space of its own
+          handlers.onChange(changed.filter((task) => !task.path.startsWith("@")).map(processOf));
+        },
+        onError: handlers.onError,
+      });
+    },
+  };
 }
 
 /** The folder that holds a root for each title of `cwd`'s processes */
@@ -63,11 +459,27 @@ function runnersFolder(cwd: string): string {
   return path.join(muxaStateDir(), "runners", homeFolderName(cwd));
 }
 
-/** The title with each character a folder name cannot hold, on any OS, turned into `_` */
+/**
+ * The title with each character a folder name cannot hold, on any OS, turned into `_`. dekit names
+ * the runner on its screen after the root's folder, so its name is the process list title.
+ */
 function folderName(title: string): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: a folder name cannot hold control characters
   const name = title.replace(/[/\\:*?"<>|\u0000-\u001f]/g, "_");
   return name === "" || name === "." || name === ".." ? "_" : name;
+}
+
+function rootsIn(parent: string): string[] {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(parent, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(parent, entry.name))
+    .filter((dir) => fs.existsSync(path.join(dir, "dekit.yaml")));
 }
 
 /**
@@ -163,91 +575,12 @@ export function toYaml(config: DekitConfig): string {
   return `${lines.join("\n")}\n`;
 }
 
-export function writeDekitConfig(cwd: string, root: string, config: DekitConfig): string {
-  if (isProjectFolder(cwd)) ensureMuxaFolder(cwd);
-  fs.mkdirSync(root, { recursive: true });
-  const file = path.join(root, "dekit.yaml");
-  fs.writeFileSync(file, toYaml(config));
-  return file;
-}
-
-/** The roots of every runner that a muxa started in `cwd`, under any title */
-export function folderRunnerRoots(cwd: string): string[] {
-  return rootsIn(runnersFolder(cwd));
-}
-
-/**
- * The roots of `cwd`'s runners under another title: a change of the title moves the root, and the
- * runner under the old one would keep running the same processes.
- */
-export function otherRoots(root: string): string[] {
-  return rootsIn(path.dirname(root)).filter((dir) => dir !== root);
-}
-
-/** The runner roots in `parent`: its folders with a dekit.yaml */
-export function rootsIn(parent: string): string[] {
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(parent, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  return entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(parent, entry.name))
-    .filter((dir) => fs.existsSync(path.join(dir, "dekit.yaml")));
-}
-
-/** A task state, as `dekit help cli/ls` lists them */
-export type TaskState =
-  | "idle"
-  | "starting"
-  | "running"
-  | "ready"
-  | "stopping"
-  | "backoff"
-  | "done"
-  | "exited";
-
-/** A task of a runner that runs, as `dekit ls --json` and the runner's `watch` events give it */
-export interface RunnerTask {
-  path: string;
-  state: TaskState;
-  spec: Partial<DekitTask>;
-  /** From the last run of a task that is `done`, `exited`, or in `backoff` */
-  exit_code?: number | null;
-  signal?: number | null;
-}
-
-export const stopRunner = (root: string) => ["-C", root, "runner", "stop"];
-
-/** The name of the task as typed, which its label holds */
-export function taskName(task: RunnerTask): string {
-  const label = task.spec.label ?? task.path;
-  return task.spec.tags?.includes(ADDED_DEPENDENCY_TAG) && label.endsWith(ADDED_SUFFIX)
-    ? label.slice(0, -ADDED_SUFFIX.length)
-    : label;
-}
-
-/** The tasks of the runner in `root`, in the order of its screen, or undefined when it does not run */
-export function runnerTasks(dekit: string, root: string): RunnerTask[] | undefined {
-  // Without the file, no muxa started a runner here, and dekit need not be asked
-  if (!fs.existsSync(path.join(root, "dekit.yaml"))) return undefined;
-  const result = spawnSync(dekit, ["-C", root, "ls", "--json"], { encoding: "utf8" });
-  if (result.status !== 0) return undefined;
-  try {
-    return (JSON.parse(result.stdout) as { tasks: RunnerTask[] }).tasks;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * The tasks of the runner with `tasks` in place of the ones of the same path, then the new ones.
  * A task of an earlier start stays, so `dekit reload --yes` keeps it after it stopped too.
  */
-export function mergeTasks(
-  running: RunnerTask[],
+function mergeTasks(
+  running: DekitTaskState[],
   tasks: Record<string, DekitTask>,
 ): Record<string, DekitTask> {
   const merged = Object.fromEntries(
@@ -269,12 +602,21 @@ export function mergeTasks(
   return { ...merged, ...tasks };
 }
 
-export function runnerRuns(dekit: string, root: string): boolean {
-  const result = spawnSync(dekit, ["-C", root, "runner", "status", "--json"], { encoding: "utf8" });
-  if (result.status !== 0) return false;
-  try {
-    return (JSON.parse(result.stdout) as { status?: unknown }).status === "running";
-  } catch {
-    return false;
-  }
+function sameCommand(current: Partial<DekitTask>, task: DekitTask): boolean {
+  return (
+    JSON.stringify(words(current.cmd)) === JSON.stringify(words(task.cmd)) &&
+    current.cwd === task.cwd
+  );
+}
+
+/** dekit splits a string `cmd` into words, and `dekit ls` gives the words */
+function words(cmd: DekitTask["cmd"] | undefined): string[] {
+  return typeof cmd === "string" ? cmd.split(/\s+/).filter(Boolean) : (cmd ?? []);
+}
+
+/** The command as the user typed it: without the `sh -c` that muxa wraps it in */
+function commandText(cmd: DekitTask["cmd"] | undefined): string {
+  if (typeof cmd === "string") return cmd;
+  if (cmd?.length === 3 && cmd[0] === "sh" && cmd[1] === "-c") return cmd[2] ?? "";
+  return (cmd ?? []).join(" ");
 }

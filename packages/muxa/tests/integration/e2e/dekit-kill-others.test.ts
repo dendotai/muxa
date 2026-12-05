@@ -13,7 +13,7 @@ import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { dekitBinaryPath } from "@/dekit";
-import { runnerRuns } from "@/runner";
+import { runnerAt } from "@/runner";
 
 afterEach(deleteCreatedFolders);
 
@@ -49,7 +49,7 @@ describe("-k, --kill-others", () => {
       () => fs.existsSync(path.join(root, "kill-others-ended.json")),
       "muxad records that failing ended",
     );
-    await step(() => !runnerRuns(dekitBinaryPath(), root), "muxad stops the runner");
+    await step(() => !runnerAt(root).runs(), "muxad stops the runner");
     expect(await run.exited(), run.output()).toBe(3);
     expect(run.output()).toContain("failing exited with code 3, so muxa stopped every process.");
   }, 30000);
@@ -73,7 +73,7 @@ describe("-k, --kill-others", () => {
     await second.waitFor(/api/);
     // Longer than muxad's cap of one check per second
     await sleep(1500);
-    expect(runnerRuns(dekitBinaryPath(), rootOf(cwd))).toBe(true);
+    expect(runnerAt(rootOf(cwd)).runs()).toBe(true);
     expect(await quit(second)).toBe(0);
     expect(await first.exited()).toBe(0);
   });
@@ -84,7 +84,7 @@ describe("-k, --kill-others", () => {
 
     expect(await run.exited(10000), run.output()).toBe(0);
     expect(run.output()).toContain("sleep 1 exited with code 0, so muxa stopped every process.");
-    expect(runnerRuns(dekitBinaryPath(), rootOf(cwd))).toBe(false);
+    expect(runnerAt(rootOf(cwd)).runs()).toBe(false);
   });
 
   it("stops every process without log files", async () => {
@@ -99,7 +99,7 @@ describe("-k, --kill-others", () => {
     run.type("y");
 
     expect(await run.exited(10000), run.output()).toBe(4);
-    expect(runnerRuns(dekitBinaryPath(), rootOf(cwd))).toBe(false);
+    expect(runnerAt(rootOf(cwd)).runs()).toBe(false);
   });
 
   it("keeps the other processes running after muxa stop", async () => {
@@ -113,7 +113,7 @@ describe("-k, --kill-others", () => {
     await waitUntil(() => /^web\s+idle$/m.test(webState()), "web stops");
     // Longer than muxad's cap of one check per second
     await sleep(1500);
-    expect(runnerRuns(dekitBinaryPath(), rootOf(cwd))).toBe(true);
+    expect(runnerAt(rootOf(cwd)).runs()).toBe(true);
     expect(await quit(run)).toBe(0);
   });
 
@@ -126,6 +126,6 @@ describe("-k, --kill-others", () => {
     run.type("d");
     expect(await run.exited(), run.output()).toBe(0);
 
-    await waitUntil(() => !runnerRuns(dekitBinaryPath(), rootOf(cwd)), "muxad stops the runner");
+    await waitUntil(() => !runnerAt(rootOf(cwd)).runs(), "muxad stops the runner");
   });
 });

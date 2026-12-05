@@ -1,13 +1,12 @@
-import { spawnSync } from "node:child_process";
 import * as net from "node:net";
-import type { RunnerTask } from "./runner";
+import type { DekitTaskState } from "./runner";
 
 /** dekit's wire protocol version; the runner answers a hello of another version with `bye` */
 const PROTOCOL = 1;
 const CONTROL_FRAME = 0;
 const RECONNECT_MS = 1000;
 
-type WatchedTask = RunnerTask & { id: number };
+type WatchedTask = DekitTaskState & { id: number };
 
 /** The control messages of dekit's protocol that the `watch` request uses */
 type ControlMessage =
@@ -21,21 +20,24 @@ type ControlMessage =
 
 export interface RunnerTaskHandlers {
   /** Every task of the runner, each time one changes */
-  onChange(tasks: RunnerTask[]): void;
+  onChange(tasks: DekitTaskState[]): void;
   /** The runner refused the watch, so no change comes again */
   onError(message: string): void;
 }
 
 /**
- * Report every task of the runner in `root` each time one changes, through the `watch` request on
+ * Report every task of the runner each time one changes, through the `watch` request on
  * the runner's socket, as dekit's screen gets them (ADR 0011). The runner sends the full list first,
  * at each connect too, so a change during a reconnect is not lost.
  */
-export function watchRunnerTasks(dekit: string, root: string, handlers: RunnerTaskHandlers): void {
+export function watchRunnerTasks(
+  socketOf: () => string | undefined,
+  handlers: RunnerTaskHandlers,
+): void {
   let refused = false;
 
   const connect = () => {
-    const socket = runnerSocket(dekit, root);
+    const socket = socketOf();
     if (!socket) {
       setTimeout(connect, RECONNECT_MS);
       return;
@@ -115,14 +117,4 @@ function frame(message: object): Buffer {
   header.writeUInt32BE(payload.length + 1, 0);
   header[4] = CONTROL_FRAME;
   return Buffer.concat([header, payload]);
-}
-
-/** The socket of the runner in `root`, as `dekit runner status` names it, while the runner runs */
-function runnerSocket(dekit: string, root: string): string | undefined {
-  const result = spawnSync(dekit, ["-C", root, "runner", "status", "--json"], { encoding: "utf8" });
-  try {
-    return (JSON.parse(result.stdout) as { socket?: string }).socket;
-  } catch {
-    return undefined;
-  }
 }
