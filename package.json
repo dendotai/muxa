@@ -30,6 +30,7 @@
     "@den-ai/muxa": "workspace:*",
     "@total-typescript/tsconfig": "1.0.4",
     "@vitest/coverage-v8": "5.1.2",
+    "conventional-changelog-conventionalcommits": "10.4.1",
     "strip-ansi": "7.2.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
@@ -39,18 +40,39 @@
     "branches": [
       "main"
     ],
-    "plugins": [
-      [
-        "@semantic-release/commit-analyzer",
+    "preset": "conventionalcommits",
+    "presetConfig": {
+      "types": [
         {
-          "releaseRules": [
-            {
-              "breaking": true,
-              "release": "minor"
-            }
-          ]
+          "type": "feat",
+          "section": "Features"
+        },
+        {
+          "type": "fix",
+          "section": "Bug Fixes"
+        },
+        {
+          "type": "perf",
+          "section": "Performance Improvements"
+        },
+        {
+          "type": "revert",
+          "section": "Reverts"
+        },
+        {
+          "type": "docs",
+          "section": "Documentation"
         }
-      ],
+      ]
+    },
+    "releaseRules": [
+      {
+        "type": "docs",
+        "release": "patch"
+      }
+    ],
+    "plugins": [
+      "@semantic-release/commit-analyzer",
       "@semantic-release/release-notes-generator",
       [
         "@semantic-release/npm",
