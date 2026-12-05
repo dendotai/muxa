@@ -1,7 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { readDenoConfig } from "./deno-config";
-import { formatError, isProjectFolder, xdgHome } from "./utils";
+import { isProjectFolder } from "./folder-layout";
+import { formatError, xdgHome } from "./utils";
 
 export interface Settings {
   mouseScrollSpeed?: number;

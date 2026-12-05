@@ -5,6 +5,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
+import { folderLayout } from "./folder-layout";
 import {
   copyFrom,
   fileId,
@@ -16,7 +17,6 @@ import {
   logFileName,
   openIfExists,
   readProcesses,
-  resolveLogDir,
   withSuffix,
 } from "./log-files";
 import {
@@ -168,11 +168,10 @@ function exitWithTail(): void {
 
 /** The path of the log file of the process with this name, or with this command and no name */
 function resolveLogFile(cwd: string, nameOrCommand: string): string {
-  const logDir = resolveLogDir(cwd);
-  const dir = path.resolve(cwd, logDir);
+  const { logDir: dir, shortLogDir } = folderLayout(cwd);
   const files = listLogFiles(dir);
   if (files.length === 0) {
-    throw new Error(`No log files in ${logDir}. muxa writes them when it starts processes.`);
+    throw new Error(`No log files in ${shortLogDir}. muxa writes them when it starts processes.`);
   }
 
   const processes = readProcesses(dir);
@@ -193,7 +192,7 @@ function resolveLogFile(cwd: string, nameOrCommand: string): string {
     ...unlisted.map((name) => name.replace(/\.log$/, "")),
   ];
   throw new Error(
-    `No log file for '${nameOrCommand}' in ${logDir}\nAvailable processes: ${[...new Set(available)].join(", ")}`,
+    `No log file for '${nameOrCommand}' in ${shortLogDir}\nAvailable processes: ${[...new Set(available)].join(", ")}`,
   );
 }
 

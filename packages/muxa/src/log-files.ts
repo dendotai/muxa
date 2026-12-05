@@ -1,18 +1,10 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { ensureMuxaFolder, isProjectFolder, muxaStateDir } from "./utils";
-
-const PROJECT_LOG_DIR = ".muxa/logs";
+import { ensureMuxaFolder, type FolderLayout, MAX_FILE_NAME_LENGTH } from "./folder-layout";
 
 /** The process of each log file, in a file beside them: a log file's name alone does not give the process's name */
 const PROCESSES_FILE = "processes.json";
-
-/**
- * A file or folder name can have 255 bytes, and dekit writes no log file, and reports no error, when
- * the name is longer. The rest is room for the suffixes of a duplicate name and of a log file.
- */
-const MAX_FILE_NAME_LENGTH = 200;
 
 /** `startLogFiles` ends it with `\n` alone; the same text in a process's output ends with `\r\n` */
 const START_LINE = /(?<=\n)=== muxa started \d{4}-\d\d-\d\d \d\d:\d\d:\d\d[+-]\d\d:\d\d ===(?=\n)/g;
@@ -22,35 +14,6 @@ export const LOG_FILE_NAME = /^(.*\.log)(\.1(?:\.tmp)?)?$/s;
 
 /** dekit names a log file after the tab name, one ASCII character for each of its characters */
 export const MAX_TAB_NAME_LENGTH = MAX_FILE_NAME_LENGTH;
-
-/**
- * The folder for the log files of a run in `cwd`: `.muxa/logs`, relative to `cwd`, when a project
- * owns `cwd`. Otherwise no project owns the folder, and its logs go to the user's state folder.
- */
-export function resolveLogDir(cwd: string): string {
-  if (isProjectFolder(cwd)) return PROJECT_LOG_DIR;
-  return path.join(homeLogDir(), homeFolderName(cwd));
-}
-
-/** The name of the folder that holds what muxa keeps in the user's home for `cwd` */
-export function homeFolderName(cwd: string): string {
-  // A doubled `_` keeps `/a_b` apart from `/a/b`; dekit fills in `{name}` and the like in a log path
-  const folder = cwd.replaceAll("_", "__").replace(/[/\\:{}]/g, "_");
-  return lastBytes(folder.replace(/^_/, "") || "_");
-}
-
-function homeLogDir(): string {
-  return path.join(muxaStateDir(), "logs");
-}
-
-/** The folders that share one `maxSizeTotal` with `logDir`, itself included */
-export function logDirsInTotal(cwd: string, logDir: string): string[] {
-  if (logDir === PROJECT_LOG_DIR) return [path.resolve(cwd, logDir)];
-  return fs
-    .readdirSync(homeLogDir(), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(homeLogDir(), entry.name));
-}
 
 /** A process with its name as the user typed it, or its command */
 export interface LoggedProcess {
@@ -66,18 +29,16 @@ export interface ProcessNames {
 
 /**
  * Start a run in the log file of each process: a start line, after the output of earlier runs.
- * `logDir` is from `resolveLogDir`, and `started` are in the order dekit gets them. Returns the paths
- * of the log files.
+ * `started` are in the order dekit gets them. Returns the paths of the log files.
  */
 export function startLogFiles(
-  cwd: string,
-  logDir: string,
+  layout: FolderLayout,
   started: { typed: string; logFile: string }[],
 ): string[] {
-  const dir = path.resolve(cwd, logDir);
+  const dir = layout.logDir;
   fs.mkdirSync(dir, { recursive: true });
 
-  if (logDir === PROJECT_LOG_DIR) ensureMuxaFolder(cwd);
+  if (layout.project) ensureMuxaFolder(layout.cwd);
 
   const processes = started.map(
     ({ typed, logFile }): LoggedProcess => ({ name: typed, file: logFile }),
@@ -257,12 +218,6 @@ function firstFree(taken: Set<string>, base: string, numbered: (n: number) => st
   for (let n = 2; taken.has(candidate); n++) candidate = numbered(n);
   taken.add(candidate);
   return candidate;
-}
-
-function lastBytes(name: string): string {
-  const bytes = Buffer.from(name).subarray(-MAX_FILE_NAME_LENGTH);
-  // The cut can fall inside a character, which then decodes as U+FFFD
-  return bytes.toString().replace(/^\uFFFD+/, "");
 }
 
 /** A process that was killed can leave its last line without a line end. */

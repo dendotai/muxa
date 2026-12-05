@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
-import { ensureMuxaFolder, isProjectFolder } from "./utils";
+import { ensureMuxaFolder, isProjectFolder } from "./folder-layout";
 
 const LOGS_LINE = "For a process's output under muxa, run `muxa logs <process>`.";
 

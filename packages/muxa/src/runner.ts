@@ -3,11 +3,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { ADDED_DEPENDENCY_TAG, ADDED_SUFFIX } from "./compose";
 import { dekitBinaryPath } from "./dekit";
-import { homeFolderName } from "./log-files";
+import { ensureMuxaFolder, folderLayout, isProjectFolder } from "./folder-layout";
 import type { ReadyCheck } from "./parser";
 import type { Process } from "./processes";
 import { watchRunnerTasks } from "./runner-events";
-import { debugLog, ensureMuxaFolder, formatError, isProjectFolder, muxaStateDir } from "./utils";
+import { debugLog, formatError } from "./utils";
 
 /** A task of dekit.yaml, with the keys muxa writes */
 export interface DekitTask {
@@ -291,12 +291,12 @@ export function openRunner(
   const chosen =
     dekit ??
     (process.env.MUXA_TEST_MODE === "true" ? testModeDekit(dekitEnv) : realDekit(dekitEnv));
-  return runnerAt(path.join(runnersFolder(cwd), folderName(title)), chosen);
+  return runnerAt(path.join(folderLayout(cwd).runnersFolder, folderName(title)), chosen);
 }
 
 /** The runner of every muxa that started in `cwd`, under any title */
 export function folderRunners(cwd: string, dekit?: Dekit): Runner[] {
-  return runnersIn(runnersFolder(cwd), dekit);
+  return runnersIn(folderLayout(cwd).runnersFolder, dekit);
 }
 
 /** The runners whose roots are in `parent`: its folders with a dekit.yaml */
@@ -451,12 +451,6 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       });
     },
   };
-}
-
-/** The folder that holds a root for each title of `cwd`'s processes */
-function runnersFolder(cwd: string): string {
-  if (isProjectFolder(cwd)) return path.resolve(cwd, ".muxa");
-  return path.join(muxaStateDir(), "runners", homeFolderName(cwd));
 }
 
 /**

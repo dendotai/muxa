@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { absoluteLogDir, logDirsInTotal } from "./folder-layout";
 import { watchExits } from "./kill-others";
-import { logDirsInTotal } from "./log-files";
 import { LogLimiter } from "./log-limits";
 import type { LogLimits } from "./settings";
 import { formatError } from "./utils";
@@ -12,7 +12,7 @@ const CONFIG_FILE = "muxad.json";
 /** In the runner root, while the last check failed; the screen's muxa warns with it after the runner stops */
 const ERROR_FILE = "log-limits-error.txt";
 
-/** What muxad limits: `logDir` as `resolveLogDir` returns it, and the full paths of the log files */
+/** What muxad limits: `logDir` as `FolderLayout.shortLogDir` gives it, and the full paths of the log files */
 export interface MuxadConfig {
   cwd: string;
   logDir: string;
@@ -92,7 +92,7 @@ function readMuxadConfig(file: string): MuxadConfig | undefined {
 }
 
 function enforce(limiter: LogLimiter, { cwd, logDir }: MuxadConfig): void {
-  limiter.enforce(logDirsInTotal(cwd, logDir));
+  limiter.enforce(logDirsInTotal(absoluteLogDir(cwd, logDir)));
 }
 
 function errorFile(root: string): string {
@@ -100,5 +100,5 @@ function errorFile(root: string): string {
 }
 
 function createLimiter({ cwd, logDir, logFiles, limits }: MuxadConfig): LogLimiter {
-  return new LogLimiter(path.resolve(cwd, logDir), logFiles, limits);
+  return new LogLimiter(absoluteLogDir(cwd, logDir), logFiles, limits);
 }

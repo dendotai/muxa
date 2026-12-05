@@ -1,8 +1,6 @@
-import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
-import { DENO_CONFIG_FILES } from "./deno-config";
 
 /**
  * Check for duplicate tab names and prompt if found
@@ -65,25 +63,9 @@ export function listText(items: string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
-/** Whether a project owns the folder; otherwise its logs and its Settings are in the user's folders */
-export function isProjectFolder(dir: string): boolean {
-  return ["package.json", ...DENO_CONFIG_FILES].some((file) => fs.existsSync(path.join(dir, file)));
-}
-
-/** The folder of what muxa keeps for the user between runs */
-export function muxaStateDir(): string {
-  return path.join(xdgHome(process.env.XDG_STATE_HOME, ".local/state"), "muxa");
-}
-
 /** The folder of an XDG variable; the XDG spec has programs ignore a relative one */
 export function xdgHome(value: string | undefined, defaultInHome: string): string {
   return value && path.isAbsolute(value) ? value : path.join(os.homedir(), defaultInHome);
-}
-
-export function ensureMuxaFolder(cwd: string): void {
-  fs.mkdirSync(path.join(cwd, ".muxa"), { recursive: true });
-  const gitignore = path.join(cwd, ".muxa", ".gitignore");
-  if (!fs.existsSync(gitignore)) fs.writeFileSync(gitignore, "*\n");
 }
 
 export function escapeRegex(text: string): string {

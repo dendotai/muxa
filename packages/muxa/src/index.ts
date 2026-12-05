@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
 import { version as VERSION } from "../package.json";
 import { recordLogFolder, runClean } from "./clean";
+import { type FolderLayout, folderLayout } from "./folder-layout";
 import {
   readEndedProcess,
   readWatchError,
@@ -11,7 +11,7 @@ import {
   reportEndedProcess,
   writeKillOthers,
 } from "./kill-others";
-import { resolveLogDir, startLogFiles } from "./log-files";
+import { startLogFiles } from "./log-files";
 import { printLog } from "./logs";
 import { offerLogsLine } from "./logs-line";
 import { runMigrate } from "./migrate";
@@ -150,7 +150,7 @@ async function main() {
     const started = join && new Set([...join.start, ...join.restart]);
     const startedProcesses = processes.filter(({ taskPath }) => !started || started.has(taskPath));
 
-    let logDir: string | undefined = resolveLogDir(cwd);
+    let layout: FolderLayout | undefined = folderLayout(cwd);
 
     try {
       await offerLogsLine(cwd);
@@ -166,16 +166,20 @@ async function main() {
     // Test mode starts nothing, so its run gets no start line
     if (!testMode) {
       try {
-        logFiles = startLogFiles(cwd, logDir, startedProcesses);
+        logFiles = startLogFiles(layout, startedProcesses);
         try {
-          recordLogFolder(path.resolve(cwd, logDir));
+          recordLogFolder(layout.logDir);
         } catch (error) {
           // Only `muxa clean` misses the folder
-          debugLog(`muxa cannot add ${logDir} to the log folder list: ${formatError(error)}`);
+          debugLog(
+            `muxa cannot add ${layout.shortLogDir} to the log folder list: ${formatError(error)}`,
+          );
         }
       } catch (error) {
-        console.error(`Warning: muxa cannot write log files in ${logDir}: ${formatError(error)}`);
-        logDir = undefined;
+        console.error(
+          `Warning: muxa cannot write log files in ${layout.shortLogDir}: ${formatError(error)}`,
+        );
+        layout = undefined;
         // dekit's screen hides the warning until the user quits
         if (
           process.stdin.isTTY &&
@@ -186,8 +190,8 @@ async function main() {
       }
     }
 
-    const muxadConfig: MuxadConfig | undefined = logDir
-      ? { cwd, logDir, logFiles, limits: resolveLogLimits(cwd, settings) }
+    const muxadConfig: MuxadConfig | undefined = layout
+      ? { cwd, logDir: layout.shortLogDir, logFiles, limits: resolveLogLimits(cwd, settings) }
       : undefined;
 
     let logLimitsError: string | undefined;
@@ -195,7 +199,7 @@ async function main() {
       processes,
       {
         cwd,
-        logDir: logDir && path.resolve(cwd, logDir),
+        logDir: layout?.logDir,
         env: processEnv,
         mouseScrollSpeed: settings.mouseScrollSpeed,
       },
@@ -240,7 +244,7 @@ async function main() {
     const error = readLogLimitsError(runner.root) ?? logLimitsError;
     if (error) {
       console.error(
-        `Warning: muxa cannot keep the log files in ${logDir} under their size limits: ${error}`,
+        `Warning: muxa cannot keep the log files in ${layout?.shortLogDir} under their size limits: ${error}`,
       );
     }
     const watchError = parsed.killOthers && readWatchError(runner.root);
