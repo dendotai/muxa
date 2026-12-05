@@ -45,6 +45,8 @@ jobs:
         run: npx semantic-release@26.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The npm plugin runs `npm version` in `packages/muxa`; with the default, npm then installs every workspace over bun's node_modules, which takes minutes.
+          NPM_CONFIG_WORKSPACES_UPDATE: "false"
 
       # A release PR opens as "Release TBD", because the version does not exist until the Release step computes it. This step writes the real title ("Release v1.4.2") onto the PR whose merge started the run. Cosmetic: npm already has the release, so a failure here must not fail the run.
       - name: Rename the merged release PR
