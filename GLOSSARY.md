@@ -56,7 +56,7 @@ A first word that muxa does not run as a command.
 
 **Tab name**:
 The name of a process in the process list.
-_Avoid_: process name
+_Avoid_: process name, for the Tab name alone
 
 **Runner**:
 dekit's program that runs every process of one folder. A folder has one runner.

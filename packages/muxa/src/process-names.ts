@@ -7,7 +7,7 @@ import { escapeShellCommand, needsShellWrapping } from "./shell";
 const MAX_TAB_NAME_LENGTH = MAX_FILE_NAME_LENGTH;
 
 /** The names and files of one process */
-export interface ProcessName {
+export interface ProcessNames {
   /** The name as the user typed it, or the command */
   typed: string;
   /** `typed` cut to a length a log file name can hold, with a suffix when it would share a log file (ADR 0007) */
@@ -28,9 +28,9 @@ export interface NamedProcess {
  * Each process with its names and files, from its name as typed or its command. `processes` are in
  * the order dekit gets them: dekit numbers names and paths across the whole list.
  */
-export function nameProcesses<T extends Pick<ProcessName, "typed">>(
+export function nameProcesses<T extends Pick<ProcessNames, "typed">>(
   processes: T[],
-): (T & ProcessName)[] {
+): (T & ProcessNames)[] {
   const tabNameOf = separateLogFiles(processes.map(({ typed }) => typed));
   const logFileOf = logFileNamer();
   return processes.map((process) => {
