@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { ADDED_DEPENDENCY_TAG, ADDED_SUFFIX } from "./compose";
 import { dekitBinaryPath } from "./dekit";
-import { dirLayout, ensureMuxaDir, isProjectDir } from "./dir-layout";
+import { type DirLayout, ensureMuxaDir } from "./dir-layout";
 import type { ReadyCheck } from "./parser";
 import type { Process } from "./processes";
 import { watchRunnerTasks } from "./runner-events";
@@ -75,8 +75,8 @@ export interface Dekit {
   spawn(args: string[], options?: { detached?: boolean }): void;
   /** The console on this terminal, until it closes; dekit's exit code */
   attach(args: string[]): Promise<number | null>;
-  /** dekit.yaml, for the processes of `cwd` */
-  writeConfig(file: string, yaml: string, cwd: string): void;
+  /** dekit.yaml, for the processes of the layout's directory */
+  writeConfig(file: string, yaml: string, layout: DirLayout): void;
 }
 
 /** `env` is every variable of the dekit commands that change the runner */
@@ -103,8 +103,8 @@ export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
         child.on("error", reject);
         child.on("exit", resolve);
       }),
-    writeConfig(file, yaml, cwd) {
-      if (isProjectDir(cwd)) ensureMuxaDir(cwd);
+    writeConfig(file, yaml, layout) {
+      ensureMuxaDir(layout);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, yaml);
     },
@@ -233,7 +233,7 @@ export interface Comparison {
 }
 
 export interface StartOptions {
-  cwd: string;
+  layout: DirLayout;
   /** Absolute, or undefined when muxa writes no log files */
   logDir?: string;
   /** The variables of every process */
@@ -280,9 +280,9 @@ export interface RunnerWatchHandlers {
   onError(message: string): void;
 }
 
-/** The runner of `cwd`'s processes under `title`; `env` is the variables of every process */
+/** The runner of the layout's processes under `title`; `env` is the variables of every process */
 export function openRunner(
-  cwd: string,
+  layout: DirLayout,
   title: string,
   env: Record<string, string>,
   dekit?: Dekit,
@@ -291,12 +291,12 @@ export function openRunner(
   const chosen =
     dekit ??
     (process.env.MUXA_TEST_MODE === "true" ? testModeDekit(dekitEnv) : realDekit(dekitEnv));
-  return runnerAt(path.join(dirLayout(cwd).runnersDir, dirName(title)), chosen);
+  return runnerAt(path.join(layout.runnersDir, dirName(title)), chosen);
 }
 
-/** The runner of every muxa that started in `cwd`, under any title */
-export function dirRunners(cwd: string, dekit?: Dekit): Runner[] {
-  return runnersIn(dirLayout(cwd).runnersDir, dekit);
+/** The runner of every muxa that started in the layout's directory, under any title */
+export function dirRunners(layout: DirLayout, dekit?: Dekit): Runner[] {
+  return runnersIn(layout.runnersDir, dekit);
 }
 
 /** The runners whose roots are in `parent`: its directories with a dekit.yaml */
@@ -370,8 +370,10 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
     },
 
     start(processes, options, join, beforeStart) {
+      const { layout, ...rest } = options;
       const config = buildDekitConfig(processes, {
-        ...options,
+        ...rest,
+        cwd: layout.cwd,
         // Also with no log files, so a later start with -k finds muxad in the runner
         muxad: { cmd: [process.execPath, path.resolve(process.argv[1] ?? "")], cwd: root },
       });
@@ -388,7 +390,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
         : [["-C", root, "up"], reload];
       for (const args of startCommands) debugLog(`Executing: ${quoted(args)}`);
 
-      dekit.writeConfig(configFile, toYaml(config), options.cwd);
+      dekit.writeConfig(configFile, toYaml(config), layout);
       // A change of the title moves the root, and the runner under the old one would keep running the same processes
       for (const other of runnersIn(path.dirname(root), dekit)) {
         if (other.root !== root && other.runs()) run(stopRunner(other.root));

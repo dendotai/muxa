@@ -1,45 +1,10 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
-import { muxaStateDir, runnersDirOf } from "./dir-layout";
+import { dropFromLogDirList, readLogDirList, runnersDirOf } from "./dir-layout";
 import { LOG_FILE_NAME } from "./log-files";
 import { runnersIn } from "./runner";
 import { formatSize } from "./utils";
-
-function logDirListFile(): string {
-  return path.join(muxaStateDir(), "log-directories");
-}
-
-function readLogDirList(): string[] {
-  let text: string;
-  try {
-    text = fs.readFileSync(logDirListFile(), "utf8");
-  } catch {
-    return [];
-  }
-  // Two starts at once can both add their directory
-  return [...new Set(text.split("\n").filter((line) => line !== ""))];
-}
-
-/** Add the absolute `logDir` to the log directory list that `muxa clean` reads */
-export function recordLogDir(logDir: string): void {
-  if (readLogDirList().includes(logDir)) return;
-  fs.mkdirSync(path.dirname(logDirListFile()), { recursive: true });
-  fs.appendFileSync(logDirListFile(), `${logDir}\n`);
-}
-
-function dropFromLogDirList(gone: string[]): void {
-  const file = logDirListFile();
-  // Read again just before the rename, so a directory that a start added meanwhile stays
-  const kept = readLogDirList().filter((dir) => !gone.includes(dir));
-  try {
-    // Renamed, because a start that reads half a file adds its directory a second time
-    fs.writeFileSync(`${file}.tmp`, kept.map((dir) => `${dir}\n`).join(""));
-    fs.renameSync(`${file}.tmp`, file);
-  } catch {
-    // The next clean drops them
-  }
-}
 
 interface LogDir {
   dir: string;

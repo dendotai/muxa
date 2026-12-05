@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { createRootDir, createTempDir } from "@tests/helpers/fixture-helpers";
+import { createRootDir, createTempDir, homeLogDir } from "@tests/helpers/fixture-helpers";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { expect } from "vitest";
 
@@ -20,8 +20,8 @@ export function createHome(settings?: { logs: { maxSizeTotal: string } }) {
   const home = fs.realpathSync(createTempDir());
   const cwd = path.join(home, "work");
   fs.mkdirSync(cwd);
-  const logs = path.join(home, ".local", "state", "muxa", "logs");
-  const dir = path.join(logs, cwd.slice(1).replaceAll("_", "__").replaceAll("/", "_"));
+  const dir = homeLogDir(cwd, path.join(home, ".local", "state"));
+  const logs = path.dirname(dir);
   fs.mkdirSync(dir, { recursive: true });
   if (settings) {
     fs.mkdirSync(path.join(home, ".config", "muxa"), { recursive: true });

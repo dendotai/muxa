@@ -8,6 +8,7 @@ import {
 import { lsJson, scriptedDekit, statusJson } from "@tests/helpers/scripted-dekit";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
+import { dirLayout } from "@/dir-layout";
 import type { Process } from "@/processes";
 import { buildDekitConfig, openRunner, runnerAt, toYaml } from "@/runner";
 
@@ -50,7 +51,7 @@ describe("the runner root", () => {
   it("is in .muxa under the title, with a slash turned into _", () => {
     const cwd = createRootPackageWorkspace();
     created.push(cwd);
-    expect(openRunner(cwd, "@acme/web", {}, scriptedDekit()).root).toBe(
+    expect(openRunner(dirLayout(cwd), "@acme/web", {}, scriptedDekit()).root).toBe(
       path.join(cwd, ".muxa", "@acme_web"),
     );
   });
@@ -61,7 +62,7 @@ describe("the runner root", () => {
     const state = process.env.XDG_STATE_HOME;
     process.env.XDG_STATE_HOME = "/state";
     try {
-      const { root } = openRunner(cwd, "a:b", {}, scriptedDekit());
+      const { root } = openRunner(dirLayout(cwd), "a:b", {}, scriptedDekit());
       expect(path.dirname(path.dirname(root))).toBe("/state/muxa/runners");
       expect(path.basename(root)).toBe("a_b");
     } finally {
@@ -170,12 +171,12 @@ describe("muxad in dekit.yaml", () => {
 });
 
 describe("a start", () => {
-  const options = (cwd: string) => ({ cwd, env: { MUXA_RUNNING: "1" } });
+  const options = (cwd: string) => ({ layout: dirLayout(cwd), env: { MUXA_RUNNING: "1" } });
 
   it("writes dekit.yaml, then runs up and reload, with the step before them in between", () => {
     const cwd = startedDir();
     const dekit = scriptedDekit();
-    const runner = openRunner(cwd, "dev", {}, dekit);
+    const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
     runner.start([processOf("web", "echo 1")], options(cwd), undefined, () =>
       dekit.calls.push("before"),
     );
@@ -189,7 +190,7 @@ describe("a start", () => {
     const cwd = startedDir();
     const dekit = { ...scriptedDekit(), startsProcesses: false };
     let ran = false;
-    openRunner(cwd, "dev", {}, dekit).start(
+    openRunner(dirLayout(cwd), "dev", {}, dekit).start(
       [processOf("web", "echo 1")],
       options(cwd),
       undefined,
@@ -212,7 +213,7 @@ describe("a start", () => {
       roots.push(args[1] ?? "");
       return run(args);
     };
-    openRunner(cwd, "dev", {}, dekit).start([processOf("web", "echo 1")], options(cwd));
+    openRunner(dirLayout(cwd), "dev", {}, dekit).start([processOf("web", "echo 1")], options(cwd));
     expect(roots.slice(0, 2).sort()).toEqual(
       [path.join(cwd, ".muxa", "old"), path.join(cwd, ".muxa", "older")].sort(),
     );
@@ -245,7 +246,7 @@ describe("a start", () => {
             )
           : undefined,
     });
-    const runner = openRunner(cwd, "dev", {}, dekit);
+    const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
     runner.start([processOf("web", "echo 1"), processOf("api", "echo 2")], options(cwd), {
       start: ["web"],
       restart: ["api"],
@@ -273,7 +274,7 @@ describe("a start", () => {
     const dekit = scriptedDekit({
       fail: (command) => (command === "up" ? "no runner" : undefined),
     });
-    const runner = openRunner(cwd, "dev", {}, dekit);
+    const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
     expect(() => runner.start([processOf("web", "echo 1")], options(cwd))).toThrow(
       `dekit '-C' '${runner.root}' 'up' failed: no runner`,
     );
@@ -287,13 +288,18 @@ describe("a second start", () => {
     const cwd = startedDir("dev");
     const spec = { label: "web", cmd: "echo 1", cwd };
     const runs = openRunner(
-      cwd,
+      dirLayout(cwd),
       "dev",
       {},
       running({ path: "web", state: "ready", live: true, spec }),
     );
     expect(runs.compare([processOf("web", "echo 1")], cwd)).toEqual({ start: [], changed: [] });
-    const ended = openRunner(cwd, "dev", {}, running({ path: "web", state: "exited", spec }));
+    const ended = openRunner(
+      dirLayout(cwd),
+      "dev",
+      {},
+      running({ path: "web", state: "exited", spec }),
+    );
     expect(ended.compare([processOf("web", "echo 1")], cwd)).toEqual({
       start: ["web"],
       changed: [],
@@ -303,7 +309,7 @@ describe("a second start", () => {
   it("starts a new process, and names the old and new command of a changed one", () => {
     const cwd = startedDir("dev");
     const runner = openRunner(
-      cwd,
+      dirLayout(cwd),
       "dev",
       {},
       running({
@@ -336,7 +342,7 @@ describe("the processes of a runner", () => {
           { path: "api", state: "exited", exit_code: 3, spec: { label: "api" } },
         ),
     });
-    expect(openRunner(cwd, "dev", {}, dekit).processes()).toEqual([
+    expect(openRunner(dirLayout(cwd), "dev", {}, dekit).processes()).toEqual([
       { taskPath: "db", name: "db", live: true },
       { taskPath: "web", name: "db *", live: false },
       { taskPath: "api", name: "api", live: false, exit: { code: 3, signal: null } },
@@ -346,7 +352,7 @@ describe("the processes of a runner", () => {
   it("are undefined when no muxa started a runner in the root, with no question to dekit", () => {
     const cwd = startedDir();
     const dekit = scriptedDekit({ read: () => lsJson() });
-    expect(openRunner(cwd, "dev", {}, dekit).processes()).toBeUndefined();
+    expect(openRunner(dirLayout(cwd), "dev", {}, dekit).processes()).toBeUndefined();
     expect(dekit.calls).toEqual([]);
   });
 });
@@ -367,7 +373,7 @@ describe("after the screen closes", () => {
           ? lsJson(task("db", true), { ...task("api", true), state: "idle" }, task("web", false))
           : statusJson(true),
     });
-    expect(await openRunner(cwd, "dev", {}, dekit).attach()).toEqual({
+    expect(await openRunner(dirLayout(cwd), "dev", {}, dekit).attach()).toEqual({
       code: 0,
       leftRunning: ["db", "api"],
     });
@@ -379,7 +385,10 @@ describe("after the screen closes", () => {
     const dekit = scriptedDekit({
       read: (command) => (command === "ls --json" ? lsJson(task("web", false)) : statusJson(true)),
     });
-    expect(await openRunner(cwd, "dev", {}, dekit).attach()).toEqual({ code: 0, leftRunning: [] });
+    expect(await openRunner(dirLayout(cwd), "dev", {}, dekit).attach()).toEqual({
+      code: 0,
+      leftRunning: [],
+    });
     expect(dekit.calls.at(-1)).toBe("runner stop");
   });
 
@@ -393,7 +402,10 @@ describe("after the screen closes", () => {
           : statusJson(statuses.shift() ?? false),
       fail: () => "runner is stopping",
     });
-    expect(await openRunner(cwd, "dev", {}, dekit).attach()).toEqual({ code: 0, leftRunning: [] });
+    expect(await openRunner(dirLayout(cwd), "dev", {}, dekit).attach()).toEqual({
+      code: 0,
+      leftRunning: [],
+    });
   });
 
   it("reports the stop's error when the runner still runs after it", async () => {
@@ -402,7 +414,7 @@ describe("after the screen closes", () => {
       read: (command) => (command === "ls --json" ? lsJson(task("web", false)) : statusJson(true)),
       fail: () => "socket closed",
     });
-    const result = await openRunner(cwd, "dev", {}, dekit).attach();
+    const result = await openRunner(dirLayout(cwd), "dev", {}, dekit).attach();
     expect(result.stopError).toContain("socket closed");
   });
 
@@ -412,7 +424,10 @@ describe("after the screen closes", () => {
       read: (command) => (command === "ls --json" ? lsJson(task("web", true)) : statusJson(false)),
       onAttach: () => process.emit("SIGHUP"),
     });
-    expect(await openRunner(cwd, "dev", {}, dekit).attach()).toEqual({ code: 0, leftRunning: [] });
+    expect(await openRunner(dirLayout(cwd), "dev", {}, dekit).attach()).toEqual({
+      code: 0,
+      leftRunning: [],
+    });
     expect(dekit.calls).toEqual(["console", "runner stop", "runner status --json"]);
   });
 });

@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { dirLayout } from "./dir-layout";
+import { type DirLayout, dirLayout } from "./dir-layout";
 import {
   copyFrom,
   fileId,
@@ -56,7 +56,8 @@ const UNFINISHED_LINE_MS = 2000;
  * signal stops muxa.
  */
 export async function printLog(cwd: string, nameOrCommand: string, follow = false): Promise<void> {
-  const file = resolveLogFile(cwd, nameOrCommand);
+  const layout = dirLayout(cwd);
+  const file = resolveLogFile(layout, nameOrCommand);
   const { parts, position, older } = await currentRun(file);
   if (parts.every(({ start, end }) => start === end)) {
     // On stderr, so a pipe gets only the output of the process
@@ -79,7 +80,7 @@ export async function printLog(cwd: string, nameOrCommand: string, follow = fals
   // Before the first write, because a reader such as a pager stops on its first screen
   const rotated = follow
     ? new RotatedFiles(file, position, older, {
-        maxSize: resolveLogLimits(cwd, readSettings(cwd)).maxSizePerProcess,
+        maxSize: resolveLogLimits(layout, readSettings(layout)).maxSizePerProcess,
         onLost: (size) =>
           console.error(
             `muxa: ${formatSize(size)} of ${nameOrCommand}'s output was lost while the reader stopped`,
@@ -164,8 +165,8 @@ function exitWithTail(): void {
 }
 
 /** The path of the log file of the process with this name, or with this command and no name */
-function resolveLogFile(cwd: string, nameOrCommand: string): string {
-  const { logDir: dir, shortLogDir } = dirLayout(cwd);
+function resolveLogFile(layout: DirLayout, nameOrCommand: string): string {
+  const { logDir: dir, shortLogDir } = layout;
   const files = listLogFiles(dir);
   if (files.length === 0) {
     throw new Error(`No log files in ${shortLogDir}. muxa writes them when it starts processes.`);

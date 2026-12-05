@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { dekitBinaryPath } from "@/dekit";
+import { dirLayout } from "@/dir-layout";
 import type { PackageManager } from "@/package-manager";
 
 interface PackageExtras {
@@ -114,6 +115,18 @@ export function createRootDir(extras?: PackageExtras): string {
 
 export function createTempDir(prefix?: string): string {
   return deleteAfterTest(createTempWorkspace(prefix));
+}
+
+/** The Log directory of `cwd`, a directory with no project, for a muxa whose XDG_STATE_HOME is `stateHome` */
+export function homeLogDir(cwd: string, stateHome: string): string {
+  const before = process.env.XDG_STATE_HOME;
+  process.env.XDG_STATE_HOME = stateHome;
+  try {
+    return dirLayout(cwd).logDir;
+  } finally {
+    if (before === undefined) delete process.env.XDG_STATE_HOME;
+    else process.env.XDG_STATE_HOME = before;
+  }
 }
 
 /** A runner outlives a muxa that a test killed, and the deletion of its root */

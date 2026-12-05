@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { createRootDir, createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { dirLayout } from "@/dir-layout";
 import { readSettings, resolveProcessListTitle } from "@/settings";
 
 afterEach(deleteCreatedDirs);
@@ -14,62 +15,65 @@ function workspaceWithRawPackageJson(content: string): string {
 
 describe("readSettings", () => {
   it("returns no Settings when package.json has no muxa key", () => {
-    expect(readSettings(createRootDir())).toEqual({});
+    expect(readSettings(dirLayout(createRootDir()))).toEqual({});
   });
 
   it("returns no Settings when package.json is not valid JSON", () => {
     expect(
-      readSettings(workspaceWithRawPackageJson(`{ "muxa": { "mouseScrollSpeed": 1 }, }`)),
+      readSettings(
+        dirLayout(workspaceWithRawPackageJson(`{ "muxa": { "mouseScrollSpeed": 1 }, }`)),
+      ),
     ).toEqual({});
   });
 
   it("returns no Settings when package.json holds null", () => {
-    expect(readSettings(workspaceWithRawPackageJson("null"))).toEqual({});
+    expect(readSettings(dirLayout(workspaceWithRawPackageJson("null")))).toEqual({});
   });
 
   it("reads mouseScrollSpeed", () => {
-    expect(readSettings(createRootDir({ muxa: { mouseScrollSpeed: 1 } }))).toEqual({
+    expect(readSettings(dirLayout(createRootDir({ muxa: { mouseScrollSpeed: 1 } })))).toEqual({
       mouseScrollSpeed: 1,
     });
   });
 
   it("rejects an unknown key and names the known keys", () => {
-    expect(() => readSettings(createRootDir({ muxa: { mouseScrolSpeed: 1 } }))).toThrow(
+    expect(() => readSettings(dirLayout(createRootDir({ muxa: { mouseScrolSpeed: 1 } })))).toThrow(
       `Unknown key 'mouseScrolSpeed' in package.json 'muxa'. Known keys: mouseScrollSpeed, processListTitle`,
     );
   });
 
   it("reads processListTitle", () => {
-    expect(readSettings(createRootDir({ muxa: { processListTitle: "Dev" } }))).toEqual({
+    expect(readSettings(dirLayout(createRootDir({ muxa: { processListTitle: "Dev" } })))).toEqual({
       processListTitle: "Dev",
     });
   });
 
   it("rejects a processListTitle that is empty or not a string", () => {
     for (const value of ["", "  ", 5]) {
-      expect(() => readSettings(createRootDir({ muxa: { processListTitle: value } }))).toThrow(
-        `'muxa.processListTitle' in package.json must be a non-empty string`,
-      );
+      expect(() =>
+        readSettings(dirLayout(createRootDir({ muxa: { processListTitle: value } }))),
+      ).toThrow(`'muxa.processListTitle' in package.json must be a non-empty string`);
     }
   });
 
   it("rejects a mouseScrollSpeed that is not a whole number of 1 or more", () => {
     for (const value of [0, -1, 1.5, "fast"]) {
-      expect(() => readSettings(createRootDir({ muxa: { mouseScrollSpeed: value } }))).toThrow(
-        `'muxa.mouseScrollSpeed' in package.json must be a whole number of 1 or more`,
-      );
+      expect(() =>
+        readSettings(dirLayout(createRootDir({ muxa: { mouseScrollSpeed: value } }))),
+      ).toThrow(`'muxa.mouseScrollSpeed' in package.json must be a whole number of 1 or more`);
     }
   });
 
   it("rejects a muxa key that is not an object", () => {
-    expect(() => readSettings(createRootDir({ muxa: 1 }))).toThrow(
+    expect(() => readSettings(dirLayout(createRootDir({ muxa: 1 })))).toThrow(
       `'muxa' in package.json must be an object`,
     );
   });
 });
 
 describe("readSettings for log size limits", () => {
-  const settingsWith = (logs: unknown) => readSettings(createRootDir({ muxa: { logs } }));
+  const settingsWith = (logs: unknown) =>
+    readSettings(dirLayout(createRootDir({ muxa: { logs } })));
 
   it("reads sizes in KB, MB, and GB as bytes", () => {
     expect(settingsWith({ maxSizePerProcess: "512KB", maxSizeTotal: "1.5 gb" })).toEqual({
@@ -116,7 +120,7 @@ describe("readSettings in a directory with no package.json", () => {
     fs.mkdirSync(path.dirname(file()), { recursive: true });
     fs.writeFileSync(file(), content);
   };
-  const read = () => readSettings(createTempDir("muxa-settings"));
+  const read = () => readSettings(dirLayout(createTempDir("muxa-settings")));
 
   it("returns no Settings when there is no settings.json", () => {
     expect(read()).toEqual({});
@@ -135,8 +139,8 @@ describe("readSettings in a directory with no package.json", () => {
 
   it("is not read in a directory with a package.json", () => {
     writeSettings(`{ "mouseScrollSpeed": 2 }`);
-    expect(readSettings(createRootDir())).toEqual({});
-    expect(readSettings(workspaceWithRawPackageJson("not JSON"))).toEqual({});
+    expect(readSettings(dirLayout(createRootDir()))).toEqual({});
+    expect(readSettings(dirLayout(workspaceWithRawPackageJson("not JSON")))).toEqual({});
   });
 
   it("names settings.json in each error", () => {

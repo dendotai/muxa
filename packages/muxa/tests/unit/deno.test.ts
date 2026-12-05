@@ -8,7 +8,7 @@ import {
   writeDenoConfig,
 } from "@tests/helpers/fixture-helpers";
 import { afterEach, describe, expect, it } from "vitest";
-import { isProjectDir } from "@/dir-layout";
+import { dirLayout } from "@/dir-layout";
 import { detectPackageManager, validateDenoTask } from "@/package-manager";
 import { readSettings, resolveProcessListTitle } from "@/settings";
 import { discoverWorkspaces } from "@/workspace";
@@ -192,21 +192,23 @@ describe("Deno: project directory and Settings", () => {
       file,
     );
 
-    expect(isProjectDir(dir)).toBe(true);
-    expect(readSettings(dir)).toEqual({ mouseScrollSpeed: 2 });
+    expect(dirLayout(dir).project).toBe(true);
+    expect(readSettings(dirLayout(dir))).toEqual({ mouseScrollSpeed: 2 });
     expect(resolveProcessListTitle(dir, {})).toBe("@app/root");
   });
 
   it("names deno.json in the error for an unknown key", () => {
     dir = createTempWorkspace();
     writeDenoConfig(dir, ".", { muxa: { mouseScrolSpeed: 1 } });
-    expect(() => readSettings(dir)).toThrow("Unknown key 'mouseScrolSpeed' in deno.json");
+    expect(() => readSettings(dirLayout(dir))).toThrow(
+      "Unknown key 'mouseScrolSpeed' in deno.json",
+    );
   });
 
   it("keeps package.json as the Settings source when both files exist", () => {
     dir = createTempWorkspace();
     createPackageJson(dir, ".", "root", { muxa: { mouseScrollSpeed: 3 } });
     writeDenoConfig(dir, ".", { muxa: { mouseScrollSpeed: 2 } });
-    expect(readSettings(dir)).toEqual({ mouseScrollSpeed: 3 });
+    expect(readSettings(dirLayout(dir))).toEqual({ mouseScrollSpeed: 3 });
   });
 });

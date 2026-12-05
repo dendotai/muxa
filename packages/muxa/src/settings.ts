@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { readDenoConfig } from "./deno-config";
-import { isProjectDir } from "./dir-layout";
+import type { DirLayout } from "./dir-layout";
 import { formatError, xdgHome } from "./utils";
 
 export interface Settings {
@@ -110,10 +110,10 @@ function readPackageJson(dir: string): { name?: unknown; muxa?: unknown } | null
   }
 }
 
-export function readSettings(dir: string): Settings {
-  if (!isProjectDir(dir)) return readHomeSettings();
+export function readSettings(layout: DirLayout): Settings {
+  if (!layout.project) return readHomeSettings();
 
-  const source = settingsSource(dir);
+  const source = settingsSource(layout.cwd);
   if (source?.raw === undefined) return {};
   return parseObject<Settings>(source.raw, { file: source.file, keys: ["muxa"] }, SETTINGS);
 }
@@ -144,8 +144,8 @@ function readHomeSettings(): Settings {
   return parseObject<Settings>(raw, { file, keys: [] }, SETTINGS);
 }
 
-export function resolveLogLimits(dir: string, settings: Settings): LogLimits {
-  return { ...(isProjectDir(dir) ? PROJECT_LOG_LIMITS : HOME_LOG_LIMITS), ...settings.logs };
+export function resolveLogLimits(layout: DirLayout, settings: Settings): LogLimits {
+  return { ...(layout.project ? PROJECT_LOG_LIMITS : HOME_LOG_LIMITS), ...settings.logs };
 }
 
 export function resolveProcessListTitle(dir: string, settings: Settings): string {

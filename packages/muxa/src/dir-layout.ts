@@ -17,7 +17,7 @@ export interface DirLayout {
   /** Whether a project owns `cwd`; otherwise its logs, runners and Settings are in the user's directories */
   project: boolean;
   logDir: string;
-  /** The Log directory for messages and `muxad.json`: `.muxa/logs` for a project, else `logDir` */
+  /** The Log directory for messages: `.muxa/logs` for a project, else `logDir` */
   shortLogDir: string;
   /** The directory that holds a root for each title of the processes */
   runnersDir: string;
@@ -47,11 +47,6 @@ export function dirLayout(cwd: string): DirLayout {
   };
 }
 
-/** The full path of a Log directory in the short form of `DirLayout.shortLogDir` */
-export function absoluteLogDir(cwd: string, shortLogDir: string): string {
-  return path.resolve(cwd, shortLogDir);
-}
-
 /** The directories that share one `maxSizeTotal` with the full path `logDir`, itself included */
 export function logDirsInTotal(logDir: string): string[] {
   if (!isHomeLogDir(logDir)) return [logDir];
@@ -78,20 +73,57 @@ function isHomeLogDir(logDir: string): boolean {
   return path.basename(path.dirname(logDir)) === "logs";
 }
 
-/** Whether a project owns the directory; otherwise its logs and its Settings are in the user's directories */
-export function isProjectDir(dir: string): boolean {
+function isProjectDir(dir: string): boolean {
   return ["package.json", ...DENO_CONFIG_FILES].some((file) => fs.existsSync(path.join(dir, file)));
 }
 
 /** The directory of what muxa keeps for the user between runs */
-export function muxaStateDir(): string {
+function muxaStateDir(): string {
   return path.join(xdgHome(process.env.XDG_STATE_HOME, ".local/state"), "muxa");
 }
 
-export function ensureMuxaDir(cwd: string): void {
-  fs.mkdirSync(path.join(cwd, ".muxa"), { recursive: true });
-  const gitignore = path.join(cwd, ".muxa", ".gitignore");
+/** Make `.muxa/` with its `.gitignore` before a write into it; a directory with no project gets none */
+export function ensureMuxaDir(layout: DirLayout): void {
+  if (!layout.project) return;
+  const dir = path.join(layout.cwd, ".muxa");
+  fs.mkdirSync(dir, { recursive: true });
+  const gitignore = path.join(dir, ".gitignore");
   if (!fs.existsSync(gitignore)) fs.writeFileSync(gitignore, "*\n");
+}
+
+function logDirListFile(): string {
+  return path.join(muxaStateDir(), "log-directories");
+}
+
+/** The full paths of the Log directories where muxa ran, which `muxa clean` reads */
+export function readLogDirList(): string[] {
+  let text: string;
+  try {
+    text = fs.readFileSync(logDirListFile(), "utf8");
+  } catch {
+    return [];
+  }
+  // Two starts at once can both add their directory
+  return [...new Set(text.split("\n").filter((line) => line !== ""))];
+}
+
+export function recordLogDir(layout: DirLayout): void {
+  if (readLogDirList().includes(layout.logDir)) return;
+  fs.mkdirSync(path.dirname(logDirListFile()), { recursive: true });
+  fs.appendFileSync(logDirListFile(), `${layout.logDir}\n`);
+}
+
+export function dropFromLogDirList(gone: string[]): void {
+  const file = logDirListFile();
+  // Read again just before the rename, so a directory that a start added meanwhile stays
+  const kept = readLogDirList().filter((dir) => !gone.includes(dir));
+  try {
+    // Renamed, because a start that reads half a file adds its directory a second time
+    fs.writeFileSync(`${file}.tmp`, kept.map((dir) => `${dir}\n`).join(""));
+    fs.renameSync(`${file}.tmp`, file);
+  } catch {
+    // The next clean drops them
+  }
 }
 
 /** The name of the directory that holds what muxa keeps in the user's home for `cwd` */

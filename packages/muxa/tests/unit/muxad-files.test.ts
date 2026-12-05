@@ -19,8 +19,7 @@ describe("muxad files", () => {
   let cwd: string;
 
   const config = (logFiles: string[]): MuxadConfig => ({
-    cwd,
-    logDir: ".muxa/logs",
+    logDir: path.join(cwd, ".muxa/logs"),
     logFiles,
     limits: { maxSizePerProcess: 10 * MB, maxSizeTotal: 100 * MB },
   });

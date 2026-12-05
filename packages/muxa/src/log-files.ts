@@ -42,9 +42,8 @@ export function startLogFiles(
   started: { typed: string; logFile: string }[],
 ): string[] {
   const dir = layout.logDir;
+  ensureMuxaDir(layout);
   fs.mkdirSync(dir, { recursive: true });
-
-  if (layout.project) ensureMuxaDir(layout.cwd);
 
   const processes = started.map(
     ({ typed, logFile }): ProcessesFileEntry => ({ name: typed, file: logFile }),

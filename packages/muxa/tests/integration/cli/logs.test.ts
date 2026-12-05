@@ -7,6 +7,7 @@ import {
   cleanupFixture,
   createRootPackageWorkspace,
   createTempWorkspace,
+  homeLogDir,
 } from "@tests/helpers/fixture-helpers";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
@@ -107,8 +108,7 @@ describe("CLI > muxa logs", () => {
     const home = fs.realpathSync(track(createTempWorkspace()));
     const cwd = path.join(home, "work");
     fs.mkdirSync(cwd);
-    const dir = cwd.slice(1).replaceAll("_", "__").replaceAll("/", "_");
-    writeLogs(path.join(home, "state", "muxa", "logs", dir), { "web.log": `${START_1}hi\r\n` });
+    writeLogs(homeLogDir(cwd, path.join(home, "state")), { "web.log": `${START_1}hi\r\n` });
     const result = await runMuxa(["logs", "web"], {
       cwd,
       env: { XDG_STATE_HOME: path.join(home, "state") },

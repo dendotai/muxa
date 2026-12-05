@@ -1,3 +1,4 @@
+import { dirLayout } from "./dir-layout";
 import { findProcess } from "./process-names";
 import { type ControlVerb, type Dekit, dirRunners } from "./runner";
 import { formatError } from "./utils";
@@ -13,7 +14,7 @@ const DONE: Record<ControlVerb, string> = {
  * of the same name (ADR 0010). It takes the names `muxa logs` takes.
  */
 export function controlProcess(cwd: string, verb: ControlVerb, name: string, dekit?: Dekit): void {
-  const runners = dirRunners(cwd, dekit).flatMap((runner) => {
+  const runners = dirRunners(dirLayout(cwd), dekit).flatMap((runner) => {
     const processes = runner.processes();
     return processes ? [{ runner, processes }] : [];
   });
