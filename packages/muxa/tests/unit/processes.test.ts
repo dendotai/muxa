@@ -1,18 +1,20 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fixturesPath } from "@tests/helpers/constants";
+import { withFakeDocker } from "@tests/helpers/fake-docker";
 import {
   cleanupFixture,
   createMonorepoFixture,
   createRootPackageWorkspace,
+  createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { buildCommands } from "@/command-builder";
 import { detectPackageManager, type PackageManager } from "@/package-manager";
-import type { ParsedCommand, ParseResult } from "@/parser";
+import { type ParseResult, parseArguments } from "@/parser";
+import { planProcesses } from "@/processes";
 import { discoverWorkspaces } from "@/workspace";
 
-describe("buildCommands", () => {
+describe("planProcesses", () => {
   let tempDir: string | null = null;
   let originalCwd: string;
 
@@ -36,10 +38,10 @@ describe("buildCommands", () => {
 
       const parsed: ParseResult = {
         mode: "advanced",
-        commands: [{ type: "script", command: "", target: "@basic/backend", script: "dev" }],
+        commands: [{ type: "script", target: "@basic/backend", script: "dev" }],
       };
 
-      const result = buildCommands(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("backend:dev");
@@ -55,10 +57,10 @@ describe("buildCommands", () => {
 
       const parsed: ParseResult = {
         mode: "advanced",
-        commands: [{ type: "script", command: "", target: "@company/auth", script: "build" }],
+        commands: [{ type: "script", target: "@company/auth", script: "build" }],
       };
 
-      const result = buildCommands(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("auth:build");
@@ -81,13 +83,20 @@ describe("buildCommands", () => {
         commands: [{ type: "command", command: "echo hello", name: "test" }],
       };
 
-      const result = buildCommands(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
       expect(result[0]).toEqual({
-        command: "echo hello",
         name: "test",
+        typed: "test",
+        tabName: "test",
+        command: "echo hello",
         needsShell: false,
+        taskPath: "test",
+        logFile: "test.log",
+        deps: [],
+        added: false,
+        job: false,
       });
     });
 
@@ -117,7 +126,7 @@ describe("buildCommands", () => {
           commands: [{ type: "command", command: cmd }],
         };
 
-        const result = buildCommands(parsed, workspace, packageManager);
+        const result = planProcesses(parsed, workspace, packageManager);
         expect(result[0]?.needsShell).toBe(true);
       }
     });
@@ -135,10 +144,10 @@ describe("buildCommands", () => {
 
       const parsed: ParseResult = {
         mode: "advanced",
-        commands: [{ type: "script", command: "", target: "api", script: "dev", name: "api:dev" }],
+        commands: [{ type: "script", target: "api", script: "dev", name: "api:dev" }],
       };
 
-      const result = buildCommands(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("api:dev");
@@ -156,10 +165,10 @@ describe("buildCommands", () => {
 
       const parsed: ParseResult = {
         mode: "advanced",
-        commands: [{ type: "script", command: "", target: ".", script: "build" }],
+        commands: [{ type: "script", target: ".", script: "build" }],
       };
 
-      const result = buildCommands(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace, packageManager);
       expect(result[0]?.name).toBe(".:build");
       expect(result[0]?.command).toBe("npm run build");
       expect(result[0]?.folder).toBe(workspace.root);
@@ -176,30 +185,11 @@ describe("buildCommands", () => {
 
       const parsed: ParseResult = {
         mode: "advanced",
-        commands: [{ type: "script", command: "", target: "api", script: "nonexistent" }],
+        commands: [{ type: "script", target: "api", script: "nonexistent" }],
       };
 
-      expect(() => buildCommands(parsed, workspace, packageManager)).toThrow(
+      expect(() => planProcesses(parsed, workspace, packageManager)).toThrow(
         "Script 'nonexistent' not found",
-      );
-    });
-
-    it("should throw error for missing target", () => {
-      tempDir = createMonorepoFixture({
-        type: "npm",
-        packages: [{ path: "packages/test", name: "test" }],
-      });
-      process.chdir(tempDir);
-      const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(tempDir);
-
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [{ type: "script", command: "", script: "dev" } as ParsedCommand],
-      };
-
-      expect(() => buildCommands(parsed, workspace, packageManager)).toThrow(
-        "Script command missing target or script name",
       );
     });
   });
@@ -219,7 +209,7 @@ describe("buildCommands", () => {
         commands: [{ type: "workspace", target: "web", command: "ls -la", name: "list" }],
       };
 
-      const result = buildCommands(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("list");
@@ -242,27 +232,8 @@ describe("buildCommands", () => {
         commands: [{ type: "workspace", target: "mobile", command: "pwd" }],
       };
 
-      const result = buildCommands(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace, packageManager);
       expect(result[0]?.name).toBe("mobile");
-    });
-
-    it("should throw error for missing target", () => {
-      tempDir = createMonorepoFixture({
-        type: "npm",
-        packages: [{ path: "packages/test", name: "test-pkg" }],
-      });
-      process.chdir(tempDir);
-      const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(tempDir);
-
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [{ type: "workspace", command: "ls", target: "" } as ParsedCommand],
-      };
-
-      expect(() => buildCommands(parsed, workspace, packageManager)).toThrow(
-        "Workspace command missing target",
-      );
     });
   });
 
@@ -281,10 +252,10 @@ describe("buildCommands", () => {
 
       const parsed: ParseResult = {
         mode: "advanced",
-        commands: [{ type: "script", command: "", target: "api", script: "dev" }],
+        commands: [{ type: "script", target: "api", script: "dev" }],
       };
 
-      expect(() => buildCommands(parsed, workspace, packageManager)).toThrow(
+      expect(() => planProcesses(parsed, workspace, packageManager)).toThrow(
         "No workspace configuration found",
       );
     });
@@ -305,10 +276,10 @@ describe("buildCommands", () => {
 
         const parsed: ParseResult = {
           mode: "advanced",
-          commands: [{ type: "script", command: "", target: "test", script: "start" }],
+          commands: [{ type: "script", target: "test", script: "start" }],
         };
 
-        const result = buildCommands(parsed, workspace, packageManager);
+        const result = planProcesses(parsed, workspace, packageManager);
         expect(result[0]?.command).toContain(packageManager.runCommand);
         expect(result[0]?.command).toContain("start");
       },
@@ -332,17 +303,98 @@ describe("buildCommands", () => {
         mode: "advanced",
         commands: [
           { type: "command", command: "echo start", name: "startup" },
-          { type: "script", command: "", target: "api", script: "dev" },
+          { type: "script", target: "api", script: "dev" },
           { type: "workspace", target: "web", command: "npm install" },
         ],
       };
 
-      const result = buildCommands(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace, packageManager);
 
       expect(result).toHaveLength(3);
       expect(result[0]?.name).toBe("startup");
       expect(result[1]?.name).toBe("api:dev");
       expect(result[2]?.name).toBe("web");
+    });
+  });
+
+  describe("start order", () => {
+    const plan = (args: string[], cwd = createTempWorkspace()) => {
+      tempDir = cwd;
+      process.chdir(cwd);
+      const workspace = discoverWorkspaces();
+      return planProcesses(parseArguments(args), workspace, detectPackageManager(cwd), cwd);
+    };
+
+    it("gives a process the task path of each process its --dep names", () => {
+      const [api, web] = plan([
+        "-c",
+        "echo api",
+        "API Server",
+        "-c",
+        "echo web",
+        "web",
+        "--dep",
+        "API Server",
+      ]);
+      expect(api?.deps).toEqual([]);
+      expect(web?.deps).toEqual(["API_Server"]);
+    });
+
+    it("stops on a --dep that names no process", () => {
+      expect(() => plan(["-c", "echo a", "a", "--dep", "b"])).toThrow(
+        "No process 'b' to depend on. Processes: a",
+      );
+    });
+
+    it("stops on processes that wait on each other", () => {
+      expect(() =>
+        plan(["-c", "echo a", "a", "--dep", "b", "-c", "echo b", "b", "--dep", "a"]),
+      ).toThrow("a and b wait on each other");
+      expect(() => plan(["-c", "echo a", "a", "--dep", "a"])).toThrow("a waits on itself");
+    });
+
+    describe("with Compose services", () => {
+      const services = {
+        services: {
+          migrate: {},
+          db: {},
+          api: { depends_on: { db: {}, migrate: { condition: "service_completed_successfully" } } },
+        },
+      };
+      let originalPath: string | undefined;
+      beforeEach(() => {
+        originalPath = process.env.PATH;
+      });
+      afterEach(() => {
+        process.env.PATH = originalPath;
+      });
+      const planWithDocker = (args: string[]) =>
+        withFakeDocker(services, (PATH) => {
+          process.env.PATH = PATH;
+          return plan(args);
+        });
+
+      it("adds the services a named one needs, each waited on with its own check", async () => {
+        const [api, db, migrate] = await planWithDocker(["-d", "api"]);
+        expect(api).toMatchObject({ typed: "api", added: false, deps: ["db", "migrate"] });
+        expect(api?.ready).toBeUndefined();
+        expect(db).toMatchObject({
+          typed: "db",
+          added: true,
+          job: false,
+          ready: { log: "Attaching to db-1" },
+        });
+        expect(migrate).toMatchObject({ typed: "migrate", added: true, job: true });
+        expect(migrate?.ready).toBeUndefined();
+      });
+
+      it("stops on --ready for a service its dependents wait to end", async () => {
+        await expect(
+          planWithDocker(["-d", "migrate", "--ready", "tcp:1", "-d", "api"]),
+        ).rejects.toThrow(
+          "migrate takes no --ready: the processes that wait on it start once it ends",
+        );
+      });
     });
   });
 });

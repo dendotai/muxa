@@ -7,6 +7,7 @@ import {
 } from "@tests/helpers/fixture-helpers";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
+import type { Process } from "@/processes";
 import {
   buildDekitConfig,
   mergeTasks,
@@ -17,7 +18,23 @@ import {
   toYaml,
 } from "@/runner";
 
-const names = (...typed: string[]) => typed.map((name) => ({ typed: name, tabName: name }));
+/** A process record, as planProcesses returns it, with the task path and log file of its name */
+const processOf = (typed: string, command: string, more: Partial<Process> = {}): Process => {
+  const taskPath = typed.replace(/[^A-Za-z0-9\-_.]/gu, "_");
+  return {
+    name: typed,
+    typed,
+    tabName: typed,
+    command,
+    needsShell: false,
+    taskPath,
+    logFile: `${taskPath}.log`,
+    deps: [],
+    added: false,
+    job: false,
+    ...more,
+  };
+};
 
 describe("runnerRoot", () => {
   let created: string[] = [];
@@ -64,10 +81,9 @@ describe("buildDekitConfig", () => {
   it("runs a command that needs a shell through sh -c, and any other as a string", () => {
     const config = buildDekitConfig(
       [
-        { command: "npm run dev", name: "web", folder: "/repo/web", needsShell: false },
-        { command: "echo a && echo b", name: "", needsShell: true },
+        processOf("web", "npm run dev", { folder: "/repo/web" }),
+        processOf("echo a && echo b", "echo a && echo b", { name: "", needsShell: true }),
       ],
-      names("web", "echo a && echo b"),
       { cwd: "/repo", env },
     );
     expect(config.tasks).toEqual({
@@ -82,11 +98,11 @@ describe("buildDekitConfig", () => {
   });
 
   it("gives each task its log file in append mode", () => {
-    const config = buildDekitConfig(
-      [{ command: "echo 1", name: "Web App", needsShell: false }],
-      names("Web App"),
-      { cwd: "/repo", logDir: "/repo/.muxa/logs", env },
-    );
+    const config = buildDekitConfig([processOf("Web App", "echo 1")], {
+      cwd: "/repo",
+      logDir: "/repo/.muxa/logs",
+      env,
+    });
     expect(config.tasks.Web_App?.log).toEqual({
       file: "/repo/.muxa/logs/Web_App.log",
       mode: "append",
@@ -94,19 +110,48 @@ describe("buildDekitConfig", () => {
   });
 
   it("sets mouse_scroll_speed for every task only when Settings set it", () => {
-    const commands = [{ command: "echo 1", name: "a", needsShell: false }];
-    expect(buildDekitConfig(commands, names("a"), { cwd: "/", env }).defaults).toEqual({ env });
-    expect(
-      buildDekitConfig(commands, names("a"), { cwd: "/", env, mouseScrollSpeed: 2 }).defaults,
-    ).toEqual({ env, mouse_scroll_speed: 2 });
+    const processes = [processOf("a", "echo 1")];
+    expect(buildDekitConfig(processes, { cwd: "/", env }).defaults).toEqual({ env });
+    expect(buildDekitConfig(processes, { cwd: "/", env, mouseScrollSpeed: 2 }).defaults).toEqual({
+      env,
+      mouse_scroll_speed: 2,
+    });
+  });
+  it("writes the start order, the ready check, and an added dependency's tag and job type", () => {
+    const config = buildDekitConfig(
+      [
+        processOf("api", "x", { deps: ["db", "migrate"] }),
+        processOf("db", "y", { added: true, ready: { log: "Attaching to db-1" } }),
+        processOf("migrate", "z", { added: true, job: true }),
+      ],
+      { cwd: "/repo", env },
+    );
+    expect(config.tasks).toEqual({
+      api: { label: "api", cmd: "x", cwd: "/repo", autostart: true, deps: ["db", "migrate"] },
+      db: {
+        label: "db *",
+        cmd: "y",
+        cwd: "/repo",
+        autostart: true,
+        ready: { log: "Attaching to db-1" },
+        tags: ["added-dependency"],
+      },
+      migrate: {
+        label: "migrate *",
+        cmd: "z",
+        cwd: "/repo",
+        autostart: true,
+        tags: ["added-dependency"],
+        type: "job",
+      },
+    });
   });
 });
 
 describe("toYaml", () => {
   it("writes YAML that reads back as the same config", () => {
     const config = buildDekitConfig(
-      [{ command: `echo "a: b" # 'c'\n`, name: "x: y", needsShell: true }],
-      names("x: y"),
+      [processOf("x: y", `echo "a: b" # 'c'\n`, { needsShell: true })],
       { cwd: "/repo", logDir: "/repo/logs", env: { MUXA_RUNNING: "1" }, mouseScrollSpeed: 3 },
     );
     expect(parseYaml(toYaml(config))).toEqual(config);
@@ -115,15 +160,15 @@ describe("toYaml", () => {
 
 describe("muxad in dekit.yaml", () => {
   const env = { MUXA_RUNNING: "1" };
-  const commands = [{ command: "echo 1", name: "web", needsShell: false }];
+  const processes = [processOf("web", "echo 1")];
   const muxad = { cmd: ["/bin/node", "/muxa/dist/index.js"], cwd: "/repo/.muxa/repo" };
 
   it("is left out when muxa writes no log files", () => {
-    expect(buildDekitConfig(commands, names("web"), { cwd: "/repo", env }).on_init).toBeUndefined();
+    expect(buildDekitConfig(processes, { cwd: "/repo", env }).on_init).toBeUndefined();
   });
 
   it("reads back from the YAML as the same config", () => {
-    const config = buildDekitConfig(commands, names("web"), { cwd: "/repo", env, muxad });
+    const config = buildDekitConfig(processes, { cwd: "/repo", env, muxad });
     expect(parseYaml(toYaml(config))).toEqual(config);
   });
 });

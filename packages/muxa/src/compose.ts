@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import type { ReadyCheck } from "./runner";
+import type { ReadyCheck } from "./parser";
 
 /** A service of `docker compose config --format json`, with the keys muxa reads */
 export interface ComposeFileService {

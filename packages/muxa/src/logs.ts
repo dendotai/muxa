@@ -5,7 +5,6 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { possibleTabNames } from "./command-builder";
 import {
   copyFrom,
   fileId,
@@ -30,6 +29,7 @@ import {
   RotatedFiles,
   rotationEnd,
 } from "./log-follow";
+import { possibleTabNames } from "./processes";
 import { readSettings, resolveLogLimits } from "./settings";
 import { formatSize } from "./utils";
 

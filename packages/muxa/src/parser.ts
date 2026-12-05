@@ -1,6 +1,12 @@
 // Command line argument parser for muxa
 
-import type { ReadyCheck } from "./runner";
+/** The one check of a task's `ready`, as `dekit help config/tasks` lists them, less `sd_notify` */
+export type ReadyCheck =
+  | { tcp: string }
+  | { http: string }
+  | { log: string }
+  | { cmd: string | string[] }
+  | { file: string };
 
 export type ParseMode = "basic" | "advanced";
 
@@ -23,28 +29,55 @@ const VERSION_FLAGS = ["--version", "-V"];
 /** The options of each subcommand that takes any */
 const SUBCOMMAND_OPTIONS = { migrate: ["--dry-run", "-y", "--yes"], clean: ["-y", "--yes"] };
 
-export interface ParsedCommand {
-  /** The command to execute */
-  command: string;
-  /** Optional custom name for the process */
+/** The options every process takes */
+interface ProcessOptions {
+  /** The custom name for the process */
   name?: string;
-  /** Optional workspace target package (for -w flag) */
-  target?: string;
-  /** Optional script name (for -s flag) */
-  script?: string;
-  /** The Docker Compose service (for -d flag) */
-  service?: string;
-  /** The Docker image (for -i flag) */
-  image?: string;
-  /** The env values of the image's container, `KEY=value` (for -i flag) */
-  env?: string[];
-  /** Type of command */
-  type: "command" | "script" | "workspace" | "compose" | "image";
   /** The tab names of the processes that must be ready before it starts (`--dep`) */
   deps?: string[];
   /** When it counts as ready, so the processes that name it in `--dep` start (`--ready`) */
   ready?: ReadyCheck;
 }
+
+/** A command as typed, with `-c` or in basic mode */
+export interface PlainCommand extends ProcessOptions {
+  type: "command";
+  command: string;
+}
+
+/** A script of a package (`-s`) */
+export interface ScriptCommand extends ProcessOptions {
+  type: "script";
+  target: string;
+  script: string;
+}
+
+/** A command in a package's folder (`-w`) */
+export interface PackageCommand extends ProcessOptions {
+  type: "workspace";
+  target: string;
+  command: string;
+}
+
+/** A Compose service (`-d`) */
+export interface ComposeCommand extends ProcessOptions {
+  type: "compose";
+  service: string;
+}
+
+/** A Docker image (`-i`), with the env values of its container, `KEY=value` */
+export interface ImageCommand extends ProcessOptions {
+  type: "image";
+  image: string;
+  env: string[];
+}
+
+export type ParsedCommand =
+  | PlainCommand
+  | ScriptCommand
+  | PackageCommand
+  | ComposeCommand
+  | ImageCommand;
 
 export interface ParseResult {
   /** Parsing mode - either basic (simple args) or advanced (using flags) */
@@ -145,7 +178,7 @@ export function parseArguments(argv: string[]): ParseResult {
       if (!command) {
         throw new ParseError("Option -c requires a command");
       }
-      const cmd: ParsedCommand = {
+      const cmd: PlainCommand = {
         command,
         type: "command",
       };
@@ -178,8 +211,7 @@ export function parseArguments(argv: string[]): ParseResult {
       if (!script) {
         throw new ParseError("Option -s requires a script name after package identifier");
       }
-      const cmd: ParsedCommand = {
-        command: "", // Will be filled in by command builder
+      const cmd: ScriptCommand = {
         target,
         script,
         type: "script",
@@ -213,7 +245,7 @@ export function parseArguments(argv: string[]): ParseResult {
       if (!command) {
         throw new ParseError("Option -w requires a command after package identifier");
       }
-      const cmd: ParsedCommand = {
+      const cmd: PackageCommand = {
         command,
         target,
         type: "workspace",
@@ -241,7 +273,7 @@ export function parseArguments(argv: string[]): ParseResult {
       if (!service) {
         throw new ParseError("Option -d requires a Compose service");
       }
-      const cmd: ParsedCommand = { command: "", service, type: "compose" };
+      const cmd: ComposeCommand = { service, type: "compose" };
       const name = valueAt(argv, i + 2);
       if (name) cmd.name = name;
       result.commands.push(cmd);
@@ -270,7 +302,7 @@ export function parseArguments(argv: string[]): ParseResult {
             : "Option -i requires an image",
         );
       }
-      const cmd: ParsedCommand = { command: "", image, env, type: "image" };
+      const cmd: ImageCommand = { image, env, type: "image" };
       const name = valueAt(argv, i + 1);
       if (name) cmd.name = name;
       result.commands.push(cmd);

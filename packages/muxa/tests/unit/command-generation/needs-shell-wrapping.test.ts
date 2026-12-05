@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsShellWrapping } from "../../../src/command-builder";
+import { needsShellWrapping } from "@/shell";
 
 describe("needsShellWrapping", () => {
   describe("Shell operators", () => {

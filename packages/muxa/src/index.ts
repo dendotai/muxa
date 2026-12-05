@@ -5,7 +5,6 @@ import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
 import { version as VERSION } from "../package.json";
 import { recordLogFolder, runClean } from "./clean";
-import { buildCommands, buildProcessNames } from "./command-builder";
 import { dekitBinaryPath } from "./dekit";
 import {
   readEndedProcess,
@@ -15,13 +14,12 @@ import {
   reportEndedProcess,
   writeKillOthers,
 } from "./kill-others";
-import { resolveLogDir, startLogFiles, taskPaths } from "./log-files";
+import { resolveLogDir, startLogFiles } from "./log-files";
 import { printLog } from "./logs";
 import { offerLogsLine } from "./logs-line";
 import { runMigrate } from "./migrate";
 import {
   enforceLogLimits,
-  MUXAD_ENV,
   type MuxadConfig,
   readLogLimitsError,
   removeLogLimitsError,
@@ -31,8 +29,10 @@ import {
 import { DENO_MISSING_ERROR, detectPackageManager } from "./package-manager";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
+import { planProcesses } from "./processes";
 import {
   buildDekitConfig,
+  MUXAD_ENV,
   mergeTasks,
   otherRoots,
   runnerRoot,
@@ -45,7 +45,6 @@ import {
 } from "./runner";
 import { type Join, joinRunner } from "./second-start";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
-import { startOrder } from "./start-order";
 import {
   checkDuplicateNames,
   checkNestedExecution,
@@ -138,17 +137,13 @@ async function main() {
     }
 
     const cwd = process.cwd();
-    const commands = buildCommands(parsed, workspace, packageManager, cwd);
+    // An unknown --dep name or a loop stops muxa here, before a question or a start
+    const processes = planProcesses(parsed, workspace, packageManager, cwd);
 
     const settings = readSettings(cwd);
     const processListTitle = resolveProcessListTitle(cwd, settings);
 
-    const processNames = buildProcessNames(commands);
-    // An unknown --dep name or a loop stops muxa before a question or a start
-    startOrder(commands, processNames);
-
-    // Check for duplicate names
-    const names = commands.map((c) => c.name).filter((n) => n);
+    const names = processes.map(({ name }) => name).filter((name) => name);
     if (names.length > 0) {
       const shouldContinue = await checkDuplicateNames(names);
       if (!shouldContinue) {
@@ -167,14 +162,13 @@ async function main() {
     if (runningTasks) {
       join = await joinRunner(
         runningTasks,
-        buildDekitConfig(commands, processNames, { cwd, env: processEnv }).tasks,
+        buildDekitConfig(processes, { cwd, env: processEnv }).tasks,
       );
       if (!join) process.exit(1);
     }
     // A process that runs on gets no start line in its log file
-    const paths = taskPaths(processNames);
     const started = join && new Set([...join.start, ...join.restart]);
-    const startedNames = processNames.filter((_, i) => !started || started.has(paths[i] ?? ""));
+    const startedProcesses = processes.filter(({ taskPath }) => !started || started.has(taskPath));
 
     let logDir: string | undefined = resolveLogDir(cwd);
 
@@ -192,7 +186,7 @@ async function main() {
     // Test mode starts nothing, so its run gets no start line
     if (!testMode) {
       try {
-        logFiles = startLogFiles(cwd, logDir, startedNames);
+        logFiles = startLogFiles(cwd, logDir, startedProcesses);
         try {
           recordLogFolder(path.resolve(cwd, logDir));
         } catch (error) {
@@ -215,7 +209,7 @@ async function main() {
     const muxadConfig: MuxadConfig | undefined = logDir
       ? { cwd, logDir, logFiles, limits: resolveLogLimits(cwd, settings) }
       : undefined;
-    const dekitConfig = buildDekitConfig(commands, processNames, {
+    const dekitConfig = buildDekitConfig(processes, {
       cwd,
       logDir: logDir && path.resolve(cwd, logDir),
       env: processEnv,

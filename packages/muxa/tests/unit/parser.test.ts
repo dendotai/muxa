@@ -49,16 +49,14 @@ describe("Parser", () => {
     it("should parse -s script commands", () => {
       const result = parseArguments(["-s", "backend", "dev"]);
       expect(result.mode).toBe("advanced");
-      expect(result.commands).toEqual([
-        { command: "", target: "backend", script: "dev", type: "script" },
-      ]);
+      expect(result.commands).toEqual([{ target: "backend", script: "dev", type: "script" }]);
     });
 
     it("should parse -s with optional name", () => {
       const result = parseArguments(["-s", "backend", "dev", "api"]);
       expect(result.mode).toBe("advanced");
       expect(result.commands).toEqual([
-        { command: "", target: "backend", script: "dev", type: "script", name: "api" },
+        { target: "backend", script: "dev", type: "script", name: "api" },
       ]);
     });
 
@@ -261,9 +259,9 @@ describe("Parser", () => {
         const result = parseArguments([flag, "postgres", flag, "redis", "-s", "backend", "dev"]);
         expect(result.mode).toBe("advanced");
         expect(result.commands).toEqual([
-          { command: "", service: "postgres", type: "compose" },
-          { command: "", service: "redis", type: "compose" },
-          { command: "", target: "backend", script: "dev", type: "script" },
+          { service: "postgres", type: "compose" },
+          { service: "redis", type: "compose" },
+          { target: "backend", script: "dev", type: "script" },
         ]);
       }
     });
@@ -274,8 +272,8 @@ describe("Parser", () => {
 
     it("takes an optional name after the service", () => {
       expect(parseArguments(["-d", "postgres", "db", "-d", "redis"]).commands).toEqual([
-        { command: "", service: "postgres", type: "compose", name: "db" },
-        { command: "", service: "redis", type: "compose" },
+        { service: "postgres", type: "compose", name: "db" },
+        { service: "redis", type: "compose" },
       ]);
     });
 
@@ -292,9 +290,9 @@ describe("Parser", () => {
         const result = parseArguments([flag, "postgres:16", flag, "redis", "-s", "backend", "dev"]);
         expect(result.mode).toBe("advanced");
         expect(result.commands).toEqual([
-          { command: "", image: "postgres:16", env: [], type: "image" },
-          { command: "", image: "redis", env: [], type: "image" },
-          { command: "", target: "backend", script: "dev", type: "script" },
+          { image: "postgres:16", env: [], type: "image" },
+          { image: "redis", env: [], type: "image" },
+          { target: "backend", script: "dev", type: "script" },
         ]);
       }
     });
@@ -305,7 +303,6 @@ describe("Parser", () => {
           .commands,
       ).toEqual([
         {
-          command: "",
           image: "postgres:16",
           env: ["POSTGRES_PASSWORD=password", "PGPORT=5433"],
           type: "image",
@@ -353,9 +350,8 @@ describe("--dep and --ready", () => {
       "api",
     ]);
     expect(result.commands).toEqual([
-      { command: "", service: "db", type: "compose", ready: { tcp: "5432" } },
+      { service: "db", type: "compose", ready: { tcp: "5432" } },
       {
-        command: "",
         target: "backend",
         script: "dev",
         name: "api",
