@@ -3,26 +3,13 @@ import { confirm } from "@den-ai/yeah-no";
 import { version as VERSION } from "../package.json";
 import { recordLogFolder, runClean } from "./clean";
 import { type FolderLayout, folderLayout } from "./folder-layout";
-import {
-  readEndedProcess,
-  readWatchError,
-  removeKillOthers,
-  removeKillOthersReports,
-  reportEndedProcess,
-  writeKillOthers,
-} from "./kill-others";
+import { reportEndedProcess } from "./kill-others";
 import { startLogFiles } from "./log-files";
 import { printLog } from "./logs";
 import { offerLogsLine } from "./logs-line";
 import { runMigrate } from "./migrate";
-import {
-  enforceLogLimits,
-  type MuxadConfig,
-  readLogLimitsError,
-  removeLogLimitsError,
-  runMuxad,
-  writeMuxadConfig,
-} from "./muxad";
+import { runMuxad } from "./muxad";
+import { collectReports, type MuxadConfig, prepareStart } from "./muxad-files";
 import { DENO_MISSING_ERROR, detectPackageManager } from "./package-manager";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
@@ -194,7 +181,7 @@ async function main() {
       ? { cwd, logDir: layout.shortLogDir, logFiles, limits: resolveLogLimits(cwd, settings) }
       : undefined;
 
-    let logLimitsError: string | undefined;
+    let firstCheckError: string | undefined;
     runner.start(
       processes,
       {
@@ -205,25 +192,15 @@ async function main() {
       },
       join,
       () => {
-        const { root } = runner;
         // A process that ended before this start does not stop the others
         const endedBefore = (runningProcesses ?? [])
           .filter((process) => process.exit && !started?.has(process.taskPath))
           .map((process) => process.taskPath);
-        if (parsed.killOthers) writeKillOthers(root, endedBefore);
-        else removeKillOthers(root);
-        removeKillOthersReports(root);
-
-        if (muxadConfig) {
-          writeMuxadConfig(root, muxadConfig, runningProcesses !== undefined);
-          removeLogLimitsError(root);
-          try {
-            // Before dekit writes, when a rotation loses no line; muxad checks from then on
-            enforceLogLimits(muxadConfig);
-          } catch (error) {
-            logLimitsError = formatError(error);
-          }
-        }
+        firstCheckError = prepareStart(runner.root, {
+          endedBefore: parsed.killOthers ? endedBefore : undefined,
+          config: muxadConfig,
+          runnerRuns: runningProcesses !== undefined,
+        });
       },
     );
 
@@ -240,16 +217,17 @@ async function main() {
       console.log(`${listText(leftRunning)} ${verb} running. Run muxa here to open them again.`);
     }
     if (stopError) console.error(`Warning: ${stopError}`);
-    // After the stop, so muxad writes no later check; dekit's screen would hide the warning during the run
-    const error = readLogLimitsError(runner.root) ?? logLimitsError;
-    if (error) {
+    const { ended, watchError, logLimitsError } = collectReports(runner.root, {
+      killOthers: parsed.killOthers ?? false,
+      logFiles: muxadConfig !== undefined,
+      firstCheckError,
+    });
+    if (logLimitsError) {
       console.error(
-        `Warning: muxa cannot keep the log files in ${layout?.shortLogDir} under their size limits: ${error}`,
+        `Warning: muxa cannot keep the log files in ${layout?.shortLogDir} under their size limits: ${logLimitsError}`,
       );
     }
-    const watchError = parsed.killOthers && readWatchError(runner.root);
     if (watchError) console.error(`Warning: muxa -k cannot watch the processes: ${watchError}`);
-    const ended = readEndedProcess(runner.root);
     if (ended) {
       const report = reportEndedProcess(ended);
       console.log(report.message);
