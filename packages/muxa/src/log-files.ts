@@ -1,18 +1,9 @@
-import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { ensureMuxaFolder, isProjectFolder, muxaStateDir } from "./utils";
-
-const PROJECT_LOG_DIR = ".muxa/logs";
+import { ensureMuxaFolder, type FolderLayout } from "./folder-layout";
 
 /** The process of each log file, in a file beside them: a log file's name alone does not give the process's name */
 const PROCESSES_FILE = "processes.json";
-
-/**
- * A file or folder name can have 255 bytes, and dekit writes no log file, and reports no error, when
- * the name is longer. The rest is room for the suffixes of a duplicate name and of a log file.
- */
-const MAX_FILE_NAME_LENGTH = 200;
 
 /** `startLogFiles` ends it with `\n` alone; the same text in a process's output ends with `\r\n` */
 const START_LINE = /(?<=\n)=== muxa started \d{4}-\d\d-\d\d \d\d:\d\d:\d\d[+-]\d\d:\d\d ===(?=\n)/g;
@@ -20,73 +11,53 @@ const START_LINE = /(?<=\n)=== muxa started \d{4}-\d\d-\d\d \d\d:\d\d:\d\d[+-]\d
 /** A log file, its older part, or the copy for the older part that a killed rotation left */
 export const LOG_FILE_NAME = /^(.*\.log)(\.1(?:\.tmp)?)?$/s;
 
-/** dekit names a log file after the tab name, one ASCII character for each of its characters */
-export const MAX_TAB_NAME_LENGTH = MAX_FILE_NAME_LENGTH;
-
-/**
- * The folder for the log files of a run in `cwd`: `.muxa/logs`, relative to `cwd`, when a project
- * owns `cwd`. Otherwise no project owns the folder, and its logs go to the user's state folder.
- */
-export function resolveLogDir(cwd: string): string {
-  if (isProjectFolder(cwd)) return PROJECT_LOG_DIR;
-  return path.join(homeLogDir(), homeFolderName(cwd));
-}
-
-/** The name of the folder that holds what muxa keeps in the user's home for `cwd` */
-export function homeFolderName(cwd: string): string {
-  // A doubled `_` keeps `/a_b` apart from `/a/b`; dekit fills in `{name}` and the like in a log path
-  const folder = cwd.replaceAll("_", "__").replace(/[/\\:{}]/g, "_");
-  return lastBytes(folder.replace(/^_/, "") || "_");
-}
-
-function homeLogDir(): string {
-  return path.join(muxaStateDir(), "logs");
-}
-
-/** The folders that share one `maxSizeTotal` with `logDir`, itself included */
-export function logDirsInTotal(cwd: string, logDir: string): string[] {
-  if (logDir === PROJECT_LOG_DIR) return [path.resolve(cwd, logDir)];
-  return fs
-    .readdirSync(homeLogDir(), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(homeLogDir(), entry.name));
-}
-
-/** A process with its name as the user typed it, or its command */
-export interface LoggedProcess {
+/** A process in `processes.json`: its name as the user typed it, or its command, and its log file */
+interface ProcessesFileEntry {
   name: string;
   file: string;
 }
 
-/** The name of a process as the user typed it, or its command, and its tab name */
-export interface ProcessNames {
-  typed: string;
-  tabName: string;
+/** A process of `processes.json`, as `findProcess` takes it */
+export interface LoggedProcess {
+  name: string;
+  taskPath: string;
+}
+
+/** Two files with one key are one file: the file system of macOS takes `Web.log` and `web.log` for one */
+export function fileKey(file: string): string {
+  return process.platform === "darwin" ? file.toLowerCase() : file;
+}
+
+/** The log file name of a task path: muxa names each log file `<task path>.log` */
+export function taskLogFile(taskPath: string): string {
+  return `${taskPath}.log`;
 }
 
 /**
  * Start a run in the log file of each process: a start line, after the output of earlier runs.
- * `logDir` is from `resolveLogDir`, and `started` are in the order dekit gets them. Returns the paths
- * of the log files.
+ * `started` are in the order dekit gets them. Returns the paths of the log files.
  */
 export function startLogFiles(
-  cwd: string,
-  logDir: string,
+  layout: FolderLayout,
   started: { typed: string; logFile: string }[],
 ): string[] {
-  const dir = path.resolve(cwd, logDir);
+  const dir = layout.logDir;
   fs.mkdirSync(dir, { recursive: true });
 
-  if (logDir === PROJECT_LOG_DIR) ensureMuxaFolder(cwd);
+  if (layout.project) ensureMuxaFolder(layout.cwd);
 
   const processes = started.map(
-    ({ typed, logFile }): LoggedProcess => ({ name: typed, file: logFile }),
+    ({ typed, logFile }): ProcessesFileEntry => ({ name: typed, file: logFile }),
   );
-  const earlier = readProcesses(dir).filter(
-    (old) =>
-      logFileExists(path.join(dir, old.file)) &&
-      !processes.some(({ name, file }) => name === old.name || fileKey(file) === fileKey(old.file)),
-  );
+  const earlier = readProcesses(dir)
+    .map(({ name, taskPath }): ProcessesFileEntry => ({ name, file: taskLogFile(taskPath) }))
+    .filter(
+      (old) =>
+        logFileExists(path.join(dir, old.file)) &&
+        !processes.some(
+          ({ name, file }) => name === old.name || fileKey(file) === fileKey(old.file),
+        ),
+    );
   const startLine = `=== muxa started ${localDateTime(new Date())} ===\n`;
   const opened: number[] = [];
   try {
@@ -136,76 +107,23 @@ export function copyFrom(from: number, offset: number, to: number): number {
 export function readProcesses(dir: string): LoggedProcess[] {
   try {
     const processes: unknown = JSON.parse(fs.readFileSync(path.join(dir, PROCESSES_FILE), "utf-8"));
-    return Array.isArray(processes) ? processes.filter(isLoggedProcess) : [];
+    if (!Array.isArray(processes)) return [];
+    return processes
+      .filter(isProcessesFileEntry)
+      .map(({ name, file }) => ({ name, taskPath: file.replace(/\.log$/, "") }));
   } catch {
     return [];
   }
 }
 
-function isLoggedProcess(value: unknown): value is LoggedProcess {
-  const process = value as Partial<LoggedProcess> | null;
+function isProcessesFileEntry(value: unknown): value is ProcessesFileEntry {
+  const process = value as Partial<ProcessesFileEntry> | null;
   return typeof process?.name === "string" && typeof process.file === "string";
-}
-
-/**
- * Add a suffix to each tab name that would give the log file of another name (ADR 0007). `names`
- * holds the typed name and the tab name of each process.
- */
-export function separateLogFiles(names: [typed: string, tabName: string][]): ProcessNames[] {
-  const clashing = clashingNames(names);
-  for (let length = 3; ; length++) {
-    const separate = names.map(([typed, tabName]): [string, string] => [
-      typed,
-      clashing.has(typed) ? withSuffix(typed, tabName, length) : tabName,
-    ]);
-    // A longer suffix is for a name that happens to equal one with a suffix
-    if (clashingNames(separate).size === 0) {
-      return separate.map(([typed, tabName]) => ({ typed, tabName }));
-    }
-  }
-}
-
-/** The typed names that cannot keep their tab name, because another name keeps it or its log file */
-function clashingNames(names: [typed: string, tabName: string][]): Set<string> {
-  const numbered = logFileNames(names.map(([, tabName]) => tabName));
-  const claims = names.flatMap(([typed, tabName], i) => {
-    const file = logFileName(tabName);
-    const rank = `${typed}.log` === file ? 0 : typed === tabName ? 1 : 2;
-    const keys = [`tab ${tabName}`, `file ${fileKey(file)}`, `file ${fileKey(numbered[i] ?? "")}`];
-    return keys.map((key) => ({ typed, key, rank }));
-  });
-  const keepers = new Map<string, string>();
-  for (const { typed, key } of [...claims].sort((a, b) => a.rank - b.rank)) {
-    if (!keepers.has(key)) keepers.set(key, typed);
-  }
-  return new Set(
-    claims.filter(({ typed, key }) => keepers.get(key) !== typed).map(({ typed }) => typed),
-  );
-}
-
-export function withSuffix(typed: string, tabName: string, length = 3): string {
-  const suffix = `-${suffixHash(typed).slice(-length)}`;
-  return tabName.slice(0, MAX_TAB_NAME_LENGTH - suffix.length) + suffix;
-}
-
-/** Whether `tabName` is a name with the suffix of `typed` */
-export function hasSuffix(tabName: string, typed: string): boolean {
-  const suffix = /-([a-z0-9]{3,})$/.exec(tabName)?.[1];
-  return suffix !== undefined && suffixHash(typed).endsWith(suffix);
-}
-
-function suffixHash(typed: string): string {
-  return BigInt(`0x${createHash("sha256").update(typed).digest("hex")}`).toString(36);
 }
 
 /** Whether a log file exists, or at least its older part */
 export function logFileExists(file: string): boolean {
   return fs.existsSync(file) || fs.existsSync(`${file}.1`);
-}
-
-/** Two files with one key are one file: the file system of macOS takes `Web.log` and `web.log` for one */
-export function fileKey(file: string): string {
-  return process.platform === "darwin" ? file.toLowerCase() : file;
 }
 
 export function openIfExists(file: string): number | undefined {
@@ -222,47 +140,6 @@ export function fileId(file: number | string | undefined): number | undefined {
   return typeof file === "number"
     ? fs.fstatSync(file).ino
     : fs.statSync(file, { throwIfNoEntry: false })?.ino;
-}
-
-/** The log file name of each process, in the order dekit gets them */
-export function logFilesOf(names: ProcessNames[]): string[] {
-  return logFileNames(names.map(({ tabName }) => tabName));
-}
-
-/** The log file of a process with this tab name and no other process beside it */
-export function logFileName(tabName: string): string {
-  return logFileNames([tabName])[0] ?? "";
-}
-
-/**
- * The log file of each process, named as dekit names it: dekit numbers duplicate names, turns each
- * name into a path, numbers duplicate paths, and names the file after the path, without dots at its
- * ends and without a `.log` of its own.
- */
-function logFileNames(tabNames: string[]): string[] {
-  const names = new Set<string>();
-  const paths = new Set<string>();
-  return tabNames.map((tabName) => {
-    const name = firstFree(names, tabName, (n) => `${tabName} (${n})`);
-    const base = name.replace(/[^A-Za-z0-9\-_.]/gu, "_") || "task";
-    const taskPath = firstFree(paths, base, (n) => `${base}-${n}`);
-    const file = `${taskPath.replace(/^\.+|\.+$/g, "") || "task"}.log`;
-    return file.replace(/(\.log)+$/, ".log");
-  });
-}
-
-/** Adds `base` to `taken`, or the first free `numbered` form of it, and returns the one added. */
-function firstFree(taken: Set<string>, base: string, numbered: (n: number) => string): string {
-  let candidate = base;
-  for (let n = 2; taken.has(candidate); n++) candidate = numbered(n);
-  taken.add(candidate);
-  return candidate;
-}
-
-function lastBytes(name: string): string {
-  const bytes = Buffer.from(name).subarray(-MAX_FILE_NAME_LENGTH);
-  // The cut can fall inside a character, which then decodes as U+FFFD
-  return bytes.toString().replace(/^\uFFFD+/, "");
 }
 
 /** A process that was killed can leave its last line without a line end. */

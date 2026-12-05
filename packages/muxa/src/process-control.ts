@@ -1,4 +1,4 @@
-import { findProcess } from "./logs";
+import { findProcess } from "./process-names";
 import { type ControlVerb, type Dekit, folderRunners } from "./runner";
 import { formatError } from "./utils";
 
@@ -19,12 +19,8 @@ export function controlProcess(cwd: string, verb: ControlVerb, name: string, dek
   });
 
   const matches = runners.flatMap(({ runner, processes }) => {
-    const logged = processes.map((process) => ({
-      name: process.name,
-      file: `${process.taskPath}.log`,
-    }));
-    const file = findProcess(logged, name);
-    return file ? [{ runner, task: file.replace(/\.log$/, "") }] : [];
+    const found = findProcess(processes, name);
+    return found ? [{ runner, task: found.taskPath }] : [];
   });
 
   const [match] = matches;

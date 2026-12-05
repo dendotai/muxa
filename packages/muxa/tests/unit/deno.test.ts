@@ -8,9 +8,9 @@ import {
   writeDenoConfig,
 } from "@tests/helpers/fixture-helpers";
 import { afterEach, describe, expect, it } from "vitest";
+import { isProjectFolder } from "@/folder-layout";
 import { detectPackageManager, validateDenoTask } from "@/package-manager";
 import { readSettings, resolveProcessListTitle } from "@/settings";
-import { isProjectFolder } from "@/utils";
 import { discoverWorkspaces } from "@/workspace";
 
 let dir: string;

@@ -25,11 +25,10 @@ export interface WorkspaceConfig {
 }
 
 /**
- * Discover workspace packages in the current directory
+ * Discover workspace packages in `root`, the current directory by default
  */
-export function discoverWorkspaces(): WorkspaceConfig {
+export function discoverWorkspaces(root = process.cwd()): WorkspaceConfig {
   const packages = new Map<string, WorkspaceInfo>();
-  const root = process.cwd();
 
   const packageManagerInfo = detectPackageManager(root);
   const packageManager = packageManagerInfo.type;

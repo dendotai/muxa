@@ -6,10 +6,10 @@ import {
   readComposeServices,
 } from "./compose";
 import { imageCommand, imageTabName, volumePrefix } from "./image";
-import { logFilesOf, MAX_TAB_NAME_LENGTH, separateLogFiles } from "./log-files";
 import { type PackageManagerInfo, validateDenoTask, validateScript } from "./package-manager";
 import type { ParsedCommand, ParseResult, ReadyCheck } from "./parser";
-import { escapeShellCommand, needsShellWrapping } from "./shell";
+import { nameProcesses } from "./process-names";
+import { needsShellWrapping } from "./shell";
 import { listText } from "./utils";
 import { resolvePackage, type WorkspaceConfig } from "./workspace";
 
@@ -102,24 +102,9 @@ export function planProcesses(
     ...compose.filter(({ added }) => added).map((composed) => fromCompose(composed)),
   ];
 
-  const names = separateLogFiles(
-    planned.map(({ name, command }) => {
-      const typed = name || command;
-      return [typed, typed.slice(0, MAX_TAB_NAME_LENGTH)];
-    }),
+  const withNames: Named[] = nameProcesses(
+    planned.map((entry) => ({ ...entry, typed: entry.name || entry.command })),
   );
-  const logFiles = logFilesOf(names);
-  // separateLogFiles and logFilesOf number names across the whole list, so the records join here
-  const withNames = planned.map((entry, i): Named => {
-    const logFile = logFiles[i] ?? "";
-    return {
-      ...entry,
-      typed: names[i]?.typed ?? "",
-      tabName: names[i]?.tabName ?? "",
-      logFile,
-      taskPath: logFile.replace(/\.log$/, ""),
-    };
-  });
   const waitsOn = startOrder(withNames);
   const waitedOn = new Set([...waitsOn.values()].flat());
 
@@ -245,14 +230,4 @@ function findLoop(edges: Map<Named, Named[]>): Named[] | undefined {
     if (loop) return loop;
   }
   return undefined;
-}
-
-/**
- * The tab names, without a suffix, that a process with this name or this command can have, in this
- * version of muxa and in the versions that passed dekit its commands with `--names`
- */
-export function possibleTabNames(typed: string): string[] {
-  const command = needsShellWrapping(typed) ? `sh -c '${escapeShellCommand(typed)}'` : typed;
-  const listed = typed.replaceAll(",", " ").slice(0, MAX_TAB_NAME_LENGTH);
-  return [...new Set([typed.slice(0, MAX_TAB_NAME_LENGTH), typed, command, listed])];
 }

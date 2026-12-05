@@ -1,43 +1,16 @@
 #!/usr/bin/env node
-import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
 import { version as VERSION } from "../package.json";
-import { recordLogFolder, runClean } from "./clean";
-import {
-  readEndedProcess,
-  readWatchError,
-  removeKillOthers,
-  removeKillOthersReports,
-  reportEndedProcess,
-  writeKillOthers,
-} from "./kill-others";
-import { resolveLogDir, startLogFiles } from "./log-files";
+import { runClean } from "./clean";
 import { printLog } from "./logs";
-import { offerLogsLine } from "./logs-line";
 import { runMigrate } from "./migrate";
-import {
-  enforceLogLimits,
-  type MuxadConfig,
-  readLogLimitsError,
-  removeLogLimitsError,
-  runMuxad,
-  writeMuxadConfig,
-} from "./muxad";
-import { DENO_MISSING_ERROR, detectPackageManager } from "./package-manager";
+import { runMuxad } from "./muxad";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
-import { planProcesses } from "./processes";
-import { type AttachResult, type Join, MUXAD_ENV, openRunner } from "./runner";
-import { joinRunner } from "./second-start";
-import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
-import {
-  checkDuplicateNames,
-  checkNestedExecution,
-  debugLog,
-  formatError,
-  listText,
-} from "./utils";
-import { discoverWorkspaces, formatWorkspaceList, uniquePackages } from "./workspace";
+import { MUXAD_ENV } from "./runner";
+import { runStart } from "./start";
+import { checkNestedExecution, formatError } from "./utils";
+import { discoverWorkspaces, formatWorkspaceList } from "./workspace";
 
 // Main execution
 async function main() {
@@ -104,154 +77,17 @@ async function main() {
     // After the commands that start nothing: an agent that muxa runs as a process reads the other processes with `muxa logs`
     checkNestedExecution();
 
-    // Discover workspace configuration
-    const workspace = discoverWorkspaces();
-    debugLog(`Found ${uniquePackages(workspace).length} workspace packages`);
-
-    // Detect package manager
-    const packageManager = detectPackageManager(workspace.root);
-    debugLog(`Detected package manager: ${packageManager.type}`);
-    const runsScripts = parsed.commands.some((cmd) => cmd.type === "script");
-    if (packageManager.type === "deno" && !packageManager.available && runsScripts) {
-      throw new Error(DENO_MISSING_ERROR);
-    }
-    if (packageManager.missing && runsScripts) {
-      console.error(
-        `Warning: ${packageManager.missing} is not in PATH, so muxa runs scripts with npm.`,
-      );
-    }
-
-    const cwd = process.cwd();
-    // An unknown --dep name or a loop stops muxa here, before a question or a start
-    const processes = planProcesses(parsed, workspace, packageManager, cwd);
-
-    const settings = readSettings(cwd);
-    const processListTitle = resolveProcessListTitle(cwd, settings);
-
-    const names = processes.map(({ name }) => name).filter((name) => name);
-    if (names.length > 0) {
-      const shouldContinue = await checkDuplicateNames(names);
-      if (!shouldContinue) {
-        process.exit(1);
-      }
-    }
-
-    const processEnv: Record<string, string> = { MUXA_RUNNING: "1" };
-    if (!process.env.FORCE_COLOR) processEnv.FORCE_COLOR = "1";
-
-    const runner = openRunner(cwd, processListTitle, processEnv);
-    const runningProcesses = runner.processes();
-    let join: Join | undefined;
-    if (runningProcesses) {
-      join = await joinRunner(runner.compare(processes, cwd));
-      if (!join) process.exit(1);
-    }
-    // A process that runs on gets no start line in its log file
-    const started = join && new Set([...join.start, ...join.restart]);
-    const startedProcesses = processes.filter(({ taskPath }) => !started || started.has(taskPath));
-
-    let logDir: string | undefined = resolveLogDir(cwd);
-
-    try {
-      await offerLogsLine(cwd);
-    } catch (error) {
-      console.error(
-        `Warning: muxa cannot add the muxa logs line to CLAUDE.md: ${formatError(error)}`,
-      );
-    }
-
-    const testMode = process.env.MUXA_TEST_MODE === "true";
-
-    let logFiles: string[] = [];
-    // Test mode starts nothing, so its run gets no start line
-    if (!testMode) {
-      try {
-        logFiles = startLogFiles(cwd, logDir, startedProcesses);
-        try {
-          recordLogFolder(path.resolve(cwd, logDir));
-        } catch (error) {
-          // Only `muxa clean` misses the folder
-          debugLog(`muxa cannot add ${logDir} to the log folder list: ${formatError(error)}`);
-        }
-      } catch (error) {
-        console.error(`Warning: muxa cannot write log files in ${logDir}: ${formatError(error)}`);
-        logDir = undefined;
-        // dekit's screen hides the warning until the user quits
-        if (
-          process.stdin.isTTY &&
-          !(await confirm("Continue without log files?", { default: false }))
-        ) {
-          process.exit(1);
-        }
-      }
-    }
-
-    const muxadConfig: MuxadConfig | undefined = logDir
-      ? { cwd, logDir, logFiles, limits: resolveLogLimits(cwd, settings) }
-      : undefined;
-
-    let logLimitsError: string | undefined;
-    runner.start(
-      processes,
-      {
-        cwd,
-        logDir: logDir && path.resolve(cwd, logDir),
-        env: processEnv,
-        mouseScrollSpeed: settings.mouseScrollSpeed,
-      },
-      join,
-      () => {
-        const { root } = runner;
-        // A process that ended before this start does not stop the others
-        const endedBefore = (runningProcesses ?? [])
-          .filter((process) => process.exit && !started?.has(process.taskPath))
-          .map((process) => process.taskPath);
-        if (parsed.killOthers) writeKillOthers(root, endedBefore);
-        else removeKillOthers(root);
-        removeKillOthersReports(root);
-
-        if (muxadConfig) {
-          writeMuxadConfig(root, muxadConfig, runningProcesses !== undefined);
-          removeLogLimitsError(root);
-          try {
-            // Before dekit writes, when a rotation loses no line; muxad checks from then on
-            enforceLogLimits(muxadConfig);
-          } catch (error) {
-            logLimitsError = formatError(error);
-          }
-        }
-      },
+    process.exit(
+      await runStart(parsed, {
+        cwd: process.cwd(),
+        ask: confirm,
+        output: console,
+        interactive: process.stdin.isTTY === true,
+        testMode: process.env.MUXA_TEST_MODE === "true",
+        forceColor: process.env.FORCE_COLOR,
+        skipLogsLineQuestion: Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION),
+      }),
     );
-
-    let attached: AttachResult;
-    try {
-      attached = await runner.attach();
-    } catch (error) {
-      console.error("Failed to start dekit:", formatError(error));
-      process.exit(1);
-    }
-    const { leftRunning, stopError } = attached;
-    if (leftRunning.length) {
-      const verb = leftRunning.length === 1 ? "keeps" : "keep";
-      console.log(`${listText(leftRunning)} ${verb} running. Run muxa here to open them again.`);
-    }
-    if (stopError) console.error(`Warning: ${stopError}`);
-    // After the stop, so muxad writes no later check; dekit's screen would hide the warning during the run
-    const error = readLogLimitsError(runner.root) ?? logLimitsError;
-    if (error) {
-      console.error(
-        `Warning: muxa cannot keep the log files in ${logDir} under their size limits: ${error}`,
-      );
-    }
-    const watchError = parsed.killOthers && readWatchError(runner.root);
-    if (watchError) console.error(`Warning: muxa -k cannot watch the processes: ${watchError}`);
-    const ended = readEndedProcess(runner.root);
-    if (ended) {
-      const report = reportEndedProcess(ended);
-      console.log(report.message);
-      process.exit(report.code);
-    }
-    process.exit(attached.code || 0);
   } catch (error) {
     console.error(`Error: ${formatError(error)}`);
     process.exit(1);

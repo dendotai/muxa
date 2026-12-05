@@ -1,9 +1,10 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
+import { muxaStateDir, runnersFolderOf } from "./folder-layout";
 import { LOG_FILE_NAME } from "./log-files";
-import { type Runner, runnersIn } from "./runner";
-import { formatSize, muxaStateDir } from "./utils";
+import { runnersIn } from "./runner";
+import { formatSize } from "./utils";
 
 function logFolderListFile(): string {
   return path.join(muxaStateDir(), "log-folders");
@@ -40,17 +41,6 @@ function dropFromLogFolderList(gone: string[]): void {
   }
 }
 
-/** The runners whose processes write in `logDir` (ADR 0010) */
-function runnersOf(logDir: string): Runner[] {
-  const parent = path.dirname(logDir);
-  // From the listed path, so a clean with another XDG_STATE_HOME than the start finds them:
-  // `.muxa/logs` sits beside the roots, and `<state>/muxa/logs/<folder>` has them in `<state>/muxa/runners/<folder>`
-  if (path.basename(parent) === "logs") {
-    return runnersIn(path.join(path.dirname(parent), "runners", path.basename(logDir)));
-  }
-  return runnersIn(parent);
-}
-
 interface LogFolder {
   dir: string;
   /** Its processes run, so dekit holds the `.log` files open and muxad rotates them */
@@ -60,7 +50,7 @@ interface LogFolder {
 }
 
 function readLogFolder(dir: string): LogFolder {
-  const runs = runnersOf(dir).some((runner) => runner.runs());
+  const runs = runnersIn(runnersFolderOf(dir)).some((runner) => runner.runs());
   const files = fs
     .readdirSync(dir, { withFileTypes: true })
     .filter((entry) => {
