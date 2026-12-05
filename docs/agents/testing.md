@@ -4,7 +4,7 @@ How muxa's tests are built, and the fixture monorepos they need.
 
 ## Running the tests
 
-- `bun run build` in `packages/muxa` comes first: the integration tests start the built `packages/muxa/dist/index.js`, not the source.
+- The integration tests start the built `packages/muxa/dist/index.js`, not the source, so `packages/muxa/tests/global-setup.ts` runs `bun run build` in `packages/muxa` once before each test run.
 - The tests run with Vitest on Node, not `bun test`. `bun run test` at the repo root runs every test of `packages/muxa`, `checks/` and `maintenance/` (the projects in `vitest.config.ts`) and writes branch coverage to `coverage/`; `bun run test` in `packages/muxa` runs muxa's tests alone, with `MUXA_TEST_MODE=true`.
 - The tests use Node's APIs, never Bun's (`Bun.spawn`, `Bun.sleep`), because Vitest runs them on Node.
 - The integration tests start muxa with the Node that runs the tests (`muxaRuntime` in `packages/muxa/tests/helpers/constants.ts`). Coverage counts those muxa processes too: the build writes a source map, and `coverage.autoAttachSubprocess` reads it, so the report shows `src/` files.

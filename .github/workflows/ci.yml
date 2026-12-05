@@ -73,10 +73,6 @@ jobs:
         if: env.RUN_PLATFORM_INDEPENDENT_CHECKS == 'true'
         run: bun run format
 
-      - name: Build muxa package
-        run: bun run build
-        working-directory: packages/muxa
-
       # A runner has 3 or 4 cores, and muxa's integration tests spend about half their time waiting on dekit and sleeps, so twice as many test files as cores run at once. A number, because Vitest caps a percentage at the core count.
       - name: Run tests with coverage
         run: bun run test --maxWorkers=$(( $(getconf _NPROCESSORS_ONLN) * 2 ))
