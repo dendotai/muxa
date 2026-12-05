@@ -444,7 +444,7 @@ function rootsIn(parent: string): string[] {
  * The dekit.yaml of the processes. `logDir` is absolute, or undefined when muxa writes no log files.
  * With `muxad`, the runner adds muxad when it loads.
  */
-export function buildDekitConfig(
+function buildDekitConfig(
   processes: Process[],
   {
     cwd,
@@ -504,7 +504,7 @@ export function buildDekitConfig(
  * The config as YAML. Each string is a JSON string, which YAML reads as a double-quoted scalar, so
  * no text in a name or a command can change the structure.
  */
-export function toYaml(config: DekitConfig): string {
+function toYaml(config: DekitConfig): string {
   const lines: string[] = [];
   const write = (value: unknown, indent: string) => {
     for (const [key, child] of Object.entries(value as object)) {
