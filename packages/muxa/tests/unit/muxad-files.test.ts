@@ -60,7 +60,7 @@ describe("muxad files", () => {
 
     prepareStart(root, { endedBefore: [], config: config([]), runnerRuns: false });
 
-    expect(collectReports(root, { killOthers: true, logFiles: true })).toEqual({
+    expect(collectReports(root, { killOthers: true, hasLogFiles: true })).toEqual({
       ended: undefined,
       watchError: undefined,
       logLimitsError: undefined,
@@ -100,7 +100,7 @@ describe("muxad files", () => {
     writeWatchError(root, "bye");
     fs.writeFileSync(file("log-limits-error.txt"), "full disk");
 
-    expect(collectReports(root, { killOthers: true, logFiles: true })).toEqual({
+    expect(collectReports(root, { killOthers: true, hasLogFiles: true })).toEqual({
       ended: { name: "e2e", exitCode: 3, signal: null },
       watchError: "bye",
       logLimitsError: "full disk",
@@ -110,7 +110,9 @@ describe("muxad files", () => {
   it("leaves out the watch error without -k", () => {
     writeWatchError(root, "bye");
 
-    expect(collectReports(root, { killOthers: false, logFiles: false }).watchError).toBeUndefined();
+    expect(
+      collectReports(root, { killOthers: false, hasLogFiles: false }).watchError,
+    ).toBeUndefined();
   });
 
   it("reports no limits error from an earlier run at a start with no log files", () => {
@@ -118,7 +120,7 @@ describe("muxad files", () => {
 
     prepareStart(root, { runnerRuns: false });
 
-    expect(collectReports(root, { killOthers: false, logFiles: false }).logLimitsError).toBe(
+    expect(collectReports(root, { killOthers: false, hasLogFiles: false }).logLimitsError).toBe(
       undefined,
     );
   });
@@ -148,9 +150,11 @@ describe("muxad files", () => {
     const firstCheckError = prepareStart(root, { config: config([]), runnerRuns: false });
 
     expect(firstCheckError).toEqual(expect.any(String));
-    expect(collectReports(root, { killOthers: false, logFiles: true, firstCheckError })).toEqual({
-      ended: undefined,
-      logLimitsError: firstCheckError,
-    });
+    expect(collectReports(root, { killOthers: false, hasLogFiles: true, firstCheckError })).toEqual(
+      {
+        ended: undefined,
+        logLimitsError: firstCheckError,
+      },
+    );
   });
 });

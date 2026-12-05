@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { MAX_FILE_NAME_LENGTH } from "./folder-layout";
+import { fileKey } from "./log-files";
 import { escapeShellCommand, needsShellWrapping } from "./shell";
 
 /** dekit names a log file after the tab name, one ASCII character for each of its characters */
@@ -74,11 +75,6 @@ export function possibleLogFiles(nameOrCommand: string): string[] {
   return possibleTabNames(nameOrCommand)
     .flatMap((tabName) => [withSuffix(nameOrCommand, tabName), tabName])
     .map(logFileName);
-}
-
-/** Two files with one key are one file: the file system of macOS takes `Web.log` and `web.log` for one */
-export function fileKey(file: string): string {
-  return process.platform === "darwin" ? file.toLowerCase() : file;
 }
 
 /**

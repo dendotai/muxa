@@ -9,10 +9,12 @@ import { folderLayout } from "./folder-layout";
 import {
   copyFrom,
   fileId,
+  fileKey,
   lastStartLineOffset,
   logFileExists,
   openIfExists,
   readProcesses,
+  taskLogFile,
 } from "./log-files";
 import {
   CHUNK,
@@ -24,7 +26,7 @@ import {
   RotatedFiles,
   rotationEnd,
 } from "./log-follow";
-import { fileKey, findProcess, possibleLogFiles } from "./process-names";
+import { findProcess, possibleLogFiles } from "./process-names";
 import { readSettings, resolveLogLimits } from "./settings";
 import { formatSize } from "./utils";
 
@@ -170,14 +172,11 @@ function resolveLogFile(cwd: string, nameOrCommand: string): string {
   }
 
   const processes = readProcesses(dir);
-  const taken = new Set(processes.map(({ file }) => fileKey(file)));
+  const taken = new Set(processes.map(({ taskPath }) => fileKey(taskLogFile(taskPath))));
   const unlisted = files.filter((file) => !taken.has(fileKey(file)));
-  const listed = processes.map((process) => ({
-    ...process,
-    taskPath: process.file.replace(/\.log$/, ""),
-  }));
+  const listed = findProcess(processes, nameOrCommand);
   const file =
-    findProcess(listed, nameOrCommand)?.file ??
+    (listed && taskLogFile(listed.taskPath)) ??
     possibleLogFiles(nameOrCommand).find((candidate) => unlisted.includes(candidate));
   if (file && logFileExists(path.join(dir, file))) {
     return path.join(dir, file);

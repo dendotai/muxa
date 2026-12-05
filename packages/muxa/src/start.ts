@@ -65,7 +65,7 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   const names = processes.map(({ name }) => name).filter((name) => name);
   if (names.length > 0 && !(await checkDuplicateNames(names, ask, output))) return 1;
 
-  const processEnv: Record<string, string> = { MUXA_RUNNING: "1" };
+  const processEnv: { MUXA_RUNNING: "1"; FORCE_COLOR?: "1" } = { MUXA_RUNNING: "1" };
   if (!context.forceColor) processEnv.FORCE_COLOR = "1";
 
   const runner = openRunner(cwd, processListTitle, processEnv, context.dekit);
@@ -166,7 +166,7 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   if (stopError) output.error(`Warning: ${stopError}`);
   const { ended, watchError, logLimitsError } = collectReports(runner.root, {
     killOthers: parsed.killOthers ?? false,
-    logFiles: muxadConfig !== undefined,
+    hasLogFiles: muxadConfig !== undefined,
     firstCheckError,
   });
   if (logLimitsError) {

@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { absoluteLogDir, logDirsInTotal } from "./folder-layout";
-import { LogLimiter } from "./log-limits";
+import { absoluteLogDir } from "./folder-layout";
+import { logLimitsCheck } from "./log-limits";
 import type { LogLimits } from "./settings";
 import { formatError } from "./utils";
 
@@ -71,7 +71,7 @@ export function prepareStart(root: string, start: MuxadStart): string | undefine
   writeMuxadConfig(root, start.config, start.runnerRuns);
   try {
     // Before dekit writes, when a rotation loses no line; muxad checks from then on
-    logLimitsCheck(start.config)();
+    configCheck(start.config)();
   } catch (error) {
     return formatError(error);
   }
@@ -84,7 +84,7 @@ export function prepareStart(root: string, start: MuxadStart): string | undefine
  */
 export function collectReports(
   root: string,
-  start: { killOthers: boolean; logFiles: boolean; firstCheckError?: string },
+  start: { killOthers: boolean; hasLogFiles: boolean; firstCheckError?: string },
 ): MuxadReports {
   const reports: MuxadReports = {};
   const ended = readFile(root, ENDED_FILE);
@@ -97,7 +97,7 @@ export function collectReports(
   }
   if (start.killOthers) reports.watchError = readFile(root, WATCH_ERROR_FILE);
   // A muxad of an earlier start may still check that start's log files
-  if (start.logFiles) {
+  if (start.hasLogFiles) {
     reports.logLimitsError = readFile(root, LOG_LIMITS_ERROR_FILE) ?? start.firstCheckError;
   }
   return reports;
@@ -118,7 +118,7 @@ export function readKillOthers(
 }
 
 export function writeEndedProcess(root: string, ended: EndedProcess): void {
-  fs.writeFileSync(path.join(root, ENDED_FILE), JSON.stringify(ended));
+  writeReport(root, ENDED_FILE, JSON.stringify(ended));
 }
 
 export function writeWatchError(root: string, message: string): void {
@@ -136,7 +136,7 @@ export function logLimitsChecker(root: string): () => void {
     if (content === undefined) return;
     try {
       if (content !== current?.content) {
-        current = { content, check: logLimitsCheck(JSON.parse(content) as MuxadConfig) };
+        current = { content, check: configCheck(JSON.parse(content) as MuxadConfig) };
       }
       current.check();
       fs.rmSync(path.join(root, LOG_LIMITS_ERROR_FILE), { force: true });
@@ -146,10 +146,8 @@ export function logLimitsChecker(root: string): () => void {
   };
 }
 
-function logLimitsCheck({ cwd, logDir, logFiles, limits }: MuxadConfig): () => void {
-  const dir = absoluteLogDir(cwd, logDir);
-  const limiter = new LogLimiter(dir, logFiles, limits);
-  return () => limiter.enforce(logDirsInTotal(dir));
+function configCheck({ cwd, logDir, logFiles, limits }: MuxadConfig): () => void {
+  return logLimitsCheck(absoluteLogDir(cwd, logDir), logFiles, limits);
 }
 
 /**

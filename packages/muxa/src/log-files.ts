@@ -1,7 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { ensureMuxaFolder, type FolderLayout } from "./folder-layout";
-import { fileKey } from "./process-names";
 
 /** The process of each log file, in a file beside them: a log file's name alone does not give the process's name */
 const PROCESSES_FILE = "processes.json";
@@ -12,10 +11,26 @@ const START_LINE = /(?<=\n)=== muxa started \d{4}-\d\d-\d\d \d\d:\d\d:\d\d[+-]\d
 /** A log file, its older part, or the copy for the older part that a killed rotation left */
 export const LOG_FILE_NAME = /^(.*\.log)(\.1(?:\.tmp)?)?$/s;
 
-/** A process with its name as the user typed it, or its command */
-export interface LoggedProcess {
+/** A process in `processes.json`: its name as the user typed it, or its command, and its log file */
+interface ProcessesFileEntry {
   name: string;
   file: string;
+}
+
+/** A process of `processes.json`, as `findProcess` takes it */
+export interface LoggedProcess {
+  name: string;
+  taskPath: string;
+}
+
+/** Two files with one key are one file: the file system of macOS takes `Web.log` and `web.log` for one */
+export function fileKey(file: string): string {
+  return process.platform === "darwin" ? file.toLowerCase() : file;
+}
+
+/** The log file name of a task path: muxa names each log file `<task path>.log` */
+export function taskLogFile(taskPath: string): string {
+  return `${taskPath}.log`;
 }
 
 /**
@@ -32,13 +47,17 @@ export function startLogFiles(
   if (layout.project) ensureMuxaFolder(layout.cwd);
 
   const processes = started.map(
-    ({ typed, logFile }): LoggedProcess => ({ name: typed, file: logFile }),
+    ({ typed, logFile }): ProcessesFileEntry => ({ name: typed, file: logFile }),
   );
-  const earlier = readProcesses(dir).filter(
-    (old) =>
-      logFileExists(path.join(dir, old.file)) &&
-      !processes.some(({ name, file }) => name === old.name || fileKey(file) === fileKey(old.file)),
-  );
+  const earlier = readProcesses(dir)
+    .map(({ name, taskPath }): ProcessesFileEntry => ({ name, file: taskLogFile(taskPath) }))
+    .filter(
+      (old) =>
+        logFileExists(path.join(dir, old.file)) &&
+        !processes.some(
+          ({ name, file }) => name === old.name || fileKey(file) === fileKey(old.file),
+        ),
+    );
   const startLine = `=== muxa started ${localDateTime(new Date())} ===\n`;
   const opened: number[] = [];
   try {
@@ -88,14 +107,17 @@ export function copyFrom(from: number, offset: number, to: number): number {
 export function readProcesses(dir: string): LoggedProcess[] {
   try {
     const processes: unknown = JSON.parse(fs.readFileSync(path.join(dir, PROCESSES_FILE), "utf-8"));
-    return Array.isArray(processes) ? processes.filter(isLoggedProcess) : [];
+    if (!Array.isArray(processes)) return [];
+    return processes
+      .filter(isProcessesFileEntry)
+      .map(({ name, file }) => ({ name, taskPath: file.replace(/\.log$/, "") }));
   } catch {
     return [];
   }
 }
 
-function isLoggedProcess(value: unknown): value is LoggedProcess {
-  const process = value as Partial<LoggedProcess> | null;
+function isProcessesFileEntry(value: unknown): value is ProcessesFileEntry {
+  const process = value as Partial<ProcessesFileEntry> | null;
   return typeof process?.name === "string" && typeof process.file === "string";
 }
 

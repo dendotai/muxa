@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { copyFrom, LOG_FILE_NAME } from "./log-files";
-import { fileKey } from "./process-names";
+import { logDirsInTotal } from "./folder-layout";
+import { copyFrom, fileKey, LOG_FILE_NAME } from "./log-files";
 import type { LogLimits } from "./settings";
 
 interface SizedFile {
@@ -14,8 +14,16 @@ interface SizedFile {
   changedAt: number;
 }
 
-/** The check of the log sizes that muxad does again and again */
-export class LogLimiter {
+/**
+ * The check of the log sizes that muxad does again and again, for the log files of the full path
+ * `logDir` and the folders that share its `maxSizeTotal`
+ */
+export function logLimitsCheck(logDir: string, logFiles: string[], limits: LogLimits): () => void {
+  const limiter = new LogLimiter(logDir, logFiles, limits);
+  return () => limiter.enforce(logDirsInTotal(logDir));
+}
+
+class LogLimiter {
   private readonly rotationSize: number;
 
   constructor(

@@ -1,9 +1,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
-  cleanupFixture,
-  createRootPackageWorkspace,
-  createTempWorkspace,
+  createRootFolder,
+  createTempFolder,
+  deleteCreatedFolders,
 } from "@tests/helpers/fixture-helpers";
 import {
   lsJson,
@@ -11,31 +11,23 @@ import {
   scriptedDekit,
   statusJson,
 } from "@tests/helpers/scripted-dekit";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { parseArguments } from "@/parser";
 import { runStart } from "@/start";
 
-let created: string[] = [];
-let stateHome: string | undefined;
 beforeEach(() => {
-  stateHome = process.env.XDG_STATE_HOME;
   // The start adds its Log folder to the log folder list in the user's state folder
-  const state = createTempWorkspace("muxa-state");
-  created.push(state);
-  process.env.XDG_STATE_HOME = state;
+  vi.stubEnv("XDG_STATE_HOME", createTempFolder("muxa-state"));
 });
 afterEach(() => {
-  if (stateHome === undefined) delete process.env.XDG_STATE_HOME;
-  else process.env.XDG_STATE_HOME = stateHome;
-  created.forEach(cleanupFixture);
-  created = [];
+  deleteCreatedFolders();
+  vi.unstubAllEnvs();
 });
 
 /** A project folder named `root` in its package.json, with the runner root of that title */
 const projectFolder = () => {
-  const cwd = createRootPackageWorkspace();
-  created.push(cwd);
+  const cwd = createRootFolder();
   const root = path.join(cwd, ".muxa", "root");
   fs.mkdirSync(root, { recursive: true });
   return { cwd, root };
