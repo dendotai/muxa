@@ -38,7 +38,7 @@ describe("-k, --kill-others", () => {
       cwd,
     });
 
-    expect(await run.exited(10000)).toBe(3);
+    expect(await run.exited(10000), run.output()).toBe(3);
     expect(run.output()).toContain("failing exited with code 3, so muxa stopped every process.");
     expect(runnerRuns(dekitBinaryPath(), rootOf(cwd))).toBe(false);
   });
@@ -49,7 +49,7 @@ describe("-k, --kill-others", () => {
       cwd,
     });
 
-    expect(await run.exited(10000)).toBe(137);
+    expect(await run.exited(10000), run.output()).toBe(137);
     expect(run.output()).toContain("web stopped on SIGKILL, so muxa stopped every process.");
   });
 
@@ -71,7 +71,7 @@ describe("-k, --kill-others", () => {
     const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
     const run = runInTerminal(["-k", "sleep 1", "sleep 30"], { cwd });
 
-    expect(await run.exited(10000)).toBe(0);
+    expect(await run.exited(10000), run.output()).toBe(0);
     expect(run.output()).toContain("sleep 1 exited with code 0, so muxa stopped every process.");
     expect(runnerRuns(dekitBinaryPath(), rootOf(cwd))).toBe(false);
   });
@@ -87,7 +87,7 @@ describe("-k, --kill-others", () => {
     await run.waitFor(/Continue without log files\? \(y\/N\)/);
     run.type("y");
 
-    expect(await run.exited(10000)).toBe(4);
+    expect(await run.exited(10000), run.output()).toBe(4);
     expect(runnerRuns(dekitBinaryPath(), rootOf(cwd))).toBe(false);
   });
 
@@ -113,7 +113,7 @@ describe("-k, --kill-others", () => {
     run.type("q");
     await run.waitFor(/Detach/);
     run.type("d");
-    expect(await run.exited()).toBe(0);
+    expect(await run.exited(), run.output()).toBe(0);
 
     await waitUntil(() => !runnerRuns(dekitBinaryPath(), rootOf(cwd)), "muxad stops the runner");
   });
