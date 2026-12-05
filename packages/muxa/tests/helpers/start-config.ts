@@ -23,8 +23,7 @@ export async function startConfig(
   args: string[],
   options: { cwd?: string; env?: Record<string, string>; forceColor?: string } = {},
 ): Promise<StartConfigResult> {
-  // The Runner skips muxad's step for a dekit that starts no process
-  const dekit = { ...scriptedDekit({ read: () => undefined }), startsProcesses: false };
+  const dekit = scriptedDekit({ read: () => undefined });
   const saved = Object.fromEntries(
     Object.keys(options.env ?? {}).map((key) => [key, process.env[key]]),
   );

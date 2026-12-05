@@ -1,8 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { logLimitsCheck } from "./log-dir";
-import type { LogLimits } from "./settings";
-import { formatError } from "./utils";
+import { logLimitsCheck } from "../log-dir";
+import type { LogLimits } from "../settings";
+import { formatError } from "../utils";
 
 /**
  * In the runner root while the latest start had `-k`. It lists the tasks that had already ended at
@@ -52,11 +52,7 @@ export interface MuxadReports {
   logLimitsError?: string;
 }
 
-/**
- * Before dekit starts the tasks of a start: tell muxad about the start, and remove what muxad
- * reported for an earlier one, so the screen's muxa reports only what happens in its own run.
- * Returns the error of the first log-limits check.
- */
+/** Returns the error of the first log-limits check */
 export function prepareStart(root: string, start: MuxadStart): string | undefined {
   if (start.endedBefore)
     writeAtomically(root, KILL_OTHERS_FILE, { endedBefore: start.endedBefore });
@@ -76,10 +72,6 @@ export function prepareStart(root: string, start: MuxadStart): string | undefine
   return undefined;
 }
 
-/**
- * After the screen closes: read what muxad reported. After the stop, so muxad writes no later
- * check; dekit's screen would hide a warning during the run.
- */
 export function collectReports(
   root: string,
   start: { killOthers: boolean; hasLogFiles: boolean; firstCheckError?: string },

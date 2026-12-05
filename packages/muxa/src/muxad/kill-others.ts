@@ -1,11 +1,6 @@
-import * as os from "node:os";
-import {
-  type EndedProcess,
-  readKillOthers,
-  writeEndedProcess,
-  writeWatchError,
-} from "./muxad-files";
-import { type RunnerProcess, runnerAt } from "./runner";
+import type { RunnerProcess } from "../runner";
+import { readKillOthers, writeEndedProcess, writeWatchError } from "./files";
+import type { MuxadRunner } from "./index";
 
 /** ADR 0011's cap: muxad checks for an ended process at most once per second */
 const CHECK_GAP_MS = 1000;
@@ -14,7 +9,7 @@ const CHECK_GAP_MS = 1000;
  * The first process that ended by itself and is not in `ignored`. dekit shows a stop that it was
  * asked for as `idle`, so `muxa stop` never counts.
  */
-export function findEndedTask(
+function findEndedTask(
   processes: RunnerProcess[],
   ignored: Set<string>,
 ): RunnerProcess | undefined {
@@ -22,7 +17,7 @@ export function findEndedTask(
 }
 
 /** A task in `ignored` that runs again counts from its next exit */
-export function forgetRunningTasks(processes: RunnerProcess[], ignored: Set<string>): void {
+function forgetRunningTasks(processes: RunnerProcess[], ignored: Set<string>): void {
   for (const process of processes) {
     if (!process.exit) ignored.delete(process.taskPath);
   }
@@ -32,8 +27,7 @@ export function forgetRunningTasks(processes: RunnerProcess[], ignored: Set<stri
  * In muxad: while `-k` is on, stop the runner when a process ends by itself, and leave the process
  * for the screen's muxa to report.
  */
-export function watchExits(root: string): void {
-  const runner = runnerAt(root);
+export function watchExits(root: string, runner: MuxadRunner): void {
   let tasks: RunnerProcess[] = [];
   let killOthers: { content: string; ignored: Set<string> } | undefined;
   let lastCheck = 0;
@@ -68,23 +62,4 @@ export function watchExits(root: string): void {
       writeWatchError(root, message);
     },
   });
-}
-
-/** What the screen's muxa prints after muxad stopped the runner, and the code muxa exits with */
-export function reportEndedProcess({ name, exitCode, signal }: EndedProcess): {
-  message: string;
-  code: number;
-} {
-  if (!signal) {
-    return {
-      message: `${name} exited with code ${exitCode ?? 0}, so muxa stopped every process.`,
-      code: exitCode ?? 0,
-    };
-  }
-  const signalName = Object.entries(os.constants.signals).find(([, n]) => n === signal)?.[0];
-  return {
-    message: `${name} stopped on ${signalName ?? `signal ${signal}`}, so muxa stopped every process.`,
-    // A shell's exit code for a program that a signal stopped
-    code: 128 + signal,
-  };
 }

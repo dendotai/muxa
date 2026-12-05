@@ -16,7 +16,6 @@ export function testModeDekit(): Dekit {
     return { status: 0, stdout: "", stderr: "" };
   };
   return {
-    startsProcesses: false,
     read: real.read,
     run: print,
     spawn: print,

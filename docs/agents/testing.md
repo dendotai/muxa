@@ -57,6 +57,13 @@ Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'runner' 'stop'
 - `processesOf` in `packages/muxa/tests/helpers/muxa-runner.ts` reads the same processes from the printed `dekit.yaml` of a CLI run, and `dekitConfigOf` or `dekitTasksOf` the tasks themselves (the shell wrapping, the log field, `mouse_scroll_speed`).
 - `runMuxa` in `packages/muxa/tests/helpers/muxa-runner.ts` starts muxa in test mode and returns its output.
 - `scriptedDekit` in `packages/muxa/tests/helpers/scripted-dekit.ts` is a `Dekit` for unit tests: it records each dekit command and answers from the test, so a test of the Runner module (`packages/muxa/tests/unit/runner.test.ts`), of `restart`, `stop`, and `start`, or of a start through `runStart` (`packages/muxa/tests/unit/start.test.ts`) needs no dekit binary and no terminal.
+- `fakeRunner` in `packages/muxa/tests/helpers/fake-runner.ts` is the runner muxad gets in a unit test: its `watch` sends the task changes the test gives, and it counts its stops. The muxad tests (`packages/muxa/tests/unit/muxad.test.ts`) run `runMuxad` with it under Vitest's fake timers; `packages/muxa/tests/integration/e2e/dekit-kill-others.test.ts` is the one `-k` test with real dekit.
+- Test mode still asks a runner that runs in the directory for its tasks (`dekit ls`), and `restart`, `stop`, and `start` act on it, so a test can start a runner with `dekit up` and drive it through `runMuxa`.
+- `runInTerminal` in `packages/muxa/tests/helpers/terminal-runner.ts` starts muxa in a pseudo-terminal with `MUXA_TEST_MODE` unset, so muxa starts the real dekit; use it for a test that needs a TTY or a keypress.
+  - A runner outlives a muxa that a test kills, so `cleanupFixture` stops each runner whose root is inside the directory it deletes.
+  - It sets `MUXA_TEST_SKIP_LOGS_LINE_QUESTION=1`, so muxa skips the question about a `muxa logs` line in `CLAUDE.md`; a test of that question passes the variable as `""`.
+- `followLogs` in `packages/muxa/tests/helpers/follow-runner.ts` starts `muxa logs … -f` with its output in a pipe. `stopReading` and `readAgain` stop and restart the reading of the pipe while muxa runs, as a pager does; `pause` and `resume` stop muxa itself with `SIGSTOP`.
+
 ## Fixture monorepos
 
 Two kinds:

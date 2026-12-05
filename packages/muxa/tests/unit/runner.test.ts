@@ -172,32 +172,15 @@ describe("muxad in dekit.yaml", () => {
 describe("a start", () => {
   const options = (cwd: string) => ({ layout: dirLayout(cwd), env: { MUXA_RUNNING: "1" } });
 
-  it("writes dekit.yaml, then runs up and reload, with the step before them in between", () => {
+  it("writes dekit.yaml with muxad, then runs up and reload", () => {
     const cwd = startedDir();
     const dekit = scriptedDekit();
     const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
-    runner.start([processOf("web", "echo 1")], options(cwd), undefined, () =>
-      dekit.calls.push("before"),
-    );
+    runner.start([processOf("web", "echo 1")], options(cwd));
     const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
     expect(Object.keys(config.tasks)).toEqual(["web"]);
     expect(config.on_init.commands[1].target).toBe("@muxa/muxad");
-    expect(dekit.calls).toEqual(["before", "up", "reload --yes"]);
-  });
-
-  it("skips the step before the start when the dekit starts no process, as in test mode", () => {
-    const cwd = startedDir();
-    const dekit = { ...scriptedDekit(), startsProcesses: false };
-    let ran = false;
-    openRunner(dirLayout(cwd), "dev", {}, dekit).start(
-      [processOf("web", "echo 1")],
-      options(cwd),
-      undefined,
-      () => {
-        ran = true;
-      },
-    );
-    expect(ran).toBe(false);
+    expect(dekit.calls).toEqual(["up", "reload --yes"]);
   });
 
   it("stops the runner under another title that runs, and asks nothing of one that does not", () => {

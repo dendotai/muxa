@@ -71,8 +71,6 @@ export interface DekitResult {
  * that changes something; unit tests answer from a script.
  */
 export interface Dekit {
-  /** False in test mode, which starts no process and writes no file */
-  readonly startsProcesses: boolean;
   /** A command that only reads */
   read(args: string[]): DekitResult;
   /** A command that changes the runner */
@@ -96,7 +94,6 @@ export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
     return { status, stdout: stdout ?? "", stderr: stderr ?? "", ...(error && { error }) };
   };
   return {
-    startsProcesses: true,
     read: (args) => result(args),
     run: (args) => result(args, true),
     spawn(args, { detached = false } = {}) {
@@ -223,11 +220,10 @@ export interface Runner {
   runs(): boolean;
   compare(processes: Process[], cwd: string): Comparison;
   /**
-   * Write dekit.yaml, stop a runner of the directory under another title, run `beforeStart` unless the
-   * Dekit starts no process, then start
-   * the processes: all of them, or with `join` the ones a second start starts and restarts.
+   * Write dekit.yaml, stop a runner of the directory under another title, then start the
+   * processes: all of them, or with `join` the ones a second start starts and restarts.
    */
-  start(processes: Process[], options: StartOptions, join?: Join, beforeStart?: () => void): void;
+  start(processes: Process[], options: StartOptions, join?: Join): void;
   /** Open the console; once it closes, stop the runner unless Detach left processes running */
   attach(): Promise<AttachResult>;
   control(verb: ControlVerb, taskPath: string): void;
@@ -336,7 +332,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       return comparison;
     },
 
-    start(processes, options, join, beforeStart) {
+    start(processes, options, join) {
       const { layout, ...rest } = options;
       const config = buildDekitConfig(processes, {
         ...rest,
@@ -362,7 +358,6 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       for (const other of runnersIn(path.dirname(root), dekit)) {
         if (other.root !== root && other.runs()) run(stopRunner(other.root));
       }
-      if (dekit.startsProcesses) beforeStart?.();
       for (const args of startCommands) run(args);
     },
 

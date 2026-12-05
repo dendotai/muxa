@@ -7,7 +7,7 @@ import { runMigrate } from "./migrate";
 import { runMuxad } from "./muxad";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
-import { MUXAD_ENV } from "./runner";
+import { MUXAD_ENV, runnerAt } from "./runner";
 import { checkNestedExecution, runStart } from "./start";
 import { isTestMode, testModeDekit } from "./test-mode";
 import { formatError } from "./utils";
@@ -18,7 +18,7 @@ async function main() {
   try {
     if (process.env[MUXAD_ENV] === "1") {
       // dekit starts muxad in the runner root
-      runMuxad(process.cwd());
+      runMuxad(process.cwd(), runnerAt(process.cwd()));
       return;
     }
 

@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { exitedTask, type FakeRunner, fakeRunner } from "@tests/helpers/fake-runner";
 import { createRootDir, createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import {
   lsJson,
@@ -9,6 +10,7 @@ import {
 } from "@tests/helpers/scripted-dekit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
+import { runMuxad } from "@/muxad";
 import { parseArguments } from "@/parser";
 import { runStart } from "@/start";
 
@@ -35,6 +37,7 @@ const start = async (
   args: string[],
   dekit: ScriptedDekit,
   answers: boolean[] = [],
+  testMode = false,
 ) => {
   const lines: string[] = [];
   const code = await runStart(parseArguments(args), {
@@ -50,7 +53,7 @@ const start = async (
       error: (message) => lines.push(`error: ${message}`),
     },
     interactive: true,
-    testMode: false,
+    testMode,
     forceColor: undefined,
     skipLogsLineQuestion: true,
     dekit,
@@ -125,37 +128,76 @@ describe("a Log directory muxa cannot write", () => {
     expect(code).toBe(0);
     expect(dekit.calls).toEqual(["up", "reload --yes", "console", "runner status --json"]);
     expect(writtenConfig(dekit, root).tasks.web.log).toBeUndefined();
-    expect(fs.existsSync(path.join(root, "muxad.json"))).toBe(false);
   });
 });
 
 describe("after the screen closes", () => {
-  it("with -k, reports the process that ended and exits with its code", async () => {
-    const { cwd, root } = projectDir();
-    const dekit = scriptedDekit({
-      read: () => statusJson(false),
-      onAttach: () =>
-        fs.writeFileSync(
-          path.join(root, "kill-others-ended.json"),
-          JSON.stringify({ name: "web", exitCode: 3, signal: null }),
-        ),
-    });
-    const { code, lines } = await start(cwd, ["-k", "-c", "exit 3", "web"], dekit);
-    expect(lines).toEqual(["log: web exited with code 3, so muxa stopped every process."]);
-    expect(code).toBe(3);
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("warns with the log-limits error muxad wrote during the run", async () => {
-    const { cwd, root } = projectDir();
-    const dekit = scriptedDekit({
+  /** A runner whose muxad runs while the screen is open, and gets `during` done to it */
+  const withMuxad = (root: string, during: (runner: FakeRunner) => void) =>
+    scriptedDekit({
       read: () => statusJson(false),
-      onAttach: () => fs.writeFileSync(path.join(root, "log-limits-error.txt"), "disk full"),
+      onAttach: () => {
+        const runner = fakeRunner();
+        runMuxad(root, runner);
+        during(runner);
+        vi.advanceTimersByTime(1000);
+      },
+    });
+
+  it.each([
+    [exitedTask("web", 3), "web exited with code 3, so muxa stopped every process.", 3],
+    [exitedTask("web", null, 9), "web stopped on SIGKILL, so muxa stopped every process.", 137],
+    [exitedTask("web", null, 99), "web stopped on signal 99, so muxa stopped every process.", 227],
+  ])(
+    "with -k, reports the process that ended and exits with its code",
+    async (task, message, exitCode) => {
+      const { cwd, root } = projectDir();
+      const dekit = withMuxad(root, (runner) => runner.send(task));
+      const { code, lines } = await start(cwd, ["-k", "-c", "exit 3", "web"], dekit);
+      expect(lines).toEqual([`log: ${message}`]);
+      expect(code).toBe(exitCode);
+    },
+  );
+
+  it("with -k, warns when muxad cannot watch the processes", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = withMuxad(root, (runner) => runner.refuse("bye"));
+    const { lines } = await start(cwd, ["-k", "-c", "echo 1", "web"], dekit);
+    expect(lines).toEqual(["error: Warning: muxa -k cannot watch the processes: bye"]);
+  });
+
+  it("warns with the log-limits error muxad found during the run", async () => {
+    const { cwd, root } = projectDir();
+    const logDir = path.join(cwd, ".muxa", "logs");
+    const dekit = withMuxad(root, () => {
+      // A file where the Log directory should be fails muxad's check
+      fs.rmSync(logDir, { recursive: true });
+      fs.writeFileSync(logDir, "");
     });
     const { code, lines } = await start(cwd, ["-c", "echo 1", "web"], dekit);
     expect(lines).toEqual([
-      "error: Warning: muxa cannot keep the log files in .muxa/logs under their size limits: disk full",
+      expect.stringMatching(
+        /^error: Warning: muxa cannot keep the log files in \.muxa\/logs under their size limits: /u,
+      ),
     ]);
     expect(code).toBe(0);
+  });
+});
+
+describe("test mode", () => {
+  it("writes nothing in the runner root, so no muxad hears of the start", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = scriptedDekit({ read: () => statusJson(false) });
+    await start(cwd, ["-k", "-c", "echo 1", "web"], dekit, [], true);
+    expect(fs.readdirSync(root)).toEqual([]);
+    expect(dekit.calls).toEqual(["up", "reload --yes", "console", "runner status --json"]);
   });
 });
 
