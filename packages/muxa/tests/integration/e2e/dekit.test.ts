@@ -14,7 +14,7 @@ import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { dekitBinaryPath } from "@/dekit";
-import { runnerRuns } from "@/runner";
+import { runnerAt } from "@/runner";
 
 // A copy of the fixture: other test files run muxa in the shared one at the same time, and a
 // runner started there would see their processes
@@ -160,7 +160,7 @@ describe("a second start in the same folder", () => {
     expect(await first.exited()).toBe(0);
     // ended exited before Detach, so muxa does not name it
     expect(first.output()).toContain("web and api keep running. Run muxa here to open them again.");
-    expect(runnerRuns(dekitBinaryPath(), root)).toBe(true);
+    expect(runnerAt(root).runs()).toBe(true);
     expect((await runMuxa(["logs", "web"], { cwd })).stdout).toContain("from-web");
     const follow = followLogs(["web", "-f"], cwd);
     await follow.waitFor("later-web");
@@ -175,7 +175,23 @@ describe("a second start in the same folder", () => {
     // web ran on, so no start line came into its log file
     expect(startLines(cwd)).toBe(1);
     expect(await quit(second)).toBe(0);
-    expect(runnerRuns(dekitBinaryPath(), root)).toBe(false);
+    expect(runnerAt(root).runs()).toBe(false);
+  });
+
+  it("names a process that waits on its dependency among the ones d leaves running", async () => {
+    const cwd = createRootFolder({ muxa: { processListTitle: "dev" } });
+    const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
+    const run = runInTerminal(
+      ["-c", "sleep 30", "db", "--ready", "file:never", "-c", "sleep 31", "api", "--dep", "db"],
+      { cwd },
+    );
+    await run.waitFor(/api/);
+    run.type("q");
+    await run.waitFor(/Detach/);
+    run.type("d");
+    expect(await run.exited()).toBe(0);
+    expect(run.output()).toContain("db and api keep running. Run muxa here to open them again.");
+    expect(runnerAt(root).runs()).toBe(true);
   });
 
   it.each([
@@ -194,7 +210,7 @@ describe("a second start in the same folder", () => {
     expect(after).toContain("\x1b[?1000l");
     expect(after).toContain("\x1b[?1049l");
     expect(run.output()).not.toContain("keep running");
-    expect(runnerRuns(dekitBinaryPath(), root)).toBe(false);
+    expect(runnerAt(root).runs()).toBe(false);
   });
 
   it.each([{ keys: ["q", "s"] }, { keys: ["Q"] }])(
@@ -210,7 +226,7 @@ describe("a second start in the same folder", () => {
       }
       expect(await run.exited()).toBe(0);
       expect(run.output()).not.toContain("keep running");
-      expect(runnerRuns(dekitBinaryPath(), root)).toBe(false);
+      expect(runnerAt(root).runs()).toBe(false);
     },
   );
 });

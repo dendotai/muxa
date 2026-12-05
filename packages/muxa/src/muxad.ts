@@ -1,6 +1,5 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { dekitBinaryPath } from "./dekit";
 import { watchExits } from "./kill-others";
 import { logDirsInTotal } from "./log-files";
 import { LogLimiter } from "./log-limits";
@@ -81,7 +80,7 @@ export function runMuxad(root: string): void {
 
   check();
   setInterval(check, CHECK_INTERVAL_MS);
-  watchExits(dekitBinaryPath(), root);
+  watchExits(root);
 }
 
 function readMuxadConfig(file: string): MuxadConfig | undefined {

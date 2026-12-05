@@ -1,9 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
-import { dekitBinaryPath } from "./dekit";
 import { LOG_FILE_NAME } from "./log-files";
-import { rootsIn, runnerRuns } from "./runner";
+import { type Runner, runnersIn } from "./runner";
 import { formatSize, muxaStateDir } from "./utils";
 
 function logFolderListFile(): string {
@@ -41,15 +40,15 @@ function dropFromLogFolderList(gone: string[]): void {
   }
 }
 
-/** The roots of the runners whose processes write in `logDir` (ADR 0010) */
-function runnerRootsOf(logDir: string): string[] {
+/** The runners whose processes write in `logDir` (ADR 0010) */
+function runnersOf(logDir: string): Runner[] {
   const parent = path.dirname(logDir);
   // From the listed path, so a clean with another XDG_STATE_HOME than the start finds them:
   // `.muxa/logs` sits beside the roots, and `<state>/muxa/logs/<folder>` has them in `<state>/muxa/runners/<folder>`
   if (path.basename(parent) === "logs") {
-    return rootsIn(path.join(path.dirname(parent), "runners", path.basename(logDir)));
+    return runnersIn(path.join(path.dirname(parent), "runners", path.basename(logDir)));
   }
-  return rootsIn(parent);
+  return runnersIn(parent);
 }
 
 interface LogFolder {
@@ -60,8 +59,8 @@ interface LogFolder {
   size: number;
 }
 
-function readLogFolder(dekit: string, dir: string): LogFolder {
-  const runs = runnerRootsOf(dir).some((root) => runnerRuns(dekit, root));
+function readLogFolder(dir: string): LogFolder {
+  const runs = runnersOf(dir).some((runner) => runner.runs());
   const files = fs
     .readdirSync(dir, { withFileTypes: true })
     .filter((entry) => {
@@ -81,10 +80,9 @@ export async function runClean(yes: boolean): Promise<void> {
   const gone = listed.filter((dir) => !fs.existsSync(dir));
   if (gone.length > 0) dropFromLogFolderList(gone);
 
-  const dekit = dekitBinaryPath();
   const folders = listed
     .filter((dir) => !gone.includes(dir))
-    .map((dir) => readLogFolder(dekit, dir))
+    .map((dir) => readLogFolder(dir))
     .filter(({ files }) => files.length > 0);
   if (folders.length === 0) {
     console.log("No log files to delete.");

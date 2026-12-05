@@ -1,8 +1,6 @@
-import { spawnSync } from "node:child_process";
 import { findProcess } from "./logs";
-import { folderRunnerRoots, runnerTasks, taskName } from "./runner";
-
-export type ControlVerb = "restart" | "stop" | "start";
+import { type ControlVerb, type Dekit, folderRunners } from "./runner";
+import { formatError } from "./utils";
 
 const DONE: Record<ControlVerb, string> = {
   restart: "Restarted",
@@ -14,24 +12,26 @@ const DONE: Record<ControlVerb, string> = {
  * Restart, stop, or start the process of this name in the runner of `cwd`, through dekit's command
  * of the same name (ADR 0010). It takes the names `muxa logs` takes.
  */
-export function controlProcess(dekit: string, cwd: string, verb: ControlVerb, name: string): void {
-  const runners = folderRunnerRoots(cwd).flatMap((root) => {
-    const tasks = runnerTasks(dekit, root);
-    return tasks ? [{ root, tasks }] : [];
+export function controlProcess(cwd: string, verb: ControlVerb, name: string, dekit?: Dekit): void {
+  const runners = folderRunners(cwd, dekit).flatMap((runner) => {
+    const processes = runner.processes();
+    return processes ? [{ runner, processes }] : [];
   });
 
-  const matches = runners.flatMap(({ root, tasks }) => {
-    const processes = tasks.map((task) => ({
-      name: taskName(task),
-      file: `${task.path}.log`,
+  const matches = runners.flatMap(({ runner, processes }) => {
+    const logged = processes.map((process) => ({
+      name: process.name,
+      file: `${process.taskPath}.log`,
     }));
-    const file = findProcess(processes, name);
-    return file ? [{ root, task: file.replace(/\.log$/, "") }] : [];
+    const file = findProcess(logged, name);
+    return file ? [{ runner, task: file.replace(/\.log$/, "") }] : [];
   });
 
   const [match] = matches;
   if (!match) {
-    const names = [...new Set(runners.flatMap(({ tasks }) => tasks.map(taskName)))];
+    const names = [
+      ...new Set(runners.flatMap(({ processes }) => processes.map((process) => process.name))),
+    ];
     throw new Error(
       `No muxa in this folder runs '${name}'. Start it with muxa first.` +
         (names.length > 0 ? `\nRunning processes: ${names.join(", ")}` : ""),
@@ -43,10 +43,10 @@ export function controlProcess(dekit: string, cwd: string, verb: ControlVerb, na
     );
   }
 
-  const result = spawnSync(dekit, ["-C", match.root, verb, match.task], { encoding: "utf8" });
-  if (result.error || result.status !== 0) {
-    const reason = result.error?.message ?? (result.stderr || result.stdout).trim();
-    throw new Error(`muxa cannot reach the muxa that runs '${name}': ${reason}`);
+  try {
+    match.runner.control(verb, match.task);
+  } catch (error) {
+    throw new Error(`muxa cannot reach the muxa that runs '${name}': ${formatError(error)}`);
   }
   console.log(`${DONE[verb]} ${name}`);
 }

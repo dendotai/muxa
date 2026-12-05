@@ -7,7 +7,6 @@ import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
 import { afterEach, describe, expect, it } from "vitest";
 import { dekitBinaryPath } from "@/dekit";
-import { runnerTasks } from "@/runner";
 
 let toDelete: string[] = [];
 afterEach(() => {
@@ -36,8 +35,18 @@ function startRunner(cwd: string, tasks: Record<string, string>, title = "dev") 
   return root;
 }
 
-const stateOf = (root: string, task: string) =>
-  runnerTasks(dekitBinaryPath(), root)?.find(({ path: taskPath }) => taskPath === task)?.state;
+/** The task's state, as `dekit ls --json` gives it */
+const stateOf = (root: string, task: string): string | undefined => {
+  const { stdout } = spawnSync(dekitBinaryPath(), ["-C", root, "ls", "--json"], {
+    encoding: "utf8",
+  });
+  try {
+    const { tasks } = JSON.parse(stdout) as { tasks: { path: string; state: string }[] };
+    return tasks.find(({ path: taskPath }) => taskPath === task)?.state;
+  } catch {
+    return undefined;
+  }
+};
 
 describe("muxa restart, stop, and start with no process to act on", () => {
   it("stop when no muxa runs in the folder", async () => {

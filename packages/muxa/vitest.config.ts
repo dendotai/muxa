@@ -13,6 +13,7 @@ export default defineConfig({
   test: {
     name: "muxa",
     include: ["tests/**/*.test.ts"],
+    globalSetup: ["tests/global-setup.ts"],
     // Each worker keeps its module cache across files: the fastest setting that passed every run
     isolate: false,
     // Test mode prints what muxa would start in place of starting dekit

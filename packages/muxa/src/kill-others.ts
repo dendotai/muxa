@@ -1,9 +1,7 @@
-import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { type RunnerTask, stopRunner, taskName } from "./runner";
-import { watchRunnerTasks } from "./runner-events";
+import { type RunnerProcess, runnerAt } from "./runner";
 
 /** ADR 0011's cap: muxad checks for an ended process at most once per second */
 const CHECK_GAP_MS = 1000;
@@ -44,28 +42,27 @@ export function removeKillOthers(root: string): void {
  * The first process that ended by itself and is not in `ignored`. dekit shows a stop that it was
  * asked for as `idle`, so `muxa stop` never counts.
  */
-export function findEndedTask(tasks: RunnerTask[], ignored: Set<string>): RunnerTask | undefined {
-  return processesOf(tasks).find((task) => task.state === "exited" && !ignored.has(task.path));
+export function findEndedTask(
+  processes: RunnerProcess[],
+  ignored: Set<string>,
+): RunnerProcess | undefined {
+  return processes.find((process) => process.exit && !ignored.has(process.taskPath));
 }
 
 /** A task in `ignored` that runs again counts from its next exit */
-export function forgetRunningTasks(tasks: RunnerTask[], ignored: Set<string>): void {
-  for (const task of processesOf(tasks)) {
-    if (task.state !== "exited") ignored.delete(task.path);
+export function forgetRunningTasks(processes: RunnerProcess[], ignored: Set<string>): void {
+  for (const process of processes) {
+    if (!process.exit) ignored.delete(process.taskPath);
   }
-}
-
-/** Leaves out muxad's own task and any other in a space of its own */
-function processesOf(tasks: RunnerTask[]): RunnerTask[] {
-  return tasks.filter((task) => !task.path.startsWith("@"));
 }
 
 /**
  * In muxad: while `-k` is on, stop the runner when a process ends by itself, and leave the process
  * for the screen's muxa to report.
  */
-export function watchExits(dekit: string, root: string): void {
-  let tasks: RunnerTask[] = [];
+export function watchExits(root: string): void {
+  const runner = runnerAt(root);
+  let tasks: RunnerProcess[] = [];
   let killOthers: { content: string; ignored: Set<string> } | undefined;
   let lastCheck = 0;
   let timer: NodeJS.Timeout | undefined;
@@ -96,10 +93,10 @@ export function watchExits(dekit: string, root: string): void {
     stopping = true;
     writeEndedProcess(root, ended);
     // A process group of its own, because the stop ends muxad's group
-    spawn(dekit, stopRunner(root), { detached: true, stdio: "ignore" }).unref();
+    runner.stop();
   };
 
-  watchRunnerTasks(dekit, root, {
+  runner.watch({
     onChange(changed) {
       tasks = changed;
       readKillOthers();
@@ -118,12 +115,8 @@ export function watchExits(dekit: string, root: string): void {
   });
 }
 
-function writeEndedProcess(root: string, task: RunnerTask): void {
-  const ended: EndedProcess = {
-    name: taskName(task),
-    exitCode: task.exit_code ?? null,
-    signal: task.signal ?? null,
-  };
+function writeEndedProcess(root: string, { name, exit }: RunnerProcess): void {
+  const ended: EndedProcess = { name, exitCode: exit?.code ?? null, signal: exit?.signal ?? null };
   fs.writeFileSync(path.join(root, ENDED_FILE), JSON.stringify(ended));
 }
 

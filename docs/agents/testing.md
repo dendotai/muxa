@@ -4,7 +4,7 @@ How muxa's tests are built, and the fixture monorepos they need.
 
 ## Running the tests
 
-- `bun run build` in `packages/muxa` comes first: the integration tests start the built `packages/muxa/dist/index.js`, not the source.
+- The integration tests start the built `packages/muxa/dist/index.js`, not the source, so `packages/muxa/tests/global-setup.ts` runs `bun run build` in `packages/muxa` once before each test run.
 - The tests run with Vitest on Node, not `bun test`. `bun run test` at the repo root runs every test of `packages/muxa`, `checks/` and `maintenance/` (the projects in `vitest.config.ts`) and writes branch coverage to `coverage/`; `bun run test` in `packages/muxa` runs muxa's tests alone, with `MUXA_TEST_MODE=true`.
 - The tests use Node's APIs, never Bun's (`Bun.spawn`, `Bun.sleep`), because Vitest runs them on Node.
 - The integration tests start muxa with the Node that runs the tests (`muxaRuntime` in `packages/muxa/tests/helpers/constants.ts`). Coverage counts those muxa processes too: the build writes a source map, and `coverage.autoAttachSubprocess` reads it, so the report shows `src/` files.
@@ -55,6 +55,7 @@ FORCE_COLOR=1
   - A test of a name, a command, or a folder reads them here, so a change to how muxa starts dekit changes only the helper.
   - A test of the tasks themselves (the shell wrapping, the log field, `mouse_scroll_speed`) reads `dekitConfigOf` or `dekitTasksOf`; `getMuxaCommand` returns the `cmd` of the first task.
 - `runMuxa` in `packages/muxa/tests/helpers/muxa-runner.ts` starts muxa in test mode and returns its output.
+- `scriptedDekit` in `packages/muxa/tests/helpers/scripted-dekit.ts` is a `Dekit` for unit tests: it records each dekit command and answers from the test, so a test of the Runner module (`packages/muxa/tests/unit/runner.test.ts`) or of `restart`, `stop`, and `start` needs no dekit binary and no terminal.
 - Test mode still asks a runner that runs in the folder for its tasks (`dekit ls`), and `restart`, `stop`, and `start` act on it, so a test can start a runner with `dekit up` and drive it through `runMuxa`.
 - `runInTerminal` in `packages/muxa/tests/helpers/terminal-runner.ts` starts muxa in a pseudo-terminal with `MUXA_TEST_MODE` unset, so muxa starts the real dekit; use it for a test that needs a TTY or a keypress.
   - A runner outlives a muxa that a test kills, so `cleanupFixture` stops each runner whose root is inside the folder it deletes.

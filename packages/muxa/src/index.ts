@@ -1,11 +1,8 @@
 #!/usr/bin/env node
-import { spawn, spawnSync } from "node:child_process";
-import * as fs from "node:fs";
 import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
 import { version as VERSION } from "../package.json";
 import { recordLogFolder, runClean } from "./clean";
-import { dekitBinaryPath } from "./dekit";
 import {
   readEndedProcess,
   readWatchError,
@@ -30,20 +27,8 @@ import { DENO_MISSING_ERROR, detectPackageManager } from "./package-manager";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
 import { planProcesses } from "./processes";
-import {
-  buildDekitConfig,
-  MUXAD_ENV,
-  mergeTasks,
-  otherRoots,
-  runnerRoot,
-  runnerRuns,
-  runnerTasks,
-  stopRunner,
-  taskName,
-  toYaml,
-  writeDekitConfig,
-} from "./runner";
-import { type Join, joinRunner } from "./second-start";
+import { type AttachResult, type Join, MUXAD_ENV, openRunner } from "./runner";
+import { joinRunner } from "./second-start";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
 import {
   checkDuplicateNames,
@@ -101,7 +86,7 @@ async function main() {
 
     if (parsed.verbCall) {
       const { verb, process: name } = parsed.verbCall;
-      controlProcess(dekitBinaryPath(), process.cwd(), verb, name);
+      controlProcess(process.cwd(), verb, name);
       return;
     }
 
@@ -153,17 +138,12 @@ async function main() {
 
     const processEnv: Record<string, string> = { MUXA_RUNNING: "1" };
     if (!process.env.FORCE_COLOR) processEnv.FORCE_COLOR = "1";
-    const env: NodeJS.ProcessEnv = { ...process.env, ...processEnv };
 
-    const dekit = dekitBinaryPath();
-    const root = runnerRoot(cwd, processListTitle);
-    const runningTasks = runnerTasks(dekit, root);
+    const runner = openRunner(cwd, processListTitle, processEnv);
+    const runningProcesses = runner.processes();
     let join: Join | undefined;
-    if (runningTasks) {
-      join = await joinRunner(
-        runningTasks,
-        buildDekitConfig(processes, { cwd, env: processEnv }).tasks,
-      );
+    if (runningProcesses) {
+      join = await joinRunner(runner.compare(processes, cwd));
       if (!join) process.exit(1);
     }
     // A process that runs on gets no start line in its log file
@@ -209,153 +189,69 @@ async function main() {
     const muxadConfig: MuxadConfig | undefined = logDir
       ? { cwd, logDir, logFiles, limits: resolveLogLimits(cwd, settings) }
       : undefined;
-    const dekitConfig = buildDekitConfig(processes, {
-      cwd,
-      logDir: logDir && path.resolve(cwd, logDir),
-      env: processEnv,
-      mouseScrollSpeed: settings.mouseScrollSpeed,
-      // Also with no log files, so a later start with -k finds muxad in the runner
-      muxad: { cmd: [process.execPath, path.resolve(process.argv[1] ?? "")], cwd: root },
-    });
-    if (runningTasks) dekitConfig.tasks = mergeTasks(runningTasks, dekitConfig.tasks);
-    const oldRoots = otherRoots(root);
-    const reload = ["-C", root, "reload", "--yes"];
-    // `up` would start again a process of an earlier start that ended, and a reload adds a new one idle
-    const startCommands = join
-      ? [
-          reload,
-          ...join.start.map((task) => ["-C", root, "start", task]),
-          ...join.restart.map((task) => ["-C", root, "restart", task]),
-        ]
-      : [["-C", root, "up"], reload];
-    // With no command, dekit opens the console of this project's runner
-    const attachCommand = ["-C", root];
-    const quoted = (args: string[]) => `dekit ${args.map((arg) => `'${arg}'`).join(" ")}`;
-    for (const args of startCommands) debugLog(`Executing: ${quoted(args)}`);
-
-    if (testMode) {
-      console.log(`Would write ${path.join(root, "dekit.yaml")}:`);
-      process.stdout.write(toYaml(dekitConfig));
-      for (const oldRoot of oldRoots) {
-        console.log(`Would execute: ${quoted(stopRunner(oldRoot))}`);
-      }
-      for (const args of [...startCommands, attachCommand, stopRunner(root)]) {
-        console.log(`Would execute: ${quoted(args)}`);
-      }
-
-      // Output environment variables that would be set
-      for (const [key, value] of Object.entries(env)) {
-        if (
-          key.startsWith("MUXA_") ||
-          key.startsWith("TEST_") ||
-          key === "FORCE_COLOR" ||
-          key === "CUSTOM_ENV" ||
-          key === "SPECIAL_VAR" ||
-          key === "NODE_ENV" ||
-          key === "PATH" ||
-          key === "HOME" ||
-          key === "NO_COLOR" ||
-          key === "CI" ||
-          key === "GITHUB_ACTIONS"
-        ) {
-          console.log(`${key}=${value}`);
-        }
-      }
-
-      process.exit(0);
-    }
-
-    // The screen hides what dekit prints, so muxa shows it only when a command fails
-    const runDekit = (args: string[]) => {
-      const result = spawnSync(dekit, args, { env, encoding: "utf8" });
-      if (result.error) throw new Error(`muxa cannot start dekit: ${result.error.message}`);
-      if (result.status !== 0) {
-        throw new Error(`${quoted(args)} failed: ${(result.stderr || result.stdout).trim()}`);
-      }
-    };
-
-    for (const oldRoot of oldRoots) {
-      if (runnerRuns(dekit, oldRoot)) runDekit(stopRunner(oldRoot));
-    }
-    writeDekitConfig(cwd, root, dekitConfig);
-    // A process that ended before this start does not stop the others
-    const endedBefore = (runningTasks ?? [])
-      .filter((task) => task.state === "exited" && !started?.has(task.path))
-      .map((task) => task.path);
-    if (parsed.killOthers) writeKillOthers(root, endedBefore);
-    else removeKillOthers(root);
-    removeKillOthersReports(root);
 
     let logLimitsError: string | undefined;
-    if (muxadConfig) {
-      writeMuxadConfig(root, muxadConfig, runningTasks !== undefined);
-      removeLogLimitsError(root);
-      try {
-        // Before dekit writes, when a rotation loses no line; muxad checks from then on
-        enforceLogLimits(muxadConfig);
-      } catch (error) {
-        logLimitsError = formatError(error);
-      }
-    }
+    runner.start(
+      processes,
+      {
+        cwd,
+        logDir: logDir && path.resolve(cwd, logDir),
+        env: processEnv,
+        mouseScrollSpeed: settings.mouseScrollSpeed,
+      },
+      join,
+      () => {
+        const { root } = runner;
+        // A process that ended before this start does not stop the others
+        const endedBefore = (runningProcesses ?? [])
+          .filter((process) => process.exit && !started?.has(process.taskPath))
+          .map((process) => process.taskPath);
+        if (parsed.killOthers) writeKillOthers(root, endedBefore);
+        else removeKillOthers(root);
+        removeKillOthersReports(root);
 
-    for (const args of startCommands) runDekit(args);
-
-    const attach = spawn(dekit, attachCommand, { stdio: "inherit", env });
-
-    attach.on("error", (err) => {
-      console.error("Failed to start dekit:", err.message);
-      process.exit(1);
-    });
-
-    let stopOnExit = false;
-    attach.on("exit", (code) => {
-      try {
-        // A deleted root fails every dekit command
-        fs.mkdirSync(root, { recursive: true });
-        // A runner that a quit choice stops takes no new client, so `dekit ls` waits for it to go and
-        // fails; after Detach it answers
-        const leftRunning = (stopOnExit ? undefined : runnerTasks(dekit, root))?.filter(
-          (task) => !["idle", "done", "exited"].includes(task.state),
-        );
-        if (leftRunning?.length) {
-          const names = leftRunning.map(taskName);
-          const verb = names.length === 1 ? "keeps" : "keep";
-          console.log(`${listText(names)} ${verb} running. Run muxa here to open them again.`);
-        } else if (runnerRuns(dekit, root)) {
-          runDekit(stopRunner(root));
+        if (muxadConfig) {
+          writeMuxadConfig(root, muxadConfig, runningProcesses !== undefined);
+          removeLogLimitsError(root);
+          try {
+            // Before dekit writes, when a rotation loses no line; muxad checks from then on
+            enforceLogLimits(muxadConfig);
+          } catch (error) {
+            logLimitsError = formatError(error);
+          }
         }
-      } catch (error) {
-        // A quit choice can finish stopping the runner between the check and the stop
-        if (runnerRuns(dekit, root)) console.error(`Warning: ${formatError(error)}`);
-      }
-      // After the stop, so muxad writes no later check; dekit's screen would hide the warning during the run
-      const error = readLogLimitsError(root) ?? logLimitsError;
-      if (error) {
-        console.error(
-          `Warning: muxa cannot keep the log files in ${logDir} under their size limits: ${error}`,
-        );
-      }
-      const watchError = parsed.killOthers && readWatchError(root);
-      if (watchError) console.error(`Warning: muxa -k cannot watch the processes: ${watchError}`);
-      const ended = readEndedProcess(root);
-      if (ended) {
-        const report = reportEndedProcess(ended);
-        console.log(report.message);
-        process.exit(report.code);
-      }
-      process.exit(code || 0);
-    });
+      },
+    );
 
-    // A closed terminal sends SIGHUP; without a handler muxa dies before it stops the runner.
-    // dekit's screen resets the terminal when its runner stops, but not when it gets SIGTERM, which
-    // leaves mouse tracking on in the shell
-    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
-      process.on(signal, () => {
-        if (stopOnExit) return;
-        stopOnExit = true;
-        spawn(dekit, stopRunner(root), { env, stdio: "ignore" });
-      });
+    let attached: AttachResult;
+    try {
+      attached = await runner.attach();
+    } catch (error) {
+      console.error("Failed to start dekit:", formatError(error));
+      process.exit(1);
     }
+    const { leftRunning, stopError } = attached;
+    if (leftRunning.length) {
+      const verb = leftRunning.length === 1 ? "keeps" : "keep";
+      console.log(`${listText(leftRunning)} ${verb} running. Run muxa here to open them again.`);
+    }
+    if (stopError) console.error(`Warning: ${stopError}`);
+    // After the stop, so muxad writes no later check; dekit's screen would hide the warning during the run
+    const error = readLogLimitsError(runner.root) ?? logLimitsError;
+    if (error) {
+      console.error(
+        `Warning: muxa cannot keep the log files in ${logDir} under their size limits: ${error}`,
+      );
+    }
+    const watchError = parsed.killOthers && readWatchError(runner.root);
+    if (watchError) console.error(`Warning: muxa -k cannot watch the processes: ${watchError}`);
+    const ended = readEndedProcess(runner.root);
+    if (ended) {
+      const report = reportEndedProcess(ended);
+      console.log(report.message);
+      process.exit(report.code);
+    }
+    process.exit(attached.code || 0);
   } catch (error) {
     console.error(`Error: ${formatError(error)}`);
     process.exit(1);
