@@ -2,14 +2,15 @@
 import { confirm } from "@den-ai/yeah-no";
 import { version as VERSION } from "../package.json";
 import { runClean } from "./clean";
+import type { CommandContext } from "./command-context";
 import { printLog } from "./logs";
 import { runMigrate } from "./migrate";
 import { runMuxad } from "./muxad";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
-import { MUXAD_ENV, runnerAt } from "./runner";
+import { MUXAD_ENV, realDekit, runnerAt } from "./runner";
 import { checkNestedExecution, runStart } from "./start";
-import { isTestMode, testModeDekit } from "./test-mode";
+import { testModeDekit } from "./test-mode";
 import { formatError } from "./utils";
 import { discoverWorkspaces, formatWorkspaceList } from "./workspace";
 
@@ -53,19 +54,25 @@ async function main() {
       return;
     }
 
+    const context = commandContext();
+
+    // exitCode, not exit(), so the process ends once its output reaches a pipe
     if (parsed.clean) {
-      await runClean(parsed.yes ?? false);
+      process.exitCode = await runClean(context, parsed.yes ?? false);
       return;
     }
 
     if (parsed.verbCall) {
       const { verb, process: name } = parsed.verbCall;
-      controlProcess(process.cwd(), verb, name);
+      process.exitCode = controlProcess(context, verb, name);
       return;
     }
 
     if (parsed.migrate) {
-      await runMigrate(process.cwd(), { dryRun: parsed.dryRun ?? false, yes: parsed.yes ?? false });
+      process.exitCode = await runMigrate(context, {
+        dryRun: parsed.dryRun ?? false,
+        yes: parsed.yes ?? false,
+      });
       return;
     }
 
@@ -78,23 +85,31 @@ async function main() {
     // After the commands that start nothing: an agent that muxa runs as a process reads the other processes with `muxa logs`
     checkNestedExecution();
 
-    const testMode = isTestMode();
     process.exit(
       await runStart(parsed, {
-        cwd: process.cwd(),
-        ask: confirm,
-        output: console,
-        interactive: process.stdin.isTTY === true,
-        testMode,
+        ...context,
+        // Only a start gets test mode's dekit, so muxa restart, stop, and start act on the runner
+        dekit: context.testMode ? testModeDekit(context.output) : context.dekit,
         forceColor: process.env.FORCE_COLOR,
         skipLogsLineQuestion: Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION),
-        dekit: testMode ? testModeDekit() : undefined,
       }),
     );
   } catch (error) {
     console.error(`Error: ${formatError(error)}`);
     process.exit(1);
   }
+}
+
+/** The one reader of `MUXA_TEST_MODE` */
+function commandContext(): CommandContext {
+  return {
+    cwd: process.cwd(),
+    ask: confirm,
+    output: console,
+    interactive: process.stdin.isTTY === true,
+    dekit: realDekit(),
+    testMode: process.env.MUXA_TEST_MODE === "true",
+  };
 }
 
 function showHelp() {

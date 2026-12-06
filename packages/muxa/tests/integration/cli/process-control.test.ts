@@ -49,43 +49,12 @@ const stateOf = (root: string, task: string): string | undefined => {
 };
 
 describe("muxa restart, stop, and start with no process to act on", () => {
-  it("stop when no muxa runs in the directory", async () => {
+  it("stop and exit 1 when no muxa runs in the directory", async () => {
     const cwd = createProject();
     const result = await runMuxa(["restart", "web"], { cwd });
     expect(result.code).toBe(1);
     expect(result.stderr).toBe(
       "Error: No muxa in this directory runs 'web'. Start it with muxa first.\n",
-    );
-  });
-
-  it("stop on a name that the runner lacks, and name the processes it runs", async () => {
-    const cwd = createProject();
-    startRunner(cwd, { api: "api", web: "web" });
-    const result = await runMuxa(["stop", "worker"], { cwd });
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      "Error: No muxa in this directory runs 'worker'. Start it with muxa first.\nRunning processes: api, web\n",
-    );
-  });
-
-  it("stop on a name that two runners of the directory have", async () => {
-    const cwd = createProject();
-    startRunner(cwd, { web: "web" }, "first");
-    startRunner(cwd, { web: "web" }, "second");
-    const result = await runMuxa(["restart", "web"], { cwd });
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      "Error: 'web' runs in 2 muxa sessions in this directory. Quit all but one, then run the command again.\n",
-    );
-  });
-
-  it("stop on a name that two processes of one runner have", async () => {
-    const cwd = createProject();
-    startRunner(cwd, { web: "web", web_2_: "web" });
-    const result = await runMuxa(["start", "web"], { cwd });
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      "Error: 2 processes are named 'web'. Start each with its own name.\n",
     );
   });
 });

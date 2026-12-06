@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { recordedContext } from "@tests/helpers/command-context";
 import { exitedTask, type FakeRunner, fakeRunner } from "@tests/helpers/fake-runner";
 import {
   breakLogDir,
@@ -44,26 +45,13 @@ const start = async (
   answers: boolean[] = [],
   testMode = false,
 ) => {
-  const lines: string[] = [];
+  const context = recordedContext(cwd, { answers, dekit, testMode });
   const code = await runStart(parseArguments(args), {
-    cwd,
-    ask: async (question) => {
-      lines.push(`ask: ${question}`);
-      const answer = answers.shift();
-      if (answer === undefined) throw new Error(`No answer for: ${question}`);
-      return answer;
-    },
-    output: {
-      log: (message) => lines.push(`log: ${message}`),
-      error: (message) => lines.push(`error: ${message}`),
-    },
-    interactive: true,
-    testMode,
+    ...context,
     forceColor: undefined,
     skipLogsLineQuestion: true,
-    dekit,
   });
-  return { code, lines };
+  return { code, lines: context.lines };
 };
 
 const writtenConfig = (dekit: ScriptedDekit, root: string) =>
@@ -91,7 +79,7 @@ describe("a second start", () => {
     const dekit = runningWeb(cwd, root);
     const { code, lines } = await start(cwd, ["-c", "echo 2", "web"], dekit, [true]);
     expect(lines[0]).toBe(
-      'ask: web already runs "echo 1" in this directory. Replace it with "echo 2"?',
+      'ask: web already runs "echo 1" in this directory. Replace it with "echo 2"? (y/N)',
     );
     expect(dekit.calls).toContain("restart web");
     expect(dekit.calls).not.toContain("up");
@@ -121,7 +109,7 @@ describe("a Log directory muxa cannot write", () => {
     const dekit = stopped();
     const { code, lines } = await start(cwd, ["-c", "echo 1", "web"], dekit, [false]);
     expect(lines[0]).toMatch(/^error: Warning: muxa cannot write log files in \.muxa\/logs: /u);
-    expect(lines[1]).toBe("ask: Continue without log files?");
+    expect(lines[1]).toBe("ask: Continue without log files? (y/N)");
     expect(code).toBe(1);
     expect(dekit.calls).toEqual([]);
   });
@@ -236,7 +224,7 @@ describe("two processes with one name", () => {
     );
     expect(lines).toEqual([
       "error: Warning: Duplicate tab name detected: web",
-      "ask: Continue with duplicate names?",
+      "ask: Continue with duplicate names? (y/N)",
     ]);
     expect(code).toBe(1);
     expect(dekit.calls).toEqual([]);
