@@ -7,7 +7,7 @@ import {
   createPackageJson,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
-import { startCommand, startProcesses } from "@tests/helpers/start-config";
+import { firstTaskCmd, startProcesses } from "@tests/helpers/start-config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("Command Generation > Script Commands (-s flag)", () => {
@@ -78,7 +78,7 @@ describe("Command Generation > Script Commands (-s flag)", () => {
   it("should error on missing script", async () => {
     createBackendWorkspace({ build: "tsc" });
 
-    const result = await startCommand(["-s", "backend", "dev"], tempDir);
+    const result = await firstTaskCmd(["-s", "backend", "dev"], tempDir);
     expect(result.error).toContain("Script 'dev' not found");
     expect(result.error).toContain("Available scripts: build");
   });

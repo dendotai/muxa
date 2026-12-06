@@ -1,5 +1,4 @@
 import * as fs from "node:fs";
-import type { Runner } from "../runner";
 import {
   collectReports,
   logLimitsChecker,
@@ -7,14 +6,12 @@ import {
   type MuxadStart,
   prepareStart,
 } from "./files";
-import { watchExits } from "./kill-others";
+import { type MuxadRunner, watchExits } from "./kill-others";
 
 export type { EndedProcess, MuxadConfig, MuxadReports, MuxadStart } from "./files";
+export type { MuxadRunner } from "./kill-others";
 
 const CHECK_INTERVAL_MS = 1000;
-
-/** What muxad does with the runner it runs in */
-export type MuxadRunner = Pick<Runner, "watch" | "stop">;
 
 /** One start's side of the files it shares with muxad */
 export interface MuxadHandle {

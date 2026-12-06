@@ -78,16 +78,17 @@ async function main() {
     // After the commands that start nothing: an agent that muxa runs as a process reads the other processes with `muxa logs`
     checkNestedExecution();
 
+    const testMode = isTestMode();
     process.exit(
       await runStart(parsed, {
         cwd: process.cwd(),
         ask: confirm,
         output: console,
         interactive: process.stdin.isTTY === true,
-        testMode: isTestMode(),
+        testMode,
         forceColor: process.env.FORCE_COLOR,
         skipLogsLineQuestion: Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION),
-        dekit: isTestMode() ? testModeDekit() : undefined,
+        dekit: testMode ? testModeDekit() : undefined,
       }),
     );
   } catch (error) {

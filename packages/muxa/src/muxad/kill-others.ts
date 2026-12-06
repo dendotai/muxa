@@ -1,6 +1,8 @@
-import type { RunnerProcess } from "../runner";
+import type { Runner, RunnerProcess } from "../runner";
 import { readKillOthers, writeEndedProcess, writeWatchError } from "./files";
-import type { MuxadRunner } from "./index";
+
+/** What muxad does with the runner it runs in */
+export type MuxadRunner = Pick<Runner, "watch" | "stop">;
 
 /** ADR 0011's cap: muxad checks for an ended process at most once per second */
 const CHECK_GAP_MS = 1000;

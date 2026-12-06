@@ -1,4 +1,4 @@
-import { type Dekit, type DekitResult, dekitCommandLine, realDekit } from "./runner";
+import { type Dekit, type DekitResult, dekitCommandLine, realDekit, stopRunner } from "./runner";
 
 /** `MUXA_TEST_MODE=true`: a start prints what it would do, and starts nothing */
 export function isTestMode(): boolean {
@@ -21,7 +21,7 @@ export function testModeDekit(): Dekit {
     spawn: print,
     async attach(args) {
       print(args);
-      print(["-C", args[1] ?? "", "runner", "stop"]);
+      print(stopRunner(args[1] ?? ""));
       process.exit(0);
     },
     writeConfig(file, yaml) {

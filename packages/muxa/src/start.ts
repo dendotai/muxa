@@ -133,8 +133,9 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
     }
   }
 
+  // Before muxad's first check, which can rotate the log files the old title's processes write
+  runner.stopOtherTitles();
   let muxad: MuxadHandle | undefined;
-  // Test mode starts no muxad
   if (!context.testMode) {
     // A process that ended before this start does not stop the others
     const endedBefore = (runningProcesses ?? [])

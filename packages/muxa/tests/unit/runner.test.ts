@@ -97,7 +97,7 @@ describe("a start", () => {
       roots.push(args[1] ?? "");
       return run(args);
     };
-    openRunner(dirLayout(cwd), "dev", {}, dekit).start([processOf("web", "echo 1")], options(cwd));
+    openRunner(dirLayout(cwd), "dev", {}, dekit).stopOtherTitles();
     expect(roots.slice(0, 2).sort()).toEqual(
       [path.join(cwd, ".muxa", "old"), path.join(cwd, ".muxa", "older")].sort(),
     );

@@ -46,7 +46,7 @@ export interface DekitConfig {
 }
 
 /** How dekit starts muxad: muxa's own program, in the runner root */
-interface MuxadStart {
+interface MuxadTask {
   cmd: string[];
   cwd: string;
 }
@@ -118,7 +118,8 @@ export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
 export const dekitCommandLine = (args: string[]) =>
   `dekit ${args.map((arg) => `'${arg}'`).join(" ")}`;
 
-const stopRunner = (root: string) => ["-C", root, "runner", "stop"];
+/** The arguments of `runner stop` for the runner of `root` */
+export const stopRunner = (root: string) => ["-C", root, "runner", "stop"];
 
 /** A task state, as `dekit help cli/ls` lists them */
 type TaskState =
@@ -220,8 +221,13 @@ export interface Runner {
   runs(): boolean;
   compare(processes: Process[], cwd: string): Comparison;
   /**
-   * Write dekit.yaml, stop a runner of the directory under another title, then start the
-   * processes: all of them, or with `join` the ones a second start starts and restarts.
+   * Stop each runner of the directory under another title: a change of the title moves the root,
+   * and the runner under the old one would keep running the same processes
+   */
+  stopOtherTitles(): void;
+  /**
+   * Write dekit.yaml, then start the processes: all of them, or with `join` the ones a second
+   * start starts and restarts.
    */
   start(processes: Process[], options: StartOptions, join?: Join): void;
   /** Open the console; once it closes, stop the runner unless Detach left processes running */
@@ -332,6 +338,12 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       return comparison;
     },
 
+    stopOtherTitles() {
+      for (const other of runnersIn(path.dirname(root), dekit)) {
+        if (other.root !== root && other.runs()) run(stopRunner(other.root));
+      }
+    },
+
     start(processes, options, join) {
       const { layout, ...rest } = options;
       const config = buildDekitConfig(processes, {
@@ -354,10 +366,6 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       for (const args of startCommands) debugLog(`Executing: ${dekitCommandLine(args)}`);
 
       dekit.writeConfig(configFile, toYaml(config), layout);
-      // A change of the title moves the root, and the runner under the old one would keep running the same processes
-      for (const other of runnersIn(path.dirname(root), dekit)) {
-        if (other.root !== root && other.runs()) run(stopRunner(other.root));
-      }
       for (const args of startCommands) run(args);
     },
 
@@ -457,7 +465,7 @@ function buildDekitConfig(
     logDir?: string;
     env: Record<string, string>;
     mouseScrollSpeed?: number;
-    muxad?: MuxadStart;
+    muxad?: MuxadTask;
   },
 ): DekitConfig {
   const tasks = Object.fromEntries(

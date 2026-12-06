@@ -63,7 +63,7 @@ export async function startProcesses(
 }
 
 /** The `cmd` of the first task: an argument list when muxa runs it in a shell */
-export async function startCommand(
+export async function firstTaskCmd(
   args: string[],
   cwd?: string,
 ): Promise<{ command: string | string[] | null; error: string | null }> {

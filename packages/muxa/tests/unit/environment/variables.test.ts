@@ -1,4 +1,4 @@
-import { startConfig, startProcesses } from "@tests/helpers/start-config";
+import { firstTaskCmd, startConfig, startProcesses } from "@tests/helpers/start-config";
 import { describe, expect, it } from "vitest";
 
 describe("Environment variables", () => {
@@ -28,12 +28,8 @@ describe("Environment variables", () => {
     });
 
     it("runs a command with variables in sh -c", async () => {
-      const { config } = await startConfig(["-c", "echo $USER && echo $HOME"]);
-      expect(Object.values(config?.tasks ?? {})[0]?.cmd).toEqual([
-        "sh",
-        "-c",
-        "echo $USER && echo $HOME",
-      ]);
+      const { command } = await firstTaskCmd(["-c", "echo $USER && echo $HOME"]);
+      expect(command).toEqual(["sh", "-c", "echo $USER && echo $HOME"]);
     });
   });
 });

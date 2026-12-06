@@ -192,3 +192,9 @@ export function createMonorepoFixture(config: MonorepoConfig): string {
 
   return tempDir;
 }
+
+/** A file in place of the Log directory `logDir`, which fails each log-limits check */
+export function breakLogDir(logDir: string): void {
+  fs.rmSync(logDir, { recursive: true, force: true });
+  fs.writeFileSync(logDir, "");
+}

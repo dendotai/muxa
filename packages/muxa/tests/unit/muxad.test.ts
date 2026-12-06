@@ -5,7 +5,7 @@ import {
   fakeRunner,
   runningTask as running,
 } from "@tests/helpers/fake-runner";
-import { createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
+import { breakLogDir, createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type MuxadConfig, runMuxad, startMuxad } from "@/muxad";
 
@@ -81,6 +81,17 @@ describe("with -k", () => {
   });
 });
 
+it("with -k, stops nothing when a stop made a process idle", () => {
+  startMuxad(root, { endedBefore: [], runnerRuns: false });
+  const runner = fakeRunner();
+  runMuxad(root, runner);
+
+  runner.send({ ...running("web"), live: false }, running("api"));
+  vi.advanceTimersByTime(2000);
+
+  expect(runner.stops).toBe(0);
+});
+
 describe("without -k", () => {
   it("stops nothing when a process ends, and reports no watch error", () => {
     const start = startMuxad(root, { runnerRuns: false });
@@ -103,7 +114,7 @@ it("reports nothing to a start of what muxad reported for an earlier start", () 
   runner.send(exited("web", 1));
   runner.refuse("bye");
   vi.advanceTimersByTime(0);
-  breakLogDir();
+  breakLogDir(logDir);
   vi.advanceTimersByTime(1000);
   fs.rmSync(logDir);
   fs.mkdirSync(logDir);
@@ -122,7 +133,7 @@ describe("the log size limits", () => {
     const start = startMuxad(root, { config: config([]), runnerRuns: false });
     runMuxad(root, fakeRunner());
 
-    breakLogDir();
+    breakLogDir(logDir);
     vi.advanceTimersByTime(1000);
     expect(start.reports().logLimitsError).toEqual(expect.any(String));
 
@@ -133,7 +144,7 @@ describe("the log size limits", () => {
   });
 
   it("reports the start's own first check when muxad reported none", () => {
-    breakLogDir();
+    breakLogDir(logDir);
 
     const start = startMuxad(root, { config: config([]), runnerRuns: false });
 
@@ -143,7 +154,7 @@ describe("the log size limits", () => {
   it("reports no limits error to a start with no log files", () => {
     startMuxad(root, { config: config([]), runnerRuns: false });
     runMuxad(root, fakeRunner());
-    breakLogDir();
+    breakLogDir(logDir);
 
     const start = startMuxad(root, { runnerRuns: true });
     // muxad of the earlier start still checks that start's log files
@@ -191,10 +202,4 @@ const logFile = (taskPath: string) => {
   const file = path.join(logDir, `${taskPath}.log`);
   fs.writeFileSync(file, "");
   return file;
-};
-
-/** A file where the Log directory should be fails each check */
-const breakLogDir = () => {
-  fs.rmSync(logDir, { recursive: true });
-  fs.writeFileSync(logDir, "");
 };

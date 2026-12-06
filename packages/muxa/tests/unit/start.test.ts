@@ -1,7 +1,12 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { exitedTask, type FakeRunner, fakeRunner } from "@tests/helpers/fake-runner";
-import { createRootDir, createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
+import {
+  breakLogDir,
+  createRootDir,
+  createTempDir,
+  deleteCreatedDirs,
+} from "@tests/helpers/fixture-helpers";
 import {
   lsJson,
   type ScriptedDekit,
@@ -176,11 +181,7 @@ describe("after the screen closes", () => {
   it("warns with the log-limits error muxad found during the run", async () => {
     const { cwd, root } = projectDir();
     const logDir = path.join(cwd, ".muxa", "logs");
-    const dekit = withMuxad(root, () => {
-      // A file where the Log directory should be fails muxad's check
-      fs.rmSync(logDir, { recursive: true });
-      fs.writeFileSync(logDir, "");
-    });
+    const dekit = withMuxad(root, () => breakLogDir(logDir));
     const { code, lines } = await start(cwd, ["-c", "echo 1", "web"], dekit);
     expect(lines).toEqual([
       expect.stringMatching(
@@ -198,6 +199,28 @@ describe("test mode", () => {
     await start(cwd, ["-k", "-c", "echo 1", "web"], dekit, [], true);
     expect(fs.readdirSync(root)).toEqual([]);
     expect(dekit.calls).toEqual(["up", "reload --yes", "console", "runner status --json"]);
+  });
+});
+
+describe("a change of the process list title", () => {
+  it("stops the runner under the old title before muxa rotates the log files it writes", async () => {
+    const cwd = createRootDir({ muxa: { logs: { maxSizePerProcess: "2KB" } } });
+    fs.mkdirSync(path.join(cwd, ".muxa", "old"), { recursive: true });
+    fs.writeFileSync(path.join(cwd, ".muxa", "old", "dekit.yaml"), "tasks: {}\n");
+    const log = path.join(cwd, ".muxa", "logs", "web.log");
+    fs.mkdirSync(path.dirname(log));
+    fs.writeFileSync(log, "x".repeat(2048));
+    const sizesAtStop: number[] = [];
+    const dekit = scriptedDekit({
+      read: (command) => (command === "runner status --json" ? statusJson(true) : undefined),
+      fail: (command) => {
+        if (command === "runner stop") sizesAtStop.push(fs.statSync(log).size);
+        return undefined;
+      },
+    });
+    await start(cwd, ["-c", "echo 1", "web"], dekit);
+    expect(sizesAtStop[0]).toBeGreaterThanOrEqual(2048);
+    expect(fs.statSync(log).size).toBe(0);
   });
 });
 
