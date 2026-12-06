@@ -9,6 +9,8 @@ import {
 } from "@tests/helpers/fixture-helpers";
 import { afterEach, describe, expect, it } from "vitest";
 import { dirLayout } from "@/dir-layout";
+import { parseArguments } from "@/parser";
+import { planProcesses } from "@/processes";
 import { readSettings, resolveProcessListTitle } from "@/settings";
 import { DENO_MISSING_ERROR, discoverWorkspaces, scriptCommand } from "@/workspace";
 
@@ -74,10 +76,23 @@ describe("Deno: package manager", () => {
     expect(() => scriptCommand(workspace, ".", "dev")).toThrow(DENO_MISSING_ERROR);
   });
 
-  it("names the missing Deno before a wrong Package name", () => {
+  it.each([
+    ["a wrong Package name", ["-s", "nope", "dev"]],
+    ["an earlier -w with a wrong Package name", ["-w", "nope", "ls", "-s", ".", "dev"]],
+    ["a Compose service, whose docker call would fail", ["-d", "db", "-s", ".", "dev"]],
+  ])("names the missing Deno before %s", (_, args) => {
     dir = createTempWorkspace();
-    fs.writeFileSync(path.join(dir, "deno.lock"), "{}");
-    expect(() => scriptCommand(discoverWithPath(dir, ""), "nope", "dev")).toThrow(
+    writeDenoConfig(dir, ".", { tasks: { dev: "deno run main.ts" } });
+    const workspace = discoverWithPath(dir, "");
+    expect(() => planProcesses(parseArguments(args), workspace, dir)).toThrow(DENO_MISSING_ERROR);
+  });
+
+  it("names the missing Deno, not the missing workspace config, for a Package script", () => {
+    dir = createTempWorkspace();
+    writeDenoConfig(dir, ".", { tasks: { dev: "deno run main.ts" } });
+    const workspace = discoverWithPath(dir, "");
+    expect(workspace.type).toBeNull();
+    expect(() => planProcesses(parseArguments(["-s", "api", "dev"]), workspace, dir)).toThrow(
       DENO_MISSING_ERROR,
     );
   });

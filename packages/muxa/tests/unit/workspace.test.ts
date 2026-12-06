@@ -281,7 +281,7 @@ describe("Workspace", () => {
         type: null,
         namedManager: null,
         scriptManager: "npm",
-        scriptManagerInPath: true,
+        denoMissing: false,
       };
 
       const output = formatWorkspaceList(config);

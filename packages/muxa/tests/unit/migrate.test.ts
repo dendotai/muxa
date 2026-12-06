@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { discoverWithPath } from "@tests/helpers/fake-package-manager";
+import { discoverWithPath, withPath } from "@tests/helpers/fake-package-manager";
 import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runMigrate } from "@/migrate";
@@ -24,13 +24,7 @@ function project(files: Record<string, string>): string {
 async function dryRun(cwd: string, PATH = process.env.PATH ?? ""): Promise<string> {
   const lines: string[] = [];
   vi.spyOn(console, "log").mockImplementation((line: string) => lines.push(line));
-  const previous = process.env.PATH;
-  process.env.PATH = PATH;
-  try {
-    await runMigrate(cwd, { dryRun: true, yes: false });
-  } finally {
-    process.env.PATH = previous;
-  }
+  await withPath(PATH, () => runMigrate(cwd, { dryRun: true, yes: false }));
   return lines.join("\n");
 }
 

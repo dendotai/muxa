@@ -28,12 +28,12 @@ export interface WorkspaceConfig {
   root: string;
   /** Type of workspace configuration found */
   type: PackageManager | null;
-  /** The manager a lockfile, the `packageManager` field, or a Deno config names, even when it is not in PATH */
+  /** The manager a lockfile, a Deno config, or the `packageManager` field names, even when it is not in PATH */
   namedManager: PackageManager | null;
   /** The manager that runs each script: npm when none is named or the named one is not in PATH, but never for Deno */
   scriptManager: PackageManager;
-  /** Whether `scriptManager` is in PATH */
-  scriptManagerInPath: boolean;
+  /** Deno runs the scripts and is not in PATH, so a script cannot run */
+  denoMissing: boolean;
   /** The warning for a named manager that is not in PATH, which a start that runs scripts prints */
   fallbackWarning?: string;
 }
@@ -49,8 +49,7 @@ export function discoverWorkspaces(root = process.cwd()): WorkspaceConfig {
   const namedInPath = isInPath(named);
   // npm cannot run a deno.json task, so a missing deno stays deno and a start that runs tasks stops
   const fallsBack = !namedInPath && named !== "npm" && named !== "deno";
-  const packageManager: PackageManager = fallsBack ? "npm" : named;
-  const scriptManagerInPath = fallsBack ? isInPath("npm") : namedInPath;
+  const scriptManager: PackageManager = fallsBack ? "npm" : named;
 
   let workspaceType: PackageManager | null = null;
   let workspacePatterns: string[] = [];
@@ -63,7 +62,7 @@ export function discoverWorkspaces(root = process.cwd()): WorkspaceConfig {
     workspacePatterns = parsePnpmWorkspace(pnpmWorkspacePath);
   } else {
     // If no pnpm workspace config, check based on package manager
-    switch (packageManager) {
+    switch (scriptManager) {
       case "npm":
       case "yarn":
       case "bun":
@@ -78,11 +77,11 @@ export function discoverWorkspaces(root = process.cwd()): WorkspaceConfig {
         break;
       }
     }
-    if (workspacePatterns.length > 0) workspaceType = packageManager;
+    if (workspacePatterns.length > 0) workspaceType = scriptManager;
   }
 
   // A Deno package can hold a deno.json, a package.json, or both
-  const readName = packageManager === "deno" ? denoPackageName : packageJsonName;
+  const readName = scriptManager === "deno" ? denoPackageName : packageJsonName;
 
   // Collect packages if workspace patterns were found
   if (workspacePatterns.length > 0) {
@@ -93,7 +92,7 @@ export function discoverWorkspaces(root = process.cwd()): WorkspaceConfig {
   const rootPackageJsonPath = path.join(root, "package.json");
   const isRootPackage = fs.existsSync(rootPackageJsonPath)
     ? isValidJson(rootPackageJsonPath)
-    : packageManager === "deno" && readDenoConfig(root) !== null;
+    : scriptManager === "deno" && readDenoConfig(root) !== null;
   if (isRootPackage) {
     const name = readName(root);
     const info: WorkspaceInfo = { name: name ?? "root", path: ".", dirName: path.basename(root) };
@@ -106,8 +105,8 @@ export function discoverWorkspaces(root = process.cwd()): WorkspaceConfig {
     root,
     type: workspaceType,
     namedManager,
-    scriptManager: packageManager,
-    scriptManagerInPath,
+    scriptManager,
+    denoMissing: named === "deno" && !namedInPath,
     ...(fallsBack && {
       fallbackWarning: `${named} is not in PATH, so muxa runs scripts with npm.`,
     }),
@@ -166,9 +165,7 @@ export function scriptCommand(
   target: string,
   script: string,
 ): ScriptCommand {
-  if (workspace.scriptManager === "deno" && !workspace.scriptManagerInPath) {
-    throw new Error(DENO_MISSING_ERROR);
-  }
+  checkScriptsCanRun(workspace);
   const info = resolvePackage(target, workspace);
   const dir = path.join(workspace.root, info.path);
   if (workspace.scriptManager === "deno") {
@@ -179,7 +176,11 @@ export function scriptCommand(
   return { command: `${runCommand(workspace.scriptManager)} ${script}`, dir, info };
 }
 
-/** The command that runs a script with `manager` */
+/** Throws when no script can run: Deno runs them and is not installed */
+export function checkScriptsCanRun(workspace: WorkspaceConfig): void {
+  if (workspace.denoMissing) throw new Error(DENO_MISSING_ERROR);
+}
+
 export function runCommand(manager: PackageManager): string {
   return manager === "deno" ? "deno task" : `${manager} run`;
 }
@@ -396,9 +397,6 @@ function detectNamedManager(root: string): PackageManager | null {
   );
 }
 
-/**
- * Detect the package manager from lockfiles
- */
 function detectFromLockfile(rootDir: string): PackageManager | null {
   const lockfiles: Array<[string, PackageManager]> = [
     ["bun.lock", "bun"],
@@ -428,9 +426,6 @@ function isDenoRoot(rootDir: string): boolean {
   return denoWorkspacePatterns(config).length > 0;
 }
 
-/**
- * Detect the package manager from package.json packageManager field
- */
 function detectFromPackageJson(rootDir: string): PackageManager | null {
   const packageJsonPath = path.join(rootDir, "package.json");
   if (!fs.existsSync(packageJsonPath)) {
@@ -447,7 +442,6 @@ function detectFromPackageJson(rootDir: string): PackageManager | null {
       }
     }
   } catch (e) {
-    // Ignore errors reading package.json
     if (process.env.MUXA_DEBUG) {
       console.error("Failed to read package.json:", e);
     }
@@ -457,9 +451,8 @@ function detectFromPackageJson(rootDir: string): PackageManager | null {
 }
 
 interface ScriptInfo {
-  /** Available scripts in package.json */
   scripts: Record<string, string>;
-  /** Line number where scripts section starts */
+  /** 1-based */
   scriptsLine?: number;
 }
 
@@ -474,14 +467,12 @@ function readPackageScripts(packageJsonPath: string): ScriptInfo {
 
   const scripts = packageJson.scripts || {};
 
-  // Try to find the line number of the scripts section
   let scriptsLine: number | undefined;
   const lines = content.split("\n");
   for (let i = 0; i < lines.length; i++) {
-    // Match "scripts" with any quote style using regex
     const line = lines[i];
     if (line && /["']scripts["']/.test(line)) {
-      scriptsLine = i + 1; // 1-based line numbers
+      scriptsLine = i + 1;
       break;
     }
   }
@@ -489,9 +480,6 @@ function readPackageScripts(packageJsonPath: string): ScriptInfo {
   return { scripts, scriptsLine };
 }
 
-/**
- * Validate that a script exists and return helpful error if not
- */
 function validateScript(scriptName: string, packagePath: string, packageName: string): void {
   const packageJsonPath = path.join(packagePath, "package.json");
   const { scripts, scriptsLine } = readPackageScripts(packageJsonPath);
@@ -557,10 +545,7 @@ function fileAtLine(file: string, line: number | undefined): string {
 
 function isInPath(packageManager: PackageManager): boolean {
   try {
-    execSync(`which ${packageManager}`, {
-      stdio: "ignore",
-      env: process.env, // Pass current environment including modified PATH
-    });
+    execSync(`which ${packageManager}`, { stdio: "ignore" });
     return true;
   } catch {
     return false;

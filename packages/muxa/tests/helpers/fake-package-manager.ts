@@ -21,7 +21,18 @@ export async function withFakePackageManager<T>(
   }
 }
 
-/** The Workspace of `dir` as muxa sees it with `PATH`, since the Workspace finds a manager with `which` */
+/** `run` with `process.env.PATH` set to `PATH`, restored after, since muxa finds programs with `which` */
+export async function withPath<T>(PATH: string, run: () => T | Promise<T>): Promise<T> {
+  const previous = process.env.PATH;
+  process.env.PATH = PATH;
+  try {
+    return await run();
+  } finally {
+    process.env.PATH = previous;
+  }
+}
+
+/** The Workspace of `dir` as muxa sees it with `PATH` */
 export function discoverWithPath(dir: string, PATH: string): WorkspaceConfig {
   const previous = process.env.PATH;
   process.env.PATH = PATH;

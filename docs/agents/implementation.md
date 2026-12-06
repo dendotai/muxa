@@ -25,7 +25,7 @@ On Linux, `muxa logs -f` into a pipe runs `tail --pid` beside it, which tells mu
 - `namedManager`: the manager a lockfile, a Deno config, or the `packageManager` field names, in that order, even when it is not in PATH, or none. It picks whether `pnpm-workspace.yaml` lists the Packages, and `runMigrate` writes its run command, `npm run` when there is none.
 - `scriptManager`: the manager that runs each script, npm when none is named or the named one is not in PATH, with `fallbackWarning` for the second case, which `runStart` prints when the command runs scripts. Deno never falls back, because npm cannot run a `deno.json` task.
 
-`scriptCommand` gives `planProcesses` the command of a script in a Package (`pnpm run dev`, `deno task dev`) and the Package directory, and throws, in this order, the Deno-missing error, the error for an unknown Package, and the error for a missing script or task. The Deno config reader stays in `packages/muxa/src/deno-config.ts`, because the Settings and directory layout modules read it too.
+`scriptCommand` gives `planProcesses` the command of a script in a Package (`pnpm run dev`, `deno task dev`) and the Package directory, and throws, in this order, the Deno-missing error, the error for an unknown Package, and the error for a missing script or task. `planProcesses` first calls `checkScriptsCanRun` when the command runs a script, so the Deno-missing error shows before any other error and before docker runs for a Compose service. The Deno config reader stays in `packages/muxa/src/deno-config.ts`, because the Settings and directory layout modules read it too.
 
 ## Directory layout
 

@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { discoverWithFake, discoverWithPath } from "@tests/helpers/fake-package-manager";
 import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { discoverWorkspaces, type PackageManager, runCommand, scriptCommand } from "@/workspace";
 
 let dir: string;
@@ -100,17 +100,16 @@ describe("Workspace: package manager", () => {
   it("names no manager for a package.json it cannot read, and says why with MUXA_DEBUG", () => {
     dir = createTempWorkspace("muxa-pm-test");
     fs.writeFileSync(path.join(dir, "package.json"), "{ invalid json");
-    const originalError = console.error;
     const errorMessages: string[] = [];
-    console.error = (...args: unknown[]) => {
-      errorMessages.push(args.join(" "));
-    };
+    const errorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation((...args: unknown[]) => errorMessages.push(args.join(" ")));
     process.env.MUXA_DEBUG = "1";
     try {
       expect(discoverWorkspaces(dir).namedManager).toBeNull();
     } finally {
       delete process.env.MUXA_DEBUG;
-      console.error = originalError;
+      errorSpy.mockRestore();
     }
     expect(errorMessages.some((msg) => msg.includes("Failed to read package.json"))).toBe(true);
   });

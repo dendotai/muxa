@@ -9,7 +9,12 @@ import { imageCommand, imageTabName, volumePrefix } from "./image";
 import type { ParsedCommand, ParseResult, ReadyCheck } from "./parser";
 import { nameProcesses } from "./process-names";
 import { listText } from "./utils";
-import { resolvePackage, scriptCommand, type WorkspaceConfig } from "./workspace";
+import {
+  checkScriptsCanRun,
+  resolvePackage,
+  scriptCommand,
+  type WorkspaceConfig,
+} from "./workspace";
 
 /** A process as muxa starts it: one task of dekit.yaml */
 export interface Process {
@@ -57,6 +62,9 @@ export function planProcesses(
   workspace: WorkspaceConfig,
   cwd = process.cwd(),
 ): Process[] {
+  // Before any other check, and before docker runs for a Compose service
+  if (parsed.commands.some((cmd) => cmd.type === "script")) checkScriptsCanRun(workspace);
+
   // `-s .` runs a root script, which needs no workspace config
   const needsWorkspace = parsed.commands.some(
     (cmd) => cmd.type === "workspace" || (cmd.type === "script" && cmd.target !== "."),
