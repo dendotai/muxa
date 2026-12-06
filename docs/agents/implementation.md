@@ -16,7 +16,11 @@ On Linux, `muxa logs -f` into a pipe runs `tail --pid` beside it, which tells mu
 - **Confirmation prompt**: `confirm` from `@den-ai/yeah-no` asks every yes-or-no question (ADR 0012); its README holds the keys and texts.
   - Each call passes `default`, `false` unless a yes is the safe answer, so <kbd>Enter</kbd> always answers. A line that explains the question is printed before the call, because a wrong key prints the question again.
   - `runStart` in `packages/muxa/src/start.ts` calls it when `duplicateNames` in `packages/muxa/src/process-names.ts` finds two processes with one name, when a process of the same name runs a different command in the runner, and when muxa cannot write the log files, `offerLogsLine` in `packages/muxa/src/logs-line.ts` for the `muxa logs` line in `CLAUDE.md`, `runClean` in `packages/muxa/src/clean.ts` before it deletes log files, and `runMigrate` in `packages/muxa/src/migrate.ts` before it tries, replaces, saves a copy, or adds muxa to `devDependencies`.
-  - Each question of the start takes it as the `ask` that `main()` passes to `runStart`, beside the output it prints through, so a unit test answers them and reads the lines in order.
+  - Each command takes it as the `ask` of its command context, beside the output it prints through (Command context below), so a unit test answers its questions and reads its lines in order.
+
+## Command context
+
+`CommandContext` in `packages/muxa/src/command-context.ts` holds what a command reads from outside muxa: the directory, the question function, the output, whether stdin is a terminal, the `Dekit`, and test mode. `commandContext` in `packages/muxa/src/index.ts` builds it once and is the one reader of `MUXA_TEST_MODE`; `runClean`, `runMigrate` and `controlProcess` take it, and `StartContext` extends it with what only a start reads. In test mode the entry point gives `testModeDekit` to the start alone; `restart`, `stop`, and `start` keep the real dekit, so they act on a runner a test started. Each returns muxa's exit code, and only the entry point ends the process. `muxa logs` and `muxa workspaces` take none, because `muxa logs` needs the real output stream to exit on a closed pipe.
 
 ## Workspace
 
