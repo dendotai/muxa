@@ -111,6 +111,71 @@ export class ParseError extends Error {
   }
 }
 
+/** A flag that adds one process: its values, then an optional tab name */
+interface ProcessFlag {
+  short: string;
+  long: string;
+  /** The error for each missing value, in the order the values come */
+  missing: readonly string[];
+  /** `-i` reads `KEY=value` env values before its image; this error replaces the image's after them */
+  envMissing?: string;
+  build: (values: string[], env: string[]) => ParsedCommand;
+}
+
+function processFlag<const Missing extends readonly string[]>(row: {
+  short: string;
+  long: string;
+  missing: Missing;
+  envMissing?: string;
+  build: (values: { [K in keyof Missing]: string }, env: string[]) => ParsedCommand;
+}): ProcessFlag {
+  // The parser reads one value per entry of `missing`, or throws
+  return {
+    ...row,
+    build: (values, env) => row.build(values as { [K in keyof Missing]: string }, env),
+  };
+}
+
+const PROCESS_FLAGS: ProcessFlag[] = [
+  processFlag({
+    short: "-c",
+    long: "--command",
+    missing: ["Option -c requires a command"],
+    build: ([command]) => ({ type: "command", command }),
+  }),
+  processFlag({
+    short: "-s",
+    long: "--script",
+    missing: [
+      "Option -s requires a package identifier",
+      "Option -s requires a script name after package identifier",
+    ],
+    build: ([target, script]) => ({ type: "script", target, script }),
+  }),
+  processFlag({
+    short: "-w",
+    long: "--workspace",
+    missing: [
+      "Option -w requires a package identifier",
+      "Option -w requires a command after package identifier",
+    ],
+    build: ([target, command]) => ({ type: "workspace", target, command }),
+  }),
+  processFlag({
+    short: "-d",
+    long: "--docker-compose",
+    missing: ["Option -d requires a Compose service"],
+    build: ([service]) => ({ type: "compose", service }),
+  }),
+  processFlag({
+    short: "-i",
+    long: "--image",
+    missing: ["Option -i requires an image"],
+    envMissing: "Option -i requires an image after the env values",
+    build: ([image], env) => ({ type: "image", image, env }),
+  }),
+];
+
 /**
  * Parse command line arguments according to muxa spec
  */
@@ -130,6 +195,13 @@ export function parseArguments(argv: string[]): ParseResult {
   const reserved = RESERVED_WORDS.find((word) => word === argv[0]);
   if (reserved) return { ...result, ...parseReserved(reserved, argv.slice(1)) };
 
+  /** A process flag, `--dep` or `--ready` after a plain command */
+  const rejectMix = () => {
+    if (!inAdvancedMode && result.commands.length > 0) {
+      throw new ParseError("Cannot mix basic and advanced arguments");
+    }
+  };
+
   while (i < argv.length) {
     const arg = argv[i];
     if (!arg) {
@@ -144,10 +216,8 @@ export function parseArguments(argv: string[]): ParseResult {
     }
 
     if (arg === "--dep" || arg === "--ready") {
+      rejectMix();
       const process = result.commands.at(-1);
-      if (!inAdvancedMode && process) {
-        throw new ParseError("Cannot mix basic and advanced arguments");
-      }
       if (!process) throw new ParseError(`Option ${arg} must follow a process`);
       const value = valueAt(argv, i + 1);
       if (arg === "--dep") {
@@ -166,147 +236,35 @@ export function parseArguments(argv: string[]): ParseResult {
       throw new ParseError(`Unknown option '${arg}'. Did you mean '--dep'?`);
     }
 
-    if (arg === "-c" || arg === "--command") {
-      if (!inAdvancedMode && result.commands.length > 0) {
-        throw new ParseError("Cannot mix basic and advanced arguments");
-      }
-      inAdvancedMode = true;
-      result.mode = "advanced";
-
-      i++;
-      const command = valueAt(argv, i);
-      if (!command) {
-        throw new ParseError("Option -c requires a command");
-      }
-      const cmd: PlainCommand = {
-        command,
-        type: "command",
-      };
-
-      const name = valueAt(argv, i + 1);
-      if (name) {
-        cmd.name = name;
-        i++;
-      }
-
-      result.commands.push(cmd);
-      i++;
-      continue;
-    }
-
-    if (arg === "-s" || arg === "--script") {
-      if (!inAdvancedMode && result.commands.length > 0) {
-        throw new ParseError("Cannot mix basic and advanced arguments");
-      }
-      inAdvancedMode = true;
-      result.mode = "advanced";
-
-      i++;
-      const target = valueAt(argv, i);
-      if (!target) {
-        throw new ParseError("Option -s requires a package identifier");
-      }
-      i++;
-      const script = valueAt(argv, i);
-      if (!script) {
-        throw new ParseError("Option -s requires a script name after package identifier");
-      }
-      const cmd: ScriptCommand = {
-        target,
-        script,
-        type: "script",
-      };
-
-      const name = valueAt(argv, i + 1);
-      if (name) {
-        cmd.name = name;
-        i++;
-      }
-
-      result.commands.push(cmd);
-      i++;
-      continue;
-    }
-
-    if (arg === "-w" || arg === "--workspace") {
-      if (!inAdvancedMode && result.commands.length > 0) {
-        throw new ParseError("Cannot mix basic and advanced arguments");
-      }
-      inAdvancedMode = true;
-      result.mode = "advanced";
-
-      i++;
-      const target = valueAt(argv, i);
-      if (!target) {
-        throw new ParseError("Option -w requires a package identifier");
-      }
-      i++;
-      const command = valueAt(argv, i);
-      if (!command) {
-        throw new ParseError("Option -w requires a command after package identifier");
-      }
-      const cmd: PackageCommand = {
-        command,
-        target,
-        type: "workspace",
-      };
-
-      const name = valueAt(argv, i + 1);
-      if (name) {
-        cmd.name = name;
-        i++;
-      }
-
-      result.commands.push(cmd);
-      i++;
-      continue;
-    }
-
-    if (arg === "-d" || arg === "--docker-compose") {
-      if (!inAdvancedMode && result.commands.length > 0) {
-        throw new ParseError("Cannot mix basic and advanced arguments");
-      }
-      inAdvancedMode = true;
-      result.mode = "advanced";
-
-      const service = valueAt(argv, i + 1);
-      if (!service) {
-        throw new ParseError("Option -d requires a Compose service");
-      }
-      const cmd: ComposeCommand = { service, type: "compose" };
-      const name = valueAt(argv, i + 2);
-      if (name) cmd.name = name;
-      result.commands.push(cmd);
-      i += cmd.name ? 3 : 2;
-      continue;
-    }
-
-    if (arg === "-i" || arg === "--image") {
-      if (!inAdvancedMode && result.commands.length > 0) {
-        throw new ParseError("Cannot mix basic and advanced arguments");
-      }
+    const flag = PROCESS_FLAGS.find((row) => row.short === arg || row.long === arg);
+    if (flag) {
+      rejectMix();
       inAdvancedMode = true;
       result.mode = "advanced";
 
       i++;
       const env: string[] = [];
-      for (let value = valueAt(argv, i); value?.includes("="); value = valueAt(argv, i)) {
-        env.push(value);
+      if (flag.envMissing) {
+        for (let value = valueAt(argv, i); value?.includes("="); value = valueAt(argv, i)) {
+          env.push(value);
+          i++;
+        }
+      }
+      const values: string[] = [];
+      for (const missing of flag.missing) {
+        const value = valueAt(argv, i);
+        if (!value)
+          throw new ParseError(env.length > 0 && flag.envMissing ? flag.envMissing : missing);
+        values.push(value);
         i++;
       }
-      const image = valueAt(argv, i);
-      if (!image) {
-        throw new ParseError(
-          env.length > 0
-            ? "Option -i requires an image after the env values"
-            : "Option -i requires an image",
-        );
+      const process = flag.build(values, env);
+      const name = valueAt(argv, i);
+      if (name) {
+        process.name = name;
+        i++;
       }
-      const cmd: ImageCommand = { image, env, type: "image" };
-      const name = valueAt(argv, i + 1);
-      if (name) cmd.name = name;
-      result.commands.push(cmd);
-      i += cmd.name ? 2 : 1;
+      result.commands.push(process);
       continue;
     }
 
