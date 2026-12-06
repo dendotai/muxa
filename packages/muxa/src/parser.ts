@@ -111,69 +111,66 @@ export class ParseError extends Error {
   }
 }
 
+/** The values after a process flag, read in order */
+interface FlagValues {
+  /** The next value, or a ParseError with this text when it is missing */
+  next(missing: string): string;
+  /** The `KEY=value` values that come next, possibly none */
+  env(): string[];
+}
+
 /** A flag that adds one process: its values, then an optional tab name */
 interface ProcessFlag {
   short: string;
   long: string;
-  /** The error for each missing value, in the order the values come */
-  missing: readonly string[];
-  /** `-i` reads `KEY=value` env values before its image; this error replaces the image's after them */
-  envMissing?: string;
-  build: (values: string[], env: string[]) => ParsedCommand;
-}
-
-function processFlag<const Missing extends readonly string[]>(row: {
-  short: string;
-  long: string;
-  missing: Missing;
-  envMissing?: string;
-  build: (values: { [K in keyof Missing]: string }, env: string[]) => ParsedCommand;
-}): ProcessFlag {
-  // The parser reads one value per entry of `missing`, or throws
-  return {
-    ...row,
-    build: (values, env) => row.build(values as { [K in keyof Missing]: string }, env),
-  };
+  read: (values: FlagValues) => ParsedCommand;
 }
 
 const PROCESS_FLAGS: ProcessFlag[] = [
-  processFlag({
+  {
     short: "-c",
     long: "--command",
-    missing: ["Option -c requires a command"],
-    build: ([command]) => ({ type: "command", command }),
-  }),
-  processFlag({
+    read: (values) => ({ command: values.next("Option -c requires a command"), type: "command" }),
+  },
+  {
     short: "-s",
     long: "--script",
-    missing: [
-      "Option -s requires a package identifier",
-      "Option -s requires a script name after package identifier",
-    ],
-    build: ([target, script]) => ({ type: "script", target, script }),
-  }),
-  processFlag({
+    read: (values) => ({
+      target: values.next("Option -s requires a package identifier"),
+      script: values.next("Option -s requires a script name after package identifier"),
+      type: "script",
+    }),
+  },
+  {
     short: "-w",
     long: "--workspace",
-    missing: [
-      "Option -w requires a package identifier",
-      "Option -w requires a command after package identifier",
-    ],
-    build: ([target, command]) => ({ type: "workspace", target, command }),
-  }),
-  processFlag({
+    read: (values) => ({
+      target: values.next("Option -w requires a package identifier"),
+      command: values.next("Option -w requires a command after package identifier"),
+      type: "workspace",
+    }),
+  },
+  {
     short: "-d",
     long: "--docker-compose",
-    missing: ["Option -d requires a Compose service"],
-    build: ([service]) => ({ type: "compose", service }),
-  }),
-  processFlag({
+    read: (values) => ({
+      service: values.next("Option -d requires a Compose service"),
+      type: "compose",
+    }),
+  },
+  {
     short: "-i",
     long: "--image",
-    missing: ["Option -i requires an image"],
-    envMissing: "Option -i requires an image after the env values",
-    build: ([image], env) => ({ type: "image", image, env }),
-  }),
+    read: (values) => {
+      const env = values.env();
+      const image = values.next(
+        env.length > 0
+          ? "Option -i requires an image after the env values"
+          : "Option -i requires an image",
+      );
+      return { image, env, type: "image" };
+    },
+  },
 ];
 
 /**
@@ -195,7 +192,7 @@ export function parseArguments(argv: string[]): ParseResult {
   const reserved = RESERVED_WORDS.find((word) => word === argv[0]);
   if (reserved) return { ...result, ...parseReserved(reserved, argv.slice(1)) };
 
-  /** A process flag, `--dep` or `--ready` after a plain command */
+  /** Throws when a process flag, `--dep` or `--ready` comes after a bare command (basic mode) */
   const rejectMix = () => {
     if (!inAdvancedMode && result.commands.length > 0) {
       throw new ParseError("Cannot mix basic and advanced arguments");
@@ -243,22 +240,22 @@ export function parseArguments(argv: string[]): ParseResult {
       result.mode = "advanced";
 
       i++;
-      const env: string[] = [];
-      if (flag.envMissing) {
-        for (let value = valueAt(argv, i); value?.includes("="); value = valueAt(argv, i)) {
-          env.push(value);
+      const process = flag.read({
+        next: (missing) => {
+          const value = valueAt(argv, i);
+          if (!value) throw new ParseError(missing);
           i++;
-        }
-      }
-      const values: string[] = [];
-      for (const missing of flag.missing) {
-        const value = valueAt(argv, i);
-        if (!value)
-          throw new ParseError(env.length > 0 && flag.envMissing ? flag.envMissing : missing);
-        values.push(value);
-        i++;
-      }
-      const process = flag.build(values, env);
+          return value;
+        },
+        env: () => {
+          const env: string[] = [];
+          for (let value = valueAt(argv, i); value?.includes("="); value = valueAt(argv, i)) {
+            env.push(value);
+            i++;
+          }
+          return env;
+        },
+      });
       const name = valueAt(argv, i);
       if (name) {
         process.name = name;
