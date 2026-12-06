@@ -71,7 +71,7 @@ Two kinds:
 
 - a directory in `packages/muxa/tests/fixtures/`, for a layout that several tests share
 - a temporary directory that the test creates and deletes, from `packages/muxa/tests/helpers/fixture-helpers.ts`: `createMonorepoFixture({ type, packages })` writes the workspace config of `type` and, for yarn, pnpm and bun, its lockfile; `cleanupFixture` deletes it, in `afterEach`, so a failed assertion deletes it too
-  - A valid `package.json` or workspace file is written with `createPackageJson`, `createNpmWorkspace`, `createPnpmWorkspace` or `createRootPackageWorkspace`, in a directory from `createTempWorkspace`; a file the test is about (a lockfile, a broken `package.json`) and muxa's own state files are written inline.
+  - A valid `package.json` or workspace file is written with `createPackageJson`, `createNpmWorkspace`, `createPnpmWorkspace` or `createRootPackageWorkspace`, in a directory from `createTempWorkspace` (or `createTempDir` and `createRootDir`, which `deleteCreatedDirs` deletes in `afterEach`); a file the test is about (a lockfile, a broken `package.json`) and muxa's own state files are written inline.
 
 The directories in `packages/muxa/tests/fixtures/`:
 

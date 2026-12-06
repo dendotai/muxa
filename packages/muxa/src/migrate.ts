@@ -51,8 +51,8 @@ export async function runMigrate(
     return 0;
   }
 
-  const asks = !dryRun && !yes;
-  if (asks && !context.interactive) {
+  const asksEachStep = !dryRun && !yes;
+  if (asksEachStep && !context.interactive) {
     candidates.forEach((candidate, i) => {
       printCandidate(context, candidate, i);
     });
@@ -66,7 +66,7 @@ export async function runMigrate(
     printCandidate(context, candidate, i);
     const { conversion, name } = candidate;
     if (dryRun || "skip" in conversion) continue;
-    if (asks) {
+    if (asksEachStep) {
       if (await ask("Try it now?", { default: true })) tryCommand(cwd, conversion.command);
       if (!(await ask(`Replace "${name}" in package.json?`, { default: false }))) continue;
     }
@@ -144,7 +144,7 @@ async function replaceScript(
   const file = path.join(cwd, "package.json");
   if (!run.backupChecked) {
     run.backupChecked = true;
-    await backUpPackageJson(run.context, run.yes);
+    await backUpPackageJson(run);
   }
 
   const text = fs.readFileSync(file, "utf8");
@@ -170,14 +170,12 @@ async function replaceScript(
 
   if (!run.dependencyChecked) {
     run.dependencyChecked = true;
-    await addMuxaDependency(run.context, run.manager, run.yes);
+    await addMuxaDependency(run);
   }
 }
 
-async function backUpPackageJson(
-  { cwd, ask, output }: CommandContext,
-  yes: boolean,
-): Promise<void> {
+async function backUpPackageJson({ context, yes }: MigrateRun): Promise<void> {
+  const { cwd, ask, output } = context;
   const tracked =
     spawnSync("git", ["ls-files", "--error-unmatch", "package.json"], { cwd }).status === 0;
   const changed =
@@ -195,11 +193,8 @@ async function backUpPackageJson(
   output.log("Saved a copy to package.json.bak.");
 }
 
-async function addMuxaDependency(
-  { cwd, ask, output, testMode }: CommandContext,
-  manager: PackageManager,
-  yes: boolean,
-): Promise<void> {
+async function addMuxaDependency({ context, manager, yes }: MigrateRun): Promise<void> {
+  const { cwd, ask, output, testMode } = context;
   const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "package.json"), "utf8"));
   if (pkg.dependencies?.[MUXA_PACKAGE] || pkg.devDependencies?.[MUXA_PACKAGE]) return;
 

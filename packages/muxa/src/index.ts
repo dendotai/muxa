@@ -88,7 +88,7 @@ async function main() {
     process.exit(
       await runStart(parsed, {
         ...context,
-        // Test mode changes only what a start does: muxa restart, stop, and start act on the runner
+        // Only a start gets test mode's dekit, so muxa restart, stop, and start act on the runner
         dekit: context.testMode ? testModeDekit(context.output) : context.dekit,
         forceColor: process.env.FORCE_COLOR,
         skipLogsLineQuestion: Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION),

@@ -3,17 +3,15 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { recordedContext } from "@tests/helpers/command-context";
 import { discoverWithPath, withPath } from "@tests/helpers/fake-package-manager";
-import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
+import { createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { afterEach, describe, expect, it } from "vitest";
 import { runMigrate } from "@/migrate";
 
 let dir: string;
-afterEach(() => {
-  cleanupFixture(dir);
-});
+afterEach(deleteCreatedDirs);
 
 function project(files: Record<string, string>): string {
-  dir = fs.realpathSync(createTempWorkspace("muxa-migrate-unit"));
+  dir = fs.realpathSync(createTempDir("muxa-migrate-unit"));
   for (const [file, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), content);
@@ -205,7 +203,6 @@ describe("muxa migrate", () => {
     });
     expect((await migrate(dir, { yes: true })).lines).not.toContain("Would execute");
 
-    cleanupFixture(dir);
     project({ "package.json": packageJson(scripts), "yarn.lock": "" });
     expect((await migrate(dir, { yes: true })).lines).toContain(
       "log: Would execute: yarn add --dev @den-ai/muxa",
