@@ -9,7 +9,6 @@ import { imageCommand, imageTabName, volumePrefix } from "./image";
 import { type PackageManagerInfo, validateDenoTask, validateScript } from "./package-manager";
 import type { ParsedCommand, ParseResult, ReadyCheck } from "./parser";
 import { nameProcesses } from "./process-names";
-import { needsShellWrapping } from "./shell";
 import { listText } from "./utils";
 import { resolvePackage, type WorkspaceConfig } from "./workspace";
 
@@ -23,7 +22,6 @@ export interface Process {
   tabName: string;
   /** The command as it runs inside `dir` */
   command: string;
-  needsShell: boolean;
   /** The package directory that `-s` or `-w` names; with none, the process runs in the current directory */
   dir?: string;
   /** The dekit.yaml task path, which names the log file */
@@ -41,7 +39,6 @@ export interface Process {
 interface Planned {
   name: string;
   command: string;
-  needsShell: boolean;
   dir?: string;
   deps: string[];
   ready?: ReadyCheck;
@@ -81,7 +78,6 @@ export function planProcesses(
   const fromCompose = (composed: ComposeProcess, name?: string): Planned => ({
     name: name ?? composed.service,
     command: composeCommand(composed.service),
-    needsShell: false,
     deps: [],
     compose: composed,
   });
@@ -160,7 +156,7 @@ function planCommand(
 }
 
 function withCommand(command: string, name: string): Omit<Planned, "deps"> {
-  return { name, command, needsShell: needsShellWrapping(command) };
+  return { name, command };
 }
 
 /**

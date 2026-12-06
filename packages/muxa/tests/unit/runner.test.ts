@@ -20,7 +20,6 @@ const processOf = (typed: string, command: string, more: Partial<Process> = {}):
     typed,
     tabName: typed,
     command,
-    needsShell: false,
     taskPath,
     deps: [],
     added: false,
@@ -170,7 +169,7 @@ describe("a second start", () => {
 
   it("leaves a process with the same command that runs, and starts one that ended", () => {
     const cwd = startedDir("dev");
-    const spec = { label: "web", cmd: "echo 1", cwd };
+    const spec = { label: "web", cmd: ["echo", "1"], cwd };
     const runs = openRunner(
       dirLayout(cwd),
       "dev",

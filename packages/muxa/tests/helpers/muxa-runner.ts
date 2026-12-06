@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import * as path from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { DekitConfig, DekitTask } from "@/runner";
+import { typedCommand } from "@/shell";
 import {
   DEFAULT_TIMEOUT,
   FIXTURE_TIMEOUT,
@@ -232,8 +233,7 @@ export function processesOf(stdout: string): MuxaProcess[] {
 export function processesOfConfig(config: DekitConfig): MuxaProcess[] {
   return Object.values(config.tasks).map(({ label, cmd, cwd, log }) => ({
     name: label,
-    command:
-      Array.isArray(cmd) && cmd[0] === "sh" && cmd[1] === "-c" ? String(cmd[2]) : String(cmd),
+    command: typedCommand(cmd),
     dir: cwd,
     log: log?.file ?? null,
   }));

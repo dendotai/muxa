@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { fileKey, MAX_FILE_NAME_LENGTH } from "./dir-layout";
-import { escapeShellCommand, needsShellWrapping } from "./shell";
+import { mprocsModeTabName } from "./shell";
 
 /** dekit names a log file after the tab name, one ASCII character for each of its characters */
 const MAX_TAB_NAME_LENGTH = MAX_FILE_NAME_LENGTH;
@@ -83,9 +83,9 @@ export function duplicateNames(names: string[]): string[] {
  * version of muxa and in the versions that passed dekit its commands with `--names`
  */
 function possibleTabNames(typed: string): string[] {
-  const command = needsShellWrapping(typed) ? `sh -c '${escapeShellCommand(typed)}'` : typed;
+  const mprocsName = mprocsModeTabName(typed);
   const listed = typed.replaceAll(",", " ").slice(0, MAX_TAB_NAME_LENGTH);
-  return [...new Set([typed.slice(0, MAX_TAB_NAME_LENGTH), typed, command, listed])];
+  return [...new Set([typed.slice(0, MAX_TAB_NAME_LENGTH), typed, mprocsName, listed])];
 }
 
 /**

@@ -1,3 +1,43 @@
+/** A task's `cmd` in dekit.yaml: a string dekit splits into words, or the words themselves */
+export type DekitCommand = string | string[];
+
+/**
+ * The `cmd` dekit runs for a command as typed. dekit runs no shell, and a shell's syntax in a
+ * string is an error, so such a command runs through `sh -c`.
+ */
+export function dekitCommand(command: string): DekitCommand {
+  return needsShellWrapping(command) ? ["sh", "-c", command] : command;
+}
+
+/** The command as typed, from the `cmd` of dekit.yaml or of `dekit ls` */
+export function typedCommand(cmd: DekitCommand | undefined): string {
+  if (typeof cmd === "string") return cmd;
+  if (cmd?.length === 3 && cmd[0] === "sh" && cmd[1] === "-c") return cmd[2] ?? "";
+  return (cmd ?? []).join(" ");
+}
+
+/** Whether dekit runs the same words for both: `dekit ls` gives a string `cmd` as its words */
+export function sameDekitCommand(
+  current: DekitCommand | undefined,
+  next: DekitCommand | undefined,
+): boolean {
+  return JSON.stringify(dekitWords(current)) === JSON.stringify(dekitWords(next));
+}
+
+/**
+ * The tab name a command had when muxa ran `dekit mprocs` with `--names` (ADR 0002), which names
+ * its log file
+ */
+export function mprocsModeTabName(command: string): string {
+  return needsShellWrapping(command) ? `sh -c '${escapeShellCommand(command)}'` : command;
+}
+
+// A plain split, since dekitCommand gives a string only for words with no quote, backslash, `$`,
+// or line break
+function dekitWords(cmd: DekitCommand | undefined): string[] {
+  return typeof cmd === "string" ? cmd.split(/\s+/).filter(Boolean) : (cmd ?? []);
+}
+
 /**
  * Whether a command runs through `sh -c`: dekit runs a string `cmd` without a shell
  */
@@ -8,10 +48,9 @@ export function needsShellWrapping(command: string): boolean {
 
   if (/\{[^}]+\}/.test(command)) return true;
 
-  if (/\$[\w{]/.test(command)) return true;
+  if (/\$/.test(command)) return true;
 
   if (/`[^`]+`/.test(command)) return true;
-  if (/\$\([^)]+\)/.test(command)) return true;
 
   if (/\([^)]+\)/.test(command)) return true;
 
