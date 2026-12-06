@@ -7,8 +7,7 @@ import { DENO_MISSING_ERROR } from "./package-manager";
 import type { ParseResult } from "./parser";
 import { duplicateNames } from "./process-names";
 import { planProcesses } from "./processes";
-import { type AttachResult, type Dekit, type Join, openRunner } from "./runner";
-import { joinRunner } from "./second-start";
+import { type AttachResult, type Dekit, openRunner } from "./runner";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
 import { type Ask, debugLog, formatError, listText, type Output } from "./utils";
 import { discoverWorkspaces, uniquePackages } from "./workspace";
@@ -79,22 +78,21 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   if (!context.forceColor) processEnv.FORCE_COLOR = "1";
 
   const runner = openRunner(layout, processListTitle, processEnv, context.dekit);
-  const runningProcesses = runner.processes();
-  let join: Join | undefined;
-  if (runningProcesses) {
-    // No is the answer with no terminal on the input
-    const askJoin: Ask = context.interactive
-      ? ask
-      : async (question) => {
-          output.error(`${question} (y/N) N`);
-          return false;
-        };
-    join = await joinRunner(runner.compare(processes, cwd), askJoin);
-    if (!join) return 1;
+  const plan = runner.plan(processes, cwd);
+  // No is the answer with no terminal on the input
+  const askReplace: Ask = context.interactive
+    ? ask
+    : async (question) => {
+        output.error(`${question} (y/N) N`);
+        return false;
+      };
+  for (const { label, current, next } of plan.changed) {
+    const question = `${label} already runs "${current}" in this directory. Replace it with "${next}"?`;
+    if (!(await askReplace(question, { default: false }))) return 1;
   }
   // A process that runs on gets no start line in its log file
-  const started = join && new Set([...join.start, ...join.restart]);
-  const startedProcesses = processes.filter(({ taskPath }) => !started || started.has(taskPath));
+  const started = new Set(plan.started);
+  const startedProcesses = processes.filter(({ taskPath }) => started.has(taskPath));
 
   // A script or CI job that starts muxa never waits on input
   if (context.interactive && !context.skipLogsLineQuestion) {
@@ -137,28 +135,21 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   runner.stopOtherTitles();
   let muxad: MuxadHandle | undefined;
   if (!context.testMode) {
-    // A process that ended before this start does not stop the others
-    const endedBefore = (runningProcesses ?? [])
-      .filter((process) => process.exit && !started?.has(process.taskPath))
-      .map((process) => process.taskPath);
     muxad = startMuxad(runner.root, {
-      endedBefore: parsed.killOthers ? endedBefore : undefined,
+      // A process that ended before this start does not stop the others
+      endedBefore: parsed.killOthers ? plan.endedBefore : undefined,
       config: writesLogFiles
         ? { logDir: layout.logDir, logFiles, limits: resolveLogLimits(layout, settings) }
         : undefined,
-      runnerRuns: runningProcesses !== undefined,
+      runnerRuns: plan.joins,
     });
   }
-  runner.start(
-    processes,
-    {
-      layout,
-      logDir: writesLogFiles ? layout.logDir : undefined,
-      env: processEnv,
-      mouseScrollSpeed: settings.mouseScrollSpeed,
-    },
-    join,
-  );
+  runner.start(plan, {
+    layout,
+    logDir: writesLogFiles ? layout.logDir : undefined,
+    env: processEnv,
+    mouseScrollSpeed: settings.mouseScrollSpeed,
+  });
 
   let attached: AttachResult;
   try {

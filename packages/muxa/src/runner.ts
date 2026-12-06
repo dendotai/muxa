@@ -172,12 +172,6 @@ function processOf(task: DekitTaskState): RunnerProcess {
   };
 }
 
-/** What a start does in a runner that runs: the task paths it starts and the ones it restarts */
-export interface Join {
-  start: string[];
-  restart: string[];
-}
-
 /** A process whose task in the runner runs another command */
 export interface TaskChange {
   taskPath: string;
@@ -187,11 +181,22 @@ export interface TaskChange {
   next: string;
 }
 
-/** The processes of a second start, against the tasks of the runner that runs */
-export interface Comparison {
-  /** New processes, and ones with the same command that no longer run */
-  start: string[];
+/**
+ * What a start does, from one `dekit ls` read. None of it depends on the replace question's
+ * answers: a No exits, and a Yes restarts every changed process.
+ */
+export interface StartPlan {
+  /** The runner answers `dekit ls`, so the start joins it (ADR 0010) */
+  joins: boolean;
+  /** For the replace question; a Yes restarts each */
   changed: TaskChange[];
+  /** The task paths that start or restart, which get a Start line: every process, when the start does not join */
+  started: string[];
+  /** The task paths that exited before this start and do not start again, which `-k` leaves out */
+  endedBefore: string[];
+  processes: Process[];
+  /** The runner's tasks as the read found them, which the start keeps in dekit.yaml */
+  runnerTasks: DekitTaskState[];
 }
 
 export interface StartOptions {
@@ -220,17 +225,15 @@ export interface Runner {
   /** In the order of its screen, or undefined when it does not run */
   processes(): RunnerProcess[] | undefined;
   runs(): boolean;
-  compare(processes: Process[], cwd: string): Comparison;
+  /** Sort the processes against the runner's tasks: the same command runs on, or starts again when it ended */
+  plan(processes: Process[], cwd: string): StartPlan;
   /**
    * Stop each runner of the directory under another title: a change of the title moves the root,
    * and the runner under the old one would keep running the same processes
    */
   stopOtherTitles(): void;
-  /**
-   * Write dekit.yaml, then start the processes: all of them, or with `join` the ones a second
-   * start starts and restarts.
-   */
-  start(processes: Process[], options: StartOptions, join?: Join): void;
+  /** Write dekit.yaml, then start the plan's processes */
+  start(plan: StartPlan, options: StartOptions): void;
   /** Open the console; once it closes, stop the runner unless Detach left processes running */
   attach(): Promise<AttachResult>;
   control(verb: ControlVerb, taskPath: string): void;
@@ -274,8 +277,6 @@ export function runnersIn(parent: string, dekit?: Dekit): Runner[] {
 
 export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
   const configFile = path.join(root, "dekit.yaml");
-  let tasks: DekitTaskState[] | undefined;
-
   const readTasks = (): DekitTaskState[] | undefined => {
     // Without the file, no muxa started a runner here, and dekit need not be asked
     if (!fs.existsSync(configFile)) return undefined;
@@ -287,12 +288,6 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       return undefined;
     }
   };
-  /** The tasks as the first question found them, which every step of one start works from */
-  const runningTasks = () => {
-    tasks ??= readTasks();
-    return tasks;
-  };
-
   const status = (): { status?: unknown; socket?: string } | undefined => {
     const result = dekit.read(["-C", root, "runner", "status", "--json"]);
     if (result.status !== 0) return undefined;
@@ -317,26 +312,37 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
 
   return {
     root,
-    processes: () => runningTasks()?.map(processOf),
+    processes: () => readTasks()?.map(processOf),
     runs,
 
-    compare(processes, cwd) {
-      const comparison: Comparison = { start: [], changed: [] };
-      const running = runningTasks() ?? [];
+    plan(processes, cwd) {
+      const running = readTasks();
+      const plan: StartPlan = {
+        joins: running !== undefined,
+        changed: [],
+        started: [],
+        endedBefore: [],
+        processes,
+        runnerTasks: running ?? [],
+      };
       const config = buildDekitConfig(processes, { cwd, env: {} });
       for (const [taskPath, task] of Object.entries(config.tasks)) {
-        const runnerTask = running.find(({ path: p }) => p === taskPath);
-        if (!runnerTask) comparison.start.push(taskPath);
-        else if (!sameCommand(runnerTask.spec, task)) {
-          comparison.changed.push({
+        const runnerTask = running?.find(({ path: p }) => p === taskPath);
+        if (runnerTask && !sameCommand(runnerTask.spec, task)) {
+          plan.changed.push({
             taskPath,
             label: task.label,
             current: typedCommand(runnerTask.spec.cmd),
             next: typedCommand(task.cmd),
           });
-        } else if (!runnerTask.live) comparison.start.push(taskPath);
+        } else if (runnerTask?.live) continue;
+        plan.started.push(taskPath);
       }
-      return comparison;
+      const started = new Set(plan.started);
+      plan.endedBefore = plan.runnerTasks
+        .filter((task) => processOf(task).exit && !started.has(task.path))
+        .map((task) => task.path);
+      return plan;
     },
 
     stopOtherTitles() {
@@ -345,23 +351,25 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       }
     },
 
-    start(processes, options, join) {
+    start(plan, options) {
       const { layout, ...rest } = options;
-      const config = buildDekitConfig(processes, {
+      const config = buildDekitConfig(plan.processes, {
         ...rest,
         cwd: layout.cwd,
         // Also with no log files, so a later start with -k finds muxad in the runner
         muxad: { cmd: [process.execPath, path.resolve(process.argv[1] ?? "")], cwd: root },
       });
-      const running = join && runningTasks();
-      if (running) config.tasks = mergeTasks(running, config.tasks);
+      if (plan.joins) config.tasks = mergeTasks(plan.runnerTasks, config.tasks);
       const reload = ["-C", root, "reload", "--yes"];
+      const restarts = new Set(plan.changed.map(({ taskPath }) => taskPath));
       // `up` would start again a process of an earlier start that ended, and a reload adds a new one idle
-      const startCommands = join
+      const startCommands = plan.joins
         ? [
             reload,
-            ...join.start.map((task) => ["-C", root, "start", task]),
-            ...join.restart.map((task) => ["-C", root, "restart", task]),
+            ...plan.started
+              .filter((task) => !restarts.has(task))
+              .map((task) => ["-C", root, "start", task]),
+            ...[...restarts].map((task) => ["-C", root, "restart", task]),
           ]
         : [["-C", root, "up"], reload];
       for (const args of startCommands) debugLog(`Executing: ${dekitCommandLine(args)}`);

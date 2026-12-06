@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { dirLayout } from "@/dir-layout";
 import type { Process } from "@/processes";
-import { openRunner, runnerAt } from "@/runner";
+import { openRunner, runnerAt, type StartPlan } from "@/runner";
 
 /** A process record, as planProcesses returns it, with the task path and log file of its name */
 const processOf = (typed: string, command: string, more: Partial<Process> = {}): Process => {
@@ -77,7 +77,7 @@ describe("a start", () => {
     const cwd = startedDir();
     const dekit = scriptedDekit();
     const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
-    runner.start([processOf("web", "echo 1")], options(cwd));
+    runner.start(runner.plan([processOf("web", "echo 1")], cwd), options(cwd));
     const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
     expect(Object.keys(config.tasks)).toEqual(["web"]);
     expect(config.on_init.commands[1].target).toBe("@muxa/muxad");
@@ -103,7 +103,7 @@ describe("a start", () => {
     expect(dekit.calls.filter((call) => call === "runner stop")).toHaveLength(2);
   });
 
-  it("keeps every task of the runner that runs, and starts and restarts only the joined ones", () => {
+  it("keeps every task of the runner that runs, and starts and restarts only the planned ones, from one read", () => {
     const cwd = startedDir("dev");
     const dekit = scriptedDekit({
       read: (command) =>
@@ -126,16 +126,20 @@ describe("a start", () => {
                 state: "done",
                 spec: { label: "migrate *", cmd: "y", cwd: "/repo", type: "job" },
               },
+              {
+                path: "api",
+                state: "ready",
+                live: true,
+                spec: { label: "api", cmd: "echo 0", cwd },
+              },
             )
           : undefined,
     });
     const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
-    runner.start([processOf("web", "echo 1"), processOf("api", "echo 2")], options(cwd), {
-      start: ["web"],
-      restart: ["api"],
-    });
+    const plan = runner.plan([processOf("web", "echo 1"), processOf("api", "echo 2")], cwd);
+    runner.start(plan, options(cwd));
     const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
-    expect(Object.keys(config.tasks)).toEqual(["db", "migrate", "web", "api"]);
+    expect(Object.keys(config.tasks)).toEqual(["db", "migrate", "api", "web"]);
     expect(config.tasks.db).toEqual({
       label: "db *",
       cmd: ["docker", "compose", "up", "db"],
@@ -145,11 +149,8 @@ describe("a start", () => {
       tags: ["added-dependency"],
     });
     expect(config.tasks.migrate.type).toBe("job");
-    expect(dekit.calls.filter((call) => call !== "ls --json")).toEqual([
-      "reload --yes",
-      "start web",
-      "restart api",
-    ]);
+    expect(config.tasks.api.cmd).toBe("echo 2");
+    expect(dekit.calls).toEqual(["ls --json", "reload --yes", "start web", "restart api"]);
   });
 
   it("names the command that failed and dekit's error", () => {
@@ -158,14 +159,37 @@ describe("a start", () => {
       fail: (command) => (command === "up" ? "no runner" : undefined),
     });
     const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
-    expect(() => runner.start([processOf("web", "echo 1")], options(cwd))).toThrow(
-      `dekit '-C' '${runner.root}' 'up' failed: no runner`,
-    );
+    expect(() =>
+      runner.start(runner.plan([processOf("web", "echo 1")], cwd), options(cwd)),
+    ).toThrow(`dekit '-C' '${runner.root}' 'up' failed: no runner`);
   });
 });
 
-describe("a second start", () => {
-  const running = (task: object) => scriptedDekit({ read: () => lsJson(task) });
+describe("a start plan", () => {
+  const running = (...tasks: object[]) => scriptedDekit({ read: () => lsJson(...tasks) });
+  /** The plan's parts that a start reads, without the processes and tasks it hands back to the Runner */
+  const parts = ({ joins, changed, started, endedBefore }: StartPlan) => ({
+    joins,
+    changed,
+    started,
+    endedBefore,
+  });
+
+  it("starts every process when no muxa started a runner in the root, with no question to dekit", () => {
+    const cwd = startedDir();
+    const dekit = running();
+    const plan = openRunner(dirLayout(cwd), "dev", {}, dekit).plan(
+      [processOf("web", "echo 1"), processOf("api", "echo 2")],
+      cwd,
+    );
+    expect(parts(plan)).toEqual({
+      joins: false,
+      changed: [],
+      started: ["web", "api"],
+      endedBefore: [],
+    });
+    expect(dekit.calls).toEqual([]);
+  });
 
   it("leaves a process with the same command that runs, and starts one that ended", () => {
     const cwd = startedDir("dev");
@@ -176,16 +200,23 @@ describe("a second start", () => {
       {},
       running({ path: "web", state: "ready", live: true, spec }),
     );
-    expect(runs.compare([processOf("web", "echo 1")], cwd)).toEqual({ start: [], changed: [] });
+    expect(parts(runs.plan([processOf("web", "echo 1")], cwd))).toEqual({
+      joins: true,
+      changed: [],
+      started: [],
+      endedBefore: [],
+    });
     const ended = openRunner(
       dirLayout(cwd),
       "dev",
       {},
-      running({ path: "web", state: "exited", spec }),
+      running({ path: "web", state: "exited", exit_code: 1, spec }),
     );
-    expect(ended.compare([processOf("web", "echo 1")], cwd)).toEqual({
-      start: ["web"],
+    expect(parts(ended.plan([processOf("web", "echo 1")], cwd))).toEqual({
+      joins: true,
       changed: [],
+      started: ["web"],
+      endedBefore: [],
     });
   });
 
@@ -202,9 +233,33 @@ describe("a second start", () => {
         spec: { label: "web", cmd: ["sh", "-c", "echo 1 && echo 2"], cwd },
       }),
     );
-    expect(runner.compare([processOf("web", "echo 3"), processOf("api", "echo 4")], cwd)).toEqual({
-      start: ["api"],
+    expect(
+      parts(runner.plan([processOf("web", "echo 3"), processOf("api", "echo 4")], cwd)),
+    ).toEqual({
+      joins: true,
       changed: [{ taskPath: "web", label: "web", current: "echo 1 && echo 2", next: "echo 3" }],
+      started: ["web", "api"],
+      endedBefore: [],
+    });
+  });
+
+  it("lists the processes that exited before this start and do not start again", () => {
+    const cwd = startedDir("dev");
+    const runner = openRunner(
+      dirLayout(cwd),
+      "dev",
+      {},
+      running(
+        { path: "api", state: "exited", exit_code: 3, spec: { label: "api", cmd: "echo 2", cwd } },
+        { path: "db", state: "idle", spec: { label: "db", cmd: "echo 3", cwd } },
+        { path: "web", state: "exited", exit_code: 1, spec: { label: "web", cmd: "echo 1", cwd } },
+      ),
+    );
+    expect(parts(runner.plan([processOf("web", "echo 1")], cwd))).toEqual({
+      joins: true,
+      changed: [],
+      started: ["web"],
+      endedBefore: ["api"],
     });
   });
 });
@@ -230,6 +285,22 @@ describe("the processes of a runner", () => {
       { taskPath: "web", name: "db *", live: false },
       { taskPath: "api", name: "api", live: false, exit: { code: 3, signal: null } },
     ]);
+  });
+
+  it("are read from dekit at each call", () => {
+    const cwd = startedDir("dev");
+    const answers = [
+      lsJson({ path: "web", state: "ready", live: true, spec: { label: "web" } }),
+      lsJson({ path: "web", state: "idle", spec: { label: "web" } }),
+    ];
+    const runner = openRunner(
+      dirLayout(cwd),
+      "dev",
+      {},
+      scriptedDekit({ read: () => answers.shift() }),
+    );
+    expect(runner.processes()?.[0]?.live).toBe(true);
+    expect(runner.processes()?.[0]?.live).toBe(false);
   });
 
   it("are undefined when no muxa started a runner in the root, with no question to dekit", () => {
