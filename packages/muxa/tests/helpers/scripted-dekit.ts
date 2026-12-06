@@ -30,7 +30,6 @@ export function scriptedDekit({ read, fail, onAttach }: Script = {}): ScriptedDe
     return command;
   };
   return {
-    startsProcesses: true,
     calls,
     written,
     read(args) {

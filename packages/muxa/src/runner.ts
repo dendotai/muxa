@@ -46,7 +46,7 @@ export interface DekitConfig {
 }
 
 /** How dekit starts muxad: muxa's own program, in the runner root */
-interface MuxadStart {
+interface MuxadTask {
   cmd: string[];
   cwd: string;
 }
@@ -71,8 +71,6 @@ export interface DekitResult {
  * that changes something; unit tests answer from a script.
  */
 export interface Dekit {
-  /** False in test mode, which starts no process and writes no file */
-  readonly startsProcesses: boolean;
   /** A command that only reads */
   read(args: string[]): DekitResult;
   /** A command that changes the runner */
@@ -96,7 +94,6 @@ export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
     return { status, stdout: stdout ?? "", stderr: stderr ?? "", ...(error && { error }) };
   };
   return {
-    startsProcesses: true,
     read: (args) => result(args),
     run: (args) => result(args, true),
     spawn(args, { detached = false } = {}) {
@@ -117,54 +114,12 @@ export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
   };
 }
 
-/** The environment variables test mode prints, for the tests that check what a process gets */
-const PRINTED_ENV = [
-  "FORCE_COLOR",
-  "CUSTOM_ENV",
-  "SPECIAL_VAR",
-  "NODE_ENV",
-  "PATH",
-  "HOME",
-  "NO_COLOR",
-  "CI",
-  "GITHUB_ACTIONS",
-];
+/** A dekit command line as muxa prints it */
+export const dekitCommandLine = (args: string[]) =>
+  `dekit ${args.map((arg) => `'${arg}'`).join(" ")}`;
 
-/**
- * Test mode: reads go to the real dekit, so a test can drive a runner it started; each command
- * that changes something is printed, and the console ends muxa with the variables it would get.
- */
-export function testModeDekit(env: NodeJS.ProcessEnv): Dekit {
-  const real = realDekit(env);
-  const print = (args: string[]): DekitResult => {
-    console.log(`Would execute: ${quoted(args)}`);
-    return { status: 0, stdout: "", stderr: "" };
-  };
-  return {
-    startsProcesses: false,
-    read: real.read,
-    run: print,
-    spawn: print,
-    async attach(args) {
-      print(args);
-      print(stopRunner(args[1] ?? ""));
-      for (const [key, value] of Object.entries(env)) {
-        if (key.startsWith("MUXA_") || key.startsWith("TEST_") || PRINTED_ENV.includes(key)) {
-          console.log(`${key}=${value}`);
-        }
-      }
-      process.exit(0);
-    },
-    writeConfig(file, yaml) {
-      console.log(`Would write ${file}:`);
-      process.stdout.write(yaml);
-    },
-  };
-}
-
-const quoted = (args: string[]) => `dekit ${args.map((arg) => `'${arg}'`).join(" ")}`;
-
-const stopRunner = (root: string) => ["-C", root, "runner", "stop"];
+/** The arguments of `runner stop` for the runner of `root` */
+export const stopRunner = (root: string) => ["-C", root, "runner", "stop"];
 
 /** A task state, as `dekit help cli/ls` lists them */
 type TaskState =
@@ -266,11 +221,15 @@ export interface Runner {
   runs(): boolean;
   compare(processes: Process[], cwd: string): Comparison;
   /**
-   * Write dekit.yaml, stop a runner of the directory under another title, run `beforeStart` unless the
-   * Dekit starts no process, then start
-   * the processes: all of them, or with `join` the ones a second start starts and restarts.
+   * Stop each runner of the directory under another title: a change of the title moves the root,
+   * and the runner under the old one would keep running the same processes
    */
-  start(processes: Process[], options: StartOptions, join?: Join, beforeStart?: () => void): void;
+  stopOtherTitles(): void;
+  /**
+   * Write dekit.yaml, then start the processes: all of them, or with `join` the ones a second
+   * start starts and restarts.
+   */
+  start(processes: Process[], options: StartOptions, join?: Join): void;
   /** Open the console; once it closes, stop the runner unless Detach left processes running */
   attach(): Promise<AttachResult>;
   control(verb: ControlVerb, taskPath: string): void;
@@ -286,18 +245,20 @@ export interface RunnerWatchHandlers {
   onError(message: string): void;
 }
 
-/** The runner of the layout's processes under `title`; `env` is the variables of every process */
+/**
+ * The runner of the layout's processes under `title`; `env` is the variables of every process,
+ * which the real dekit gets when no `dekit` is given
+ */
 export function openRunner(
   layout: DirLayout,
   title: string,
   env: Record<string, string>,
   dekit?: Dekit,
 ): Runner {
-  const dekitEnv = { ...process.env, ...env };
-  const chosen =
-    dekit ??
-    (process.env.MUXA_TEST_MODE === "true" ? testModeDekit(dekitEnv) : realDekit(dekitEnv));
-  return runnerAt(path.join(layout.runnersDir, dirName(title)), chosen);
+  return runnerAt(
+    path.join(layout.runnersDir, dirName(title)),
+    dekit ?? realDekit({ ...process.env, ...env }),
+  );
 }
 
 /** The runner of every muxa that started in the layout's directory, under any title */
@@ -347,7 +308,9 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
     const result = dekit.run(args);
     if (result.error) throw new Error(`muxa cannot start dekit: ${result.error.message}`);
     if (result.status !== 0) {
-      throw new Error(`${quoted(args)} failed: ${(result.stderr || result.stdout).trim()}`);
+      throw new Error(
+        `${dekitCommandLine(args)} failed: ${(result.stderr || result.stdout).trim()}`,
+      );
     }
   };
 
@@ -375,7 +338,13 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       return comparison;
     },
 
-    start(processes, options, join, beforeStart) {
+    stopOtherTitles() {
+      for (const other of runnersIn(path.dirname(root), dekit)) {
+        if (other.root !== root && other.runs()) run(stopRunner(other.root));
+      }
+    },
+
+    start(processes, options, join) {
       const { layout, ...rest } = options;
       const config = buildDekitConfig(processes, {
         ...rest,
@@ -394,14 +363,9 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
             ...join.restart.map((task) => ["-C", root, "restart", task]),
           ]
         : [["-C", root, "up"], reload];
-      for (const args of startCommands) debugLog(`Executing: ${quoted(args)}`);
+      for (const args of startCommands) debugLog(`Executing: ${dekitCommandLine(args)}`);
 
       dekit.writeConfig(configFile, toYaml(config), layout);
-      // A change of the title moves the root, and the runner under the old one would keep running the same processes
-      for (const other of runnersIn(path.dirname(root), dekit)) {
-        if (other.root !== root && other.runs()) run(stopRunner(other.root));
-      }
-      if (dekit.startsProcesses) beforeStart?.();
       for (const args of startCommands) run(args);
     },
 
@@ -488,7 +452,7 @@ function rootsIn(parent: string): string[] {
  * The dekit.yaml of the processes. `logDir` is absolute, or undefined when muxa writes no log files.
  * With `muxad`, the runner adds muxad when it loads.
  */
-export function buildDekitConfig(
+function buildDekitConfig(
   processes: Process[],
   {
     cwd,
@@ -501,7 +465,7 @@ export function buildDekitConfig(
     logDir?: string;
     env: Record<string, string>;
     mouseScrollSpeed?: number;
-    muxad?: MuxadStart;
+    muxad?: MuxadTask;
   },
 ): DekitConfig {
   const tasks = Object.fromEntries(
@@ -548,7 +512,7 @@ export function buildDekitConfig(
  * The config as YAML. Each string is a JSON string, which YAML reads as a double-quoted scalar, so
  * no text in a name or a command can change the structure.
  */
-export function toYaml(config: DekitConfig): string {
+function toYaml(config: DekitConfig): string {
   const lines: string[] = [];
   const write = (value: unknown, indent: string) => {
     for (const [key, child] of Object.entries(value as object)) {

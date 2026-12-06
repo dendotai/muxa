@@ -4,7 +4,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { denoWorkspacePatterns, readDenoConfig } from "./deno-config";
-import { detectPackageManager, type PackageManager } from "./package-manager";
+import {
+  detectPackageManager,
+  type PackageManager,
+  type PackageManagerInfo,
+} from "./package-manager";
 
 export interface WorkspaceInfo {
   /** Package name from package.json */
@@ -22,6 +26,8 @@ export interface WorkspaceConfig {
   root: string;
   /** Type of workspace configuration found */
   type: PackageManager | null;
+  /** The package manager of the root, which runs each script */
+  packageManager: PackageManagerInfo;
 }
 
 /**
@@ -85,7 +91,7 @@ export function discoverWorkspaces(root = process.cwd()): WorkspaceConfig {
     if (name) packages.set(name, info);
   }
 
-  return { packages, root, type: workspaceType };
+  return { packages, root, type: workspaceType, packageManager: packageManagerInfo };
 }
 
 /** Each package once: `config.packages` holds a package under each name and path it answers to */

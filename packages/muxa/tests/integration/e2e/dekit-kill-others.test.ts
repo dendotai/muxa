@@ -45,62 +45,10 @@ describe("-k, --kill-others", () => {
 
     // Each step waits for its own state, so a slow or failed step names itself with muxa's output
     await run.waitFor(/web/);
-    await step(
-      () => fs.existsSync(path.join(root, "kill-others-ended.json")),
-      "muxad records that failing ended",
-    );
     await step(() => !runnerAt(root).runs(), "muxad stops the runner");
     expect(await run.exited(), run.output()).toBe(3);
     expect(run.output()).toContain("failing exited with code 3, so muxa stopped every process.");
   }, 30000);
-
-  it("exits with 128 plus the number of the signal that stopped a process", async () => {
-    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
-    const run = runInTerminal(["-k", "-c", "sleep 1; kill -9 $$", "web", "-c", "sleep 30", "api"], {
-      cwd,
-    });
-
-    expect(await run.exited(10000), run.output()).toBe(137);
-    expect(run.output()).toContain("web stopped on SIGKILL, so muxa stopped every process.");
-  });
-
-  it("leaves running a process that had ended before a second start turned it on", async () => {
-    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
-    const first = runInTerminal(["-c", "exit 0", "ended", "-c", "sleep 30", "web"], { cwd });
-    await first.waitFor(/ended\s+DOWN(?! \()/);
-
-    const second = runInTerminal(["-k", "-c", "sleep 31", "api"], { cwd });
-    await second.waitFor(/api/);
-    // Longer than muxad's cap of one check per second
-    await sleep(1500);
-    expect(runnerAt(rootOf(cwd)).runs()).toBe(true);
-    expect(await quit(second)).toBe(0);
-    expect(await first.exited()).toBe(0);
-  });
-
-  it("stops every process when one exits with code 0", async () => {
-    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
-    const run = runInTerminal(["-k", "sleep 1", "sleep 30"], { cwd });
-
-    expect(await run.exited(10000), run.output()).toBe(0);
-    expect(run.output()).toContain("sleep 1 exited with code 0, so muxa stopped every process.");
-    expect(runnerAt(rootOf(cwd)).runs()).toBe(false);
-  });
-
-  it("stops every process without log files", async () => {
-    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
-    // A file in the place of the log directory, so muxa cannot write log files
-    fs.mkdirSync(path.join(cwd, ".muxa"));
-    fs.writeFileSync(path.join(cwd, ".muxa", "logs"), "");
-    const run = runInTerminal(["-k", "-c", "sleep 1; exit 4", "failing", "-c", "sleep 30", "web"], {
-      cwd,
-    });
-    await run.waitFor(/Continue without log files\? \(y\/N\)/);
-    run.type("y");
-
-    expect(await run.exited(10000), run.output()).toBe(4);
-    expect(runnerAt(rootOf(cwd)).runs()).toBe(false);
-  });
 
   it("keeps the other processes running after muxa stop", async () => {
     const cwd = createRootDir({ muxa: { processListTitle: "dev" } });

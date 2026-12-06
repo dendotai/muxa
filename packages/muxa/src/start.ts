@@ -1,9 +1,9 @@
+import * as os from "node:os";
 import { dirLayout, recordLogDir } from "./dir-layout";
-import { reportEndedProcess } from "./kill-others";
 import { startRun } from "./log-dir";
 import { offerLogsLine } from "./logs-line";
-import { collectReports, type MuxadConfig, prepareStart } from "./muxad-files";
-import { DENO_MISSING_ERROR, detectPackageManager } from "./package-manager";
+import { type EndedProcess, type MuxadHandle, startMuxad } from "./muxad";
+import { DENO_MISSING_ERROR } from "./package-manager";
 import type { ParseResult } from "./parser";
 import { duplicateNames } from "./process-names";
 import { planProcesses } from "./processes";
@@ -20,13 +20,13 @@ export interface StartContext {
   output: Output;
   /** Whether a person can answer a question: stdin is a terminal */
   interactive: boolean;
-  /** `MUXA_TEST_MODE`: the start writes no log file */
+  /** `MUXA_TEST_MODE`: the start writes no log file and tells muxad nothing */
   testMode: boolean;
   /** `FORCE_COLOR` as muxa got it */
   forceColor: string | undefined;
   /** `MUXA_TEST_SKIP_LOGS_LINE_QUESTION` */
   skipLogsLineQuestion: boolean;
-  /** Without one, the Runner picks the real dekit, or test mode's */
+  /** Test mode's dekit or a test's; without one, the real dekit */
   dekit?: Dekit;
 }
 
@@ -48,7 +48,7 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   const workspace = discoverWorkspaces(cwd);
   debugLog(`Found ${uniquePackages(workspace).length} workspace packages`);
 
-  const packageManager = detectPackageManager(workspace.root);
+  const { packageManager } = workspace;
   debugLog(`Detected package manager: ${packageManager.type}`);
   const runsScripts = parsed.commands.some((cmd) => cmd.type === "script");
   if (packageManager.type === "deno" && !packageManager.available && runsScripts) {
@@ -133,11 +133,22 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
     }
   }
 
-  const muxadConfig: MuxadConfig | undefined = writesLogFiles
-    ? { logDir: layout.logDir, logFiles, limits: resolveLogLimits(layout, settings) }
-    : undefined;
-
-  let firstCheckError: string | undefined;
+  // Before muxad's first check, which can rotate the log files the old title's processes write
+  runner.stopOtherTitles();
+  let muxad: MuxadHandle | undefined;
+  if (!context.testMode) {
+    // A process that ended before this start does not stop the others
+    const endedBefore = (runningProcesses ?? [])
+      .filter((process) => process.exit && !started?.has(process.taskPath))
+      .map((process) => process.taskPath);
+    muxad = startMuxad(runner.root, {
+      endedBefore: parsed.killOthers ? endedBefore : undefined,
+      config: writesLogFiles
+        ? { logDir: layout.logDir, logFiles, limits: resolveLogLimits(layout, settings) }
+        : undefined,
+      runnerRuns: runningProcesses !== undefined,
+    });
+  }
   runner.start(
     processes,
     {
@@ -147,17 +158,6 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
       mouseScrollSpeed: settings.mouseScrollSpeed,
     },
     join,
-    () => {
-      // A process that ended before this start does not stop the others
-      const endedBefore = (runningProcesses ?? [])
-        .filter((process) => process.exit && !started?.has(process.taskPath))
-        .map((process) => process.taskPath);
-      firstCheckError = prepareStart(runner.root, {
-        endedBefore: parsed.killOthers ? endedBefore : undefined,
-        config: muxadConfig,
-        runnerRuns: runningProcesses !== undefined,
-      });
-    },
   );
 
   let attached: AttachResult;
@@ -173,11 +173,7 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
     output.log(`${listText(leftRunning)} ${verb} running. Run muxa here to open them again.`);
   }
   if (stopError) output.error(`Warning: ${stopError}`);
-  const { ended, watchError, logLimitsError } = collectReports(runner.root, {
-    killOthers: parsed.killOthers ?? false,
-    hasLogFiles: muxadConfig !== undefined,
-    firstCheckError,
-  });
+  const { ended, watchError, logLimitsError } = muxad?.reports() ?? {};
   if (logLimitsError) {
     output.error(
       `Warning: muxa cannot keep the log files in ${layout.shortLogDir} under their size limits: ${logLimitsError}`,
@@ -190,4 +186,23 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
     return report.code;
   }
   return attached.code || 0;
+}
+
+/** What the screen's muxa prints after muxad stopped the runner, and the code muxa exits with */
+function reportEndedProcess({ name, exitCode, signal }: EndedProcess): {
+  message: string;
+  code: number;
+} {
+  if (!signal) {
+    return {
+      message: `${name} exited with code ${exitCode ?? 0}, so muxa stopped every process.`,
+      code: exitCode ?? 0,
+    };
+  }
+  const signalName = Object.entries(os.constants.signals).find(([, n]) => n === signal)?.[0];
+  return {
+    message: `${name} stopped on ${signalName ?? `signal ${signal}`}, so muxa stopped every process.`,
+    // A shell's exit code for a program that a signal stopped
+    code: 128 + signal,
+  };
 }

@@ -7,8 +7,9 @@ import { runMigrate } from "./migrate";
 import { runMuxad } from "./muxad";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./process-control";
-import { MUXAD_ENV } from "./runner";
+import { MUXAD_ENV, runnerAt } from "./runner";
 import { checkNestedExecution, runStart } from "./start";
+import { isTestMode, testModeDekit } from "./test-mode";
 import { formatError } from "./utils";
 import { discoverWorkspaces, formatWorkspaceList } from "./workspace";
 
@@ -17,7 +18,7 @@ async function main() {
   try {
     if (process.env[MUXAD_ENV] === "1") {
       // dekit starts muxad in the runner root
-      runMuxad(process.cwd());
+      runMuxad(process.cwd(), runnerAt(process.cwd()));
       return;
     }
 
@@ -77,15 +78,17 @@ async function main() {
     // After the commands that start nothing: an agent that muxa runs as a process reads the other processes with `muxa logs`
     checkNestedExecution();
 
+    const testMode = isTestMode();
     process.exit(
       await runStart(parsed, {
         cwd: process.cwd(),
         ask: confirm,
         output: console,
         interactive: process.stdin.isTTY === true,
-        testMode: process.env.MUXA_TEST_MODE === "true",
+        testMode,
         forceColor: process.env.FORCE_COLOR,
         skipLogsLineQuestion: Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION),
+        dekit: testMode ? testModeDekit() : undefined,
       }),
     );
   } catch (error) {

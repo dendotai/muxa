@@ -18,82 +18,6 @@ export interface MuxaResult {
   code: number | null;
 }
 
-export interface MuxaCommandResult {
-  /** The `cmd` of the first task in dekit.yaml: an argument list when muxa runs it in a shell */
-  command: string | string[] | null;
-  error: string | null;
-}
-
-// Run muxa in test mode and capture the command of its first process
-export function getMuxaCommand(args: string[], cwd?: string): Promise<MuxaCommandResult> {
-  return new Promise((resolve) => {
-    // Don't override env, just add what we need
-    const env = {
-      ...process.env,
-      MUXA_TEST_MODE: "true",
-    };
-
-    const proc = spawn(muxaRuntime, [muxaPath, ...args], {
-      env,
-      cwd: cwd || process.cwd(),
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-
-    trackProcess(proc);
-
-    let stdout = "";
-    let stderr = "";
-    let finished = false;
-
-    // Handle spawn errors (e.g., bun not found)
-    proc.on("error", (error) => {
-      if (!finished) {
-        finished = true;
-        clearTimeout(timeoutHandle);
-        resolve({
-          command: null,
-          error: `Failed to spawn process: ${error.message}`,
-        });
-      }
-    });
-
-    proc.stdout?.on("data", (data) => {
-      stdout += data.toString();
-    });
-
-    proc.stderr?.on("data", (data) => {
-      stderr += data.toString();
-    });
-
-    proc.on("close", (code) => {
-      if (!finished) {
-        finished = true;
-        clearTimeout(timeoutHandle);
-
-        if (code === 0) {
-          resolve({ command: dekitTasksOf(stdout)?.[0]?.cmd ?? null, error: null });
-        } else {
-          resolve({
-            command: null,
-            error: stderr || `Process exited with code ${code}`,
-          });
-        }
-      }
-    });
-
-    const timeoutHandle = setTimeout(() => {
-      if (!finished) {
-        finished = true;
-        proc.kill("SIGKILL");
-        resolve({
-          command: null,
-          error: `Timeout after ${QUICK_TIMEOUT}ms`,
-        });
-      }
-    }, QUICK_TIMEOUT);
-  });
-}
-
 // Run muxa and capture output with configurable timeout
 export function runMuxa(
   args: string[],
@@ -280,11 +204,6 @@ export interface MuxaProcess {
   log: string | null;
 }
 
-export interface MuxaProcessesResult {
-  processes: MuxaProcess[] | null;
-  error: string | null;
-}
-
 /** The dekit.yaml in test mode's output and the directory muxa would write it in, or null when it printed none */
 export function dekitConfigOf(stdout: string): {
   root: string;
@@ -305,24 +224,17 @@ export function dekitTasksOf(stdout: string): DekitTask[] | null {
 
 /** The processes of the dekit.yaml in test mode's output, in the order muxa starts them */
 export function processesOf(stdout: string): MuxaProcess[] {
-  return (dekitTasksOf(stdout) ?? []).map(({ label, cmd, cwd, log }) => ({
+  const dekit = dekitConfigOf(stdout);
+  return dekit ? processesOfConfig(dekit.config) : [];
+}
+
+/** The processes of a dekit.yaml, in the order muxa starts them */
+export function processesOfConfig(config: DekitConfig): MuxaProcess[] {
+  return Object.values(config.tasks).map(({ label, cmd, cwd, log }) => ({
     name: label,
     command:
       Array.isArray(cmd) && cmd[0] === "sh" && cmd[1] === "-c" ? String(cmd[2]) : String(cmd),
     dir: cwd,
     log: log?.file ?? null,
   }));
-}
-
-// Tests of names, commands, and directories read them here, so a change to how muxa starts dekit changes only this helper
-export async function getMuxaProcesses(
-  args: string[],
-  cwd?: string,
-  env?: Record<string, string>,
-): Promise<MuxaProcessesResult> {
-  const result = await runMuxa(args, { cwd, env, timeout: QUICK_TIMEOUT });
-  if (result.code !== 0) {
-    return { processes: null, error: result.stderr || `Process exited with code ${result.code}` };
-  }
-  return { processes: processesOf(result.stdout), error: null };
 }
