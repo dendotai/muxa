@@ -58,7 +58,7 @@ At each start, `start` writes `dekit.yaml` in the runner root and runs `dekit -C
 
 ## Shell wrapping
 
-dekit runs a task's `cmd` without a shell, and refuses a string `cmd` with a shell's syntax in it. `needsShellWrapping` in `packages/muxa/src/shell.ts` decides whether a command runs as `["sh", "-c", "<command>"]`; any other command is dekit's string form, which dekit splits into words.
+dekit runs a task's `cmd` without a shell, and refuses a string `cmd` with a shell's syntax in it. `packages/muxa/src/shell.ts` owns a command's dekit form: `dekitCommand` gives `["sh", "-c", "<command>"]` when `needsShellWrapping` finds a shell's syntax, and otherwise the string form, which dekit splits into words. `typedCommand` gives back the command as typed, and `sameDekitCommand` compares two forms as dekit runs them, for a second start; `oldWrappedTabName` gives the tab name of a wrapped command in the muxa versions that passed dekit its commands with `--names`. Only the Runner builds the dekit form, from a `Process`'s `command`.
 
 A command is wrapped when `needsShellWrapping` finds any of:
 

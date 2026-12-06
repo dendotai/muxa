@@ -45,7 +45,6 @@ describe("planProcesses", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("backend:dev");
-      expect(result[0]?.needsShell).toBe(false);
       expect(result[0]?.command).toBe("npm run dev");
       expect(result[0]?.dir).toMatch(/\/packages\/backend$/);
     });
@@ -91,43 +90,11 @@ describe("planProcesses", () => {
         typed: "test",
         tabName: "test",
         command: "echo hello",
-        needsShell: false,
         taskPath: "test",
         deps: [],
         added: false,
         job: false,
       });
-    });
-
-    it("should detect shell operators and set needsShell", () => {
-      tempDir = createMonorepoFixture({
-        type: "npm",
-        packages: [],
-      });
-      process.chdir(tempDir);
-      const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(tempDir);
-
-      const shellCommands = [
-        "echo hello && echo world",
-        "echo hello || echo world",
-        "echo hello | grep world",
-        "echo hello; echo world",
-        "echo hello > output.txt",
-        "echo hello < input.txt",
-        "ls *.txt",
-        "echo $HOME",
-      ];
-
-      for (const cmd of shellCommands) {
-        const parsed: ParseResult = {
-          mode: "advanced",
-          commands: [{ type: "command", command: cmd }],
-        };
-
-        const result = planProcesses(parsed, workspace, packageManager);
-        expect(result[0]?.needsShell).toBe(true);
-      }
     });
   });
 
@@ -150,7 +117,6 @@ describe("planProcesses", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("api:dev");
-      expect(result[0]?.needsShell).toBe(false);
       expect(result[0]?.command).toBe("npm run dev");
       expect(result[0]?.dir).toMatch(/\/packages\/api$/);
     });
@@ -212,7 +178,6 @@ describe("planProcesses", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("list");
-      expect(result[0]?.needsShell).toBe(false);
       expect(result[0]?.command).toBe("ls -la");
       expect(result[0]?.dir).toMatch(/\/packages\/web$/);
     });

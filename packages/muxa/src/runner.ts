@@ -7,6 +7,7 @@ import { logFilePath } from "./log-dir";
 import type { ReadyCheck } from "./parser";
 import type { Process } from "./processes";
 import { watchRunnerTasks } from "./runner-events";
+import { type DekitCommand, dekitCommand, sameDekitCommand, typedCommand } from "./shell";
 import { debugLog, formatError } from "./utils";
 
 /** The tag of an added dependency's task, so muxa names it without the ` *` of its tab */
@@ -18,7 +19,7 @@ const ADDED_SUFFIX = " *";
 /** A task of dekit.yaml, with the keys muxa writes */
 export interface DekitTask {
   label: string;
-  cmd: string | string[];
+  cmd: DekitCommand;
   cwd: string;
   autostart: true;
   log?: { file: string; mode: "append" };
@@ -330,8 +331,8 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
           comparison.changed.push({
             taskPath,
             label: task.label,
-            current: commandText(runnerTask.spec.cmd),
-            next: commandText(task.cmd),
+            current: typedCommand(runnerTask.spec.cmd),
+            next: typedCommand(task.cmd),
           });
         } else if (!runnerTask.live) comparison.start.push(taskPath);
       }
@@ -472,8 +473,7 @@ function buildDekitConfig(
     processes.map((process): [string, DekitTask] => {
       const task: DekitTask = {
         label: `${process.typed}${process.added ? ADDED_SUFFIX : ""}`,
-        // dekit runs no shell: a string is split into words, and a shell's syntax in it is an error
-        cmd: process.needsShell ? ["sh", "-c", process.command] : process.command,
+        cmd: dekitCommand(process.command),
         cwd: process.dir ?? cwd,
         autostart: true,
       };
@@ -569,20 +569,5 @@ function mergeTasks(
 }
 
 function sameCommand(current: Partial<DekitTask>, task: DekitTask): boolean {
-  return (
-    JSON.stringify(words(current.cmd)) === JSON.stringify(words(task.cmd)) &&
-    current.cwd === task.cwd
-  );
-}
-
-/** dekit splits a string `cmd` into words, and `dekit ls` gives the words */
-function words(cmd: DekitTask["cmd"] | undefined): string[] {
-  return typeof cmd === "string" ? cmd.split(/\s+/).filter(Boolean) : (cmd ?? []);
-}
-
-/** The command as the user typed it: without the `sh -c` that muxa wraps it in */
-function commandText(cmd: DekitTask["cmd"] | undefined): string {
-  if (typeof cmd === "string") return cmd;
-  if (cmd?.length === 3 && cmd[0] === "sh" && cmd[1] === "-c") return cmd[2] ?? "";
-  return (cmd ?? []).join(" ");
+  return sameDekitCommand(current.cmd, task.cmd) && current.cwd === task.cwd;
 }
