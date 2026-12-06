@@ -58,14 +58,14 @@ At each start, `start` writes `dekit.yaml` in the runner root and runs `dekit -C
 
 ## Shell wrapping
 
-dekit runs a task's `cmd` without a shell, and refuses a string `cmd` with a shell's syntax in it. `packages/muxa/src/shell.ts` owns a command's dekit form: `dekitCommand` gives `["sh", "-c", "<command>"]` when `needsShellWrapping` finds a shell's syntax, and otherwise the string form, which dekit splits into words. `typedCommand` gives back the command as typed, and `sameDekitCommand` compares two forms as dekit runs them, for a second start; `oldWrappedTabName` gives the tab name of a wrapped command in the muxa versions that passed dekit its commands with `--names`. Only the Runner builds the dekit form, from a `Process`'s `command`.
+dekit runs a task's `cmd` without a shell, and refuses a string `cmd` with a shell's syntax in it. `packages/muxa/src/shell.ts` owns a command's dekit form: `dekitCommand` gives `["sh", "-c", "<command>"]` when `needsShellWrapping` finds a shell's syntax, and otherwise the string form, which dekit splits into words. `typedCommand` gives back the command as typed, and `sameDekitCommand` compares two forms as dekit runs them, for a second start; `mprocsModeTabName` gives the tab name a command had when muxa ran `dekit mprocs` with `--names` (ADR 0002), for a log file of that time. Only the Runner builds the dekit form, from a `Process`'s `command`.
 
 A command is wrapped when `needsShellWrapping` finds any of:
 
 - an operator or redirection: `&`, `|`, `;`, `<`, `>`
 - a glob: `*`, `?`, `[`, `]`
 - text in braces: `{a,b}`, `{x}`
-- a variable: `$VAR`, `${VAR}`
+- a `$`: `$VAR`, `${VAR}`, `$$`
 - command substitution or a subshell: `` `cmd` ``, `$(cmd)`, `(cmd)`
 - a `~` at the start of a word or after `:`
 - a backslash

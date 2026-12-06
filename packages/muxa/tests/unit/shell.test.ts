@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { composeCommand } from "@/compose";
 import {
   dekitCommand,
+  mprocsModeTabName,
   needsShellWrapping,
-  oldWrappedTabName,
   sameDekitCommand,
   typedCommand,
 } from "@/shell";
@@ -34,13 +34,15 @@ describe("dekitCommand", () => {
     expect(dekitCommand(composeCommand("db"))).toBe(composeCommand("db"));
   });
 
-  // sameDekitCommand splits a string command on spaces, as dekit does only for plain words
   it("gives a string only for plain words: no quote, backslash, $, or line break", () => {
     for (const command of [
       "echo 'a b'",
       'echo "a b"',
       "echo a\\ b",
       "echo $A",
+      "echo $$",
+      "echo $@",
+      "echo a$ b",
       "echo a\nb",
       "echo a\rb",
     ]) {
@@ -96,14 +98,14 @@ describe("sameDekitCommand", () => {
   });
 });
 
-describe("oldWrappedTabName", () => {
+describe("mprocsModeTabName", () => {
   it("gives a plain command as it is", () => {
-    expect(oldWrappedTabName("npm run dev")).toBe("npm run dev");
+    expect(mprocsModeTabName("npm run dev")).toBe("npm run dev");
   });
 
   it("gives a wrapped command as sh -c with each quote escaped", () => {
-    expect(oldWrappedTabName("a && b")).toBe("sh -c 'a && b'");
-    expect(oldWrappedTabName("echo 'x'")).toBe("sh -c 'echo '\\''x'\\'''");
+    expect(mprocsModeTabName("a && b")).toBe("sh -c 'a && b'");
+    expect(mprocsModeTabName("echo 'x'")).toBe("sh -c 'echo '\\''x'\\'''");
   });
 });
 

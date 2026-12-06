@@ -25,14 +25,15 @@ export function sameDekitCommand(
 }
 
 /**
- * The tab name that muxa versions which passed dekit its commands with `--names` gave a command,
- * which names its log file
+ * The tab name a command had when muxa ran `dekit mprocs` with `--names` (ADR 0002), which names
+ * its log file
  */
-export function oldWrappedTabName(command: string): string {
+export function mprocsModeTabName(command: string): string {
   return needsShellWrapping(command) ? `sh -c '${escapeShellCommand(command)}'` : command;
 }
 
-// A plain split, since dekitCommand gives a string only for words with no quote, backslash, or `$`
+// A plain split, since dekitCommand gives a string only for words with no quote, backslash, `$`,
+// or line break
 function dekitWords(cmd: DekitCommand | undefined): string[] {
   return typeof cmd === "string" ? cmd.split(/\s+/).filter(Boolean) : (cmd ?? []);
 }
@@ -47,10 +48,9 @@ export function needsShellWrapping(command: string): boolean {
 
   if (/\{[^}]+\}/.test(command)) return true;
 
-  if (/\$[\w{]/.test(command)) return true;
+  if (/\$/.test(command)) return true;
 
   if (/`[^`]+`/.test(command)) return true;
-  if (/\$\([^)]+\)/.test(command)) return true;
 
   if (/\([^)]+\)/.test(command)) return true;
 
