@@ -3,7 +3,6 @@ import { dirLayout, recordLogDir } from "./dir-layout";
 import { startRun } from "./log-dir";
 import { offerLogsLine } from "./logs-line";
 import { type EndedProcess, type MuxadHandle, startMuxad } from "./muxad";
-import { DENO_MISSING_ERROR } from "./package-manager";
 import type { ParseResult } from "./parser";
 import { duplicateNames } from "./process-names";
 import { planProcesses } from "./processes";
@@ -47,20 +46,13 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   const workspace = discoverWorkspaces(cwd);
   debugLog(`Found ${uniquePackages(workspace).length} workspace packages`);
 
-  const { packageManager } = workspace;
-  debugLog(`Detected package manager: ${packageManager.type}`);
-  const runsScripts = parsed.commands.some((cmd) => cmd.type === "script");
-  if (packageManager.type === "deno" && !packageManager.available && runsScripts) {
-    throw new Error(DENO_MISSING_ERROR);
-  }
-  if (packageManager.missing && runsScripts) {
-    output.error(
-      `Warning: ${packageManager.missing} is not in PATH, so muxa runs scripts with npm.`,
-    );
+  debugLog(`Detected package manager: ${workspace.scriptManager}`);
+  if (workspace.fallbackWarning && parsed.commands.some((cmd) => cmd.type === "script")) {
+    output.error(`Warning: ${workspace.fallbackWarning}`);
   }
 
-  // An unknown --dep name or a loop stops muxa here, before a question or a start
-  const processes = planProcesses(parsed, workspace, packageManager, cwd);
+  // A missing Deno, an unknown --dep name, or a loop stops muxa here, before a question or a start
+  const processes = planProcesses(parsed, workspace, cwd);
 
   const layout = dirLayout(cwd);
   const settings = readSettings(layout);

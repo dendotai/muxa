@@ -3,10 +3,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { confirm } from "@den-ai/yeah-no";
 import { type Conversion, convertScript, shellWords } from "./migrate-scripts";
-import { detectPackageManager, getRunCommand, type PackageManager } from "./package-manager";
 import { isTestMode } from "./test-mode";
 import { escapeRegex, listText } from "./utils";
-import { discoverWorkspaces } from "./workspace";
+import { discoverWorkspaces, type PackageManager, runCommand } from "./workspace";
 
 const MUXA_PACKAGE = "@den-ai/muxa";
 
@@ -34,11 +33,13 @@ export async function runMigrate(
   const scripts: Record<string, string> =
     JSON.parse(fs.readFileSync(path.join(cwd, "package.json"), "utf8")).scripts ?? {};
 
-  const manager = packageManagerOf(cwd);
-  const packagePaths = [...discoverWorkspaces().packages.values()]
+  const workspace = discoverWorkspaces(cwd);
+  // The script runs on other machines, so it takes the named manager even when it is not in PATH
+  const manager = workspace.namedManager ?? "npm";
+  const packagePaths = [...workspace.packages.values()]
     .map((info) => info.path)
     .filter((p) => p !== ".");
-  const ctx = { packagePaths, scripts, runCommand: getRunCommand(manager) };
+  const ctx = { packagePaths, scripts, runCommand: runCommand(manager) };
   const candidates = Object.entries(scripts).flatMap(([name, script]): Candidate[] => {
     const conversion =
       typeof script === "string" ? convertScript(script, { ...ctx, self: name }) : undefined;
@@ -70,12 +71,6 @@ export async function runMigrate(
     }
     await replaceScript(run, candidate, conversion.command);
   }
-}
-
-/** The manager the project names, even when it is not in PATH: the script runs on other machines */
-function packageManagerOf(cwd: string): PackageManager {
-  const info = detectPackageManager(cwd);
-  return info.missing ?? info.type;
 }
 
 function printCandidate(cwd: string, { name, script, conversion }: Candidate, i: number): void {

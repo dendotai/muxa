@@ -279,7 +279,9 @@ describe("Workspace", () => {
         packages: new Map(),
         root: "/fake/path",
         type: null,
-        packageManager: { type: "npm", available: true, runCommand: "npm run", isFallback: true },
+        namedManager: null,
+        scriptManager: "npm",
+        denoMissing: false,
       };
 
       const output = formatWorkspaceList(config);

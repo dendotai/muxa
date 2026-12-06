@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fixturesPath } from "@tests/helpers/constants";
 import { withFakeDocker } from "@tests/helpers/fake-docker";
+import { discoverWithFake } from "@tests/helpers/fake-package-manager";
 import {
   cleanupFixture,
   createMonorepoFixture,
@@ -9,10 +10,9 @@ import {
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { detectPackageManager, type PackageManager } from "@/package-manager";
 import { type ParseResult, parseArguments } from "@/parser";
 import { planProcesses } from "@/processes";
-import { discoverWorkspaces } from "@/workspace";
+import { discoverWorkspaces, type PackageManager } from "@/workspace";
 
 describe("planProcesses", () => {
   let tempDir: string | null = null;
@@ -34,14 +34,13 @@ describe("planProcesses", () => {
     it("should work with npm workspace fixture", () => {
       process.chdir(path.join(fixturesPath, "basic-npm"));
       const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(process.cwd());
 
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", target: "@basic/backend", script: "dev" }],
       };
 
-      const result = planProcesses(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace);
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("backend:dev");
@@ -52,14 +51,13 @@ describe("planProcesses", () => {
     it("should work with scoped packages", () => {
       process.chdir(path.join(fixturesPath, "scoped-packages"));
       const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(process.cwd());
 
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", target: "@company/auth", script: "build" }],
       };
 
-      const result = planProcesses(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace);
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("auth:build");
@@ -75,14 +73,13 @@ describe("planProcesses", () => {
       });
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(tempDir);
 
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "command", command: "echo hello", name: "test" }],
       };
 
-      const result = planProcesses(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace);
 
       expect(result).toHaveLength(1);
       expect(result[0]).toEqual({
@@ -106,14 +103,13 @@ describe("planProcesses", () => {
       });
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(tempDir);
 
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", target: "api", script: "dev", name: "api:dev" }],
       };
 
-      const result = planProcesses(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace);
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("api:dev");
@@ -126,14 +122,13 @@ describe("planProcesses", () => {
 
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(tempDir);
 
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", target: ".", script: "build" }],
       };
 
-      const result = planProcesses(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace);
       expect(result[0]?.name).toBe(".:build");
       expect(result[0]?.command).toBe("npm run build");
       expect(result[0]?.dir).toBe(workspace.root);
@@ -146,16 +141,13 @@ describe("planProcesses", () => {
       });
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(tempDir);
 
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", target: "api", script: "nonexistent" }],
       };
 
-      expect(() => planProcesses(parsed, workspace, packageManager)).toThrow(
-        "Script 'nonexistent' not found",
-      );
+      expect(() => planProcesses(parsed, workspace)).toThrow("Script 'nonexistent' not found");
     });
   });
 
@@ -167,14 +159,13 @@ describe("planProcesses", () => {
       });
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(tempDir);
 
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "workspace", target: "web", command: "ls -la", name: "list" }],
       };
 
-      const result = planProcesses(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace);
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("list");
@@ -189,14 +180,13 @@ describe("planProcesses", () => {
       });
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(tempDir);
 
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "workspace", target: "mobile", command: "pwd" }],
       };
 
-      const result = planProcesses(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace);
       expect(result[0]?.name).toBe("mobile");
     });
   });
@@ -212,40 +202,32 @@ describe("planProcesses", () => {
 
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(tempDir);
 
       const parsed: ParseResult = {
         mode: "advanced",
         commands: [{ type: "script", target: "api", script: "dev" }],
       };
 
-      expect(() => planProcesses(parsed, workspace, packageManager)).toThrow(
-        "No workspace configuration found",
-      );
+      expect(() => planProcesses(parsed, workspace)).toThrow("No workspace configuration found");
     });
 
     it.each<PackageManager>(["npm", "yarn", "pnpm", "bun"])(
       "should work with the %s package manager",
-      (pm) => {
+      async (pm) => {
         tempDir = createMonorepoFixture({
           type: pm,
           packages: [
             { path: "packages/test", name: "@test/package", scripts: { start: "node ." } },
           ],
         });
-
-        process.chdir(tempDir);
-        const workspace = discoverWorkspaces();
-        const packageManager = detectPackageManager(tempDir);
+        const workspace = await discoverWithFake(pm, tempDir);
 
         const parsed: ParseResult = {
           mode: "advanced",
           commands: [{ type: "script", target: "test", script: "start" }],
         };
 
-        const result = planProcesses(parsed, workspace, packageManager);
-        expect(result[0]?.command).toContain(packageManager.runCommand);
-        expect(result[0]?.command).toContain("start");
+        expect(planProcesses(parsed, workspace)[0]?.command).toBe(`${pm} run start`);
       },
     );
   });
@@ -261,7 +243,6 @@ describe("planProcesses", () => {
       });
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
-      const packageManager = detectPackageManager(tempDir);
 
       const parsed: ParseResult = {
         mode: "advanced",
@@ -272,7 +253,7 @@ describe("planProcesses", () => {
         ],
       };
 
-      const result = planProcesses(parsed, workspace, packageManager);
+      const result = planProcesses(parsed, workspace);
 
       expect(result).toHaveLength(3);
       expect(result[0]?.name).toBe("startup");
@@ -286,7 +267,7 @@ describe("planProcesses", () => {
       tempDir = cwd;
       process.chdir(cwd);
       const workspace = discoverWorkspaces();
-      return planProcesses(parseArguments(args), workspace, detectPackageManager(cwd), cwd);
+      return planProcesses(parseArguments(args), workspace, cwd);
     };
 
     it("gives a process the task path of each process its --dep names", () => {

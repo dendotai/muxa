@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
+import { discoverWithFake, discoverWithPath } from "@tests/helpers/fake-package-manager";
 import {
   cleanupFixture,
   createPackageJson,
@@ -9,85 +9,92 @@ import {
 } from "@tests/helpers/fixture-helpers";
 import { afterEach, describe, expect, it } from "vitest";
 import { dirLayout } from "@/dir-layout";
-import { detectPackageManager, validateDenoTask } from "@/package-manager";
+import { parseArguments } from "@/parser";
+import { planProcesses } from "@/processes";
 import { readSettings, resolveProcessListTitle } from "@/settings";
-import { discoverWorkspaces } from "@/workspace";
+import { DENO_MISSING_ERROR, discoverWorkspaces, scriptCommand } from "@/workspace";
 
 let dir: string;
 afterEach(() => cleanupFixture(dir));
 
-/** discoverWorkspaces reads the current directory and finds deno with `which` */
-async function discoverIn(cwd: string) {
-  const previous = { cwd: process.cwd(), PATH: process.env.PATH };
-  return withFakePackageManager("deno", (PATH) => {
-    process.env.PATH = PATH;
-    process.chdir(cwd);
-    try {
-      return discoverWorkspaces();
-    } finally {
-      process.chdir(previous.cwd);
-      process.env.PATH = previous.PATH;
-    }
-  });
-}
+const discoverIn = (cwd: string) => discoverWithFake("deno", cwd);
 
 const namesOf = (packages: Map<string, { name: string; path: string }>) =>
   [...new Set([...packages.values()].map((p) => `${p.name} ${p.path}`))].sort();
 
 describe("Deno: package manager", () => {
-  it("picks deno from deno.lock", () => {
+  it("runs tasks with deno task when deno.lock names Deno", async () => {
     dir = createTempWorkspace();
     fs.writeFileSync(path.join(dir, "deno.lock"), "{}");
-    const pm = detectPackageManager(dir);
-    expect(pm.type).toBe("deno");
-    expect(pm.runCommand).toBe("deno task");
+    writeDenoConfig(dir, ".", { tasks: { dev: "deno run main.ts" } });
+    const workspace = await discoverIn(dir);
+    expect(workspace.namedManager).toBe("deno");
+    expect(scriptCommand(workspace, ".", "dev").command).toBe("deno task dev");
   });
 
-  it.each(["deno.json", "deno.jsonc"])("picks deno from a workspace field in %s", (file) => {
+  it.each(["deno.json", "deno.jsonc"])("names Deno from a workspace field in %s", (file) => {
     dir = createTempWorkspace();
     writeDenoConfig(dir, ".", `{\n  // members\n  "workspace": ["./a",],\n}\n`, file);
-    expect(detectPackageManager(dir).type).toBe("deno");
+    expect(discoverWorkspaces(dir).namedManager).toBe("deno");
   });
 
-  it.each(["deno.json", "deno.jsonc"])("picks deno from %s with no package.json", (file) => {
+  it.each(["deno.json", "deno.jsonc"])("names Deno from %s with no package.json", (file) => {
     dir = createTempWorkspace();
     writeDenoConfig(dir, ".", { tasks: { dev: "echo" } }, file);
-    expect(detectPackageManager(dir).type).toBe("deno");
+    expect(discoverWorkspaces(dir).namedManager).toBe("deno");
   });
 
   it("leaves a deno.json with no workspace field beside a package.json to npm", () => {
     dir = createTempWorkspace();
-    createPackageJson(dir, ".", "root");
+    createPackageJson(dir, ".", "root", { scripts: { dev: "vite" } });
     writeDenoConfig(dir, ".", { tasks: { dev: "echo" } });
-    expect(detectPackageManager(dir).type).toBe("npm");
+    const workspace = discoverWorkspaces(dir);
+    expect(workspace.namedManager).toBeNull();
+    expect(scriptCommand(workspace, ".", "dev").command).toBe("npm run dev");
   });
 
-  it("picks the lockfile's manager over a Deno workspace", () => {
+  it("names the lockfile's manager over a Deno workspace", () => {
     dir = createTempWorkspace();
     fs.writeFileSync(path.join(dir, "pnpm-lock.yaml"), "");
     writeDenoConfig(dir, ".", { workspace: ["./a"] });
-    const pm = detectPackageManager(dir);
-    expect(pm.missing ?? pm.type).toBe("pnpm");
+    expect(discoverWorkspaces(dir).namedManager).toBe("pnpm");
   });
 
-  it("picks deno over the packageManager field", () => {
+  it("names Deno over the packageManager field", () => {
     dir = createTempWorkspace();
     createPackageJson(dir, ".", "root", { packageManager: "pnpm@9.0.0" });
     writeDenoConfig(dir, ".", { workspace: ["./a"] });
-    expect(detectPackageManager(dir).type).toBe("deno");
+    expect(discoverWorkspaces(dir).namedManager).toBe("deno");
   });
 
-  it("stays deno, with no npm fallback, when deno is not in PATH", () => {
+  it("stops on a task, with no npm fallback, when deno is not in PATH", () => {
     dir = createTempWorkspace();
     fs.writeFileSync(path.join(dir, "deno.lock"), "{}");
-    const previous = process.env.PATH;
-    process.env.PATH = "";
-    try {
-      const pm = detectPackageManager(dir);
-      expect(pm).toMatchObject({ type: "deno", available: false, missing: undefined });
-    } finally {
-      process.env.PATH = previous;
-    }
+    writeDenoConfig(dir, ".", { tasks: { dev: "deno run main.ts" } });
+    const workspace = discoverWithPath(dir, "");
+    expect(workspace.fallbackWarning).toBeUndefined();
+    expect(() => scriptCommand(workspace, ".", "dev")).toThrow(DENO_MISSING_ERROR);
+  });
+
+  it.each([
+    ["a wrong Package name", ["-s", "nope", "dev"]],
+    ["an earlier -w with a wrong Package name", ["-w", "nope", "ls", "-s", ".", "dev"]],
+    ["a Compose service, whose docker call would fail", ["-d", "db", "-s", ".", "dev"]],
+  ])("names the missing Deno before %s", (_, args) => {
+    dir = createTempWorkspace();
+    writeDenoConfig(dir, ".", { tasks: { dev: "deno run main.ts" } });
+    const workspace = discoverWithPath(dir, "");
+    expect(() => planProcesses(parseArguments(args), workspace, dir)).toThrow(DENO_MISSING_ERROR);
+  });
+
+  it("names the missing Deno, not the missing workspace config, for a Package script", () => {
+    dir = createTempWorkspace();
+    writeDenoConfig(dir, ".", { tasks: { dev: "deno run main.ts" } });
+    const workspace = discoverWithPath(dir, "");
+    expect(workspace.type).toBeNull();
+    expect(() => planProcesses(parseArguments(["-s", "api", "dev"]), workspace, dir)).toThrow(
+      DENO_MISSING_ERROR,
+    );
   });
 });
 
@@ -143,19 +150,22 @@ describe("Deno: workspace members", () => {
 });
 
 describe("Deno: task check", () => {
-  it("accepts a member's deno.json task, its package.json script, and a root task", () => {
+  it("accepts a member's deno.json task, its package.json script, and a root task", async () => {
     dir = createTempWorkspace();
     writeDenoConfig(dir, ".", { workspace: ["./api"], tasks: { lint: "deno lint" } });
     writeDenoConfig(dir, "api", { name: "api", tasks: { dev: "deno run main.ts" } });
     createPackageJson(dir, "api", "api", { scripts: { build: "tsc" } });
-    const api = path.join(dir, "api");
+    const workspace = await discoverIn(dir);
 
     for (const task of ["dev", "build", "lint"]) {
-      expect(() => validateDenoTask(task, api, "api", dir)).not.toThrow();
+      expect(scriptCommand(workspace, "api", task)).toMatchObject({
+        command: `deno task ${task}`,
+        dir: path.join(dir, "api"),
+      });
     }
   });
 
-  it("names the member's deno.json at the line of tasks, the root tasks, and every task", () => {
+  it("names the member's deno.json at the line of tasks, the root tasks, and every task", async () => {
     dir = createTempWorkspace();
     writeDenoConfig(dir, ".", { workspace: ["./api"], tasks: { lint: "deno lint" } });
     writeDenoConfig(
@@ -165,18 +175,22 @@ describe("Deno: task check", () => {
     );
     const api = path.join(dir, "api");
 
-    expect(() => validateDenoTask("start", api, "api", dir)).toThrow(
+    const workspace = await discoverIn(dir);
+
+    expect(() => scriptCommand(workspace, "api", "start")).toThrow(
       `Task 'start' not found in api (${path.join(api, "deno.json")}:4) or in the root tasks (${path.join(dir, "deno.json")}:5)\nAvailable tasks: dev, lint`,
     );
   });
 
-  it("names the member's package.json when it has no deno.json", () => {
+  it("names the member's package.json when it has no deno.json", async () => {
     dir = createTempWorkspace();
     writeDenoConfig(dir, ".", { workspace: ["./web"] });
     createPackageJson(dir, "web", "web", { scripts: { dev: "vite" } });
     const web = path.join(dir, "web");
 
-    expect(() => validateDenoTask("start", web, "web", dir)).toThrow(
+    const workspace = await discoverIn(dir);
+
+    expect(() => scriptCommand(workspace, "web", "start")).toThrow(
       `Task 'start' not found in web (${path.join(web, "package.json")}:4)\nAvailable tasks: dev`,
     );
   });

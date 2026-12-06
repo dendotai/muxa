@@ -6,11 +6,15 @@ import {
   readComposeServices,
 } from "./compose";
 import { imageCommand, imageTabName, volumePrefix } from "./image";
-import { type PackageManagerInfo, validateDenoTask, validateScript } from "./package-manager";
 import type { ParsedCommand, ParseResult, ReadyCheck } from "./parser";
 import { nameProcesses } from "./process-names";
 import { listText } from "./utils";
-import { resolvePackage, type WorkspaceConfig } from "./workspace";
+import {
+  checkScriptsCanRun,
+  resolvePackage,
+  scriptCommand,
+  type WorkspaceConfig,
+} from "./workspace";
 
 /** A process as muxa starts it: one task of dekit.yaml */
 export interface Process {
@@ -56,9 +60,11 @@ type Named = Planned & Pick<Process, "typed" | "tabName" | "taskPath">;
 export function planProcesses(
   parsed: ParseResult,
   workspace: WorkspaceConfig,
-  packageManager: PackageManagerInfo,
   cwd = process.cwd(),
 ): Process[] {
+  // Before any other check, and before docker runs for a Compose service
+  if (parsed.commands.some((cmd) => cmd.type === "script")) checkScriptsCanRun(workspace);
+
   // `-s .` runs a root script, which needs no workspace config
   const needsWorkspace = parsed.commands.some(
     (cmd) => cmd.type === "workspace" || (cmd.type === "script" && cmd.target !== "."),
@@ -88,7 +94,7 @@ export function planProcesses(
         ...(cmd.type === "compose"
           ? // composeProcesses returns each named service, or throws
             fromCompose(namedServices.get(cmd.service) as ComposeProcess, cmd.name)
-          : planCommand(cmd, workspace, packageManager, cwd)),
+          : planCommand(cmd, workspace, cwd)),
         deps: cmd.deps ?? [],
         ...(cmd.ready && { ready: cmd.ready }),
       }),
@@ -119,7 +125,6 @@ export function planProcesses(
 function planCommand(
   cmd: Exclude<ParsedCommand, { type: "compose" }>,
   workspace: WorkspaceConfig,
-  packageManager: PackageManagerInfo,
   cwd: string,
 ): Omit<Planned, "deps"> {
   switch (cmd.type) {
@@ -130,17 +135,11 @@ function planCommand(
     case "command":
       return withCommand(cmd.command, cmd.name || "");
     case "script": {
-      const info = resolvePackage(cmd.target, workspace);
-      const dir = path.join(workspace.root, info.path);
-      if (packageManager.type === "deno") {
-        validateDenoTask(cmd.script, dir, info.name, workspace.root);
-      } else {
-        validateScript(cmd.script, dir, info.name);
-      }
+      const { command, dir, info } = scriptCommand(workspace, cmd.target, cmd.script);
       // The root package's default name is a literal "." (ADR 0005)
       const packageName = cmd.target === "." ? "." : info.dirName;
       return {
-        ...withCommand(`${packageManager.runCommand} ${cmd.script}`, cmd.name || ""),
+        ...withCommand(command, cmd.name || ""),
         name: cmd.name || `${packageName}:${cmd.script}`,
         dir,
       };
