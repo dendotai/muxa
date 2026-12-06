@@ -33,6 +33,10 @@ A Compose service that muxa starts because a named Compose service depends on it
 A directory of the monorepo that `-s` and `-w` name.
 _Avoid_: app
 
+**Workspace**:
+The directory muxa runs in, with the package manager that runs its scripts and the packages that `muxa workspaces` lists.
+_Avoid_: project, monorepo config
+
 **Log file**:
 A file that holds the output of one process: `<process>.log`, or `<process>.log.1` for the output before the last rotation.
 
