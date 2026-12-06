@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { dekitBinaryPath } from "@/dekit";
 import { dirLayout } from "@/dir-layout";
-import type { PackageManager } from "@/package-manager";
+import type { PackageManager } from "@/workspace";
 
 interface PackageExtras {
   scripts?: Record<string, string>;

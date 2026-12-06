@@ -12,11 +12,20 @@ On Linux, `muxa logs -f` into a pipe runs `tail --pid` beside it, which tells mu
 
 ## Shared utilities
 
-- **Line number of `scripts` and `tasks`**: `readPackageScripts` in `packages/muxa/src/package-manager.ts` finds the line of the `"scripts"` key in a `package.json`, and `readDenoConfig` in `packages/muxa/src/deno-config.ts` the line of the `"tasks"` key in a `deno.json` or `deno.jsonc`. `fileAtLine` puts it after the full path in the error for a missing script (`validateScript`) or task (`validateDenoTask`), as `/path/to/packages/backend/package.json:8`, so an editor's terminal opens the file at that line.
+- **Line number of `scripts` and `tasks`**: `readPackageScripts` in `packages/muxa/src/workspace.ts` finds the line of the `"scripts"` key in a `package.json`, and `readDenoConfig` in `packages/muxa/src/deno-config.ts` the line of the `"tasks"` key in a `deno.json` or `deno.jsonc`. `fileAtLine` puts it after the full path in the error for a missing script (`validateScript`) or task (`validateDenoTask`), as `/path/to/packages/backend/package.json:8`, so an editor's terminal opens the file at that line.
 - **Confirmation prompt**: `confirm` from `@den-ai/yeah-no` asks every yes-or-no question (ADR 0012); its README holds the keys and texts.
   - Each call passes `default`, `false` unless a yes is the safe answer, so <kbd>Enter</kbd> always answers. A line that explains the question is printed before the call, because a wrong key prints the question again.
   - `runStart` in `packages/muxa/src/start.ts` calls it when `duplicateNames` in `packages/muxa/src/process-names.ts` finds two processes with one name, when a process of the same name runs a different command in the runner, and when muxa cannot write the log files, `offerLogsLine` in `packages/muxa/src/logs-line.ts` for the `muxa logs` line in `CLAUDE.md`, `runClean` in `packages/muxa/src/clean.ts` before it deletes log files, and `runMigrate` in `packages/muxa/src/migrate.ts` before it tries, replaces, saves a copy, or adds muxa to `devDependencies`.
   - Each question of the start takes it as the `ask` that `main()` passes to `runStart`, beside the output it prints through, so a unit test answers them and reads the lines in order.
+
+## Workspace
+
+`packages/muxa/src/workspace.ts` answers how the directory muxa runs in runs a script. `discoverWorkspaces` reads its Packages and its managers once:
+
+- `namedManager`: the manager a lockfile, a Deno config, or the `packageManager` field names, in that order, even when it is not in PATH, or none. It picks whether `pnpm-workspace.yaml` lists the Packages, and `runMigrate` writes its run command, `npm run` when there is none.
+- `scriptManager`: the manager that runs each script, npm when none is named or the named one is not in PATH, with `fallbackWarning` for the second case, which `runStart` prints when the command runs scripts. Deno never falls back, because npm cannot run a `deno.json` task.
+
+`scriptCommand` gives `planProcesses` the command of a script in a Package (`pnpm run dev`, `deno task dev`) and the Package directory, and throws, in this order, the Deno-missing error, the error for an unknown Package, and the error for a missing script or task. The Deno config reader stays in `packages/muxa/src/deno-config.ts`, because the Settings and directory layout modules read it too.
 
 ## Directory layout
 

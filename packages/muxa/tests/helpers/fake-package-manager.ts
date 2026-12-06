@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { PackageManager } from "@/package-manager";
+import { discoverWorkspaces, type PackageManager, type WorkspaceConfig } from "@/workspace";
 
 /**
  * Runs `run` with an empty executable `manager` script at the front of the PATH it gets,
@@ -19,4 +19,20 @@ export async function withFakePackageManager<T>(
   } finally {
     fs.rmSync(binDir, { recursive: true, force: true });
   }
+}
+
+/** The Workspace of `dir` as muxa sees it with `PATH`, since the Workspace finds a manager with `which` */
+export function discoverWithPath(dir: string, PATH: string): WorkspaceConfig {
+  const previous = process.env.PATH;
+  process.env.PATH = PATH;
+  try {
+    return discoverWorkspaces(dir);
+  } finally {
+    process.env.PATH = previous;
+  }
+}
+
+/** The Workspace of `dir` with a fake `manager` at the front of PATH */
+export function discoverWithFake(manager: PackageManager, dir: string): Promise<WorkspaceConfig> {
+  return withFakePackageManager(manager, (PATH) => discoverWithPath(dir, PATH));
 }
