@@ -86,9 +86,14 @@ export interface Dekit {
 
 /** `env` is every variable of the dekit commands that change the runner */
 export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
-  const binary = dekitBinaryPath();
+  // At the first call, so a command that never reaches dekit runs where dekit has no binary
+  let found: string | undefined;
+  const binary = () => {
+    found ??= dekitBinaryPath();
+    return found;
+  };
   const result = (args: string[], withEnv?: boolean): DekitResult => {
-    const { status, stdout, stderr, error } = spawnSync(binary, args, {
+    const { status, stdout, stderr, error } = spawnSync(binary(), args, {
       encoding: "utf8",
       ...(withEnv && { env }),
     });
@@ -98,12 +103,12 @@ export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
     read: (args) => result(args),
     run: (args) => result(args, true),
     spawn(args, { detached = false } = {}) {
-      const child = spawn(binary, args, { env, stdio: "ignore", detached });
+      const child = spawn(binary(), args, { env, stdio: "ignore", detached });
       if (detached) child.unref();
     },
     attach: (args) =>
       new Promise((resolve, reject) => {
-        const child = spawn(binary, args, { stdio: "inherit", env });
+        const child = spawn(binary(), args, { stdio: "inherit", env });
         child.on("error", reject);
         child.on("exit", resolve);
       }),
@@ -392,10 +397,11 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       for (const signal of signals) process.on(signal, onSignal);
       try {
         // With no command, dekit opens the console of this project's runner
+        const hadRoot = fs.existsSync(root);
         const result: AttachResult = { code: await dekit.attach(["-C", root]), leftRunning: [] };
         try {
-          // A deleted root fails every dekit command
-          fs.mkdirSync(root, { recursive: true });
+          // A root deleted while the console ran fails every dekit command
+          if (hadRoot) fs.mkdirSync(root, { recursive: true });
           // A runner that a quit choice stops takes no new client, so `dekit ls` waits for it to go and
           // fails; after Detach it answers
           const left = stopOnExit ? undefined : readTasks()?.filter((task) => task.live);

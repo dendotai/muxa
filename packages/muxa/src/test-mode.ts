@@ -1,32 +1,31 @@
 import { type Dekit, type DekitResult, dekitCommandLine, realDekit, stopRunner } from "./runner";
-
-/** `MUXA_TEST_MODE=true`: a start prints what it would do, and starts nothing */
-export function isTestMode(): boolean {
-  return process.env.MUXA_TEST_MODE === "true";
-}
+import type { Output } from "./utils";
 
 /**
  * Test mode's dekit: reads go to the real dekit, so a test can drive a runner it started; each
- * command that changes something is printed, and the console ends muxa.
+ * command that changes something is printed. The console stands for a quit: it prints the console
+ * and the runner's stop, and every read after it answers as a stopped runner does.
  */
-export function testModeDekit(): Dekit {
+export function testModeDekit(output: Output): Dekit {
   const real = realDekit();
+  let quit = false;
   const print = (args: string[]): DekitResult => {
-    console.log(`Would execute: ${dekitCommandLine(args)}`);
+    output.log(`Would execute: ${dekitCommandLine(args)}`);
     return { status: 0, stdout: "", stderr: "" };
   };
   return {
-    read: real.read,
+    read: (args) => (quit ? { status: 1, stdout: "", stderr: "" } : real.read(args)),
     run: print,
     spawn: print,
     async attach(args) {
       print(args);
       print(stopRunner(args[1] ?? ""));
-      process.exit(0);
+      quit = true;
+      return 0;
     },
     writeConfig(file, yaml) {
-      console.log(`Would write ${file}:`);
-      process.stdout.write(yaml);
+      output.log(`Would write ${file}:`);
+      output.log(yaml.replace(/\n$/, ""));
     },
   };
 }

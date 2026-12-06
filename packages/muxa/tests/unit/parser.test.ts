@@ -111,6 +111,12 @@ describe("Parser", () => {
       expect(parseArguments(["migrate", "-y"]).yes).toBe(true);
     });
 
+    it("parses clean with -y or --yes", () => {
+      expect(parseArguments(["clean"]).yes).toBeFalsy();
+      expect(parseArguments(["clean", "-y"])).toMatchObject({ clean: true, yes: true });
+      expect(parseArguments(["clean", "--yes"])).toMatchObject({ clean: true, yes: true });
+    });
+
     it("rejects an argument that migrate and check do not take", () => {
       expect(() => parseArguments(["migrate", "--force"])).toThrow("Unknown option '--force'");
       expect(() => parseArguments(["migrate", "dev"])).toThrow("Unexpected argument: dev");

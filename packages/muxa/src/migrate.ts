@@ -1,9 +1,8 @@
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { confirm } from "@den-ai/yeah-no";
+import type { CommandContext } from "./command-context";
 import { type Conversion, convertScript, shellWords } from "./migrate-scripts";
-import { isTestMode } from "./test-mode";
 import { escapeRegex, listText } from "./utils";
 import { discoverWorkspaces, type PackageManager, runCommand } from "./workspace";
 
@@ -17,17 +16,19 @@ interface Candidate {
 
 /** What every replace in one migrate reads, and the steps that run before the first replace only */
 interface MigrateRun {
-  cwd: string;
+  context: CommandContext;
   manager: PackageManager;
   yes: boolean;
   backupChecked: boolean;
   dependencyChecked: boolean;
 }
 
+/** List the scripts that start several processes, replace them with muxa, and return muxa's exit code */
 export async function runMigrate(
-  cwd: string,
+  context: CommandContext,
   { dryRun, yes }: { dryRun: boolean; yes: boolean },
-): Promise<void> {
+): Promise<number> {
+  const { cwd, ask, output } = context;
   if (!fs.existsSync(path.join(cwd, "package.json")))
     throw new Error(`muxa migrate found no package.json in ${cwd}`);
   const scripts: Record<string, string> =
@@ -46,48 +47,53 @@ export async function runMigrate(
     return conversion ? [{ name, script, conversion }] : [];
   });
   if (candidates.length === 0) {
-    console.log("No script in package.json starts several processes at the same time.");
-    return;
+    output.log("No script in package.json starts several processes at the same time.");
+    return 0;
   }
 
-  const ask = !dryRun && !yes;
-  if (ask && !process.stdin.isTTY) {
+  const asks = !dryRun && !yes;
+  if (asks && !context.interactive) {
     candidates.forEach((candidate, i) => {
-      printCandidate(cwd, candidate, i);
+      printCandidate(context, candidate, i);
     });
     throw new Error(
       "muxa migrate cannot ask before it replaces a script, because its input is not a terminal. To replace every script with no question, run: muxa migrate --yes",
     );
   }
 
-  const run: MigrateRun = { cwd, manager, yes, backupChecked: false, dependencyChecked: false };
+  const run: MigrateRun = { context, manager, yes, backupChecked: false, dependencyChecked: false };
   for (const [i, candidate] of candidates.entries()) {
-    printCandidate(cwd, candidate, i);
+    printCandidate(context, candidate, i);
     const { conversion, name } = candidate;
     if (dryRun || "skip" in conversion) continue;
-    if (ask) {
-      if (await confirm("Try it now?", { default: true })) tryCommand(cwd, conversion.command);
-      if (!(await confirm(`Replace "${name}" in package.json?`, { default: false }))) continue;
+    if (asks) {
+      if (await ask("Try it now?", { default: true })) tryCommand(cwd, conversion.command);
+      if (!(await ask(`Replace "${name}" in package.json?`, { default: false }))) continue;
     }
     await replaceScript(run, candidate, conversion.command);
   }
+  return 0;
 }
 
-function printCandidate(cwd: string, { name, script, conversion }: Candidate, i: number): void {
+function printCandidate(
+  { cwd, output }: CommandContext,
+  { name, script, conversion }: Candidate,
+  i: number,
+): void {
   // A blank line before each script after the first, so the answers stay under their script
-  if (i > 0) console.log("");
-  console.log(`${JSON.stringify(name)}: ${JSON.stringify(script)}`);
+  if (i > 0) output.log("");
+  output.log(`${JSON.stringify(name)}: ${JSON.stringify(script)}`);
   if ("skip" in conversion) {
-    console.log(`     Skipped: ${conversion.skip}.`);
+    output.log(`     Skipped: ${conversion.skip}.`);
   } else {
-    console.log(`     → ${JSON.stringify(conversion.command)}`);
+    output.log(`     → ${JSON.stringify(conversion.command)}`);
     for (const { pattern, scripts } of conversion.patterns) {
-      console.log(
+      output.log(
         `     ${pattern} matches ${listText(scripts)} now. A matching script added later does not start.`,
       );
     }
     for (const file of filesRunningWithNoTerminal(cwd, name)) {
-      console.log(
+      output.log(
         `     Warning: ${file} runs ${JSON.stringify(name)} with no terminal, where muxa exits with "Stdin is not a tty".`,
       );
     }
@@ -134,10 +140,11 @@ async function replaceScript(
   { name, script }: Candidate,
   command: string,
 ): Promise<void> {
-  const file = path.join(run.cwd, "package.json");
+  const { cwd, output } = run.context;
+  const file = path.join(cwd, "package.json");
   if (!run.backupChecked) {
     run.backupChecked = true;
-    await backUpPackageJson(run.cwd, run.yes);
+    await backUpPackageJson(run.context, run.yes);
   }
 
   const text = fs.readFileSync(file, "utf8");
@@ -159,15 +166,18 @@ async function replaceScript(
     updated = `${JSON.stringify(pkg, null, indent)}\n`;
   }
   fs.writeFileSync(file, updated);
-  console.log(`Replaced ${JSON.stringify(name)} in package.json.`);
+  output.log(`Replaced ${JSON.stringify(name)} in package.json.`);
 
   if (!run.dependencyChecked) {
     run.dependencyChecked = true;
-    await addMuxaDependency(run.cwd, run.manager, run.yes);
+    await addMuxaDependency(run.context, run.manager, run.yes);
   }
 }
 
-async function backUpPackageJson(cwd: string, yes: boolean): Promise<void> {
+async function backUpPackageJson(
+  { cwd, ask, output }: CommandContext,
+  yes: boolean,
+): Promise<void> {
   const tracked =
     spawnSync("git", ["ls-files", "--error-unmatch", "package.json"], { cwd }).status === 0;
   const changed =
@@ -179,14 +189,14 @@ async function backUpPackageJson(cwd: string, yes: boolean): Promise<void> {
   const reason = tracked
     ? "package.json has uncommitted changes, so git cannot restore it."
     : "git does not track package.json, so git cannot restore it.";
-  console.log(reason);
-  if (!yes && !(await confirm("Save a copy to package.json.bak first?", { default: true }))) return;
+  output.log(reason);
+  if (!yes && !(await ask("Save a copy to package.json.bak first?", { default: true }))) return;
   fs.copyFileSync(path.join(cwd, "package.json"), path.join(cwd, "package.json.bak"));
-  console.log("Saved a copy to package.json.bak.");
+  output.log("Saved a copy to package.json.bak.");
 }
 
 async function addMuxaDependency(
-  cwd: string,
+  { cwd, ask, output, testMode }: CommandContext,
   manager: PackageManager,
   yes: boolean,
 ): Promise<void> {
@@ -197,18 +207,18 @@ async function addMuxaDependency(
   const shown = [program, ...args].join(" ");
   if (
     !yes &&
-    !(await confirm(`Add ${MUXA_PACKAGE} to devDependencies with ${shown}?`, { default: true }))
+    !(await ask(`Add ${MUXA_PACKAGE} to devDependencies with ${shown}?`, { default: true }))
   ) {
-    console.log(`The new script needs muxa. To add it later, run: ${shown}`);
+    output.log(`The new script needs muxa. To add it later, run: ${shown}`);
     return;
   }
-  if (isTestMode()) {
-    console.log(`Would execute: ${shown}`);
+  if (testMode) {
+    output.log(`Would execute: ${shown}`);
     return;
   }
   const result = spawnSync(program, args, { cwd, stdio: "inherit" });
   if (result.status !== 0) {
-    console.error(
+    output.error(
       `Warning: ${shown} failed, so the new script fails with "muxa: command not found" until muxa is added.`,
     );
   }

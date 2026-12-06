@@ -1,4 +1,5 @@
 import * as os from "node:os";
+import type { CommandContext } from "./command-context";
 import { dirLayout, recordLogDir } from "./dir-layout";
 import { startRun } from "./log-dir";
 import { offerLogsLine } from "./logs-line";
@@ -6,26 +7,17 @@ import { type EndedProcess, type MuxadHandle, startMuxad } from "./muxad";
 import type { ParseResult } from "./parser";
 import { duplicateNames } from "./process-names";
 import { planProcesses } from "./processes";
-import { type AttachResult, type Dekit, openRunner } from "./runner";
+import { type AttachResult, openRunner } from "./runner";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
-import { type Ask, debugLog, formatError, listText, type Output } from "./utils";
+import { type Ask, debugLog, formatError, listText } from "./utils";
 import { discoverWorkspaces, uniquePackages } from "./workspace";
 
-/** What a start reads from outside muxa: the directory, the user, and the environment */
-export interface StartContext {
-  cwd: string;
-  ask: Ask;
-  output: Output;
-  /** Whether a person can answer a question: stdin is a terminal */
-  interactive: boolean;
-  /** `MUXA_TEST_MODE`: the start writes no log file and tells muxad nothing */
-  testMode: boolean;
+/** What only a start reads; in test mode a start writes no log file and tells muxad nothing */
+export interface StartContext extends CommandContext {
   /** `FORCE_COLOR` as muxa got it */
   forceColor: string | undefined;
   /** `MUXA_TEST_SKIP_LOGS_LINE_QUESTION` */
   skipLogsLineQuestion: boolean;
-  /** Test mode's dekit or a test's; without one, the real dekit */
-  dekit?: Dekit;
 }
 
 /** Every process muxa starts has `MUXA_RUNNING`, so a script that runs muxa inside one stops here */

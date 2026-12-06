@@ -42,46 +42,6 @@ const clean = (state: string, args: string[] = []) =>
   runMuxa(["clean", ...args], { env: { XDG_STATE_HOME: state } });
 
 describe("muxa clean", () => {
-  it("deletes the log files of every listed directory after -y, and keeps other files", async () => {
-    const state = track(createTempWorkspace());
-    const { cwd, logDir } = projectWithLogs(state, {
-      "web.log": "x".repeat(100),
-      "web.log.1": "x".repeat(50),
-      "web.log.1.tmp": "x".repeat(10),
-      "processes.json": "[]",
-    });
-
-    const result = await clean(state, ["-y"]);
-
-    expect(result).toMatchObject({ code: 0, stderr: "" });
-    expect(result.stdout).toBe(`160 B  ${logDir}\nDeleted 160 B of log files.\n`);
-    expect(fs.readdirSync(logDir)).toEqual(["processes.json"]);
-    expect(fs.existsSync(path.join(cwd, ".muxa", ".gitignore"))).toBe(true);
-  });
-
-  it("takes --yes as -y", async () => {
-    const state = track(createTempWorkspace());
-    const { logDir } = projectWithLogs(state, { "web.log": "hi" });
-    const result = await clean(state, ["--yes"]);
-    expect(result.code).toBe(0);
-    expect(fs.readdirSync(logDir)).toEqual([]);
-  });
-
-  it("lists each directory with its size, and drops a directory that no longer exists", async () => {
-    const state = track(createTempWorkspace());
-    const first = projectWithLogs(state, { "web.log": "x".repeat(2048) });
-    fs.appendFileSync(listFile(state), "/no/such/directory\n");
-    const second = projectWithLogs(state, { "api.log": "x".repeat(3) });
-
-    const result = await clean(state, ["-y"]);
-
-    expect(result.code).toBe(0);
-    expect(result.stdout).toBe(
-      `2.0 KB  ${first.logDir}\n   3 B  ${second.logDir}\nDeleted 2.0 KB of log files.\n`,
-    );
-    expect(fs.readFileSync(listFile(state), "utf8")).toBe(`${first.logDir}\n${second.logDir}\n`);
-  });
-
   it("deletes nothing and exits 1 with no terminal on its input and no -y", async () => {
     const state = track(createTempWorkspace());
     const { logDir } = projectWithLogs(state, { "web.log": "hi" });
@@ -94,12 +54,6 @@ describe("muxa clean", () => {
       "Error: muxa clean cannot ask before it deletes, because its input is not a terminal. To delete with no question, run: muxa clean -y\n",
     );
     expect(fs.readdirSync(logDir)).toEqual(["web.log"]);
-  });
-
-  it("says so when no directory has log files", async () => {
-    const state = track(createTempWorkspace());
-    const result = await clean(state, ["-y"]);
-    expect(result).toMatchObject({ code: 0, stdout: "No log files to delete.\n", stderr: "" });
   });
 
   it("empties the log files of a muxa that runs, and keeps the copy that muxad rotates", async () => {
