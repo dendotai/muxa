@@ -1,5 +1,6 @@
 // Converts a package.json script that starts several processes at the same time to a muxa command
 
+import { isReservedWord } from "../parser";
 import { quotedWord } from "../shell";
 import { escapeRegex } from "../utils";
 
@@ -35,7 +36,8 @@ interface Process {
 }
 
 const TOOLS = new Set(["concurrently", "npm-run-all", "run-p", "run-s"]);
-const OPERATORS = ["&&", "||", ">>", "&", "|", ";", ">", "<", "(", ")"];
+// `>&` before `>` and `&`, so `2>&1` is one redirect and starts nothing in the background
+const OPERATORS = ["&&", "||", ">>", ">&", "&", "|", ";", ">", "<", "(", ")"];
 const SHELL_SKIP = { skip: "it uses shell syntax that migrate does not convert" };
 const SEQUENTIAL_SKIP = {
   skip: "it runs the scripts one after another, and muxa starts every process at the same time",
@@ -60,20 +62,46 @@ export function convertScript(script: string, ctx: ConvertContext): Conversion |
   if (!isCandidate) return undefined;
 
   const ops = tokens.filter((t) => t.type === "op");
-  const words = ["npx", "bunx"].includes(tokens[0]?.value ?? "") ? tokens.slice(1) : tokens;
-  const tool = words[0]?.value ?? "";
+  const isRunner = (t: Token | undefined) => ["npx", "bunx"].includes(t?.value ?? "");
+  const words = isRunner(tokens[0]) ? tokens.slice(1) : tokens;
+  const prefix = envPrefix(script, words);
+  const toolAt = prefix.length + (isRunner(words[prefix.length]) ? 1 : 0);
+  const tool = words[toolAt]?.value ?? "";
   if (ops.length === 0 && TOOLS.has(tool)) {
-    const args = words.slice(1).map((t) => t.value);
-    return tool === "concurrently"
-      ? convertConcurrently(args, ctx)
-      : convertNpmRunAll(tool, args, ctx);
+    const args = words.slice(toolAt + 1).map((t) => t.value);
+    const conversion =
+      tool === "concurrently" ? convertConcurrently(args, ctx) : convertNpmRunAll(tool, args, ctx);
+    if (!("command" in conversion) || prefix.length === 0) return conversion;
+    const [first, last] = [prefix[0] as Token, prefix.at(-1) as Token];
+    return {
+      ...conversion,
+      command: `${script.slice(first.start, last.end)} ${conversion.command}`,
+    };
+  }
+  if (ops.length === 0) {
+    const behind = words.find((t) => TOOLS.has(t.value))?.value;
+    return { skip: `migrate does not convert ${behind} behind ${tool}` };
   }
   if (ops.some((t) => t.value === "&")) return convertBackground(script, tokens, ctx);
   return SHELL_SKIP;
 }
 
+/**
+ * The words in front of the tool that set variables for it, `cross-env A=1` or `A=1`: muxa
+ * passes its variables to every process, so they stay in front of muxa
+ */
+function envPrefix(script: string, words: Token[]): Token[] {
+  const behindCrossEnv = words[0]?.value === "cross-env";
+  const start = behindCrossEnv ? 1 : 0;
+  // The shell takes `A=1` as a variable only with the name unquoted; cross-env reads any word
+  const isVariable = (t: Token) =>
+    /^[A-Za-z_][A-Za-z0-9_]*=/.test(behindCrossEnv ? t.value : script.slice(t.start, t.end));
+  const count = words.slice(start).findIndex((t) => !isVariable(t));
+  return words.slice(0, count === -1 ? words.length : start + count);
+}
+
 function convertConcurrently(args: string[], ctx: ConvertContext): Conversion {
-  let names: string[] | undefined;
+  let namesText: string | undefined;
   let separator = ",";
   let killOthers = false;
   const commands: string[] = [];
@@ -89,7 +117,7 @@ function convertConcurrently(args: string[], ctx: ConvertContext): Conversion {
     switch (option) {
       case "-n":
       case "--names":
-        names = value()?.split(separator);
+        namesText = value();
         break;
       case "--name-separator":
         separator = value() ?? ",";
@@ -132,6 +160,7 @@ function convertConcurrently(args: string[], ctx: ConvertContext): Conversion {
     }
   }
 
+  const names = namesText?.split(separator);
   const processes: Process[] = [];
   const patterns: PatternMatch[] = [];
   for (const [i, command] of commands.entries()) {
@@ -268,7 +297,9 @@ function patternKeys(ctx: ConvertContext): string[] {
 
 function muxaCommand(processes: Process[], killOthers = false): string {
   const muxa = killOthers ? ["muxa", "-k"] : ["muxa"];
-  if (!processes.some((p) => p.name || p.package)) {
+  // muxa reads a reserved first word as its own command: `muxa stop serve` stops serve
+  const reservedFirst = isReservedWord(processes[0]?.command);
+  if (!reservedFirst && !processes.some((p) => p.name || p.package)) {
     return [...muxa, ...processes.map((p) => quotedWord(p.command))].join(" ");
   }
   const parts = processes.map((p) => {

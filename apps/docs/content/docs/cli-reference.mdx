@@ -278,11 +278,11 @@ Try it now? (Y/n)
 
 - `check` and `--dry-run`: list the scripts and their muxa commands, and change nothing.
 - `-y`, `--yes`: replace every script it converts, with no try and no question. Without it, a `migrate` whose input is not a terminal lists the scripts and replaces none.
-- It reads the command of each script, never its name. It converts `concurrently` with plain commands, `-n` names and the `npm:<script>` short form; `run-p` and `npm-run-all --parallel`; and `a & b & wait`. A `cd X && cmd` in one of them becomes `-w X 'cmd'` when `X` is a workspace package.
+- It reads the command of each script, never its name. It converts `concurrently` with plain commands, `-n` names and the `npm:<script>` short form; `run-p` and `npm-run-all --parallel`; and `a & b & wait`. A `cd X && cmd` in one of them becomes `-w X 'cmd'` when `X` is a workspace package. Variables in front of the tool (`cross-env NODE_ENV=dev`, `NODE_ENV=dev`) stay in front of muxa, which passes them to every process.
 - It drops the options that only change how output looks (`concurrently` `-c`, `-p`, `npm-run-all` `--print-label`), because muxa shows each process in its own tab.
 - A pattern (`run-p dev:*`) becomes the scripts it matches when `migrate` runs, and muxa says so beside the script: a matching script added later does not start.
 - It converts `concurrently` `-k` and `--kill-others` to `muxa -k`.
-- It skips, and lists with the reason: `run-s` and `npm-run-all` without `--parallel`; `--kill-others-on-fail`, `--success`, `--race` and `--bail`, because they decide by how a process exits, and `muxa -k` stops the other processes on any exit; `--restart-tries` and `--restart-after`; and pipes and other shell.
+- It skips, and lists with the reason: `run-s` and `npm-run-all` without `--parallel`; `--kill-others-on-fail`, `--success`, `--race` and `--bail`, because they decide by how a process exits, and `muxa -k` stops the other processes on any exit; `--restart-tries` and `--restart-after`; a tool behind another program (`dotenv -- concurrently`), named in the reason; and pipes and other shell.
 - It warns when a CI workflow (`.github/workflows/`) or a git hook (`.githooks/`, `.husky/`, `core.hooksPath`) runs the script, because muxa stops there with `Stdin is not a tty`.
 - Before the first replace, when git cannot restore `package.json` (not tracked, or with uncommitted changes), it asks to save a copy to `package.json.bak`.
 - After the first replace, when `@den-ai/muxa` is not in `devDependencies`, it asks to add it with the package manager of your project.

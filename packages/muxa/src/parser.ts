@@ -26,6 +26,9 @@ export interface VerbCall {
 /** A first argument that muxa does not run as a command */
 export const RESERVED_WORDS = ["workspaces", "ws", "check", "migrate", ...VERBS, "clean"] as const;
 
+export const isReservedWord = (word: string | undefined) =>
+  RESERVED_WORDS.find((reserved) => reserved === word);
+
 const HELP_FLAGS = ["--help", "-h"];
 const VERSION_FLAGS = ["--version", "-V"];
 
@@ -192,7 +195,7 @@ export function parseArguments(argv: string[]): ParseResult {
   if (helpOrVersion && HELP_FLAGS.includes(helpOrVersion)) return { ...result, help: true };
   if (helpOrVersion) return { ...result, version: true };
 
-  const reserved = RESERVED_WORDS.find((word) => word === argv[0]);
+  const reserved = isReservedWord(argv[0]);
   if (reserved) return { ...result, ...parseReserved(reserved, argv.slice(1)) };
 
   /** Throws when a process flag, `--dep` or `--ready` comes after a bare command (basic mode) */

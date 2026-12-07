@@ -47,6 +47,23 @@ describe("convertScript", () => {
       });
     });
 
+    it("splits -n names on --name-separator, wherever the separator stands", () => {
+      const expected = { command: "muxa -c x a -c y b", patterns: [] };
+      expect(convert(`concurrently -n "a|b" --name-separator "|" x y`)).toEqual(expected);
+      expect(convert(`concurrently --name-separator "|" -n "a|b" x y`)).toEqual(expected);
+    });
+
+    it("puts -c before a first command that is a reserved word", () => {
+      expect(convert("concurrently stop serve")).toEqual({
+        command: "muxa -c stop -c serve",
+        patterns: [],
+      });
+      expect(convert("concurrently serve stop")).toEqual({
+        command: "muxa serve stop",
+        patterns: [],
+      });
+    });
+
     it("drops the options that only change how output looks", () => {
       expect(
         convert("concurrently -c blue,green -p name --raw -t HH:mm 'npm run a' 'npm run b'"),
@@ -230,10 +247,41 @@ describe("convertScript", () => {
     });
   });
 
+  it("leaves a script with 2>&1, which is one redirect and no &", () => {
+    expect(convert("tsc 2>&1 | tee x")).toBeUndefined();
+  });
+
   it("skips a pipe or other shell around a parallel command", () => {
     const skip = { skip: "it uses shell syntax that migrate does not convert" };
     expect(convert("concurrently 'npm run a' 'npm run b' | tee out.log")).toEqual(skip);
     expect(convert("tsc && concurrently 'npm run a' 'npm run b'")).toEqual(skip);
-    expect(convert("cross-env A=1 run-p a b")).toEqual(skip);
+  });
+
+  describe("a tool behind cross-env or variables", () => {
+    it("keeps cross-env and the variables in front of muxa", () => {
+      expect(convert("cross-env NODE_ENV=dev concurrently a b")).toEqual({
+        command: "cross-env NODE_ENV=dev muxa a b",
+        patterns: [],
+      });
+      expect(convert("npx cross-env A=1 'B=two words' run-p dev:web lint")).toEqual({
+        command:
+          "cross-env A=1 'B=two words' muxa -c 'yarn run dev:web' dev:web -c 'yarn run lint' lint",
+        patterns: [],
+      });
+      expect(convert("cross-env A=1 npx concurrently a b")).toEqual({
+        command: "cross-env A=1 muxa a b",
+        patterns: [],
+      });
+      expect(convert("NODE_ENV=dev concurrently a b")).toEqual({
+        command: "NODE_ENV=dev muxa a b",
+        patterns: [],
+      });
+    });
+
+    it("skips a tool behind another program, and names the program", () => {
+      expect(convert("dotenv -e .env -- concurrently a b")).toEqual({
+        skip: "migrate does not convert concurrently behind dotenv",
+      });
+    });
   });
 });
