@@ -30,6 +30,17 @@ describe("nameProcesses", () => {
     ]);
   });
 
+  it("keeps the task path of each running process for its name as typed, also of two that share a log file", () => {
+    onPlatform("darwin");
+    const running = [
+      { name: "Web", taskPath: "Web" },
+      { name: "web", taskPath: "web" },
+    ];
+    const [web, Web] = nameProcesses([{ typed: "web" }, { typed: "Web" }], running);
+    expect(Web?.taskPath).toBe("Web");
+    expect(web?.taskPath).toBe("web");
+  });
+
   it("numbers the file of a second process with one name, as dekit does", () => {
     expect(named("web", "web")).toEqual([
       { typed: "web", tabName: "web", taskPath: "web" },

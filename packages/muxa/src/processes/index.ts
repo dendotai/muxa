@@ -14,7 +14,7 @@ import {
   scriptCommand,
   type WorkspaceConfig,
 } from "../workspace";
-import { nameProcesses } from "./names";
+import { type NamedProcess, nameProcesses } from "./names";
 
 export { controlProcess } from "./control";
 export { duplicateNames, findProcess, possibleTaskPaths } from "./names";
@@ -57,13 +57,14 @@ type Named = Planned & Pick<Process, "typed" | "tabName" | "taskPath">;
 
 /**
  * The processes of the parsed command, in the order dekit gets them: the named ones, then the
- * added dependencies. Throws on a process that cannot start, an unknown `--dep`, and a loop,
- * before anything starts.
+ * added dependencies. No process takes the log file of a `running` one. Throws on a process that
+ * cannot start, an unknown `--dep`, and a loop, before anything starts.
  */
 export function planProcesses(
   parsed: ParseResult,
   workspace: WorkspaceConfig,
   cwd = process.cwd(),
+  running: NamedProcess[] = [],
 ): Process[] {
   // Before any other check, and before docker runs for a Compose service
   if (parsed.commands.some((cmd) => cmd.type === "script")) checkScriptsCanRun(workspace);
@@ -107,6 +108,7 @@ export function planProcesses(
 
   const withNames: Named[] = nameProcesses(
     planned.map((entry) => ({ ...entry, typed: entry.name || entry.command })),
+    running,
   );
   const waitsOn = startOrder(withNames);
   const waitedOn = new Set([...waitsOn.values()].flat());

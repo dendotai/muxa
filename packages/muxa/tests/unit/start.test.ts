@@ -94,6 +94,69 @@ describe("a second start", () => {
     expect(dekit.calls).toEqual(["ls --json"]);
     expect(dekit.written.size).toBe(0);
   });
+
+  describe("beside a running process whose log file a new name would share", () => {
+    const platform = process.platform;
+    const onPlatform = (value: NodeJS.Platform) =>
+      Object.defineProperty(process, "platform", { value, configurable: true });
+    afterEach(() => onPlatform(platform));
+
+    /** A runner that runs `name` as `echo 1`, at the task path dekit gave it */
+    const running = (cwd: string, root: string, name: string) => {
+      fs.writeFileSync(path.join(root, "dekit.yaml"), "tasks: {}\n");
+      return scriptedDekit({
+        read: (command) =>
+          command === "ls --json"
+            ? lsJson({
+                path: name,
+                state: "ready",
+                live: true,
+                spec: { label: name, cmd: "echo 1", cwd, log: { file: `${name}.log` } },
+              })
+            : statusJson(true),
+      });
+    };
+
+    /** The log file of each task of the written dekit.yaml */
+    const logFiles = (dekit: ScriptedDekit, root: string) =>
+      Object.values(
+        writtenConfig(dekit, root).tasks as Record<string, { log: { file: string } }>,
+      ).map(({ log }) => path.basename(log.file));
+
+    it("gives a new name that differs only in case its own log file on macOS", async () => {
+      onPlatform("darwin");
+      const { cwd, root } = projectDir();
+      const dekit = running(cwd, root, "Web");
+      const { code, lines } = await start(cwd, ["-c", "echo 2", "web"], dekit);
+      expect(lines.filter((line) => line.startsWith("ask:"))).toEqual([]);
+      const files = logFiles(dekit, root);
+      expect(files).toHaveLength(2);
+      expect(new Set(files.map((file) => file.toLowerCase())).size).toBe(2);
+      expect(code).toBe(0);
+    });
+
+    it("starts a new name with a leading dot as a second task with its own log file", async () => {
+      const { cwd, root } = projectDir();
+      const dekit = running(cwd, root, "web");
+      const { code, lines } = await start(cwd, ["-c", "echo 1", ".web"], dekit);
+      expect(lines.filter((line) => line.startsWith("ask:"))).toEqual([]);
+      const files = logFiles(dekit, root);
+      expect(files).toHaveLength(2);
+      expect(new Set(files).size).toBe(2);
+      expect(dekit.calls.some((call) => /^start web-\w+$/.test(call))).toBe(true);
+      expect(code).toBe(0);
+    });
+
+    it("joins the running process that a name as typed starts again", async () => {
+      onPlatform("darwin");
+      const { cwd, root } = projectDir();
+      const dekit = running(cwd, root, "Web");
+      const { code } = await start(cwd, ["-c", "echo 1", "Web"], dekit);
+      expect(Object.keys(writtenConfig(dekit, root).tasks)).toEqual(["Web"]);
+      expect(dekit.calls.filter((call) => /^(start|restart) /.test(call))).toEqual([]);
+      expect(code).toBe(0);
+    });
+  });
 });
 
 describe("a Log directory muxa cannot write", () => {

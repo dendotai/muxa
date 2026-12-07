@@ -15,7 +15,7 @@ export interface ProcessNames {
   taskPath: string;
 }
 
-/** A process to find by a name typed later: its name as typed, or its command, and its task path */
+/** A process of a list or of the runner: its name as typed, or its command, and its task path */
 export interface NamedProcess {
   name: string;
   taskPath: string;
@@ -23,12 +23,17 @@ export interface NamedProcess {
 
 /**
  * Each process with its names and files, from its name as typed or its command. `processes` are in
- * the order dekit gets them: dekit numbers names and paths across the whole list.
+ * the order dekit gets them: dekit numbers names and paths across the whole list. The log files of
+ * `running`, the processes of the runner this start joins, are taken (ADR 0007).
  */
 export function nameProcesses<T extends Pick<ProcessNames, "typed">>(
   processes: T[],
+  running: NamedProcess[] = [],
 ): (T & ProcessNames)[] {
-  const tabNameOf = separateLogFiles(processes.map(({ typed }) => typed));
+  const tabNameOf = separateLogFiles(
+    processes.map(({ typed }) => typed),
+    running,
+  );
   const taskPathOf = taskPathNamer();
   return processes.map((process) => {
     const tabName = tabNameOf(process.typed);
@@ -92,39 +97,58 @@ function possibleTabNames(typed: string): string[] {
  * The tab name of each typed name: the name cut to a length a log file name can hold, with a suffix
  * when it would give the log file of another name (ADR 0007)
  */
-function separateLogFiles(typedNames: string[]): (typed: string) => string {
+function separateLogFiles(
+  typedNames: string[],
+  running: NamedProcess[],
+): (typed: string) => string {
   const cut = (typed: string) => typed.slice(0, MAX_TAB_NAME_LENGTH);
-  const clashing = clashingNames(typedNames.map((typed) => [typed, cut(typed)]));
+  const clashing = clashingNames(
+    typedNames.map((typed) => [typed, cut(typed)]),
+    running,
+  );
   for (let length = 3; ; length++) {
     const tabNameOf = (typed: string) =>
       clashing.has(typed) ? withSuffix(typed, cut(typed), length) : cut(typed);
     // A longer suffix is for a name that happens to equal one with a suffix
-    if (clashingNames(typedNames.map((typed) => [typed, tabNameOf(typed)])).size === 0) {
+    const named = typedNames.map((typed): [string, string] => [typed, tabNameOf(typed)]);
+    if (clashingNames(named, running).size === 0) {
       return tabNameOf;
     }
   }
 }
 
-/** The typed names that cannot keep their tab name, because another name keeps it or its log file */
-function clashingNames(names: [typed: string, tabName: string][]): Set<string> {
+/**
+ * The typed names that cannot keep their tab name, because another name keeps it or its log file.
+ * A running process keeps its log file, and so does the same name as typed in this start.
+ */
+function clashingNames(
+  names: [typed: string, tabName: string][],
+  running: NamedProcess[],
+): Set<string> {
   const numberedOf = taskPathNamer();
+  // Each running process keeps its log file, also when two running processes share one
+  const runningKeepers = new Map<string, Set<string>>();
+  for (const { name, taskPath } of running) {
+    const key = fileClaim(taskPath);
+    runningKeepers.set(key, (runningKeepers.get(key) ?? new Set()).add(name));
+  }
   const claims = names.flatMap(([typed, tabName]) => {
     const taskPath = taskPathOf(tabName);
     const rank = typed === taskPath ? 0 : typed === tabName ? 1 : 2;
-    const keys = [
-      `tab ${tabName}`,
-      `file ${fileKey(taskPath)}`,
-      `file ${fileKey(numberedOf(tabName))}`,
-    ];
+    const keys = [`tab ${tabName}`, fileClaim(taskPath), fileClaim(numberedOf(tabName))];
     return keys.map((key) => ({ typed, key, rank }));
   });
   const keepers = new Map<string, string>();
   for (const { typed, key } of [...claims].sort((a, b) => a.rank - b.rank)) {
     if (!keepers.has(key)) keepers.set(key, typed);
   }
-  return new Set(
-    claims.filter(({ typed, key }) => keepers.get(key) !== typed).map(({ typed }) => typed),
-  );
+  const keeps = ({ typed, key }: { typed: string; key: string }) =>
+    runningKeepers.get(key)?.has(typed) ?? keepers.get(key) === typed;
+  return new Set(claims.filter((claim) => !keeps(claim)).map(({ typed }) => typed));
+}
+
+function fileClaim(taskPath: string): string {
+  return `file ${fileKey(taskPath)}`;
 }
 
 function withSuffix(typed: string, tabName: string, length = 3): string {
