@@ -1,12 +1,13 @@
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { dekitBinaryPath } from "../dekit";
 import { type DirLayout, ensureMuxaDir } from "../dir-layout";
 import { type ReadyCheck, readyCheckText } from "../parser";
 import type { Process } from "../processes";
 import { type DekitCommand, dekitCommand, sameDekitCommand, typedCommand } from "../shell";
-import { debugLog, formatError } from "../utils";
+import { debugLog, formatError, shellExitCode } from "../utils";
 import { watchRunnerTasks } from "./events";
 
 /** The tag of an added dependency's task, so muxa names it without the ` *` of its tab */
@@ -77,10 +78,16 @@ export interface Dekit {
   run(args: string[]): DekitResult;
   /** A command that changes the runner, with no wait for it; `detached` gives it a process group of its own */
   spawn(args: string[], options?: { detached?: boolean }): void;
-  /** The console on this terminal, until it closes; dekit's exit code */
-  attach(args: string[]): Promise<number | null>;
+  /** The console on this terminal, until it closes */
+  attach(args: string[]): Promise<DekitExit>;
   /** dekit.yaml, for the processes of the layout's directory */
   writeConfig(file: string, yaml: string, layout: DirLayout): void;
+}
+
+/** How dekit's console ended: its exit code, or the signal that stopped it */
+export interface DekitExit {
+  code: number | null;
+  signal: NodeJS.Signals | null;
 }
 
 /** `env` is every variable of the dekit commands that change the runner */
@@ -109,7 +116,7 @@ export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
       new Promise((resolve, reject) => {
         const child = spawn(binary(), args, { stdio: "inherit", env });
         child.on("error", reject);
-        child.on("exit", resolve);
+        child.on("exit", (code, signal) => resolve({ code, signal }));
       }),
     writeConfig(file, yaml, layout) {
       ensureMuxaDir(layout);
@@ -217,7 +224,8 @@ export interface StartOptions {
 
 /** What is left after the screen closed */
 export interface AttachResult {
-  code: number | null;
+  /** dekit's exit code, as a shell reports it */
+  code: number;
   /** The names of the processes that run on after Detach */
   leftRunning: string[];
   /** Why the runner did not stop */
@@ -417,7 +425,11 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       try {
         // With no command, dekit opens the console of this project's runner
         const hadRoot = fs.existsSync(root);
-        const result: AttachResult = { code: await dekit.attach(["-C", root]), leftRunning: [] };
+        const { code, signal } = await dekit.attach(["-C", root]);
+        const result: AttachResult = {
+          code: shellExitCode(code, signal && os.constants.signals[signal]),
+          leftRunning: [],
+        };
         try {
           // A root deleted while the console ran fails every dekit command
           if (hadRoot) fs.mkdirSync(root, { recursive: true });

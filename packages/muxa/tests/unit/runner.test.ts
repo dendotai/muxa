@@ -378,6 +378,15 @@ describe("after the screen closes", () => {
     expect(result.stopError).toContain("socket closed");
   });
 
+  it("gives a shell's exit code when the console ends on a signal", async () => {
+    const cwd = startedDir("dev");
+    const dekit = scriptedDekit({
+      read: (command) => (command === "ls --json" ? lsJson(task("web", false)) : statusJson(true)),
+      exit: { code: null, signal: "SIGTERM" },
+    });
+    expect((await openRunner(dirLayout(cwd), "dev", {}, dekit).attach()).code).toBe(143);
+  });
+
   it("stops the runner on a signal, and asks it for no processes after", async () => {
     const cwd = startedDir("dev");
     const dekit = scriptedDekit({

@@ -22,6 +22,11 @@ export function debugLog(message: string): void {
 /**
  * Format error message with helpful context
  */
+/** A program's exit code as a shell reports it: 128 plus the signal's number when a signal stopped it */
+export function shellExitCode(code: number | null, signal: number | null): number {
+  return signal ? 128 + signal : (code ?? 0);
+}
+
 export function formatError(error: unknown): string {
   if (error instanceof Error) {
     return error.message;

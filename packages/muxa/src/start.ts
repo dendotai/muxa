@@ -8,7 +8,7 @@ import type { ParseResult } from "./parser";
 import { duplicateNames, planProcesses } from "./processes";
 import { type AttachResult, openRunner } from "./runner";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
-import { type Ask, debugLog, formatError, listText } from "./utils";
+import { type Ask, debugLog, formatError, listText, shellExitCode } from "./utils";
 import { discoverWorkspaces, uniquePackages } from "./workspace";
 
 /** What only a start reads; in test mode a start writes no log file and tells muxad nothing */
@@ -159,7 +159,7 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
     output.log(report.message);
     return report.code;
   }
-  return attached.code || 0;
+  return attached.code;
 }
 
 /** What the screen's muxa prints after muxad stopped the runner, and the code muxa exits with */
@@ -167,16 +167,13 @@ function reportEndedProcess({ name, exitCode, signal }: EndedProcess): {
   message: string;
   code: number;
 } {
+  const code = shellExitCode(exitCode, signal);
   if (!signal) {
-    return {
-      message: `${name} exited with code ${exitCode ?? 0}, so muxa stopped every process.`,
-      code: exitCode ?? 0,
-    };
+    return { message: `${name} exited with code ${code}, so muxa stopped every process.`, code };
   }
   const signalName = Object.entries(os.constants.signals).find(([, n]) => n === signal)?.[0];
   return {
     message: `${name} stopped on ${signalName ?? `signal ${signal}`}, so muxa stopped every process.`,
-    // A shell's exit code for a program that a signal stopped
-    code: 128 + signal,
+    code,
   };
 }

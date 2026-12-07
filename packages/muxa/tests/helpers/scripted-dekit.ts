@@ -1,4 +1,4 @@
-import type { Dekit, DekitResult } from "@/runner";
+import type { Dekit, DekitExit, DekitResult } from "@/runner";
 
 /** A dekit for unit tests: it records each command it gets and answers from the test's script */
 export interface ScriptedDekit extends Dekit {
@@ -15,12 +15,14 @@ interface Script {
   fail?: (command: string) => string | undefined;
   /** What the console does before it exits, such as a signal to muxa */
   onAttach?: () => void;
+  /** How the console ends; by default with code 0 */
+  exit?: DekitExit;
 }
 
 const ok = (stdout: string): DekitResult => ({ status: 0, stdout, stderr: "" });
 const failed = (stderr: string): DekitResult => ({ status: 1, stdout: "", stderr });
 
-export function scriptedDekit({ read, fail, onAttach }: Script = {}): ScriptedDekit {
+export function scriptedDekit({ read, fail, onAttach, exit }: Script = {}): ScriptedDekit {
   const calls: string[] = [];
   const written = new Map<string, string>();
   const commandOf = (args: string[]) => args.slice(2).join(" ") || "console";
@@ -48,7 +50,7 @@ export function scriptedDekit({ read, fail, onAttach }: Script = {}): ScriptedDe
     async attach(args) {
       record(args);
       onAttach?.();
-      return 0;
+      return exit ?? { code: 0, signal: null };
     },
     writeConfig(file, yaml) {
       written.set(file, yaml);
