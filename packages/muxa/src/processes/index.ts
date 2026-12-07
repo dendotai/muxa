@@ -63,7 +63,8 @@ type Named = Planned & Pick<Process, "typed" | "tabName" | "taskPath">;
 /**
  * The processes of the parsed command, in the order dekit gets them: the named ones, then the
  * added dependencies. No process takes the log file of a `running` one. Throws on a process that
- * cannot start, an unknown `--dep`, and a loop, before anything starts.
+ * cannot start, a `--dep` that names no process or more than one, and a loop, before anything
+ * starts.
  */
 export function planProcesses(
   parsed: ParseResult,
@@ -115,7 +116,7 @@ export function planProcesses(
     planned.map((entry) => ({ ...entry, typed: entry.name || entry.command })),
     running,
   );
-  const waitsOn = startOrder(withNames);
+  const waitsOn = startOrder(withNames, cwd);
   const waitedOn = new Set([...waitsOn.values()].flat());
 
   return withNames.map((named): Process => {
@@ -175,11 +176,10 @@ function withCommand(command: string, name: string): Omit<Planned, "deps"> {
 /**
  * The processes each one waits for: the processes its `--dep` names, by the name its tab shows, and
  * the Compose services its Compose service needs. Throws on a name that no process of the command
- * has, and on processes that wait on each other.
+ * has or that more than one has, and on processes that wait on each other.
  */
-function startOrder(processes: Named[]): Map<Named, Named[]> {
+function startOrder(processes: Named[], cwd: string): Map<Named, Named[]> {
   const tabNames = processes.map(({ typed }) => typed);
-  const byName = new Map(processes.map((entry) => [entry.typed, entry]));
   const byService = new Map(
     processes.flatMap((entry) => (entry.compose ? [[entry.compose.service, entry]] : [])),
   );
@@ -192,9 +192,15 @@ function startOrder(processes: Named[]): Map<Named, Named[]> {
         );
       }
       const fromDep = entry.deps.map((name) => {
-        const dependency = byName.get(name);
+        const [dependency, ...others] = processes.filter(({ typed }) => typed === name);
         if (!dependency) {
           throw new Error(`No process '${name}' to depend on. Processes: ${listText(tabNames)}`);
+        }
+        if (others.length > 0) {
+          const commands = [dependency, ...others].map(({ command, dir }) =>
+            dir ? `${command} in ${path.relative(cwd, dir) || "."}` : command,
+          );
+          throw new Error(`More than one process '${name}' to depend on: ${listText(commands)}`);
         }
         return dependency;
       });

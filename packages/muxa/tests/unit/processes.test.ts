@@ -291,6 +291,25 @@ describe("planProcesses", () => {
       );
     });
 
+    it("stops on a --dep that names a tab name two processes share", () => {
+      expect(() =>
+        plan(["-c", "echo a", "web", "-c", "echo b", "web", "-c", "echo c", "x", "--dep", "web"]),
+      ).toThrow("More than one process 'web' to depend on: echo a and echo b");
+    });
+
+    it("tells the processes that share a --dep name by their package directory", () => {
+      process.chdir(path.join(fixturesPath, "basic-npm"));
+      const args = ["-s", "@basic/backend", "dev", "web", "-s", "@basic/frontend", "dev", "web"];
+      expect(() =>
+        planProcesses(
+          parseArguments([...args, "-c", "echo x", "x", "--dep", "web"]),
+          discoverWorkspaces(),
+        ),
+      ).toThrow(
+        "More than one process 'web' to depend on: npm run dev in packages/backend and npm run dev in packages/frontend",
+      );
+    });
+
     it("stops on processes that wait on each other", () => {
       expect(() =>
         plan(["-c", "echo a", "a", "--dep", "b", "-c", "echo b", "b", "--dep", "a"]),

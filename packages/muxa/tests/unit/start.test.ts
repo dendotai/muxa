@@ -107,24 +107,6 @@ describe("a second start", () => {
     );
   });
 
-  it("asks the replace question for a --dep on another process of the same tab name", async () => {
-    const { cwd, root } = projectDir();
-    const dekit = runnerWith(
-      root,
-      readyTask("web", "web", { cmd: "echo a", cwd }),
-      readyTask("web__2_", "web", { cmd: "echo b", cwd }),
-      readyTask("api", "api", { cmd: "echo 1", cwd, deps: ["web"] }),
-    );
-    // `--dep web` names the last process of that name
-    const { lines } = await start(
-      cwd,
-      ["-c", "echo a", "web", "-c", "echo b", "web", "-c", "echo 1", "api", "--dep", "web"],
-      dekit,
-      [true, true],
-    );
-    expect(lines.filter((line) => line.startsWith("ask: api"))).toHaveLength(1);
-  });
-
   describe("of a Compose service", () => {
     const services = { services: { db: {}, api: { depends_on: { db: {} } } } };
     /** A runner that runs the Compose service `db`, with the other keys of `spec` */

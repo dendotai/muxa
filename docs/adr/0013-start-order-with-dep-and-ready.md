@@ -11,7 +11,7 @@ A process often needs another one first: a backend needs its database to accept 
 - `--dep <tab name>` and `--ready <check>` come after the parts of `-c`, `-s`, `-w`, or `-d`, in any order, and change that process. `--dep` can repeat.
 - A flag that changes one process has two hyphens only and gets no one-hyphen form. A one-hyphen flag starts a process or sets something for the whole run.
 - The process that others wait on carries the check: `tcp:<port>`, `http://<url>`, `log:<text>`, `cmd:<command>`, or `file:<path>`, written to its task's `ready`. With none, a process is ready once it starts. A Compose service with none is ready when Docker reports it healthy, if the Compose file gives it a healthcheck, and otherwise once Docker attaches to its container.
-- `--dep` names a tab name of the same command. An unknown name, or processes that wait on each other, stop muxa before anything starts. Basic mode takes neither flag.
+- `--dep` names a tab name of the same command. An unknown name, a name two processes share, or processes that wait on each other, stop muxa before anything starts. Basic mode takes neither flag.
 
 ## Consequences
 
