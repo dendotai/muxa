@@ -339,6 +339,16 @@ describe("after the screen closes", () => {
     },
   );
 
+  it("exits with a shell's exit code when the screen ends on a signal", async () => {
+    const { cwd } = projectDir();
+    const dekit = scriptedDekit({
+      read: () => statusJson(false),
+      exit: { code: null, signal: "SIGTERM" },
+    });
+    const { code } = await start(cwd, ["-c", "echo 1", "web"], dekit);
+    expect(code).toBe(143);
+  });
+
   it("with -k, warns when muxad cannot watch the processes", async () => {
     const { cwd, root } = projectDir();
     const dekit = withMuxad(root, (runner) => runner.refuse("bye"));

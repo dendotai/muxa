@@ -51,7 +51,7 @@ Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'runner' 'stop'
 ```
 
 - `muxa clean` and `muxa migrate` change their files in test mode too; `muxa migrate` prints `Would execute:` with the package manager command that adds muxa to `devDependencies`, in place of running it.
-- `commandContext` in `packages/muxa/src/index.ts` is the one reader of `MUXA_TEST_MODE`, and `testModeDekit` in `packages/muxa/src/test-mode.ts` is test mode's `Dekit`. Its console stands for a quit: it prints the console and `runner stop`, returns 0, and every read after it answers as a stopped runner does.
+- `commandContext` in `packages/muxa/src/index.ts` is the one reader of `MUXA_TEST_MODE`, and `testModeDekit` in `packages/muxa/src/test-mode.ts` is test mode's `Dekit`. Its console stands for a quit: it prints the console and `runner stop`, ends with code 0, and every read after it answers as a stopped runner does.
 - `startConfig` in `packages/muxa/tests/helpers/start-config.ts` calls `runStart` in the test process with `scriptedDekit` and test mode on, and returns the `dekit.yaml` it recorded or the error it stopped on; the command-generation and environment suites use it, so a config change fails with a diff in milliseconds.
   - `startProcesses` returns the processes of that `dekit.yaml`: the name as typed, the command without the `sh -c` around it, the directory, and the log file; `startCommand` returns the `cmd` of the first task.
   - A test of a name, a command, or a directory reads them here, so a change to how muxa starts dekit changes only the helper.

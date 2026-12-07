@@ -7,7 +7,7 @@ import { type DirLayout, ensureMuxaDir } from "../dir-layout";
 import { type ReadyCheck, readyCheckText } from "../parser";
 import type { Process } from "../processes";
 import { type DekitCommand, dekitCommand, sameDekitCommand, typedCommand } from "../shell";
-import { debugLog, formatError } from "../utils";
+import { debugLog, formatError, shellExitCode } from "../utils";
 import { watchRunnerTasks } from "./events";
 
 /** The tag of an added dependency's task, so muxa names it without the ` *` of its tab */
@@ -125,10 +125,6 @@ export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
     },
   };
 }
-
-/** A shell's exit code for a program that a signal stopped is 128 plus the signal's number */
-const shellExitCode = ({ code, signal }: DekitExit) =>
-  signal ? 128 + os.constants.signals[signal] : (code ?? 0);
 
 /** A dekit command line as muxa prints it */
 export const dekitCommandLine = (args: string[]) =>
@@ -429,8 +425,9 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       try {
         // With no command, dekit opens the console of this project's runner
         const hadRoot = fs.existsSync(root);
+        const { code, signal } = await dekit.attach(["-C", root]);
         const result: AttachResult = {
-          code: shellExitCode(await dekit.attach(["-C", root])),
+          code: shellExitCode(code, signal && os.constants.signals[signal]),
           leftRunning: [],
         };
         try {
