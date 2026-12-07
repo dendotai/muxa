@@ -6,27 +6,36 @@ import { fileId, olderPart, openIfExists } from "./files";
 const LOOK_INTERVAL_MS = 100;
 /** Many times what it takes from the end of the copy to the empty log file */
 const MAX_ROTATION_MS = 1000;
+/** @package */
 export const CHUNK = 64 * 1024;
 /** Enough to compare, and few enough to compare at each read */
 const COMPARED_BYTES = 256;
 /** More than a rotation loses of a fast writer, so the end of a copy can be found in them */
 const MAX_LAST_BYTES = 4 * CHUNK;
 
-/** How far a log file is read: the offset, and the bytes before it, which tell whether the content moved */
+/**
+ * How far a log file is read: the offset, and the bytes before it, which tell whether the content moved
+ * @package
+ */
 export interface ReadPosition {
   offset: number;
   lastBytes: Buffer;
 }
 
+/** @package */
 export interface FilePart {
   fd: number;
   start: number;
   end: number;
 }
 
+/** @package */
 export const LOG_START: ReadPosition = { offset: 0, lastBytes: Buffer.alloc(0) };
 
-/** The position at the end of `part`, the bytes of a log file up to `offset` */
+/**
+ * The position at the end of `part`, the bytes of a log file up to `offset`
+ * @package
+ */
 export function positionAt(offset: number, part: FilePart): ReadPosition {
   // With no bytes before it, an offset could not be told from one in an emptied file
   if (part.start === part.end) return LOG_START;
@@ -34,6 +43,7 @@ export function positionAt(offset: number, part: FilePart): ReadPosition {
   return { offset, lastBytes };
 }
 
+/** @package */
 export interface KeptFilesLimit {
   /** The most bytes that the open `.log.1` files keep on the disk */
   maxSize: number;
@@ -44,6 +54,7 @@ export interface KeptFilesLimit {
 /**
  * The bytes that a process adds to its log file after the position of `rotated`, for ever, and an
  * empty buffer whenever there are none yet
+ * @package
  */
 export async function* newOutput(file: string, rotated: RotatedFiles): AsyncGenerator<Buffer> {
   try {
@@ -94,6 +105,7 @@ export async function* newOutput(file: string, rotated: RotatedFiles): AsyncGene
  * The `.log.1` files of a log file, each open from when a look finds it until `newOutput` prints
  * it, because the next rotation deletes it. An open file that is deleted keeps its space on the
  * disk.
+ * @package
  */
 export class RotatedFiles {
   /** The `.log.1` files of later rotations, oldest first */
@@ -219,6 +231,7 @@ function endsBefore(fd: number, { offset, lastBytes }: ReadPosition): boolean {
 /**
  * Wait while a log file and its `.log.1` file hold the same lines: a rotation that copied the log
  * file empties it next. Output that repeats itself can look the same, so the wait has an end.
+ * @package
  */
 export async function rotationEnd(file: string): Promise<void> {
   const deadline = Date.now() + MAX_ROTATION_MS;

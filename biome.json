@@ -39,7 +39,13 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "suspicious": {
+        "noImportCycles": "error"
+      },
+      "correctness": {
+        "noPrivateImports": "error"
+      }
     }
   },
   "javascript": {
