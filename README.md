@@ -146,7 +146,7 @@ muxa -c 'npm run build && npm test' -c 'echo "Done" || exit 1'
 
 `-s` takes no script arguments; use `-w backend 'npm run test -- --watch'` for those.
 
-Without a name in the command, the tab name is the command (`-c` and basic mode), the package's directory and the script (`-s`: `backend:dev`, or `.:dev` for `.`), the package's directory (`-w`), the Compose service (`-d`), or the last part of the image name, with no tag (`-i`: `postgres:16` gives `postgres`). A name holds no comma and does not start with `-`. When two processes have one name, given in the command or taken from a package, muxa asks before it starts them.
+Without a name in the command, the tab name is the command (`-c` and basic mode), the package's directory and the script (`-s`: `backend:dev`, or `.:dev` for `.`), the package's directory (`-w`), the Compose service (`-d`), or the last part of the image name, with no tag (`-i`: `postgres:16` gives `postgres`). A name holds no comma and does not start with `-`. When two processes have one name, given in the command or taken from a package, muxa asks before it starts them, and a `--dep` on that name stops muxa.
 
 ## Keys
 
