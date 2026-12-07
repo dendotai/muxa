@@ -159,7 +159,7 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
     output.log(report.message);
     return report.code;
   }
-  return attached.code || 0;
+  return attached.code;
 }
 
 /** What the screen's muxa prints after muxad stopped the runner, and the code muxa exits with */

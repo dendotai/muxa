@@ -8,7 +8,7 @@ it("prints the console and the runner's stop, returns 0, then answers as a stopp
     error: (line) => lines.push(line),
   });
 
-  expect(await dekit.attach(["-C", "/project/.muxa/dev"])).toBe(0);
+  expect(await dekit.attach(["-C", "/project/.muxa/dev"])).toEqual({ code: 0, signal: null });
 
   expect(lines).toEqual([
     "Would execute: dekit '-C' '/project/.muxa/dev'",

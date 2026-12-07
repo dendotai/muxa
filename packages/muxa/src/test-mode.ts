@@ -21,7 +21,7 @@ export function testModeDekit(output: Output): Dekit {
       print(args);
       print(stopRunner(args[1] ?? ""));
       quit = true;
-      return 0;
+      return { code: 0, signal: null };
     },
     writeConfig(file, yaml) {
       output.log(`Would write ${file}:`);
