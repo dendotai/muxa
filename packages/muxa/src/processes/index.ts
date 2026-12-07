@@ -141,7 +141,10 @@ function planCommand(
   switch (cmd.type) {
     case "image": {
       const name = cmd.name || imageTabName(cmd.image);
-      return withCommand(imageCommand(cmd.image, cmd.env, volumePrefix(cwd, name)), name);
+      return withCommand(
+        imageCommand(cmd.image, cmd.env, volumePrefix(cwd, name, cmd.image)),
+        name,
+      );
     }
     case "command":
       return withCommand(cmd.command, cmd.name || "");

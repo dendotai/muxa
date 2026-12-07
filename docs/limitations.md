@@ -6,6 +6,10 @@ Gaps muxa accepts, each with its reason. A fix deletes its entry.
 
 - A Compose tab shows no Compose colours, because muxa passes `--ansi never` to keep the log file plain.
 
+## Docker images
+
+- Two versions of one image cannot run at once (`muxa -i redis:6 -i redis:7 redis7`): each gets its own volumes, but the second container fails with `port is already allocated`, because muxa maps each `EXPOSE` port to the same host port, so the app finds the service at its usual port.
+
 ## Format checks
 
 - Nothing checks the format of the `.mdx` pages in `apps/docs/content/`, because Biome has no MDX handler yet. Biome tracks MDX support in [biomejs/biome#13137](https://github.com/biomejs/biome/issues/13137); a Biome release that handles `.mdx` closes the gap.
