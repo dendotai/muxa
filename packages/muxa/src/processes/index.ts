@@ -17,7 +17,7 @@ import {
 import { type NamedProcess, nameProcesses } from "./names";
 
 export { controlProcess } from "./control";
-export { duplicateNames, findProcess, type NamedProcess, possibleTaskPaths } from "./names";
+export { duplicateNames, findProcess, possibleTaskPaths } from "./names";
 
 /** A process as muxa starts it: one task of dekit.yaml */
 export interface Process {

@@ -15,7 +15,7 @@ export interface ProcessNames {
   taskPath: string;
 }
 
-/** A process to find by a name typed later: its name as typed, or its command, and its task path */
+/** A process of a list or of the runner: its name as typed, or its command, and its task path */
 export interface NamedProcess {
   name: string;
   taskPath: string;
@@ -119,36 +119,36 @@ function separateLogFiles(
 
 /**
  * The typed names that cannot keep their tab name, because another name keeps it or its log file.
- * A running process keeps its log file: a name as typed that runs keeps it too.
+ * A running process keeps its log file, and so does the same name as typed in this start.
  */
 function clashingNames(
   names: [typed: string, tabName: string][],
   running: NamedProcess[],
 ): Set<string> {
   const numberedOf = taskPathNamer();
-  const runningClaims = running.map(({ name, taskPath }) => ({
-    typed: name,
-    key: `file ${fileKey(taskPath)}`,
-    rank: -1,
-  }));
-  const newClaims = names.flatMap(([typed, tabName]) => {
+  // Each running process keeps its log file, also when two running processes share one
+  const runningKeepers = new Map<string, Set<string>>();
+  for (const { name, taskPath } of running) {
+    const key = fileClaim(taskPath);
+    runningKeepers.set(key, (runningKeepers.get(key) ?? new Set()).add(name));
+  }
+  const claims = names.flatMap(([typed, tabName]) => {
     const taskPath = taskPathOf(tabName);
     const rank = typed === taskPath ? 0 : typed === tabName ? 1 : 2;
-    const keys = [
-      `tab ${tabName}`,
-      `file ${fileKey(taskPath)}`,
-      `file ${fileKey(numberedOf(tabName))}`,
-    ];
+    const keys = [`tab ${tabName}`, fileClaim(taskPath), fileClaim(numberedOf(tabName))];
     return keys.map((key) => ({ typed, key, rank }));
   });
   const keepers = new Map<string, string>();
-  for (const { typed, key } of [...runningClaims, ...newClaims].sort((a, b) => a.rank - b.rank)) {
+  for (const { typed, key } of [...claims].sort((a, b) => a.rank - b.rank)) {
     if (!keepers.has(key)) keepers.set(key, typed);
   }
-  // Two running processes that share a log file are no reason to change a name of this start
-  return new Set(
-    newClaims.filter(({ typed, key }) => keepers.get(key) !== typed).map(({ typed }) => typed),
-  );
+  const keeps = ({ typed, key }: { typed: string; key: string }) =>
+    runningKeepers.get(key)?.has(typed) ?? keepers.get(key) === typed;
+  return new Set(claims.filter((claim) => !keeps(claim)).map(({ typed }) => typed));
+}
+
+function fileClaim(taskPath: string): string {
+  return `file ${fileKey(taskPath)}`;
 }
 
 function withSuffix(typed: string, tabName: string, length = 3): string {

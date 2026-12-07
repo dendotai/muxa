@@ -324,7 +324,9 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
 
     plan(processesBeside, cwd) {
       const running = readTasks();
-      const processes = processesBeside(running?.map(processOf) ?? []);
+      const processes = processesBeside(
+        (running ?? []).filter((task) => !task.path.startsWith("@")).map(processOf),
+      );
       const plan: StartPlan = {
         joins: running !== undefined,
         changed: [],

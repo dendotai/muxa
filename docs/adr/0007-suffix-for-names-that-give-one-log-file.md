@@ -8,7 +8,7 @@ dekit names a log file after the tab name, and different names can give one file
 
 ## Decision
 
-When different names would give one log file, muxa adds a short suffix to all but one tab name, and starts with no warning: `.web` beside `web` shows as `.web-oyv` and writes `web-oyv.log`. The suffix is a hash of the name as typed, so it is the same at each start. The name that equals its file name keeps it, in any order; if none or several do, the first one keeps it. `.muxa/logs/processes.json` maps each typed name to its file, so `muxa logs .web` works. It keeps the processes of earlier starts while their files exist, because a file name alone does not tell `a b` from `a/b`.
+When different names would give one log file, muxa adds a short suffix to all but one tab name, and starts with no warning: `.web` beside `web` shows as `.web-oyv` and writes `web-oyv.log`. The suffix is a hash of the name as typed, so it is the same at each start. The name that equals its file name keeps it, in any order; if none or several do, the first one keeps it. At a second start, a process that runs keeps its log file, so a new name that would share it gets the suffix, even one that equals its file name. `.muxa/logs/processes.json` maps each typed name to its file, so `muxa logs .web` works. It keeps the processes of earlier starts while their files exist, because a file name alone does not tell `a b` from `a/b`.
 
 Two processes with exactly one name still bring up the duplicate-name prompt.
 
