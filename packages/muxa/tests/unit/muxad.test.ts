@@ -16,7 +16,7 @@ let logDir: string;
 beforeEach(() => {
   vi.useFakeTimers();
   cwd = createTempDir("muxa-muxad");
-  root = path.join(cwd, ".muxa", "app");
+  root = path.join(cwd, ".muxa", "runners", "app");
   logDir = path.join(cwd, ".muxa", "logs");
   fs.mkdirSync(logDir, { recursive: true });
 });

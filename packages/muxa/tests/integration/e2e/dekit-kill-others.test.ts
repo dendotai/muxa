@@ -21,7 +21,7 @@ afterEach(deleteCreatedDirs);
 vi.setConfig({ testTimeout: 15000 });
 
 describe("-k, --kill-others", () => {
-  const rootOf = (cwd: string) => path.join(fs.realpathSync(cwd), ".muxa", "dev");
+  const rootOf = (cwd: string) => path.join(fs.realpathSync(cwd), ".muxa", "runners", "dev");
 
   // muxa running in another project on the same machine, whose runner outlives each test here
   const otherProject = createRootPackageWorkspace({ muxa: { processListTitle: "elsewhere" } });

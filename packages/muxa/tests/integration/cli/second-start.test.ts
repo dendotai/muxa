@@ -21,7 +21,7 @@ afterEach(() => {
 function createProjectWithRunner({ running = true, cmd = "sleep 30" } = {}) {
   const cwd = fs.realpathSync(createRootPackageWorkspace({ muxa: { processListTitle: "dev" } }));
   toDelete.push(cwd);
-  const root = path.join(cwd, ".muxa", "dev");
+  const root = path.join(cwd, ".muxa", "runners", "dev");
   fs.mkdirSync(root, { recursive: true });
   const task = { label: "web", cmd, cwd, autostart: true };
   fs.writeFileSync(path.join(root, "dekit.yaml"), JSON.stringify({ tasks: { web: task } }));

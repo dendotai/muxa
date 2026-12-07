@@ -469,8 +469,8 @@ MUXA_DEBUG=1 MUXA_TEST_MODE=true muxa -s frontend dev
 ```text
 [muxa debug] Found 5 workspace packages
 [muxa debug] Detected package manager: npm
-[muxa debug] Executing: dekit '-C' '/path/to/.muxa/myapp' 'up'
-Would write /path/to/.muxa/myapp/dekit.yaml:
+[muxa debug] Executing: dekit '-C' '/path/to/.muxa/runners/myapp' 'up'
+Would write /path/to/.muxa/runners/myapp/dekit.yaml:
 "defaults":
   "env":
     "MUXA_RUNNING": "1"
@@ -484,10 +484,10 @@ Would write /path/to/.muxa/myapp/dekit.yaml:
     "log":
       "file": "/path/to/.muxa/logs/frontend_dev.log"
       "mode": "append"
-Would execute: dekit '-C' '/path/to/.muxa/myapp' 'up'
-Would execute: dekit '-C' '/path/to/.muxa/myapp' 'reload' '--yes'
-Would execute: dekit '-C' '/path/to/.muxa/myapp' '.'
-Would execute: dekit '-C' '/path/to/.muxa/myapp' 'runner' 'stop'
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'up'
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'reload' '--yes'
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' '.'
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'runner' 'stop'
 FORCE_COLOR=1
 ...
 ```

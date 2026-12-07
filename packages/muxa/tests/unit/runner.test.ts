@@ -39,20 +39,34 @@ const startedDir = (...titles: string[]) => {
   const cwd = createRootPackageWorkspace();
   created.push(cwd);
   for (const title of titles) {
-    fs.mkdirSync(path.join(cwd, ".muxa", title), { recursive: true });
-    fs.writeFileSync(path.join(cwd, ".muxa", title, "dekit.yaml"), "tasks: {}\n");
+    fs.mkdirSync(path.join(cwd, ".muxa", "runners", title), { recursive: true });
+    fs.writeFileSync(path.join(cwd, ".muxa", "runners", title, "dekit.yaml"), "tasks: {}\n");
   }
   return cwd;
 };
 
 describe("the runner root", () => {
-  it("is in .muxa under the title, with a slash turned into _", () => {
+  it("is in .muxa/runners under the title, with a slash turned into _", () => {
     const cwd = createRootPackageWorkspace();
     created.push(cwd);
     expect(openRunner(dirLayout(cwd), "@acme/web", {}, scriptedDekit()).root).toBe(
-      path.join(cwd, ".muxa", "@acme_web"),
+      path.join(cwd, ".muxa", "runners", "@acme_web"),
     );
   });
+
+  it.each([".gitignore", "logs"])(
+    "keeps the title %s apart from muxa's files in .muxa",
+    (title) => {
+      const cwd = createRootPackageWorkspace();
+      created.push(cwd);
+      const layout = dirLayout(cwd);
+      const { root } = openRunner(layout, title, {}, scriptedDekit());
+
+      expect(root).not.toBe(path.join(cwd, ".muxa", ".gitignore"));
+      expect(root).not.toBe(layout.logDir);
+      expect(path.basename(root)).toBe(title);
+    },
+  );
 
   it("is in the user's state directory for a directory with no package.json", () => {
     const cwd = createTempWorkspace();
@@ -101,7 +115,10 @@ describe("a start", () => {
     };
     openRunner(dirLayout(cwd), "dev", {}, dekit).stopOtherTitles();
     expect(roots.slice(0, 2).sort()).toEqual(
-      [path.join(cwd, ".muxa", "old"), path.join(cwd, ".muxa", "older")].sort(),
+      [
+        path.join(cwd, ".muxa", "runners", "old"),
+        path.join(cwd, ".muxa", "runners", "older"),
+      ].sort(),
     );
     expect(dekit.calls.filter((call) => call === "runner stop")).toHaveLength(2);
   });
@@ -404,7 +421,7 @@ describe("after the screen closes", () => {
 describe("a process control", () => {
   it("fails with dekit's own error", () => {
     const dekit = scriptedDekit({ fail: () => "Error: socket closed" });
-    expect(() => runnerAt("/repo/.muxa/dev", dekit).control("restart", "web")).toThrow(
+    expect(() => runnerAt("/repo/.muxa/runners/dev", dekit).control("restart", "web")).toThrow(
       "Error: socket closed",
     );
     expect(dekit.calls).toEqual(["restart web"]);

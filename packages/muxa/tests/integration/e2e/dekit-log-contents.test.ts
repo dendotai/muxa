@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { text as streamText } from "node:stream/consumers";
@@ -58,7 +59,8 @@ describe("log files of a dekit session", () => {
       const log = fs.readFileSync(file, "utf-8");
       expect(log.replace(startLine, "start ")).toBe("start hi\r\n");
     };
-    const dirName = (cwd: string) => cwd.slice(1).replaceAll("_", "__").replaceAll("/", "_");
+    const dirName = (cwd: string) =>
+      `${cwd.slice(1).replaceAll("/", "_")}-${createHash("sha256").update(cwd).digest("hex").slice(0, 8)}`;
 
     it("are in ~/.local/state, in a directory of their own", async () => {
       const { home, cwd, run } = start("Загрузки/my_files", (home) => ({
@@ -69,7 +71,7 @@ describe("log files of a dekit session", () => {
       expect(await quit(run)).toBe(0);
 
       const logs = path.join(home, ".local", "state", "muxa", "logs");
-      expect(fs.readdirSync(logs)).toEqual([`${dirName(home)}_Загрузки_my__files`]);
+      expect(fs.readdirSync(logs)).toEqual([dirName(cwd)]);
       expectLog(path.join(logs, dirName(cwd), "api.log"));
       expect(fs.existsSync(path.join(cwd, ".muxa"))).toBe(false);
     });
@@ -95,7 +97,7 @@ describe("log files of a dekit session", () => {
       expect(await quit(run)).toBe(0);
       const logs = path.join(home, "state", "muxa", "logs");
       const [dir] = fs.readdirSync(logs);
-      expect(dir).toMatch(/_папка-28-x_папка-29-x$/);
+      expect(dir).toMatch(/_папка-28-x_папка-29-x-[0-9a-f]{8}$/);
       expect(Buffer.byteLength(dir ?? "")).toBeLessThanOrEqual(200);
       expect(dir).not.toContain("\uFFFD");
       expectLog(path.join(logs, dir ?? "", "api.log"));

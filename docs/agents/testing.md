@@ -18,7 +18,7 @@ How muxa's tests are built, and the fixture monorepos they need.
 With `MUXA_TEST_MODE=true`, a start prints the `dekit.yaml` it would write and each `dekit` command it would run, starts no dekit, and writes no file:
 
 ```text
-Would write /…/.muxa/basic-npm-monorepo/dekit.yaml:
+Would write /…/.muxa/runners/basic-npm-monorepo/dekit.yaml:
 "defaults":
   "env":
     "MUXA_RUNNING": "1"
@@ -41,13 +41,13 @@ Would write /…/.muxa/basic-npm-monorepo/dekit.yaml:
       "target": "@muxa/muxad"
       "spec":
         "cmd": ["/…/node", "/…/packages/muxa/dist/index.js"]
-        "cwd": "/…/.muxa/basic-npm-monorepo"
+        "cwd": "/…/.muxa/runners/basic-npm-monorepo"
         "env":
           "MUXA_MUXAD": "1"
-Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'up'
-Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'reload' '--yes'
-Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo'
-Would execute: dekit '-C' '/…/.muxa/basic-npm-monorepo' 'runner' 'stop'
+Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'up'
+Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'reload' '--yes'
+Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo'
+Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'runner' 'stop'
 ```
 
 - `muxa clean` and `muxa migrate` change their files in test mode too; `muxa migrate` prints `Would execute:` with the package manager command that adds muxa to `devDependencies`, in place of running it.

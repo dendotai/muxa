@@ -8,11 +8,16 @@ it("prints the console and the runner's stop, returns 0, then answers as a stopp
     error: (line) => lines.push(line),
   });
 
-  expect(await dekit.attach(["-C", "/project/.muxa/dev"])).toEqual({ code: 0, signal: null });
+  expect(await dekit.attach(["-C", "/project/.muxa/runners/dev"])).toEqual({
+    code: 0,
+    signal: null,
+  });
 
   expect(lines).toEqual([
-    "Would execute: dekit '-C' '/project/.muxa/dev'",
-    "Would execute: dekit '-C' '/project/.muxa/dev' 'runner' 'stop'",
+    "Would execute: dekit '-C' '/project/.muxa/runners/dev'",
+    "Would execute: dekit '-C' '/project/.muxa/runners/dev' 'runner' 'stop'",
   ]);
-  expect(dekit.read(["-C", "/project/.muxa/dev", "runner", "status", "--json"]).status).toBe(1);
+  expect(
+    dekit.read(["-C", "/project/.muxa/runners/dev", "runner", "status", "--json"]).status,
+  ).toBe(1);
 });

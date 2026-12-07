@@ -34,7 +34,7 @@ afterEach(() => {
 /** A project directory named `root` in its package.json, with the runner root of that title */
 const projectDir = () => {
   const cwd = createRootDir();
-  const root = path.join(cwd, ".muxa", "root");
+  const root = path.join(cwd, ".muxa", "runners", "root");
   fs.mkdirSync(root, { recursive: true });
   return { cwd, root };
 };
@@ -383,8 +383,8 @@ describe("test mode", () => {
 describe("a change of the process list title", () => {
   it("stops the runner under the old title before muxa rotates the log files it writes", async () => {
     const cwd = createRootDir({ muxa: { logs: { maxSizePerProcess: "2KB" } } });
-    fs.mkdirSync(path.join(cwd, ".muxa", "old"), { recursive: true });
-    fs.writeFileSync(path.join(cwd, ".muxa", "old", "dekit.yaml"), "tasks: {}\n");
+    fs.mkdirSync(path.join(cwd, ".muxa", "runners", "old"), { recursive: true });
+    fs.writeFileSync(path.join(cwd, ".muxa", "runners", "old", "dekit.yaml"), "tasks: {}\n");
     const log = path.join(cwd, ".muxa", "logs", "web.log");
     fs.mkdirSync(path.dirname(log));
     fs.writeFileSync(log, "x".repeat(2048));

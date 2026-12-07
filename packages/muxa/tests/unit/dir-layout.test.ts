@@ -57,7 +57,7 @@ describe("dirLayout", () => {
       project: true,
       logDir: path.join(project, ".muxa", "logs"),
       shortLogDir: ".muxa/logs",
-      runnersDir: path.join(project, ".muxa"),
+      runnersDir: path.join(project, ".muxa", "runners"),
     });
   });
 
@@ -69,15 +69,26 @@ describe("dirLayout", () => {
   });
 
   it("keeps a plain directory's Log directory and runners in the state directory", () => {
-    const logDir = path.join(stateHome, "muxa", "logs", "tmp_x_my__app");
+    const logDir = path.join(stateHome, "muxa", "logs", "tmp_x_my_app-2ab62c0c");
 
     expect(dirLayout("/tmp/x/my_app")).toEqual({
       cwd: "/tmp/x/my_app",
       project: false,
       logDir,
       shortLogDir: logDir,
-      runnersDir: path.join(stateHome, "muxa", "runners", "tmp_x_my__app"),
+      runnersDir: path.join(stateHome, "muxa", "runners", "tmp_x_my_app-2ab62c0c"),
     });
+  });
+
+  it.each([
+    ["a colon and a slash", "/tmp/a:b", "/tmp/a/b"],
+    ["an underscore beside a slash", "/a/_b", "/a_/b"],
+    ["one long tail", `/x/${"a".repeat(250)}`, `/y/${"a".repeat(250)}`],
+  ])("gives two directories with %s their own home directories", (_, first, second) => {
+    const [one, two] = [dirLayout(first), dirLayout(second)];
+
+    expect(one.logDir).not.toBe(two.logDir);
+    expect(one.runnersDir).not.toBe(two.runnersDir);
   });
 
   it("finds the runners directory of a recorded Log directory", () => {

@@ -32,7 +32,9 @@ describe("CLI > Log files", () => {
   it("gives the root directory a log directory of its own", async () => {
     const result = await runMuxa(["echo hi"], { cwd: "/", env: { XDG_STATE_HOME: "/state" } });
     expect(result.code).toBe(0);
-    expect(processesOf(result.stdout)[0]?.log).toBe("/state/muxa/logs/_/echo_hi.log");
+    expect(processesOf(result.stdout)[0]?.log).toMatch(
+      /^\/state\/muxa\/logs\/_-[0-9a-f]{8}\/echo_hi\.log$/,
+    );
   });
 
   it("shortens a log file name that would be too long", async () => {
