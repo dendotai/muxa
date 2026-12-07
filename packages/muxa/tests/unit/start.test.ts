@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { recordedContext } from "@tests/helpers/command-context";
+import { withFakeDocker } from "@tests/helpers/fake-docker";
 import { exitedTask, type FakeRunner, fakeRunner } from "@tests/helpers/fake-runner";
 import {
   breakLogDir,
@@ -16,6 +17,7 @@ import {
 } from "@tests/helpers/scripted-dekit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
+import { composeCommand } from "@/compose";
 import { runMuxad } from "@/muxad";
 import { parseArguments } from "@/parser";
 import { runStart } from "@/start";
@@ -58,21 +60,136 @@ const writtenConfig = (dekit: ScriptedDekit, root: string) =>
   parseYaml(dekit.written.get(path.join(root, "dekit.yaml")) ?? "");
 
 describe("a second start", () => {
-  /** A runner that runs `web` as `echo 1` */
-  const runningWeb = (cwd: string, root: string) => {
+  /** A ready task at `taskPath`, labelled `label`, with the keys of `spec`, as `dekit ls` gives it */
+  const readyTask = (taskPath: string, label: string, spec: Record<string, unknown>) => ({
+    path: taskPath,
+    state: "ready",
+    live: true,
+    spec: { label, ...spec },
+  });
+  /** A runner in `root` that runs `tasks` */
+  const runnerWith = (root: string, ...tasks: object[]) => {
     fs.writeFileSync(path.join(root, "dekit.yaml"), "tasks: {}\n");
     return scriptedDekit({
-      read: (command) =>
-        command === "ls --json"
-          ? lsJson({
-              path: "web",
-              state: "ready",
-              live: true,
-              spec: { label: "web", cmd: "echo 1", cwd },
-            })
-          : statusJson(true),
+      read: (command) => (command === "ls --json" ? lsJson(...tasks) : statusJson(true)),
     });
   };
+  /** A runner that runs `web` as `echo 1`, with the other keys of `spec` */
+  const runningWeb = (cwd: string, root: string, spec: Record<string, unknown> = {}) =>
+    runnerWith(root, readyTask("web", "web", { cmd: "echo 1", cwd, ...spec }));
+
+  it("asks the replace question for another --ready, with the check in each command", async () => {
+    const { cwd, root } = projectDir();
+    // dekit gives back a port as a number
+    const dekit = runningWeb(cwd, root, { ready: { tcp: 80 } });
+    const { code, lines } = await start(cwd, ["-c", "echo 1", "web", "--ready", "tcp:81"], dekit, [
+      true,
+    ]);
+    expect(lines[0]).toBe(
+      'ask: web already runs "echo 1 --ready tcp:80" in this directory. ' +
+        'Replace it with "echo 1 --ready tcp:81"? (y/N)',
+    );
+    expect(dekit.calls).toContain("restart web");
+    expect(code).toBe(0);
+  });
+
+  it("asks the replace question for another --dep, with the tab name of each", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = runningWeb(cwd, root);
+    const { lines } = await start(
+      cwd,
+      ["-c", "echo db", "db", "-c", "echo 1", "web", "--dep", "db"],
+      dekit,
+      [true],
+    );
+    expect(lines[0]).toBe(
+      'ask: web already runs "echo 1" in this directory. Replace it with "echo 1 --dep db"? (y/N)',
+    );
+  });
+
+  it("asks the replace question for a --dep on another process of the same tab name", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = runnerWith(
+      root,
+      readyTask("web", "web", { cmd: "echo a", cwd }),
+      readyTask("web__2_", "web", { cmd: "echo b", cwd }),
+      readyTask("api", "api", { cmd: "echo 1", cwd, deps: ["web"] }),
+    );
+    // `--dep web` names the last process of that name
+    const { lines } = await start(
+      cwd,
+      ["-c", "echo a", "web", "-c", "echo b", "web", "-c", "echo 1", "api", "--dep", "web"],
+      dekit,
+      [true, true],
+    );
+    expect(lines.filter((line) => line.startsWith("ask: api"))).toHaveLength(1);
+  });
+
+  describe("of a Compose service", () => {
+    const services = { services: { db: {}, api: { depends_on: { db: {} } } } };
+    /** A runner that runs the Compose service `db`, with the other keys of `spec` */
+    const runningDb = (cwd: string, root: string, spec: Record<string, unknown> = {}) =>
+      runnerWith(root, readyTask("db", "db", { cmd: composeCommand("db"), cwd, ...spec }));
+    const startWithDocker = (cwd: string, args: string[], dekit: ScriptedDekit) =>
+      withFakeDocker(services, (PATH) => {
+        vi.stubEnv("PATH", PATH);
+        return start(cwd, args, dekit, [true]);
+      });
+    const asks = (lines: string[]) => lines.filter((line) => line.startsWith("ask:"));
+
+    it("asks nothing when a process now waits on it, which gives it its own check", async () => {
+      const { cwd, root } = projectDir();
+      const { lines } = await startWithDocker(cwd, ["-d", "db", "-d", "api"], runningDb(cwd, root));
+      expect(asks(lines)).toEqual([]);
+    });
+
+    it("asks nothing when no process waits on it any more", async () => {
+      const { cwd, root } = projectDir();
+      const dekit = runningDb(cwd, root, { ready: { log: "Attaching to db-1" } });
+      const { lines } = await startWithDocker(cwd, ["-d", "db"], dekit);
+      expect(asks(lines)).toEqual([]);
+    });
+
+    it("asks the replace question when a --ready typed before is left out", async () => {
+      const { cwd, root } = projectDir();
+      const dekit = runningDb(cwd, root, { ready: { tcp: 5432 } });
+      const { lines } = await startWithDocker(cwd, ["-d", "db"], dekit);
+      expect(asks(lines)).toHaveLength(1);
+      expect(asks(lines)[0]).toContain("--ready tcp:5432");
+    });
+
+    it("asks the replace question for a typed --ready", async () => {
+      const { cwd, root } = projectDir();
+      const dekit = runningDb(cwd, root);
+      const { lines } = await startWithDocker(cwd, ["-d", "db", "--ready", "tcp:5432"], dekit);
+      expect(asks(lines)).toHaveLength(1);
+      expect(asks(lines)[0]).toContain("--ready tcp:5432");
+    });
+  });
+
+  it("asks nothing for the same --ready and --dep", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = runningWeb(cwd, root, { ready: { tcp: 80 }, deps: ["db"] });
+    const { code, lines } = await start(
+      cwd,
+      ["-c", "echo db", "db", "-c", "echo 1", "web", "--ready", "tcp:80", "--dep", "db"],
+      dekit,
+    );
+    expect(lines.filter((line) => line.startsWith("ask:"))).toEqual([]);
+    expect(dekit.calls).not.toContain("restart web");
+    expect(code).toBe(0);
+  });
+
+  it("asks nothing for the same cmd: check with quotes, which dekit gives back as words", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = runningWeb(cwd, root, { ready: { cmd: ["sh", "-c", "test -n x"] } });
+    const { lines } = await start(
+      cwd,
+      ["-c", "echo 1", "web", "--ready", "cmd:sh -c 'test -n x'"],
+      dekit,
+    );
+    expect(lines.filter((line) => line.startsWith("ask:"))).toEqual([]);
+  });
 
   it("restarts a process of the same name with another command after a yes", async () => {
     const { cwd, root } = projectDir();

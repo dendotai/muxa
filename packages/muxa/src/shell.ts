@@ -21,7 +21,7 @@ export function sameDekitCommand(
   current: DekitCommand | undefined,
   next: DekitCommand | undefined,
 ): boolean {
-  return JSON.stringify(dekitWords(current)) === JSON.stringify(dekitWords(next));
+  return JSON.stringify(shellWords(current ?? [])) === JSON.stringify(shellWords(next ?? []));
 }
 
 /**
@@ -30,12 +30,6 @@ export function sameDekitCommand(
  */
 export function mprocsModeTabName(command: string): string {
   return needsShellWrapping(command) ? `sh -c '${escapeShellCommand(command)}'` : command;
-}
-
-// A plain split, since dekitCommand gives a string only for words with no quote, backslash, `$`,
-// or line break
-function dekitWords(cmd: DekitCommand | undefined): string[] {
-  return typeof cmd === "string" ? cmd.split(/\s+/).filter(Boolean) : (cmd ?? []);
 }
 
 /**
@@ -84,6 +78,46 @@ export function needsShellWrapping(command: string): boolean {
     return true;
 
   return false;
+}
+
+/**
+ * The words dekit runs for a string `cmd`: it splits on blanks as a shell does, with quotes and
+ * backslashes, but expands nothing
+ */
+export function shellWords(cmd: DekitCommand): string[] {
+  if (typeof cmd !== "string") return cmd;
+  const words: string[] = [];
+  let word: string | undefined;
+  let quote: "'" | '"' | undefined;
+  for (let i = 0; i < cmd.length; i++) {
+    const char = cmd[i] as string;
+    if (quote === "'") {
+      if (char === "'") quote = undefined;
+      else word += char;
+    } else if (char === "\\" && i + 1 < cmd.length) {
+      const escaped = cmd[++i] as string;
+      // In double quotes a backslash escapes only these, as in a shell
+      word = (word ?? "") + (quote && !'"\\$`'.includes(escaped) ? `\\${escaped}` : escaped);
+    } else if (quote === '"') {
+      if (char === '"') quote = undefined;
+      else word += char;
+    } else if (char === "'" || char === '"') {
+      quote = char;
+      word ??= "";
+    } else if (/\s/.test(char)) {
+      if (word !== undefined) words.push(word);
+      word = undefined;
+    } else {
+      word = (word ?? "") + char;
+    }
+  }
+  if (word !== undefined) words.push(word);
+  return words;
+}
+
+/** `word` as a shell reads it back: as it is when it holds no character a shell treats apart */
+export function quotedWord(word: string): string {
+  return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${escapeShellCommand(word)}'`;
 }
 
 /**
