@@ -1,6 +1,6 @@
 // Converts a package.json script that starts several processes at the same time to a muxa command
 
-import { escapeShellCommand } from "../shell";
+import { quotedWord } from "../shell";
 import { escapeRegex } from "../utils";
 
 export interface ConvertContext {
@@ -223,7 +223,7 @@ function convertNpmRunAll(tool: string, args: string[], ctx: ConvertContext): Co
     scripts.push(...matches);
   }
   const processes = scripts.map((script) => ({
-    command: `${ctx.runCommand} ${script}`,
+    command: `${ctx.runCommand} ${quotedWord(script)}`,
     name: script,
   }));
   return { command: muxaCommand(processes), patterns };
@@ -269,17 +269,13 @@ function patternKeys(ctx: ConvertContext): string[] {
 function muxaCommand(processes: Process[], killOthers = false): string {
   const muxa = killOthers ? ["muxa", "-k"] : ["muxa"];
   if (!processes.some((p) => p.name || p.package)) {
-    return [...muxa, ...processes.map((p) => quote(p.command))].join(" ");
+    return [...muxa, ...processes.map((p) => quotedWord(p.command))].join(" ");
   }
   const parts = processes.map((p) => {
-    const flag = p.package ? `-w ${quote(p.package)}` : "-c";
-    return [flag, quote(p.command), ...(p.name ? [quote(p.name)] : [])].join(" ");
+    const flag = p.package ? `-w ${quotedWord(p.package)}` : "-c";
+    return [flag, quotedWord(p.command), ...(p.name ? [quotedWord(p.name)] : [])].join(" ");
   });
   return [...muxa, ...parts].join(" ");
-}
-
-function quote(word: string): string {
-  return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${escapeShellCommand(word)}'`;
 }
 
 /** The arguments of a command that holds only words, as the shell splits them */

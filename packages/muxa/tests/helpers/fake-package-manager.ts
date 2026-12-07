@@ -5,7 +5,7 @@ import { discoverWorkspaces, type PackageManager, type WorkspaceConfig } from "@
 
 /**
  * Runs `run` with an empty executable `manager` script at the front of the PATH it gets,
- * so muxa's `which <manager>` finds it whether or not the real one is installed.
+ * so muxa finds it in PATH whether or not the real one is installed.
  * Test mode never runs the script.
  */
 export async function withFakePackageManager<T>(
@@ -21,7 +21,7 @@ export async function withFakePackageManager<T>(
   }
 }
 
-/** `run` with `process.env.PATH` set to `PATH`, restored after, since muxa finds programs with `which` */
+/** `run` with `process.env.PATH` set to `PATH`, restored after, since muxa finds programs in it */
 export async function withPath<T>(PATH: string, run: () => T | Promise<T>): Promise<T> {
   const previous = process.env.PATH;
   process.env.PATH = PATH;

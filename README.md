@@ -251,7 +251,7 @@ muxa -c 'npm run dev' -c 'npm run test'
 
 - The `name` in its `package.json`, or in its `deno.json` in a Deno workspace (`@myapp/backend`)
 - Its relative path (`packages/backend`, `./packages/backend`)
-- Its directory name (`backend`), when only one package has it
+- Its directory name (`backend`), when only one package has it and no package has it as its name
 
 If several packages have the directory name, muxa shows them all:
 

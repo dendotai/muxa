@@ -1,10 +1,11 @@
 // The Workspace: the packages of the directory muxa runs in, and how it runs their scripts
 
-import { execSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { denoTaskNames, denoWorkspacePatterns, readDenoConfig } from "./deno-config";
+import { topLevelKeyLine } from "./json-key-line";
+import { quotedWord } from "./shell";
 
 export type PackageManager = "npm" | "yarn" | "pnpm" | "bun" | "deno";
 
@@ -173,7 +174,7 @@ export function scriptCommand(
   } else {
     validateScript(script, dir, info.name);
   }
-  return { command: `${runCommand(workspace.scriptManager)} ${script}`, dir, info };
+  return { command: `${runCommand(workspace.scriptManager)} ${quotedWord(script)}`, dir, info };
 }
 
 /** Throws when no script can run: Deno runs them and is not installed */
@@ -374,9 +375,9 @@ function collectPackages(
     dirNameConflicts.set(info.dirName, conflicts);
   }
 
-  // Only map by directory name if it's unambiguous
+  const names = new Set(allPackageInfos.map((info) => info.name));
   for (const [dirName, infos] of dirNameConflicts.entries()) {
-    if (infos.length === 1) {
+    if (infos.length === 1 && !names.has(dirName)) {
       const info = infos[0];
       if (info) {
         packages.set(dirName, info);
@@ -466,18 +467,7 @@ function readPackageScripts(packageJsonPath: string): ScriptInfo {
   const packageJson = JSON.parse(content);
 
   const scripts = packageJson.scripts || {};
-
-  let scriptsLine: number | undefined;
-  const lines = content.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line && /["']scripts["']/.test(line)) {
-      scriptsLine = i + 1;
-      break;
-    }
-  }
-
-  return { scripts, scriptsLine };
+  return { scripts, scriptsLine: topLevelKeyLine(content, "scripts") };
 }
 
 function validateScript(scriptName: string, packagePath: string, packageName: string): void {
@@ -543,9 +533,26 @@ function fileAtLine(file: string, line: number | undefined): string {
   return line ? `${file}:${line}` : file;
 }
 
+/** Whether a `PATH` directory holds the program, read with no `which`, which Windows lacks */
 function isInPath(packageManager: PackageManager): boolean {
+  const extensions =
+    process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";") : [""];
+  return (
+    (process.env.PATH ?? "")
+      .split(path.delimiter)
+      // A Windows PATH entry can hold its directory in double quotes
+      .map((dir) => dir.replace(/^"(.*)"$/, "$1"))
+      .filter(Boolean)
+      .some((dir) =>
+        extensions.some((ext) => isExecutableFile(path.join(dir, packageManager + ext))),
+      )
+  );
+}
+
+function isExecutableFile(file: string): boolean {
   try {
-    execSync(`which ${packageManager}`, { stdio: "ignore" });
+    if (!fs.statSync(file).isFile()) return false;
+    fs.accessSync(file, fs.constants.X_OK);
     return true;
   } catch {
     return false;

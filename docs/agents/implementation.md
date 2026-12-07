@@ -4,7 +4,7 @@ How muxa's code is built: its dependencies, its shared utilities, and how it pas
 
 ## Dependencies
 
-muxa's only runtime dependency is `@dekit/cli`. The build bundles every other package into `dist/index.js`, `@den-ai/yeah-no` for the confirmation prompt (ADR 0012), `jsonc-parser` for `deno.json` and `deno.jsonc` (ADR 0001), and `yaml` for `pnpm-workspace.yaml` included. Workspace patterns go through Node's `fs.globSync`, which is why `engines.node` starts at 22.17.0. muxa parses its arguments with no CLI framework (`packages/muxa/src/parser.ts`).
+muxa's only runtime dependency is `@dekit/cli`. The build bundles every other package into `dist/index.js`, `@den-ai/yeah-no` for the confirmation prompt (ADR 0012), `jsonc-parser` for `deno.json` and `deno.jsonc` (ADR 0001) and for the line of a key in a `package.json`, and `yaml` for `pnpm-workspace.yaml` included. Workspace patterns go through Node's `fs.globSync`, which is why `engines.node` starts at 22.17.0. muxa parses its arguments with no CLI framework (`packages/muxa/src/parser.ts`).
 
 On Linux, `muxa logs -f` into a pipe runs `tail --pid` beside it, which tells muxa when the reader closes the pipe (`exitWithTail` in `packages/muxa/src/logs/index.ts`); without it, muxa ends at its next write.
 
@@ -12,7 +12,7 @@ On Linux, `muxa logs -f` into a pipe runs `tail --pid` beside it, which tells mu
 
 ## Shared utilities
 
-- **Line number of `scripts` and `tasks`**: `readPackageScripts` in `packages/muxa/src/workspace.ts` finds the line of the `"scripts"` key in a `package.json`, and `readDenoConfig` in `packages/muxa/src/deno-config.ts` the line of the `"tasks"` key in a `deno.json` or `deno.jsonc`. `fileAtLine` puts it after the full path in the error for a missing script (`validateScript`) or task (`validateDenoTask`), as `/path/to/packages/backend/package.json:8`, so an editor's terminal opens the file at that line.
+- **Line number of `scripts` and `tasks`**: `topLevelKeyLine` in `packages/muxa/src/json-key-line.ts` finds the line of a top-level key in the parsed file: `readPackageScripts` in `packages/muxa/src/workspace.ts` asks it for the `"scripts"` key of a `package.json`, and `readDenoConfig` for the `"tasks"` key of a `deno.json` or `deno.jsonc`. `fileAtLine` puts it after the full path in the error for a missing script (`validateScript`) or task (`validateDenoTask`), as `/path/to/packages/backend/package.json:8`, so an editor's terminal opens the file at that line.
 - **Confirmation prompt**: `confirm` from `@den-ai/yeah-no` asks every yes-or-no question (ADR 0012); its README holds the keys and texts.
   - Each call passes `default`, `false` unless a yes is the safe answer, so <kbd>Enter</kbd> always answers. A line that explains the question is printed before the call, because a wrong key prints the question again.
   - `runStart` in `packages/muxa/src/start.ts` calls it when `duplicateNames` in `packages/muxa/src/processes/names.ts` finds two processes with one name, when a process of the same name runs a different command in the runner, and when muxa cannot write the log files, `offerLogsLine` in `packages/muxa/src/logs/line.ts` for the `muxa logs` line in `CLAUDE.md`, `runClean` in `packages/muxa/src/clean.ts` before it deletes log files, and `runMigrate` in `packages/muxa/src/migrate/index.ts` before it tries, replaces, saves a copy, or adds muxa to `devDependencies`.

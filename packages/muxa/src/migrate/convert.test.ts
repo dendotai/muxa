@@ -161,6 +161,14 @@ describe("convertScript", () => {
       });
     });
 
+    it("quotes a script name with a space that a pattern matches", () => {
+      const scripts = { "dev:my web": "vite" };
+      expect(convertScript("run-p dev:*", { ...ctx, scripts })).toEqual({
+        command: `muxa -c 'yarn run '\\''dev:my web'\\''' 'dev:my web'`,
+        patterns: [{ pattern: "dev:*", scripts: ["dev:my web"] }],
+      });
+    });
+
     it("leaves the script itself out of a pattern", () => {
       const scripts = { "dev:all": "run-p dev:*", "dev:web": "vite" };
       expect(convertScript("run-p dev:*", { ...ctx, scripts, self: "dev:all" })).toEqual({
