@@ -5,6 +5,7 @@ import {
   mprocsModeTabName,
   needsShellWrapping,
   sameDekitCommand,
+  shellWords,
   typedCommand,
 } from "@/shell";
 
@@ -317,5 +318,27 @@ describe("needsShellWrapping", () => {
     it("should handle complex command", () => {
       expect(needsShellWrapping("FOO=bar npm test > output.log 2>&1 && echo 'done'")).toBe(true);
     });
+  });
+});
+
+describe("shellWords", () => {
+  it("splits on blanks", () => {
+    expect(shellWords("  curl -f  localhost ")).toEqual(["curl", "-f", "localhost"]);
+  });
+
+  it("keeps quoted blanks in one word and drops the quotes", () => {
+    expect(shellWords(`sh -c 'test -n x' "a b"c`)).toEqual(["sh", "-c", "test -n x", "a bc"]);
+  });
+
+  it("keeps an empty quoted word", () => {
+    expect(shellWords(`echo '' ""`)).toEqual(["echo", "", ""]);
+  });
+
+  it("reads a backslash as a shell does", () => {
+    expect(shellWords(String.raw`a\ b "c\"d\x" 'e\f'`)).toEqual(["a b", 'c"d\\x', "e\\f"]);
+  });
+
+  it("gives words as they are", () => {
+    expect(shellWords(["sh", "-c", "a b"])).toEqual(["sh", "-c", "a b"]);
   });
 });

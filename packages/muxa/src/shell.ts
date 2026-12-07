@@ -89,6 +89,41 @@ export function needsShellWrapping(command: string): boolean {
 /**
  * The command with each `'` escaped, for a place inside single quotes
  */
+/**
+ * The words dekit runs for a string `cmd`: it splits on blanks as a shell does, with quotes and
+ * backslashes, but expands nothing
+ */
+export function shellWords(cmd: DekitCommand): string[] {
+  if (typeof cmd !== "string") return cmd;
+  const words: string[] = [];
+  let word: string | undefined;
+  let quote: "'" | '"' | undefined;
+  for (let i = 0; i < cmd.length; i++) {
+    const char = cmd[i] as string;
+    if (quote === "'") {
+      if (char === "'") quote = undefined;
+      else word += char;
+    } else if (char === "\\" && i + 1 < cmd.length) {
+      const escaped = cmd[++i] as string;
+      // In double quotes a backslash escapes only these, as in a shell
+      word = (word ?? "") + (quote && !'"\\$`'.includes(escaped) ? `\\${escaped}` : escaped);
+    } else if (quote === '"') {
+      if (char === '"') quote = undefined;
+      else word += char;
+    } else if (char === "'" || char === '"') {
+      quote = char;
+      word ??= "";
+    } else if (/\s/.test(char)) {
+      if (word !== undefined) words.push(word);
+      word = undefined;
+    } else {
+      word = (word ?? "") + char;
+    }
+  }
+  if (word !== undefined) words.push(word);
+  return words;
+}
+
 export function escapeShellCommand(cmd: string): string {
   return cmd.replace(/'/g, "'\\''");
 }

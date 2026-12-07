@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { dekitBinaryPath } from "../dekit";
 import { type DirLayout, ensureMuxaDir } from "../dir-layout";
-import type { ReadyCheck } from "../parser";
+import { type ReadyCheck, readyCheckText } from "../parser";
 import type { Process } from "../processes";
 import { type DekitCommand, dekitCommand, sameDekitCommand, typedCommand } from "../shell";
 import { debugLog, formatError } from "../utils";
@@ -336,15 +336,20 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
         runnerTasks: running ?? [],
       };
       const config = buildDekitConfig(processes, { cwd, env: {} });
+      const runningNames = new Map(
+        plan.runnerTasks.map((task) => [task.path, processOf(task).name]),
+      );
+      const nextNames = new Map(processes.map((process) => [process.taskPath, process.typed]));
       for (const [taskPath, task] of Object.entries(config.tasks)) {
         const runnerTask = running?.find(({ path: p }) => p === taskPath);
-        if (runnerTask && !sameCommand(runnerTask.spec, task)) {
-          plan.changed.push({
-            taskPath,
-            label: task.label,
-            current: typedCommand(runnerTask.spec.cmd),
-            next: typedCommand(task.cmd),
-          });
+        const change =
+          runnerTask &&
+          taskChange(
+            { spec: runnerTask.spec, nameOf: (p) => runningNames.get(p) ?? p },
+            { spec: task, nameOf: (p) => nextNames.get(p) ?? p },
+          );
+        if (change) {
+          plan.changed.push({ taskPath, label: task.label, ...change });
         } else if (runnerTask?.live) continue;
         plan.started.push(taskPath);
       }
@@ -587,6 +592,36 @@ function mergeTasks(
   return { ...merged, ...tasks };
 }
 
-function sameCommand(current: Partial<DekitTask>, task: DekitTask): boolean {
-  return sameDekitCommand(current.cmd, task.cmd) && current.cwd === task.cwd;
+/**
+ * The two commands of the replace question when `next` runs another command or directory, or
+ * waits on other checks. Each shows the `--ready` and `--dep` flags that differ, so a change only
+ * to them does not quote one command twice.
+ */
+function taskChange(
+  current: { spec: Partial<DekitTask>; nameOf: (taskPath: string) => string },
+  next: { spec: DekitTask; nameOf: (taskPath: string) => string },
+): Pick<TaskChange, "current" | "next"> | undefined {
+  const ready = [current, next].map(({ spec }) =>
+    spec.ready ? [`--ready ${readyCheckText(spec.ready)}`] : [],
+  );
+  // The order of `--dep` changes no start order
+  const deps = [current, next].map(({ spec, nameOf }) =>
+    [...(spec.deps ?? [])].sort().map((taskPath) => `--dep ${nameOf(taskPath)}`),
+  );
+  const differs = (flags: string[][]) => flags[0]?.join(" ") !== flags[1]?.join(" ");
+  if (
+    sameDekitCommand(current.spec.cmd, next.spec.cmd) &&
+    current.spec.cwd === next.spec.cwd &&
+    !differs(ready) &&
+    !differs(deps)
+  ) {
+    return undefined;
+  }
+  const typed = (index: 0 | 1, cmd: DekitCommand | undefined) =>
+    [
+      typedCommand(cmd),
+      ...(differs(ready) ? (ready[index] ?? []) : []),
+      ...(differs(deps) ? (deps[index] ?? []) : []),
+    ].join(" ");
+  return { current: typed(0, current.spec.cmd), next: typed(1, next.spec.cmd) };
 }

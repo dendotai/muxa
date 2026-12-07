@@ -58,8 +58,8 @@ const writtenConfig = (dekit: ScriptedDekit, root: string) =>
   parseYaml(dekit.written.get(path.join(root, "dekit.yaml")) ?? "");
 
 describe("a second start", () => {
-  /** A runner that runs `web` as `echo 1` */
-  const runningWeb = (cwd: string, root: string) => {
+  /** A runner that runs `web` as `echo 1`, with the other keys of `spec` */
+  const runningWeb = (cwd: string, root: string, spec: Record<string, unknown> = {}) => {
     fs.writeFileSync(path.join(root, "dekit.yaml"), "tasks: {}\n");
     return scriptedDekit({
       read: (command) =>
@@ -68,11 +68,64 @@ describe("a second start", () => {
               path: "web",
               state: "ready",
               live: true,
-              spec: { label: "web", cmd: "echo 1", cwd },
+              spec: { label: "web", cmd: "echo 1", cwd, ...spec },
             })
           : statusJson(true),
     });
   };
+
+  it("asks the replace question for another --ready, with the check in each command", async () => {
+    const { cwd, root } = projectDir();
+    // dekit gives back a port as a number
+    const dekit = runningWeb(cwd, root, { ready: { tcp: 80 } });
+    const { code, lines } = await start(cwd, ["-c", "echo 1", "web", "--ready", "tcp:81"], dekit, [
+      true,
+    ]);
+    expect(lines[0]).toBe(
+      'ask: web already runs "echo 1 --ready tcp:80" in this directory. ' +
+        'Replace it with "echo 1 --ready tcp:81"? (y/N)',
+    );
+    expect(dekit.calls).toContain("restart web");
+    expect(code).toBe(0);
+  });
+
+  it("asks the replace question for another --dep, with the tab name of each", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = runningWeb(cwd, root);
+    const { lines } = await start(
+      cwd,
+      ["-c", "echo db", "db", "-c", "echo 1", "web", "--dep", "db"],
+      dekit,
+      [true],
+    );
+    expect(lines[0]).toBe(
+      'ask: web already runs "echo 1" in this directory. Replace it with "echo 1 --dep db"? (y/N)',
+    );
+  });
+
+  it("asks nothing for the same --ready and --dep", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = runningWeb(cwd, root, { ready: { tcp: 80 }, deps: ["db"] });
+    const { code, lines } = await start(
+      cwd,
+      ["-c", "echo db", "db", "-c", "echo 1", "web", "--ready", "tcp:80", "--dep", "db"],
+      dekit,
+    );
+    expect(lines.filter((line) => line.startsWith("ask:"))).toEqual([]);
+    expect(dekit.calls).not.toContain("restart web");
+    expect(code).toBe(0);
+  });
+
+  it("asks nothing for the same cmd: check with quotes, which dekit gives back as words", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = runningWeb(cwd, root, { ready: { cmd: ["sh", "-c", "test -n x"] } });
+    const { lines } = await start(
+      cwd,
+      ["-c", "echo 1", "web", "--ready", "cmd:sh -c 'test -n x'"],
+      dekit,
+    );
+    expect(lines.filter((line) => line.startsWith("ask:"))).toEqual([]);
+  });
 
   it("restarts a process of the same name with another command after a yes", async () => {
     const { cwd, root } = projectDir();

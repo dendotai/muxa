@@ -1,5 +1,7 @@
 // Command line argument parser for muxa
 
+import { escapeShellCommand, shellWords } from "./shell";
+
 /** The one check of a task's `ready`, as `dekit help config/tasks` lists them, less `sd_notify` */
 export type ReadyCheck =
   | { tcp: string }
@@ -346,6 +348,23 @@ function parseVerb(verb: VerbCall["verb"], args: string[]): VerbCall {
   if (extra?.startsWith("-")) throw new ParseError(`Unknown option '${extra}'`);
   if (extra !== undefined) throw new ParseError(`Unexpected argument: ${extra}`);
   return { verb, process: target, follow: args.some(isFollow) || undefined };
+}
+
+/**
+ * The `--ready` value that `parseReadyCheck` reads as `check`, one text for each check dekit runs
+ * alike: `dekit ls` gives back a `tcp` port as a number and a `cmd` as its words
+ */
+export function readyCheckText(check: ReadyCheck): string {
+  if ("tcp" in check) return `tcp:${check.tcp}`;
+  if ("http" in check) return check.http;
+  if ("log" in check) return `log:${check.log}`;
+  if ("cmd" in check) {
+    const words = shellWords(check.cmd).map((word) =>
+      /^[^\s'"\\$`]+$/.test(word) ? word : `'${escapeShellCommand(word)}'`,
+    );
+    return `cmd:${words.join(" ")}`;
+  }
+  return `file:${check.file}`;
 }
 
 /** A `--ready` value, in the forms of dekit's ready checks (`dekit help config/tasks`) */
