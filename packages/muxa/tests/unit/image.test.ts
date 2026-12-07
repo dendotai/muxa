@@ -16,13 +16,41 @@ describe("imageTabName", () => {
 });
 
 describe("volumePrefix", () => {
-  it("names the directory, a hash of its path, and the tab, in the characters Docker takes", () => {
-    expect(volumePrefix("/work/shop", "postgres")).toMatch(/^muxa-shop-[0-9a-f]{4}-postgres$/);
-    expect(volumePrefix("/work/my shop", "db 2")).toMatch(/^muxa-my-shop-[0-9a-f]{4}-db-2$/);
+  it("names the directory, a hash of its path, the tab, and the tag, in the characters Docker takes", () => {
+    expect(volumePrefix("/work/shop", "postgres", "postgres:16")).toMatch(
+      /^muxa-shop-[0-9a-f]{4}-postgres-16$/,
+    );
+    expect(volumePrefix("/work/my shop", "db 2", "redis:7.2")).toMatch(
+      /^muxa-my-shop-[0-9a-f]{4}-db-2-7\.2$/,
+    );
   });
 
   it("keeps two clones of one repo apart", () => {
-    expect(volumePrefix("/a/shop", "postgres")).not.toBe(volumePrefix("/b/shop", "postgres"));
+    expect(volumePrefix("/a/shop", "postgres", "postgres")).not.toBe(
+      volumePrefix("/b/shop", "postgres", "postgres"),
+    );
+  });
+
+  it("keeps two versions of one image apart", () => {
+    expect(volumePrefix("/work/shop", "postgres", "postgres:15")).not.toBe(
+      volumePrefix("/work/shop", "postgres", "postgres:16"),
+    );
+  });
+
+  it("gives an image with no tag the volumes of its latest tag", () => {
+    expect(volumePrefix("/work/shop", "cache", "localhost:5000/cache")).toBe(
+      volumePrefix("/work/shop", "cache", "localhost:5000/cache:latest"),
+    );
+  });
+
+  it("names a pinned image by its digest", () => {
+    const a = `redis:7@sha256:${"a".repeat(64)}`;
+    const b = `redis:7@sha256:${"b".repeat(64)}`;
+
+    expect(volumePrefix("/work/shop", "redis", a)).toMatch(
+      /^muxa-shop-[0-9a-f]{4}-redis-sha256-a{12}$/,
+    );
+    expect(volumePrefix("/work/shop", "redis", a)).not.toBe(volumePrefix("/work/shop", "redis", b));
   });
 });
 

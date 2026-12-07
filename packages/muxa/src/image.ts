@@ -5,16 +5,38 @@ import { escapeShellCommand } from "./shell";
 /** The characters Docker takes in a volume name are `[a-zA-Z0-9_.-]` */
 const NOT_IN_VOLUME_NAME = /[^a-zA-Z0-9_.-]/g;
 
-/** The tab name of an image: the last part of its name, with no tag or digest */
-export function imageTabName(image: string): string {
-  const name = image.split("@")[0] ?? image;
-  return (name.slice(name.lastIndexOf("/") + 1).split(":")[0] ?? name) || image;
+/** Docker's short IDs are 12 hex digits long, so a digest's first 12 tell two images apart */
+const DIGEST_LENGTH = 12;
+
+/** The last part of an image's name, after a registry host that can hold a `:port` */
+function imageParts(image: string): { name: string; tag?: string; digest?: string } {
+  const [fullName = image, digest] = image.split("@");
+  const [name = fullName, tag] = fullName.slice(fullName.lastIndexOf("/") + 1).split(":");
+  return { name, tag, digest };
 }
 
-/** The hash of the directory path keeps two clones of one repo apart */
-export function volumePrefix(dir: string, tabName: string): string {
+/** The tab name of an image: the last part of its name, with no tag or digest */
+export function imageTabName(image: string): string {
+  return imageParts(image).name || image;
+}
+
+/** Docker runs the digest when an image has both, and `latest` when it has neither */
+function imageTagOrDigest(image: string): string {
+  const { tag, digest } = imageParts(image);
+  if (digest) return digest.slice(0, digest.indexOf(":") + 1 + DIGEST_LENGTH);
+  return tag ?? "latest";
+}
+
+/**
+ * The hash of the directory path keeps two clones of one repo apart, and the tag or digest keeps
+ * two versions of one image apart: Postgres 16 fails on the data directory of Postgres 15.
+ */
+export function volumePrefix(dir: string, tabName: string, image: string): string {
   const hash = createHash("sha256").update(dir).digest("hex").slice(0, 4);
-  return `muxa-${path.basename(dir)}-${hash}-${tabName}`.replace(NOT_IN_VOLUME_NAME, "-");
+  return `muxa-${path.basename(dir)}-${hash}-${tabName}-${imageTagOrDigest(image)}`.replace(
+    NOT_IN_VOLUME_NAME,
+    "-",
+  );
 }
 
 /**

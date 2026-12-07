@@ -143,7 +143,7 @@ muxa -i redis:7 -i redis:7 cache
 - muxa runs `docker run --rm --init`, so `muxa stop` and quitting stop the container and remove it, also when the image's program ignores the stop signal.
 - An image that is not on the computer is pulled first, in its tab.
 - Each port of the image's `EXPOSE` is published on the same port of `127.0.0.1` only: `postgres:16` gets `127.0.0.1:5432`. To publish another port, run `docker run` with `-c`.
-- Each data directory of the image (`VOLUME`) gets a named volume, so the data stays between runs: `muxa-<directory>-<hash>-<tab name>-<data directory>`, where `<directory>` is the directory you run muxa from, as `muxa-shop-3f2a-postgres-var-lib-postgresql-data`. The hash of the directory's path keeps two clones of one repo apart. `muxa clean` leaves the volumes; `docker volume rm` deletes one.
+- Each data directory of the image (`VOLUME`) gets a named volume, so the data stays between runs: `muxa-<directory>-<hash>-<tab name>-<tag>-<data directory>`, where `<directory>` is the directory you run muxa from, as `muxa-shop-3f2a-postgres-16-var-lib-postgresql-data`. The hash of the directory's path keeps two clones of one repo apart, and the tag keeps `postgres:15` and `postgres:16` apart. An image with no tag takes `latest`, and a pinned image (`@sha256:…`) takes the start of its digest. `postgres:latest` keeps its volume when `latest` moves to a new version, so name the version in the tag. `muxa clean` leaves the volumes; `docker volume rm` deletes one.
 - With `-k`, a container that exits with code N makes muxa exit with N.
 
 ### `--dep <tab name>` and `--ready <check>`

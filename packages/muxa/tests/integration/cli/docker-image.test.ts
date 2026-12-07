@@ -40,14 +40,14 @@ describe("muxa -i, Docker images", () => {
         command: imageCommand(
           "postgres:16",
           ["POSTGRES_PASSWORD=password"],
-          volumePrefix(dir, "postgres"),
+          volumePrefix(dir, "postgres", "postgres:16"),
         ),
         dir,
         log: path.join(dir, ".muxa/logs/postgres.log"),
       },
       {
         name: "cache",
-        command: imageCommand("redis:7", [], volumePrefix(dir, "cache")),
+        command: imageCommand("redis:7", [], volumePrefix(dir, "cache", "redis:7")),
         dir,
         log: path.join(dir, ".muxa/logs/cache.log"),
       },
