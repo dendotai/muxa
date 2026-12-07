@@ -21,7 +21,7 @@ export function sameDekitCommand(
   current: DekitCommand | undefined,
   next: DekitCommand | undefined,
 ): boolean {
-  return JSON.stringify(dekitWords(current)) === JSON.stringify(dekitWords(next));
+  return JSON.stringify(shellWords(current ?? [])) === JSON.stringify(shellWords(next ?? []));
 }
 
 /**
@@ -30,12 +30,6 @@ export function sameDekitCommand(
  */
 export function mprocsModeTabName(command: string): string {
   return needsShellWrapping(command) ? `sh -c '${escapeShellCommand(command)}'` : command;
-}
-
-// A plain split, since dekitCommand gives a string only for words with no quote, backslash, `$`,
-// or line break
-function dekitWords(cmd: DekitCommand | undefined): string[] {
-  return typeof cmd === "string" ? cmd.split(/\s+/).filter(Boolean) : (cmd ?? []);
 }
 
 /**
@@ -119,6 +113,11 @@ export function shellWords(cmd: DekitCommand): string[] {
   }
   if (word !== undefined) words.push(word);
   return words;
+}
+
+/** `word` as a shell reads it back: as it is when it holds no character a shell treats apart */
+export function quotedWord(word: string): string {
+  return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${escapeShellCommand(word)}'`;
 }
 
 /**

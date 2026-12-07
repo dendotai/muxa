@@ -1,10 +1,11 @@
 // Command line argument parser for muxa
 
-import { escapeShellCommand, shellWords } from "./shell";
+import { quotedWord, shellWords } from "./shell";
 
 /** The one check of a task's `ready`, as `dekit help config/tasks` lists them, less `sd_notify` */
 export type ReadyCheck =
-  | { tcp: string }
+  // `dekit ls` gives a port back as a number
+  | { tcp: string | number }
   | { http: string }
   | { log: string }
   | { cmd: string | string[] }
@@ -359,10 +360,7 @@ export function readyCheckText(check: ReadyCheck): string {
   if ("http" in check) return check.http;
   if ("log" in check) return `log:${check.log}`;
   if ("cmd" in check) {
-    const words = shellWords(check.cmd).map((word) =>
-      /^[^\s'"\\$`]+$/.test(word) ? word : `'${escapeShellCommand(word)}'`,
-    );
-    return `cmd:${words.join(" ")}`;
+    return `cmd:${shellWords(check.cmd).map(quotedWord).join(" ")}`;
   }
   return `file:${check.file}`;
 }

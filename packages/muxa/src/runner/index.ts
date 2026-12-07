@@ -343,6 +343,11 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
         plan.runnerTasks.map((task) => [task.path, processOf(task).name]),
       );
       const nextNames = new Map(processes.map((process) => [process.taskPath, process.typed]));
+      const composeChecks = new Map(
+        processes.flatMap(({ taskPath, composeCheck }) =>
+          composeCheck ? [[taskPath, composeCheck]] : [],
+        ),
+      );
       for (const [taskPath, task] of Object.entries(config.tasks)) {
         const runnerTask = running?.find(({ path: p }) => p === taskPath);
         const change =
@@ -350,8 +355,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
           taskChange(
             { spec: runnerTask.spec, names: runningNames },
             { spec: task, names: nextNames },
-            // A check muxa adds or drops as other processes wait on the service needs no restart
-            !processes.find((process) => process.taskPath === taskPath)?.composeReady,
+            composeChecks.get(taskPath),
           );
         if (change) {
           plan.changed.push({ taskPath, label: task.label, ...change });
@@ -597,11 +601,6 @@ function mergeTasks(
   return { ...merged, ...tasks };
 }
 
-/**
- * The two commands of the replace question when `next` runs another command or directory, or
- * waits on other checks. Each shows the `--ready` and `--dep` flags that differ, so a change only
- * to them does not quote one command twice.
- */
 /** A task of the runner or of this start, with the tab name of each task path its `deps` name */
 interface TaskSide {
   spec: Partial<DekitTask>;
@@ -619,14 +618,23 @@ function flagsOf({ spec, names }: TaskSide): { ready: string; deps: string; depP
   };
 }
 
+/**
+ * The two commands of the replace question when `next` runs another command or directory, or
+ * waits on other checks. Each shows the `--ready` and `--dep` flags that differ, so a change only
+ * to them does not quote one command twice.
+ */
 function taskChange(
   current: TaskSide,
   next: TaskSide,
-  readyCounts: boolean,
+  composeCheck: ReadyCheck | undefined,
 ): Pick<TaskChange, "current" | "next"> | undefined {
   const was = flagsOf(current);
   const will = flagsOf(next);
-  const readyDiffers = readyCounts && was.ready !== will.ready;
+  // dekit keeps a ready task ready under a new check, so muxa adding or dropping a Compose
+  // service's own check needs no restart; a check typed before still counts
+  const ownCheck = composeCheck && `--ready ${readyCheckText(composeCheck)}`;
+  const onlyOwnCheck = ownCheck !== undefined && (was.ready === "" || was.ready === ownCheck);
+  const readyDiffers = was.ready !== will.ready && !onlyOwnCheck;
   const depsDiffers = was.depPaths !== will.depPaths;
   if (
     sameDekitCommand(current.spec.cmd, next.spec.cmd) &&

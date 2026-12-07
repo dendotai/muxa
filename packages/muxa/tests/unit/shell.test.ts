@@ -4,6 +4,7 @@ import {
   dekitCommand,
   mprocsModeTabName,
   needsShellWrapping,
+  quotedWord,
   sameDekitCommand,
   shellWords,
   typedCommand,
@@ -340,5 +341,18 @@ describe("shellWords", () => {
 
   it("gives words as they are", () => {
     expect(shellWords(["sh", "-c", "a b"])).toEqual(["sh", "-c", "a b"]);
+  });
+});
+
+describe("quotedWord", () => {
+  it("leaves a plain word as it is", () => {
+    expect(quotedWord("localhost:8080/health")).toBe("localhost:8080/health");
+  });
+
+  it("quotes a word a shell reads apart", () => {
+    expect(quotedWord("test -n x")).toBe("'test -n x'");
+    expect(quotedWord("a;b")).toBe("'a;b'");
+    expect(quotedWord("it's")).toBe(`'it'\\''s'`);
+    expect(quotedWord("")).toBe("''");
   });
 });
