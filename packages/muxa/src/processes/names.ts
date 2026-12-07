@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { fileKey, MAX_FILE_NAME_LENGTH } from "./dir-layout";
-import { mprocsModeTabName } from "./shell";
+import { fileKey, MAX_FILE_NAME_LENGTH } from "../dir-layout";
+import { mprocsModeTabName } from "../shell";
 
 /** dekit names a log file after the tab name, one ASCII character for each of its characters */
 const MAX_TAB_NAME_LENGTH = MAX_FILE_NAME_LENGTH;

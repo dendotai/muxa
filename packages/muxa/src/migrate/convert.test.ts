@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ConvertContext, convertScript } from "@/migrate-scripts";
+import { type ConvertContext, convertScript } from "./convert";
 
 const ctx: ConvertContext = {
   packagePaths: ["apps/web", "packages/api"],

@@ -42,12 +42,31 @@
       "preset": "recommended",
       "suspicious": {
         "noImportCycles": "error"
-      },
-      "correctness": {
-        "noPrivateImports": "error"
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["packages/muxa/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./*/*", "../*/*", "@/*/*"],
+                    "message": "Import a directory module through its index.ts, not a file inside it."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "double",

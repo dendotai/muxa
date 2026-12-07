@@ -5,10 +5,12 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { dirLayout } from "./dir-layout";
-import { findLogFile, readCurrentRun } from "./log-dir";
-import { readSettings, resolveLogLimits } from "./settings";
-import { formatSize } from "./utils";
+import { dirLayout } from "../dir-layout";
+import { findLogFile, readCurrentRun } from "../log-dir";
+import { readSettings, resolveLogLimits } from "../settings";
+import { formatSize } from "../utils";
+
+export { offerLogsLine } from "./line";
 
 /**
  * The codes of a terminal (ECMA-48): a string such as a title, a control sequence, another escape

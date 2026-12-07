@@ -1,12 +1,11 @@
 import * as os from "node:os";
 import type { CommandContext } from "./command-context";
 import { dirLayout, recordLogDir } from "./dir-layout";
-import { startRun } from "./log-dir";
-import { offerLogsLine } from "./logs-line";
+import { logFilePath, startRun } from "./log-dir";
+import { offerLogsLine } from "./logs";
 import { type EndedProcess, type MuxadHandle, startMuxad } from "./muxad";
 import type { ParseResult } from "./parser";
-import { duplicateNames } from "./process-names";
-import { planProcesses } from "./processes";
+import { duplicateNames, planProcesses } from "./processes";
 import { type AttachResult, openRunner } from "./runner";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
 import { type Ask, debugLog, formatError, listText } from "./utils";
@@ -130,7 +129,7 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   }
   runner.start(plan, {
     layout,
-    logDir: writesLogFiles ? layout.logDir : undefined,
+    logFileOf: writesLogFiles ? (taskPath) => logFilePath(layout.logDir, taskPath) : undefined,
     env: processEnv,
     mouseScrollSpeed: settings.mouseScrollSpeed,
   });

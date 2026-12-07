@@ -12,7 +12,7 @@ export default defineConfig({
   },
   test: {
     name: "muxa",
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
     globalSetup: ["tests/global-setup.ts"],
     // Each worker keeps its module cache across files: the fastest setting that passed every run
     isolate: false,

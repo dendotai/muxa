@@ -7,7 +7,7 @@ import { printLog } from "./logs";
 import { runMigrate } from "./migrate";
 import { runMuxad } from "./muxad";
 import { parseArguments, RESERVED_WORDS } from "./parser";
-import { controlProcess } from "./process-control";
+import { controlProcess } from "./processes";
 import { MUXAD_ENV, realDekit, runnerAt } from "./runner";
 import { checkNestedExecution, runStart } from "./start";
 import { testModeDekit } from "./test-mode";

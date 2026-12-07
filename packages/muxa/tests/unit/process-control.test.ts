@@ -4,7 +4,7 @@ import { recordedContext } from "@tests/helpers/command-context";
 import { createRootDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { lsJson, scriptedDekit } from "@tests/helpers/scripted-dekit";
 import { afterEach, expect, it } from "vitest";
-import { controlProcess } from "@/process-control";
+import { controlProcess } from "@/processes";
 
 afterEach(deleteCreatedDirs);
 
