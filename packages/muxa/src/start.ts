@@ -42,12 +42,17 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
     output.error(`Warning: ${workspace.fallbackWarning}`);
   }
 
-  // A missing Deno, an unknown --dep name, or a loop stops muxa here, before a question or a start
-  const processes = planProcesses(parsed, workspace, cwd);
-
   const layout = dirLayout(cwd);
   const settings = readSettings(layout);
   const processListTitle = resolveProcessListTitle(cwd, settings);
+
+  const processEnv: { MUXA_RUNNING: "1"; FORCE_COLOR?: "1" } = { MUXA_RUNNING: "1" };
+  if (!context.forceColor) processEnv.FORCE_COLOR = "1";
+
+  const runner = openRunner(layout, processListTitle, processEnv, context.dekit);
+  // A missing Deno, an unknown --dep name, or a loop stops muxa here, before a question or a start
+  const plan = runner.plan((running) => planProcesses(parsed, workspace, cwd, running), cwd);
+  const { processes } = plan;
 
   const duplicates = duplicateNames(processes.map(({ name }) => name).filter((name) => name));
   if (duplicates.length > 0) {
@@ -57,11 +62,6 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
     if (!(await ask("Continue with duplicate names?", { default: false }))) return 1;
   }
 
-  const processEnv: { MUXA_RUNNING: "1"; FORCE_COLOR?: "1" } = { MUXA_RUNNING: "1" };
-  if (!context.forceColor) processEnv.FORCE_COLOR = "1";
-
-  const runner = openRunner(layout, processListTitle, processEnv, context.dekit);
-  const plan = runner.plan(processes, cwd);
   // No is the answer with no terminal on the input
   const askReplace: Ask = context.interactive
     ? ask

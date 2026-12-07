@@ -23,12 +23,17 @@ export interface NamedProcess {
 
 /**
  * Each process with its names and files, from its name as typed or its command. `processes` are in
- * the order dekit gets them: dekit numbers names and paths across the whole list.
+ * the order dekit gets them: dekit numbers names and paths across the whole list. The log files of
+ * `running`, the processes of the runner this start joins, are taken (ADR 0007).
  */
 export function nameProcesses<T extends Pick<ProcessNames, "typed">>(
   processes: T[],
+  running: NamedProcess[] = [],
 ): (T & ProcessNames)[] {
-  const tabNameOf = separateLogFiles(processes.map(({ typed }) => typed));
+  const tabNameOf = separateLogFiles(
+    processes.map(({ typed }) => typed),
+    running,
+  );
   const taskPathOf = taskPathNamer();
   return processes.map((process) => {
     const tabName = tabNameOf(process.typed);
@@ -92,23 +97,41 @@ function possibleTabNames(typed: string): string[] {
  * The tab name of each typed name: the name cut to a length a log file name can hold, with a suffix
  * when it would give the log file of another name (ADR 0007)
  */
-function separateLogFiles(typedNames: string[]): (typed: string) => string {
+function separateLogFiles(
+  typedNames: string[],
+  running: NamedProcess[],
+): (typed: string) => string {
   const cut = (typed: string) => typed.slice(0, MAX_TAB_NAME_LENGTH);
-  const clashing = clashingNames(typedNames.map((typed) => [typed, cut(typed)]));
+  const clashing = clashingNames(
+    typedNames.map((typed) => [typed, cut(typed)]),
+    running,
+  );
   for (let length = 3; ; length++) {
     const tabNameOf = (typed: string) =>
       clashing.has(typed) ? withSuffix(typed, cut(typed), length) : cut(typed);
     // A longer suffix is for a name that happens to equal one with a suffix
-    if (clashingNames(typedNames.map((typed) => [typed, tabNameOf(typed)])).size === 0) {
+    const named = typedNames.map((typed): [string, string] => [typed, tabNameOf(typed)]);
+    if (clashingNames(named, running).size === 0) {
       return tabNameOf;
     }
   }
 }
 
-/** The typed names that cannot keep their tab name, because another name keeps it or its log file */
-function clashingNames(names: [typed: string, tabName: string][]): Set<string> {
+/**
+ * The typed names that cannot keep their tab name, because another name keeps it or its log file.
+ * A running process keeps its log file: a name as typed that runs keeps it too.
+ */
+function clashingNames(
+  names: [typed: string, tabName: string][],
+  running: NamedProcess[],
+): Set<string> {
   const numberedOf = taskPathNamer();
-  const claims = names.flatMap(([typed, tabName]) => {
+  const runningClaims = running.map(({ name, taskPath }) => ({
+    typed: name,
+    key: `file ${fileKey(taskPath)}`,
+    rank: -1,
+  }));
+  const newClaims = names.flatMap(([typed, tabName]) => {
     const taskPath = taskPathOf(tabName);
     const rank = typed === taskPath ? 0 : typed === tabName ? 1 : 2;
     const keys = [
@@ -119,11 +142,12 @@ function clashingNames(names: [typed: string, tabName: string][]): Set<string> {
     return keys.map((key) => ({ typed, key, rank }));
   });
   const keepers = new Map<string, string>();
-  for (const { typed, key } of [...claims].sort((a, b) => a.rank - b.rank)) {
+  for (const { typed, key } of [...runningClaims, ...newClaims].sort((a, b) => a.rank - b.rank)) {
     if (!keepers.has(key)) keepers.set(key, typed);
   }
+  // Two running processes that share a log file are no reason to change a name of this start
   return new Set(
-    claims.filter(({ typed, key }) => keepers.get(key) !== typed).map(({ typed }) => typed),
+    newClaims.filter(({ typed, key }) => keepers.get(key) !== typed).map(({ typed }) => typed),
   );
 }
 

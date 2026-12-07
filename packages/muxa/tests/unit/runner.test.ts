@@ -77,7 +77,10 @@ describe("a start", () => {
     const cwd = startedDir();
     const dekit = scriptedDekit();
     const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
-    runner.start(runner.plan([processOf("web", "echo 1")], cwd), options(cwd));
+    runner.start(
+      runner.plan(() => [processOf("web", "echo 1")], cwd),
+      options(cwd),
+    );
     const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
     expect(Object.keys(config.tasks)).toEqual(["web"]);
     expect(config.on_init.commands[1].target).toBe("@muxa/muxad");
@@ -136,7 +139,7 @@ describe("a start", () => {
           : undefined,
     });
     const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
-    const plan = runner.plan([processOf("web", "echo 1"), processOf("api", "echo 2")], cwd);
+    const plan = runner.plan(() => [processOf("web", "echo 1"), processOf("api", "echo 2")], cwd);
     runner.start(plan, options(cwd));
     const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
     expect(Object.keys(config.tasks)).toEqual(["db", "migrate", "api", "web"]);
@@ -160,7 +163,10 @@ describe("a start", () => {
     });
     const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
     expect(() =>
-      runner.start(runner.plan([processOf("web", "echo 1")], cwd), options(cwd)),
+      runner.start(
+        runner.plan(() => [processOf("web", "echo 1")], cwd),
+        options(cwd),
+      ),
     ).toThrow(`dekit '-C' '${runner.root}' 'up' failed: no runner`);
   });
 });
@@ -179,7 +185,7 @@ describe("a start plan", () => {
     const cwd = startedDir();
     const dekit = running();
     const plan = openRunner(dirLayout(cwd), "dev", {}, dekit).plan(
-      [processOf("web", "echo 1"), processOf("api", "echo 2")],
+      () => [processOf("web", "echo 1"), processOf("api", "echo 2")],
       cwd,
     );
     expect(parts(plan)).toEqual({
@@ -200,7 +206,7 @@ describe("a start plan", () => {
       {},
       running({ path: "web", state: "ready", live: true, spec }),
     );
-    expect(parts(runs.plan([processOf("web", "echo 1")], cwd))).toEqual({
+    expect(parts(runs.plan(() => [processOf("web", "echo 1")], cwd))).toEqual({
       joins: true,
       changed: [],
       started: [],
@@ -212,7 +218,7 @@ describe("a start plan", () => {
       {},
       running({ path: "web", state: "exited", exit_code: 1, spec }),
     );
-    expect(parts(ended.plan([processOf("web", "echo 1")], cwd))).toEqual({
+    expect(parts(ended.plan(() => [processOf("web", "echo 1")], cwd))).toEqual({
       joins: true,
       changed: [],
       started: ["web"],
@@ -234,7 +240,7 @@ describe("a start plan", () => {
       }),
     );
     expect(
-      parts(runner.plan([processOf("web", "echo 3"), processOf("api", "echo 4")], cwd)),
+      parts(runner.plan(() => [processOf("web", "echo 3"), processOf("api", "echo 4")], cwd)),
     ).toEqual({
       joins: true,
       changed: [{ taskPath: "web", label: "web", current: "echo 1 && echo 2", next: "echo 3" }],
@@ -255,7 +261,7 @@ describe("a start plan", () => {
         { path: "web", state: "exited", exit_code: 1, spec: { label: "web", cmd: "echo 1", cwd } },
       ),
     );
-    expect(parts(runner.plan([processOf("web", "echo 1")], cwd))).toEqual({
+    expect(parts(runner.plan(() => [processOf("web", "echo 1")], cwd))).toEqual({
       joins: true,
       changed: [],
       started: ["web"],

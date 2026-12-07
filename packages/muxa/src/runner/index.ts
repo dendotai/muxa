@@ -229,8 +229,11 @@ export interface Runner {
   /** In the order of its screen, or undefined when it does not run */
   processes(): RunnerProcess[] | undefined;
   runs(): boolean;
-  /** Sort the processes against the runner's tasks: the same command runs on, or starts again when it ended */
-  plan(processes: Process[], cwd: string): StartPlan;
+  /**
+   * Sort the processes against the runner's tasks: the same command runs on, or starts again when
+   * it ended. `processesBeside` names the processes of this start beside the ones that run.
+   */
+  plan(processesBeside: (running: RunnerProcess[]) => Process[], cwd: string): StartPlan;
   /**
    * Stop each runner of the directory under another title: a change of the title moves the root,
    * and the runner under the old one would keep running the same processes
@@ -319,8 +322,9 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
     processes: () => readTasks()?.map(processOf),
     runs,
 
-    plan(processes, cwd) {
+    plan(processesBeside, cwd) {
       const running = readTasks();
+      const processes = processesBeside(running?.map(processOf) ?? []);
       const plan: StartPlan = {
         joins: running !== undefined,
         changed: [],
