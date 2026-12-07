@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { CommandContext } from "./command-context";
-import { type Conversion, convertScript, shellWords } from "./migrate-scripts";
-import { escapeRegex, listText } from "./utils";
-import { discoverWorkspaces, type PackageManager, runCommand } from "./workspace";
+import type { CommandContext } from "../command-context";
+import { escapeRegex, listText } from "../utils";
+import { discoverWorkspaces, type PackageManager, runCommand } from "../workspace";
+import { type Conversion, convertScript, shellWords } from "./convert";
 
 const MUXA_PACKAGE = "@den-ai/muxa";
 

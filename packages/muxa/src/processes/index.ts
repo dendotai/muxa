@@ -4,17 +4,20 @@ import {
   composeCommand,
   composeProcesses,
   readComposeServices,
-} from "./compose";
-import { imageCommand, imageTabName, volumePrefix } from "./image";
-import type { ParsedCommand, ParseResult, ReadyCheck } from "./parser";
-import { nameProcesses } from "./process-names";
-import { listText } from "./utils";
+} from "../compose";
+import { imageCommand, imageTabName, volumePrefix } from "../image";
+import type { ParsedCommand, ParseResult, ReadyCheck } from "../parser";
+import { listText } from "../utils";
 import {
   checkScriptsCanRun,
   resolvePackage,
   scriptCommand,
   type WorkspaceConfig,
-} from "./workspace";
+} from "../workspace";
+import { nameProcesses } from "./names";
+
+export { controlProcess } from "./control";
+export { duplicateNames, findProcess, possibleTaskPaths } from "./names";
 
 /** A process as muxa starts it: one task of dekit.yaml */
 export interface Process {

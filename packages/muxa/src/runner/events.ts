@@ -1,5 +1,5 @@
 import * as net from "node:net";
-import type { DekitTaskState } from "./runner";
+import type { DekitTaskState } from ".";
 
 /** dekit's wire protocol version; the runner answers a hello of another version with `bye` */
 const PROTOCOL = 1;

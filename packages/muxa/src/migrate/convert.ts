@@ -1,7 +1,7 @@
 // Converts a package.json script that starts several processes at the same time to a muxa command
 
-import { escapeShellCommand } from "./shell";
-import { escapeRegex } from "./utils";
+import { escapeShellCommand } from "../shell";
+import { escapeRegex } from "../utils";
 
 export interface ConvertContext {
   /** The directories of the packages, relative to the root, that `cd X &&` can name */

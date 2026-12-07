@@ -1,14 +1,13 @@
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { dekitBinaryPath } from "./dekit";
-import { type DirLayout, ensureMuxaDir } from "./dir-layout";
-import { logFilePath } from "./log-dir";
-import type { ReadyCheck } from "./parser";
-import type { Process } from "./processes";
-import { watchRunnerTasks } from "./runner-events";
-import { type DekitCommand, dekitCommand, sameDekitCommand, typedCommand } from "./shell";
-import { debugLog, formatError } from "./utils";
+import { dekitBinaryPath } from "../dekit";
+import { type DirLayout, ensureMuxaDir } from "../dir-layout";
+import type { ReadyCheck } from "../parser";
+import type { Process } from "../processes";
+import { type DekitCommand, dekitCommand, sameDekitCommand, typedCommand } from "../shell";
+import { debugLog, formatError } from "../utils";
+import { watchRunnerTasks } from "./events";
 
 /** The tag of an added dependency's task, so muxa names it without the ` *` of its tab */
 const ADDED_DEPENDENCY_TAG = "added-dependency";
@@ -206,8 +205,8 @@ export interface StartPlan {
 
 export interface StartOptions {
   layout: DirLayout;
-  /** Absolute, or undefined when muxa writes no log files */
-  logDir?: string;
+  /** The log file of a task path, or undefined when muxa writes no log files */
+  logFileOf?: (taskPath: string) => string;
   /** The variables of every process */
   env: Record<string, string>;
   mouseScrollSpeed?: number;
@@ -464,20 +463,20 @@ function rootsIn(parent: string): string[] {
 }
 
 /**
- * The dekit.yaml of the processes. `logDir` is absolute, or undefined when muxa writes no log files.
+ * The dekit.yaml of the processes. `logFileOf` is undefined when muxa writes no log files.
  * With `muxad`, the runner adds muxad when it loads.
  */
 function buildDekitConfig(
   processes: Process[],
   {
     cwd,
-    logDir,
+    logFileOf,
     env,
     mouseScrollSpeed,
     muxad,
   }: {
     cwd: string;
-    logDir?: string;
+    logFileOf?: (taskPath: string) => string;
     env: Record<string, string>;
     mouseScrollSpeed?: number;
     muxad?: MuxadTask;
@@ -491,7 +490,7 @@ function buildDekitConfig(
         cwd: process.dir ?? cwd,
         autostart: true,
       };
-      if (logDir) task.log = { file: logFilePath(logDir, process.taskPath), mode: "append" };
+      if (logFileOf) task.log = { file: logFileOf(process.taskPath), mode: "append" };
       if (process.deps.length) task.deps = process.deps;
       if (process.ready) task.ready = process.ready;
       if (process.added) task.tags = [ADDED_DEPENDENCY_TAG];

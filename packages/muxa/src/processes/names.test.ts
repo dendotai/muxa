@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { MAX_FILE_NAME_LENGTH } from "@/dir-layout";
-import { duplicateNames, findProcess, nameProcesses, possibleTaskPaths } from "@/process-names";
+import { duplicateNames, findProcess, nameProcesses, possibleTaskPaths } from "./names";
 
 const named = (...typed: string[]) => nameProcesses(typed.map((name) => ({ typed: name })));
 const listed = (...typed: string[]) =>

@@ -9,7 +9,6 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type DirLayout, dirLayout } from "@/dir-layout";
 import { findLogFile, logFilesToClean, logLimitsCheck, readCurrentRun, startRun } from "@/log-dir";
-import { nameProcesses } from "@/process-names";
 
 const KB = 1024;
 const START_LINE = /=== muxa started [\d-]+ [\d:]+[+-]\d\d:\d\d ===\n/g;
@@ -35,8 +34,14 @@ afterEach(() => {
 const file = (name: string) => path.join(dir, name);
 const read = (name: string) => fs.readFileSync(file(name), "latin1");
 const size = (name: string) => fs.statSync(file(name), { throwIfNoEntry: false })?.size;
-const start = (...typed: string[]) =>
-  startRun(layout, nameProcesses(typed.map((t) => ({ typed: t }))));
+/** A start of these processes: a name whose task path is the name itself, or the name and its task path */
+const start = (...processes: (string | [typed: string, taskPath: string])[]) =>
+  startRun(
+    layout,
+    processes.map((p) =>
+      typeof p === "string" ? { typed: p, taskPath: p } : { typed: p[0], taskPath: p[1] },
+    ),
+  );
 
 /** Writes as dekit does: the file stays open in append mode, so a write after a Rotation lands at the start of the emptied file */
 function writer(name: string) {
@@ -75,7 +80,7 @@ async function currentRun(name: string): Promise<string> {
 
 describe("startRun", () => {
   it("writes a start line in each log file, and processes.json with each name and log file", () => {
-    const files = start("backend:dev", "echo hi,; echo");
+    const files = start(["backend:dev", "backend_dev"], ["echo hi,; echo", "echo_hi___echo"]);
 
     expect(files).toEqual([file("backend_dev.log"), file("echo_hi___echo.log")]);
     expect(read("backend_dev.log")).toMatch(/^=== muxa started .* ===\n$/);
@@ -120,16 +125,16 @@ describe("startRun", () => {
   });
 
   it("keeps the processes of earlier runs in processes.json while their log files exist and no later process takes them", () => {
-    start("a b", "web", "gone");
+    start(["a b", "a_b"], "web", "gone");
     fs.rmSync(file("gone.log"));
-    start("api", ".web");
+    start("api", [".web", "web"]);
     expect(JSON.parse(read("processes.json"))).toEqual([
       { name: "api", file: "api.log" },
       { name: ".web", file: "web.log" },
       { name: "a b", file: "a_b.log" },
     ]);
 
-    start("a/b");
+    start(["a/b", "a_b"]);
     expect(JSON.parse(read("processes.json"))).toEqual([
       { name: "a/b", file: "a_b.log" },
       { name: "api", file: "api.log" },
@@ -146,12 +151,12 @@ describe("findLogFile", () => {
   });
 
   it("finds the log file of a process with no name by its command", () => {
-    start("echo a; echo b");
+    start(["echo a; echo b", "echo_a__echo_b"]);
     expect(findLogFile(layout, "echo a; echo b")).toBe(file("echo_a__echo_b.log"));
   });
 
   it("finds the log file of a duplicate name by the number from the process list", () => {
-    start("echo same", "echo same");
+    start(["echo same", "echo_same"], ["echo same", "echo_same__2_"]);
     expect(() => findLogFile(layout, "echo same")).toThrow(
       "2 processes are named 'echo same'. Start each with its own name.",
     );

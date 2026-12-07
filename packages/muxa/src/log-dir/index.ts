@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { type DirLayout, fileKey } from "../dir-layout";
-import { findProcess, possibleTaskPaths } from "../process-names";
+import { findProcess, possibleTaskPaths } from "../processes";
 import { listLogFiles, logFileExists, readProcesses, taskLogFile } from "./files";
 
 export { startRun } from "./files";

@@ -1,8 +1,8 @@
-import type { CommandContext } from "./command-context";
-import { dirLayout } from "./dir-layout";
-import { findProcess } from "./process-names";
-import { type ControlVerb, dirRunners } from "./runner";
-import { formatError } from "./utils";
+import type { CommandContext } from "../command-context";
+import { dirLayout } from "../dir-layout";
+import { type ControlVerb, dirRunners } from "../runner";
+import { formatError } from "../utils";
+import { findProcess } from "./names";
 
 const DONE: Record<ControlVerb, string> = {
   restart: "Restarted",

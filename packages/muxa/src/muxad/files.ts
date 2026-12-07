@@ -52,10 +52,7 @@ export interface MuxadReports {
   logLimitsError?: string;
 }
 
-/**
- * Returns the error of the first log-limits check
- * @package
- */
+/** Returns the error of the first log-limits check */
 export function prepareStart(root: string, start: MuxadStart): string | undefined {
   if (start.endedBefore)
     writeAtomically(root, KILL_OTHERS_FILE, { endedBefore: start.endedBefore });
@@ -75,7 +72,6 @@ export function prepareStart(root: string, start: MuxadStart): string | undefine
   return undefined;
 }
 
-/** @package */
 export function collectReports(
   root: string,
   start: { killOthers: boolean; hasLogFiles: boolean; firstCheckError?: string },
@@ -99,7 +95,6 @@ export function collectReports(
 
 /**
  * In muxad: the file of the latest start with `-k`, or nothing while `-k` is off or the file is broken
- * @package
  */
 export function readKillOthers(
   root: string,
@@ -114,12 +109,10 @@ export function readKillOthers(
   }
 }
 
-/** @package */
 export function writeEndedProcess(root: string, ended: EndedProcess): void {
   writeReport(root, ENDED_FILE, JSON.stringify(ended));
 }
 
-/** @package */
 export function writeWatchError(root: string, message: string): void {
   writeReport(root, WATCH_ERROR_FILE, message);
 }
@@ -127,7 +120,6 @@ export function writeWatchError(root: string, message: string): void {
 /**
  * In muxad: a check of the log sizes against the latest `muxad.json`, which keeps the last failure
  * in `log-limits-error.txt` for the screen's muxa
- * @package
  */
 export function logLimitsChecker(root: string): () => void {
   let current: { content: string; check: () => void } | undefined;

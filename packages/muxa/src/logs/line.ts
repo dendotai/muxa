@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { type DirLayout, ensureMuxaDir } from "./dir-layout";
-import type { Ask } from "./utils";
+import { type DirLayout, ensureMuxaDir } from "../dir-layout";
+import type { Ask } from "../utils";
 
 const LOGS_LINE = "For a process's output under muxa, run `muxa logs <process>`.";
 
