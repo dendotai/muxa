@@ -56,7 +56,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["./*/*", "../*/*", "@/*/*"],
+                    "group": ["./*/**", "../*/**", "@/*/**"],
                     "message": "Import a directory module through its index.ts, not a file inside it."
                   }
                 ]
