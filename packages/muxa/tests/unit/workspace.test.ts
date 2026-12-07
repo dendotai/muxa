@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
+import { discoverWithPath, withFakePackageManager } from "@tests/helpers/fake-package-manager";
 import {
   cleanupFixture,
   createNpmWorkspace,
@@ -9,11 +9,13 @@ import {
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { shellWords } from "@/shell";
 import {
   discoverWorkspaces,
   formatWorkspaceList,
   getWorkspacePatternsFromPackageJson,
   resolvePackage,
+  scriptCommand,
   uniquePackages,
   type WorkspaceConfig,
 } from "@/workspace";
@@ -537,6 +539,75 @@ describe("Workspace", () => {
       fs.mkdirSync(process.env.PATH);
 
       expect(packagePaths()).toEqual(["packages/a"]);
+    });
+  });
+
+  describe("scriptCommand", () => {
+    let tempDir: string;
+
+    beforeEach(() => {
+      tempDir = createTempWorkspace();
+    });
+
+    afterEach(() => {
+      cleanupFixture(tempDir);
+    });
+
+    it("runs the package named `utils` when another package's directory is `utils`", () => {
+      createNpmWorkspace(tempDir, ["packages/*"]);
+      createPackageJson(tempDir, "packages/a", "utils", { scripts: { dev: "a" } });
+      createPackageJson(tempDir, "packages/utils", "@org/b", { scripts: { dev: "b" } });
+
+      const { dir } = scriptCommand(discoverWorkspaces(tempDir), "utils", "dev");
+
+      expect(dir).toBe(path.join(tempDir, "packages/a"));
+    });
+
+    it("runs the root package named `utils` when a package's directory is `utils`", () => {
+      createPackageJson(tempDir, ".", "utils", {
+        workspaces: ["packages/*"],
+        scripts: { dev: "root" },
+      });
+      createPackageJson(tempDir, "packages/utils", "@org/b", { scripts: { dev: "b" } });
+
+      const { dir } = scriptCommand(discoverWorkspaces(tempDir), "utils", "dev");
+
+      expect(dir).toBe(tempDir);
+    });
+
+    it("keeps a script name with a space or a shell operator as one word", () => {
+      const scripts = { "my script": "x", "a&b;c": "y" };
+      createPackageJson(tempDir, ".", "app", { scripts });
+      const workspace = discoverWorkspaces(tempDir);
+
+      for (const script of Object.keys(scripts)) {
+        const { command } = scriptCommand(workspace, ".", script);
+        expect(shellWords(command)).toEqual(["npm", "run", script]);
+      }
+    });
+
+    it("cites the line of the `scripts` key when `scripts` is also a value above it", () => {
+      fs.writeFileSync(
+        path.join(tempDir, "package.json"),
+        '{\n  "name": "app",\n  "files": ["scripts"],\n  "scripts": { "dev": "x" }\n}\n',
+      );
+
+      expect(() => scriptCommand(discoverWorkspaces(tempDir), ".", "build")).toThrow(
+        `(${path.join(tempDir, "package.json")}:4)`,
+      );
+    });
+
+    it("finds the named manager when PATH holds only its directory", () => {
+      createPackageJson(tempDir, ".", "app", { scripts: { dev: "x" } });
+      fs.writeFileSync(path.join(tempDir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+      const binDir = path.join(tempDir, "bin");
+      fs.mkdirSync(binDir);
+      fs.writeFileSync(path.join(binDir, "pnpm"), "#!/bin/sh\n", { mode: 0o755 });
+
+      const workspace = discoverWithPath(tempDir, binDir);
+
+      expect(workspace.scriptManager).toBe("pnpm");
+      expect(workspace.fallbackWarning).toBeUndefined();
     });
   });
 });

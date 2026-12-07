@@ -2,12 +2,8 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import {
-  findNodeAtLocation,
-  type ParseError,
-  parse,
-  parseTree,
-} from "jsonc-parser/lib/esm/main.js";
+import { type ParseError, parse } from "jsonc-parser/lib/esm/main.js";
+import { topLevelKeyLine } from "./json-key-line";
 
 export const DENO_CONFIG_FILES = ["deno.json", "deno.jsonc"];
 
@@ -50,12 +46,7 @@ export function readDenoConfig(dir: string): DenoConfig | null {
     return null;
   }
 
-  const tree = parseTree(content, [], options);
-  // The value's parent is the property node, which starts at the key
-  const keyOffset = tree && findNodeAtLocation(tree, ["tasks"])?.parent?.offset;
-  const tasksLine =
-    keyOffset === undefined ? undefined : content.slice(0, keyOffset).split("\n").length;
-
+  const tasksLine = topLevelKeyLine(content, "tasks");
   return { ...(value as Omit<DenoConfig, "file" | "tasksLine">), file, tasksLine };
 }
 
