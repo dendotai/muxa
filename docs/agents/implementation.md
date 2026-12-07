@@ -20,7 +20,7 @@ On Linux, `muxa logs -f` into a pipe runs `tail --pid` beside it, which tells mu
 
 ## Directory modules
 
-`packages/muxa/src` is grouped by concern: a concern of several files is a directory module (`log-dir/`, `logs/`, `migrate/`, `muxad/`, `processes/`, `runner/`), and a concern that fits in one file stays a file. A directory module has one interface, its `index.ts`. Outside the directory, a file imports only the directory (`./processes`, `@/processes`), never a file inside it: the `noRestrictedImports` patterns in `biome.json` fail `./*/*`, `../*/*` and `@/*/*` in `packages/muxa`. An import two levels up (`../../x`) fails too, so a file two directories deep imports a top-level file as `@/x`.
+`packages/muxa/src` is grouped by concern: a concern of several files is a directory module (`log-dir/`, `logs/`, `migrate/`, `muxad/`, `processes/`, `runner/`), and a concern that fits in one file stays a file. A directory module has one interface, its `index.ts`. Outside the directory, a file imports only the directory (`./processes`, `@/processes`), never a file inside it: the `noRestrictedImports` patterns in `biome.json` fail `./*/**`, `../*/**` and `@/*/**` in `packages/muxa`, a path of any depth inside a directory. An import two levels up (`../../x`) fails too, so a file two directories deep imports a top-level file as `@/x`.
 
 Biome's `noImportCycles` fails an import cycle; a type-only import does not count. A cycle is fixed in this order:
 
