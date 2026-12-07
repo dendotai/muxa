@@ -1,13 +1,11 @@
 import * as fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { fileId, olderPart, openIfExists } from "./files";
+import { CHUNK, fileId, olderPart, openIfExists } from "./files";
 
 /** A rotation comes at most once per second, so a look in between sees each one */
 const LOOK_INTERVAL_MS = 100;
 /** Many times what it takes from the end of the copy to the empty log file */
 const MAX_ROTATION_MS = 1000;
-/** @package */
-export const CHUNK = 64 * 1024;
 /** Enough to compare, and few enough to compare at each read */
 const COMPARED_BYTES = 256;
 /** More than a rotation loses of a fast writer, so the end of a copy can be found in them */
@@ -43,7 +41,6 @@ export function positionAt(offset: number, part: FilePart): ReadPosition {
   return { offset, lastBytes };
 }
 
-/** @package */
 export interface KeptFilesLimit {
   /** The most bytes that the open `.log.1` files keep on the disk */
   maxSize: number;

@@ -11,6 +11,9 @@ const START_LINE = /(?<=\n)=== muxa started \d{4}-\d\d-\d\d \d\d:\d\d:\d\d[+-]\d
 /** A log file, its older part, or the copy for the older part that a killed rotation left */
 const LOG_FILE_NAME = /^(.*\.log)(\.1(?:\.tmp)?)?$/s;
 
+/** @package */
+export const CHUNK = 64 * 1024;
+
 /** A process in `processes.json`: its name as the user typed it, or its command, and its log file */
 interface ProcessesFileEntry {
   name: string;
@@ -120,7 +123,6 @@ export function startRun(
  * @package
  */
 export function lastStartLineOffset(fd: number): { size: number; offset?: number } {
-  const CHUNK = 64 * 1024;
   const OVERLAP = 128; // More than a start line, which can begin in one chunk and end in the next
   const { size } = fs.fstatSync(fd);
   for (let end = size; end > 0; end -= CHUNK) {
@@ -140,7 +142,7 @@ export function lastStartLineOffset(fd: number): { size: number; offset?: number
  * @package
  */
 export function copyFrom(from: number, offset: number, to: number): number {
-  const chunk = Buffer.alloc(64 * 1024);
+  const chunk = Buffer.alloc(CHUNK);
   let length = fs.readSync(from, chunk, 0, chunk.length, offset);
   while (length > 0) {
     fs.appendFileSync(to, chunk.subarray(0, length));
