@@ -47,7 +47,7 @@ Biome's `noImportCycles` fails an import cycle; a type-only import does not coun
 
 muxa has one user, so a change to the name or shape of a stored file ships with no upgrade code: the user moves the old file by hand once the installed muxa has the change.
 
-A directory with no project keeps its files under a name made of its full path, with each `/`, `\`, `:`, `{` and `}` turned into `_`, then `-` and the first 8 characters of the path's SHA-256 hash, because two paths can give one name without it (`/tmp/a:b` and `/tmp/a/b`), and a long name keeps only its last bytes.
+A directory with no project keeps its files under a name made of its full path, with each `/`, `\`, `:`, `{` and `}` turned into `_` and the first `_` dropped, then `-` and the first 8 characters of the path's SHA-256 hash, because two paths can give one name without it (`/tmp/a:b` and `/tmp/a/b`), and a long name keeps only its last bytes.
 
 ## Log directory
 

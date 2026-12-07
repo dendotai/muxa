@@ -20,7 +20,7 @@ function createProject() {
   return cwd;
 }
 
-/** A runner in `.muxa/<title>`, as a muxa there leaves it after Detach */
+/** A runner in `.muxa/runners/<title>`, as a muxa there leaves it after Detach */
 function startRunner(cwd: string, tasks: Record<string, string>, title = "dev") {
   const root = path.join(cwd, ".muxa", "runners", title);
   fs.mkdirSync(root, { recursive: true });

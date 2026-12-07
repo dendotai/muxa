@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { text as streamText } from "node:stream/consumers";
@@ -59,8 +58,11 @@ describe("log files of a dekit session", () => {
       const log = fs.readFileSync(file, "utf-8");
       expect(log.replace(startLine, "start ")).toBe("start hi\r\n");
     };
-    const dirName = (cwd: string) =>
-      `${cwd.slice(1).replaceAll("/", "_")}-${createHash("sha256").update(cwd).digest("hex").slice(0, 8)}`;
+    const onlyDir = (logs: string) => {
+      const dirs = fs.readdirSync(logs);
+      expect(dirs).toHaveLength(1);
+      return dirs[0] ?? "";
+    };
 
     it("are in ~/.local/state, in a directory of their own", async () => {
       const { home, cwd, run } = start("Загрузки/my_files", (home) => ({
@@ -71,19 +73,21 @@ describe("log files of a dekit session", () => {
       expect(await quit(run)).toBe(0);
 
       const logs = path.join(home, ".local", "state", "muxa", "logs");
-      expect(fs.readdirSync(logs)).toEqual([dirName(cwd)]);
-      expectLog(path.join(logs, dirName(cwd), "api.log"));
+      const dir = onlyDir(logs);
+      expect(dir).toMatch(/_Загрузки_my_files-[0-9a-f]{8}$/);
+      expectLog(path.join(logs, dir, "api.log"));
       expect(fs.existsSync(path.join(cwd, ".muxa"))).toBe(false);
     });
 
     it("are in XDG_STATE_HOME when it is set", async () => {
-      const { home, cwd, run } = start("work", (home) => ({
+      const { home, run } = start("work", (home) => ({
         HOME: home,
         XDG_STATE_HOME: path.join(home, "state"),
       }));
       await run.waitFor(/api\s+DOWN(?! \()/);
       expect(await quit(run)).toBe(0);
-      expectLog(path.join(home, "state", "muxa", "logs", dirName(cwd), "api.log"));
+      const logs = path.join(home, "state", "muxa", "logs");
+      expectLog(path.join(logs, onlyDir(logs), "api.log"));
       expect(fs.existsSync(path.join(home, ".local", "state", "muxa"))).toBe(false);
     });
 

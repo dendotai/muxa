@@ -59,12 +59,9 @@ describe("the runner root", () => {
     (title) => {
       const cwd = createRootPackageWorkspace();
       created.push(cwd);
-      const layout = dirLayout(cwd);
-      const { root } = openRunner(layout, title, {}, scriptedDekit());
+      const { root } = openRunner(dirLayout(cwd), title, {}, scriptedDekit());
 
-      expect(root).not.toBe(path.join(cwd, ".muxa", ".gitignore"));
-      expect(root).not.toBe(layout.logDir);
-      expect(path.basename(root)).toBe(title);
+      expect(root).toBe(path.join(cwd, ".muxa", "runners", title));
     },
   );
 

@@ -198,7 +198,7 @@ The lines after the last start line belong to the current run, and those above i
 
 `.muxa/.gitignore` keeps the directory out of git; your own `.gitignore` stays as it is.
 
-In a directory with no `package.json`, `deno.json`, or `deno.jsonc`, the files go to `~/.local/state/muxa/logs/<directory path>/` (or `$XDG_STATE_HOME/muxa/logs/<directory path>/`), where each `/` of the directory path is `_` and each `_` is `__`. A run in `/Users/me/Downloads` writes to `~/.local/state/muxa/logs/Users_me_Downloads/`.
+In a directory with no `package.json`, `deno.json`, or `deno.jsonc`, the files go to `~/.local/state/muxa/logs/<directory path>/` (or `$XDG_STATE_HOME/muxa/logs/<directory path>/`), where each `/` of the directory path is `_`, and `-` with 8 characters of a hash of the path ends the name, so two paths never share it. A run in `/Users/me/Downloads` writes to `~/.local/state/muxa/logs/Users_me_Downloads-60946cae/`.
 
 When muxa cannot write the files, it asks whether to continue without them. With no terminal on its input, it prints a warning and starts.
 

@@ -137,8 +137,8 @@ function homeDirName(cwd: string): string {
   // dekit fills in `{name}` and the like in a log path
   const dir = cwd.replace(/[/\\:{}]/g, "_").replace(/^_/, "") || "_";
   // The hash keeps apart two directories that give one name above, or whose names end in the same bytes
-  const hash = createHash("sha256").update(cwd).digest("hex").slice(0, 8);
-  return `${lastBytes(dir, MAX_FILE_NAME_LENGTH - hash.length - 1)}-${hash}`;
+  const hash = `-${createHash("sha256").update(cwd).digest("hex").slice(0, 8)}`;
+  return lastBytes(dir, MAX_FILE_NAME_LENGTH - hash.length) + hash;
 }
 
 function lastBytes(name: string, length: number): string {
