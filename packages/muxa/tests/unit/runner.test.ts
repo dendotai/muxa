@@ -98,6 +98,25 @@ describe("a start", () => {
     expect(dekit.calls).toEqual(["up", "reload --yes"]);
   });
 
+  it("gives dekit a cmd: ready check with a shell's syntax through sh -c, and one without as typed", () => {
+    const cwd = startedDir();
+    const dekit = scriptedDekit();
+    const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
+    runner.start(
+      runner.plan(
+        () => [
+          processOf("db", "echo db", { ready: { cmd: "pg_isready | grep ok" } }),
+          processOf("web", "echo web", { ready: { cmd: "pg_isready -h localhost" } }),
+        ],
+        cwd,
+      ),
+      options(cwd),
+    );
+    const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
+    expect(config.tasks.db.ready).toEqual({ cmd: ["sh", "-c", "pg_isready | grep ok"] });
+    expect(config.tasks.web.ready).toEqual({ cmd: "pg_isready -h localhost" });
+  });
+
   it("stops the runner under another title that runs, and asks nothing of one that does not", () => {
     const cwd = startedDir("old", "older");
     const dekit = scriptedDekit({

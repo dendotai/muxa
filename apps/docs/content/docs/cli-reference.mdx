@@ -355,7 +355,7 @@ A process without a name in the command gets one:
 
 ## Shell Wrapping
 
-dekit runs a command without a shell. muxa runs a command through `sh -c` when it contains:
+dekit runs a command without a shell. muxa runs a command, and the command of a `--ready cmd:` check, through `sh -c` when it contains:
 
 - Shell operators and redirections: `&`, `|`, `;`, `>`, `<`
 - Glob patterns: `*`, `?`, `[`, `]`

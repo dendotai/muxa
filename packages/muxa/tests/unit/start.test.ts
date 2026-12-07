@@ -162,15 +162,30 @@ describe("a second start", () => {
     expect(code).toBe(0);
   });
 
-  it("asks nothing for the same cmd: check with quotes, which dekit gives back as words", async () => {
+  it("asks nothing for the same cmd: check with quotes, which dekit runs through sh -c", async () => {
     const { cwd, root } = projectDir();
-    const dekit = runningWeb(cwd, root, { ready: { cmd: ["sh", "-c", "test -n x"] } });
+    const dekit = runningWeb(cwd, root, { ready: { cmd: ["sh", "-c", "test -n 'a b'"] } });
     const { lines } = await start(
       cwd,
-      ["-c", "echo 1", "web", "--ready", "cmd:sh -c 'test -n x'"],
+      ["-c", "echo 1", "web", "--ready", "cmd:test -n 'a b'"],
       dekit,
     );
     expect(lines.filter((line) => line.startsWith("ask:"))).toEqual([]);
+  });
+
+  it("names a cmd: check with a shell's syntax as typed in the replace question", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = runningWeb(cwd, root, { ready: { cmd: "pg_isready" } });
+    const { lines } = await start(
+      cwd,
+      ["-c", "echo 1", "web", "--ready", "cmd:pg_isready | grep ok"],
+      dekit,
+      [false],
+    );
+    expect(lines[0]).toBe(
+      'ask: web already runs "echo 1 --ready cmd:pg_isready" in this directory. ' +
+        'Replace it with "echo 1 --ready cmd:pg_isready | grep ok"? (y/N)',
+    );
   });
 
   it("restarts a process of the same name with another command after a yes", async () => {

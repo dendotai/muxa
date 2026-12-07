@@ -494,6 +494,11 @@ function rootsIn(parent: string): string[] {
     .filter((dir) => fs.existsSync(path.join(dir, "dekit.yaml")));
 }
 
+/** dekit runs a `cmd` ready check as it runs a task's `cmd`, with no shell */
+function dekitReadyCheck(check: ReadyCheck): ReadyCheck {
+  return "cmd" in check && typeof check.cmd === "string" ? { cmd: dekitCommand(check.cmd) } : check;
+}
+
 /**
  * The dekit.yaml of the processes. `logFileOf` is undefined when muxa writes no log files.
  * With `muxad`, the runner adds muxad when it loads.
@@ -524,7 +529,7 @@ function buildDekitConfig(
       };
       if (logFileOf) task.log = { file: logFileOf(process.taskPath), mode: "append" };
       if (process.deps.length) task.deps = process.deps;
-      if (process.ready) task.ready = process.ready;
+      if (process.ready) task.ready = dekitReadyCheck(process.ready);
       if (process.added) task.tags = [ADDED_DEPENDENCY_TAG];
       if (process.job) task.type = "job";
       return [process.taskPath, task];

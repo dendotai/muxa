@@ -1,6 +1,6 @@
 // Command line argument parser for muxa
 
-import { quotedWord, shellWords } from "./shell";
+import { quotedWord, shellWords, shellWrapped } from "./shell";
 
 /** The one check of a task's `ready`, as `dekit help config/tasks` lists them, less `sd_notify` */
 export type ReadyCheck =
@@ -360,14 +360,15 @@ export function readyCheckText(check: ReadyCheck): string {
   if ("http" in check) return check.http;
   if ("log" in check) return `log:${check.log}`;
   if ("cmd" in check) {
-    return `cmd:${shellWords(check.cmd).map(quotedWord).join(" ")}`;
+    const words = shellWords(check.cmd);
+    return `cmd:${shellWrapped(words) ?? words.map(quotedWord).join(" ")}`;
   }
   return `file:${check.file}`;
 }
 
 /** A `--ready` value, in the forms of dekit's ready checks (`dekit help config/tasks`) */
 function parseReadyCheck(value: string): ReadyCheck {
-  if (value.startsWith("http://")) return { http: value };
+  if (value.startsWith("http://") && value !== "http://") return { http: value };
   const separator = value.indexOf(":");
   const kind = value.slice(0, separator);
   const rest = value.slice(separator + 1);
