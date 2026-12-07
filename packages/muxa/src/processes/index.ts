@@ -36,6 +36,8 @@ export interface Process {
   /** The task paths that must be ready, or done for a job, before it starts */
   deps: string[];
   ready?: ReadyCheck;
+  /** A Compose service with no `--ready`, whose check muxa sets from the Compose file (ADR 0013) */
+  composeReady: boolean;
   /** A Compose service that no `-d` names: a named Compose service needs it */
   added: boolean;
   /** A Compose service that must complete successfully: its dependents wait for it to end */
@@ -121,6 +123,7 @@ export function planProcesses(
       ...rest,
       deps: (waitsOn.get(named) ?? []).map(({ taskPath }) => taskPath),
       ...(ready && { ready }),
+      composeReady: composed !== undefined && rest.ready === undefined,
       added: composed?.added ?? false,
       job: composed?.job ?? false,
     };

@@ -180,7 +180,10 @@ function processOf(task: DekitTaskState): RunnerProcess {
 export interface TaskChange {
   taskPath: string;
   label: string;
-  /** The commands as the user typed them, without the `sh -c` that muxa wraps them in */
+  /**
+   * The commands as the user typed them, without the `sh -c` that muxa wraps them in, with the
+   * `--ready` and `--dep` flags that differ
+   */
   current: string;
   next: string;
 }
@@ -345,8 +348,10 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
         const change =
           runnerTask &&
           taskChange(
-            { spec: runnerTask.spec, nameOf: (p) => runningNames.get(p) ?? p },
-            { spec: task, nameOf: (p) => nextNames.get(p) ?? p },
+            { spec: runnerTask.spec, names: runningNames },
+            { spec: task, names: nextNames },
+            // A check muxa adds or drops as other processes wait on the service needs no restart
+            !processes.find((process) => process.taskPath === taskPath)?.composeReady,
           );
         if (change) {
           plan.changed.push({ taskPath, label: task.label, ...change });
@@ -597,31 +602,43 @@ function mergeTasks(
  * waits on other checks. Each shows the `--ready` and `--dep` flags that differ, so a change only
  * to them does not quote one command twice.
  */
-function taskChange(
-  current: { spec: Partial<DekitTask>; nameOf: (taskPath: string) => string },
-  next: { spec: DekitTask; nameOf: (taskPath: string) => string },
-): Pick<TaskChange, "current" | "next"> | undefined {
-  const ready = [current, next].map(({ spec }) =>
-    spec.ready ? [`--ready ${readyCheckText(spec.ready)}`] : [],
-  );
+/** A task of the runner or of this start, with the tab name of each task path its `deps` name */
+interface TaskSide {
+  spec: Partial<DekitTask>;
+  names: Map<string, string>;
+}
+
+function flagsOf({ spec, names }: TaskSide): { ready: string; deps: string; depPaths: string } {
   // The order of `--dep` changes no start order
-  const deps = [current, next].map(({ spec, nameOf }) =>
-    [...(spec.deps ?? [])].sort().map((taskPath) => `--dep ${nameOf(taskPath)}`),
-  );
-  const differs = (flags: string[][]) => flags[0]?.join(" ") !== flags[1]?.join(" ");
+  const depPaths = [...(spec.deps ?? [])].sort();
+  return {
+    ready: spec.ready ? `--ready ${readyCheckText(spec.ready)}` : "",
+    // Two processes can share a tab name, so only the task paths tell their deps apart
+    depPaths: depPaths.join("\n"),
+    deps: depPaths.map((taskPath) => `--dep ${names.get(taskPath) ?? taskPath}`).join(" "),
+  };
+}
+
+function taskChange(
+  current: TaskSide,
+  next: TaskSide,
+  readyCounts: boolean,
+): Pick<TaskChange, "current" | "next"> | undefined {
+  const was = flagsOf(current);
+  const will = flagsOf(next);
+  const readyDiffers = readyCounts && was.ready !== will.ready;
+  const depsDiffers = was.depPaths !== will.depPaths;
   if (
     sameDekitCommand(current.spec.cmd, next.spec.cmd) &&
     current.spec.cwd === next.spec.cwd &&
-    !differs(ready) &&
-    !differs(deps)
+    !readyDiffers &&
+    !depsDiffers
   ) {
     return undefined;
   }
-  const typed = (index: 0 | 1, cmd: DekitCommand | undefined) =>
-    [
-      typedCommand(cmd),
-      ...(differs(ready) ? (ready[index] ?? []) : []),
-      ...(differs(deps) ? (deps[index] ?? []) : []),
-    ].join(" ");
-  return { current: typed(0, current.spec.cmd), next: typed(1, next.spec.cmd) };
+  const typed = ({ spec }: TaskSide, flags: ReturnType<typeof flagsOf>) =>
+    [typedCommand(spec.cmd), readyDiffers && flags.ready, depsDiffers && flags.deps]
+      .filter(Boolean)
+      .join(" ");
+  return { current: typed(current, was), next: typed(next, will) };
 }

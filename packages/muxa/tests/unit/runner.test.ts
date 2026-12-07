@@ -22,6 +22,7 @@ const processOf = (typed: string, command: string, more: Partial<Process> = {}):
     command,
     taskPath,
     deps: [],
+    composeReady: false,
     added: false,
     job: false,
     ...more,

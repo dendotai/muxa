@@ -89,6 +89,7 @@ describe("planProcesses", () => {
         command: "echo hello",
         taskPath: "test",
         deps: [],
+        composeReady: false,
         added: false,
         job: false,
       });
