@@ -28,6 +28,7 @@ function forgetRunningTasks(processes: RunnerProcess[], ignored: Set<string>): v
 /**
  * In muxad: while `-k` is on, stop the runner when a process ends by itself, and leave the process
  * for the screen's muxa to report.
+ * @package
  */
 export function watchExits(root: string, runner: MuxadRunner): void {
   let tasks: RunnerProcess[] = [];

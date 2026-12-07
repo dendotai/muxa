@@ -2,9 +2,8 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { copyFrom, fileId, lastStartLineOffset, olderPart, openIfExists } from "./files";
+import { CHUNK, copyFrom, fileId, lastStartLineOffset, olderPart, openIfExists } from "./files";
 import {
-  CHUNK,
   type FilePart,
   type KeptFilesLimit,
   LOG_START,

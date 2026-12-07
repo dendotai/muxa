@@ -11,19 +11,28 @@ const START_LINE = /(?<=\n)=== muxa started \d{4}-\d\d-\d\d \d\d:\d\d:\d\d[+-]\d
 /** A log file, its older part, or the copy for the older part that a killed rotation left */
 const LOG_FILE_NAME = /^(.*\.log)(\.1(?:\.tmp)?)?$/s;
 
+/** @package */
+export const CHUNK = 64 * 1024;
+
 /** A process in `processes.json`: its name as the user typed it, or its command, and its log file */
 interface ProcessesFileEntry {
   name: string;
   file: string;
 }
 
-/** A process of `processes.json`, as `findProcess` takes it */
+/**
+ * A process of `processes.json`, as `findProcess` takes it
+ * @package
+ */
 export interface LoggedProcess {
   name: string;
   taskPath: string;
 }
 
-/** A file of a Log directory */
+/**
+ * A file of a Log directory
+ * @package
+ */
 export interface LogDirFile {
   /** The full path */
   file: string;
@@ -33,22 +42,34 @@ export interface LogDirFile {
   part: "current" | "older" | "copy";
 }
 
-/** The log file name of a task path: muxa names each log file `<task path>.log` */
+/**
+ * The log file name of a task path: muxa names each log file `<task path>.log`
+ * @package
+ */
 export function taskLogFile(taskPath: string): string {
   return `${taskPath}.log`;
 }
 
-/** The older part of a log file, which a Rotation writes */
+/**
+ * The older part of a log file, which a Rotation writes
+ * @package
+ */
 export function olderPart(file: string): string {
   return `${file}.1`;
 }
 
-/** The copy that a Rotation writes before it renames it to the older part */
+/**
+ * The copy that a Rotation writes before it renames it to the older part
+ * @package
+ */
 export function rotationCopy(file: string): string {
   return `${olderPart(file)}.tmp`;
 }
 
-/** The log files of `dir` with their older parts and copies, and no other file */
+/**
+ * The log files of `dir` with their older parts and copies, and no other file
+ * @package
+ */
 export function listLogFiles(dir: string): LogDirFile[] {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry): LogDirFile[] => {
@@ -99,9 +120,9 @@ export function startRun(
 /**
  * The size of an open log file and the offset of its last start line, if it has one. It reads from
  * the end, because a log file can be too large for memory.
+ * @package
  */
 export function lastStartLineOffset(fd: number): { size: number; offset?: number } {
-  const CHUNK = 64 * 1024;
   const OVERLAP = 128; // More than a start line, which can begin in one chunk and end in the next
   const { size } = fs.fstatSync(fd);
   for (let end = size; end > 0; end -= CHUNK) {
@@ -116,9 +137,12 @@ export function lastStartLineOffset(fd: number): { size: number; offset?: number
   return { size };
 }
 
-/** Copy an open file from `offset` to its end, and return the offset of the end */
+/**
+ * Copy an open file from `offset` to its end, and return the offset of the end
+ * @package
+ */
 export function copyFrom(from: number, offset: number, to: number): number {
-  const chunk = Buffer.alloc(64 * 1024);
+  const chunk = Buffer.alloc(CHUNK);
   let length = fs.readSync(from, chunk, 0, chunk.length, offset);
   while (length > 0) {
     fs.appendFileSync(to, chunk.subarray(0, length));
@@ -128,7 +152,10 @@ export function copyFrom(from: number, offset: number, to: number): number {
   return offset;
 }
 
-/** The processes of the last run and of earlier runs with a log file in `dir`, or none when muxa cannot tell */
+/**
+ * The processes of the last run and of earlier runs with a log file in `dir`, or none when muxa cannot tell
+ * @package
+ */
 export function readProcesses(dir: string): LoggedProcess[] {
   try {
     const processes: unknown = JSON.parse(fs.readFileSync(path.join(dir, PROCESSES_FILE), "utf-8"));
@@ -146,11 +173,15 @@ function isProcessesFileEntry(value: unknown): value is ProcessesFileEntry {
   return typeof process?.name === "string" && typeof process.file === "string";
 }
 
-/** Whether a log file exists, or at least its older part */
+/**
+ * Whether a log file exists, or at least its older part
+ * @package
+ */
 export function logFileExists(file: string): boolean {
   return fs.existsSync(file) || fs.existsSync(olderPart(file));
 }
 
+/** @package */
 export function openIfExists(file: string): number | undefined {
   try {
     return fs.openSync(file, "r");
@@ -160,6 +191,7 @@ export function openIfExists(file: string): number | undefined {
   }
 }
 
+/** @package */
 export function fileId(file: number | string | undefined): number | undefined {
   if (file === undefined) return undefined;
   return typeof file === "number"
