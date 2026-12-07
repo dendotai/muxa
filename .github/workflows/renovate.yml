@@ -36,10 +36,10 @@ jobs:
           client-id: ${{ vars.RENOVATE_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_PRIVATE_KEY }}
 
-      - uses: renovatebot/github-action@6ade2f452bcca36cb9f578a9ca21cb1f16894fa5 # v48.0.1
+      - uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
         with:
           token: ${{ steps.app-token.outputs.token }}
-          renovate-version: 45.12.1
+          renovate-version: 45.19.1
         env:
           # Renovate skips an empty value, so the PRs open with no assignee until the organization variable is set.
           RENOVATE_ASSIGNEES: ${{ vars.WORKFLOW_DEFAULT_ASSIGNEE }}
