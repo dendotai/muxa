@@ -382,6 +382,12 @@ describe("--dep and --ready", () => {
     expect(() => parseArguments(["-c", "x", "--ready", "5432"])).toThrow(
       "Unknown ready check '5432'. Use tcp:<port>, http://<url>, log:<text>, cmd:<command>, or file:<path>",
     );
+    expect(() => parseArguments(["-c", "x", "--ready", "http://"])).toThrow(
+      "Unknown ready check 'http://'",
+    );
+    expect(() => parseArguments(["-c", "x", "--ready", "https://"])).toThrow(
+      "Unknown ready check 'https://'",
+    );
     expect(() => parseArguments(["-c", "x", "--ready", "https://localhost"])).toThrow(
       "Unknown ready check 'https://localhost'",
     );

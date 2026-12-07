@@ -12,8 +12,12 @@ export function dekitCommand(command: string): DekitCommand {
 /** The command as typed, from the `cmd` of dekit.yaml or of `dekit ls` */
 export function typedCommand(cmd: DekitCommand | undefined): string {
   if (typeof cmd === "string") return cmd;
-  if (cmd?.length === 3 && cmd[0] === "sh" && cmd[1] === "-c") return cmd[2] ?? "";
-  return (cmd ?? []).join(" ");
+  return shellWrapped(cmd ?? []) ?? (cmd ?? []).join(" ");
+}
+
+/** The command that `words` run through `sh -c`, or undefined when they run no shell */
+export function shellWrapped(words: string[]): string | undefined {
+  return words.length === 3 && words[0] === "sh" && words[1] === "-c" ? words[2] : undefined;
 }
 
 /** Whether dekit runs the same words for both: `dekit ls` gives a string `cmd` as its words */
