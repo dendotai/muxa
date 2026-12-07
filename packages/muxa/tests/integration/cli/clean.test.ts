@@ -63,8 +63,8 @@ describe("muxa clean", () => {
       "web.log.1": "old",
       "web.log.1.tmp": "copy",
     });
-    const root = path.join(cwd, ".muxa", "dev");
-    fs.mkdirSync(root);
+    const root = path.join(cwd, ".muxa", "runners", "dev");
+    fs.mkdirSync(root, { recursive: true });
     fs.writeFileSync(
       path.join(root, "dekit.yaml"),
       JSON.stringify({ tasks: { web: { label: "web", cmd: "sleep 30", cwd, autostart: true } } }),

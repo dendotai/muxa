@@ -12,8 +12,8 @@ afterEach(deleteCreatedDirs);
 const dirRunning = (...titles: string[]) => {
   const cwd = createRootDir();
   for (const title of titles.length > 0 ? titles : ["dev"]) {
-    fs.mkdirSync(path.join(cwd, ".muxa", title), { recursive: true });
-    fs.writeFileSync(path.join(cwd, ".muxa", title, "dekit.yaml"), "");
+    fs.mkdirSync(path.join(cwd, ".muxa", "runners", title), { recursive: true });
+    fs.writeFileSync(path.join(cwd, ".muxa", "runners", title, "dekit.yaml"), "");
   }
   return cwd;
 };

@@ -16,7 +16,7 @@ dekit's own mode has limits that shape the design:
 
 ## Decision
 
-At each start, muxa writes `.muxa/<title>/dekit.yaml`, then runs `dekit -C .muxa/<title> up` and `reload --yes`, and attaches. `<title>` is the process list title, with characters a directory name cannot hold turned into `_`. A directory with no `package.json` keeps its root under `~/.local/state/muxa/runners/`.
+At each start, muxa writes `.muxa/runners/<title>/dekit.yaml`, then runs `dekit -C .muxa/runners/<title> up` and `reload --yes`, and attaches. `<title>` is the process list title, with characters a directory name cannot hold turned into `_`. A directory with no `package.json` keeps its root under `~/.local/state/muxa/runners/`.
 
 - **Processes.** One task per process, its path the log file's name without `.log`, its `label` the tab name as typed. A command muxa wraps runs as `sh -c`, any other as dekit's string form.
 - **Logs.** Each task writes `.muxa/logs/<process>.log` in append mode. Start lines and rotation stay muxa's.

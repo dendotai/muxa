@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { DENO_CONFIG_FILES } from "./deno-config";
@@ -39,7 +40,7 @@ export function dirLayout(cwd: string): DirLayout {
       project: true,
       logDir: path.resolve(cwd, PROJECT_LOG_DIR),
       shortLogDir: PROJECT_LOG_DIR,
-      runnersDir: path.resolve(cwd, ".muxa"),
+      runnersDir: path.resolve(cwd, ".muxa", "runners"),
     };
   }
   const logDir = path.join(muxaStateDir(), "logs", homeDirName(cwd));
@@ -67,11 +68,11 @@ export function logDirsInTotal(logDir: string): string[] {
  * a clean with another XDG_STATE_HOME than the start finds them.
  */
 export function runnersDirOf(logDir: string): string {
-  // `.muxa/logs` sits beside the roots, and `<state>/muxa/logs/<directory>` has them in `<state>/muxa/runners/<directory>`
+  // `.muxa/logs` has them in `.muxa/runners`, and `<state>/muxa/logs/<directory>` in `<state>/muxa/runners/<directory>`
   if (isHomeLogDir(logDir)) {
     return path.join(path.dirname(path.dirname(logDir)), "runners", path.basename(logDir));
   }
-  return path.dirname(logDir);
+  return path.join(path.dirname(logDir), "runners");
 }
 
 function isHomeLogDir(logDir: string): boolean {
@@ -133,13 +134,15 @@ export function dropFromLogDirList(gone: string[]): void {
 
 /** The name of the directory that holds what muxa keeps in the user's home for `cwd` */
 function homeDirName(cwd: string): string {
-  // A doubled `_` keeps `/a_b` apart from `/a/b`; dekit fills in `{name}` and the like in a log path
-  const dir = cwd.replaceAll("_", "__").replace(/[/\\:{}]/g, "_");
-  return lastBytes(dir.replace(/^_/, "") || "_");
+  // dekit fills in `{name}` and the like in a log path
+  const dir = cwd.replace(/[/\\:{}]/g, "_").replace(/^_/, "") || "_";
+  // The hash keeps apart two directories that give one name above, or whose names end in the same bytes
+  const hash = `-${createHash("sha256").update(cwd).digest("hex").slice(0, 8)}`;
+  return lastBytes(dir, MAX_FILE_NAME_LENGTH - hash.length) + hash;
 }
 
-function lastBytes(name: string): string {
-  const bytes = Buffer.from(name).subarray(-MAX_FILE_NAME_LENGTH);
+function lastBytes(name: string, length: number): string {
+  const bytes = Buffer.from(name).subarray(-length);
   // The cut can fall inside a character, which then decodes as U+FFFD
   return bytes.toString().replace(/^�+/, "");
 }

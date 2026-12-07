@@ -20,9 +20,9 @@ function createProject() {
   return cwd;
 }
 
-/** A runner in `.muxa/<title>`, as a muxa there leaves it after Detach */
+/** A runner in `.muxa/runners/<title>`, as a muxa there leaves it after Detach */
 function startRunner(cwd: string, tasks: Record<string, string>, title = "dev") {
-  const root = path.join(cwd, ".muxa", title);
+  const root = path.join(cwd, ".muxa", "runners", title);
   fs.mkdirSync(root, { recursive: true });
   const specs = Object.fromEntries(
     Object.entries(tasks).map(([taskPath, label]) => [
@@ -103,7 +103,7 @@ describe("muxa restart, stop, and start beside a muxa screen", () => {
   it("act on a process while its screen is open", async () => {
     const cwd = createProject();
     const run = await startMuxa(cwd);
-    const root = path.join(cwd, ".muxa", "dev");
+    const root = path.join(cwd, ".muxa", "runners", "dev");
 
     expect((await runMuxa(["restart", "web"], { cwd })).code).toBe(0);
     await waitUntil(() => starts(cwd) === 2, "web starts again");
@@ -118,7 +118,7 @@ describe("muxa restart, stop, and start beside a muxa screen", () => {
   it("act on a process that runs on after Detach", async () => {
     const cwd = createProject();
     const run = await startMuxa(cwd);
-    const root = path.join(cwd, ".muxa", "dev");
+    const root = path.join(cwd, ".muxa", "runners", "dev");
     run.type("q");
     await run.waitFor(/Save and quit/);
     run.type("d");

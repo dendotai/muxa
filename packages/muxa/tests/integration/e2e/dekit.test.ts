@@ -77,7 +77,7 @@ describe("muxa on dekit", () => {
 
   it("runs muxad hidden from the screen and from a plain dekit ls, and stops it with the runner", async () => {
     const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
-    const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
+    const root = path.join(fs.realpathSync(cwd), ".muxa", "runners", "dev");
     const run = runInTerminal(["-c", "sleep 30", "web"], { cwd });
     await run.waitFor(/web/);
     await waitUntil(() => muxadPid(root) !== undefined, "dekit starts muxad", 5000);
@@ -104,7 +104,7 @@ describe("a second start in the same directory", () => {
 
   it("joins the runner of the first while its screen is open, and replaces a process after a yes", async () => {
     const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
-    const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
+    const root = path.join(fs.realpathSync(cwd), ".muxa", "runners", "dev");
     const tasks = () =>
       (
         JSON.parse(
@@ -137,7 +137,7 @@ describe("a second start in the same directory", () => {
 
   it("opens the screen on the processes that d left running", async () => {
     const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
-    const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
+    const root = path.join(fs.realpathSync(cwd), ".muxa", "runners", "dev");
     const first = runInTerminal(
       [
         "-c",
@@ -180,7 +180,7 @@ describe("a second start in the same directory", () => {
 
   it("names a process that waits on its dependency among the ones d leaves running", async () => {
     const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
-    const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
+    const root = path.join(fs.realpathSync(cwd), ".muxa", "runners", "dev");
     const run = runInTerminal(
       ["-c", "sleep 30", "db", "--ready", "file:never", "-c", "sleep 31", "api", "--dep", "db"],
       { cwd },
@@ -199,7 +199,7 @@ describe("a second start in the same directory", () => {
     { signal: "SIGTERM", when: "it gets SIGTERM" },
   ] as const)("stops every process and resets the terminal when $when", async ({ signal }) => {
     const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
-    const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
+    const root = path.join(fs.realpathSync(cwd), ".muxa", "runners", "dev");
     const run = runInTerminal(["-c", "sleep 30", "web"], { cwd });
     await run.waitFor(/web/);
     const before = run.rawOutput().length;
@@ -217,7 +217,7 @@ describe("a second start in the same directory", () => {
     "stops every process after Save and quit by $keys",
     async ({ keys }) => {
       const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
-      const root = path.join(fs.realpathSync(cwd), ".muxa", "dev");
+      const root = path.join(fs.realpathSync(cwd), ".muxa", "runners", "dev");
       const run = runInTerminal(["-c", "sleep 30", "web"], { cwd });
       await run.waitFor(/web/);
       for (const key of keys) {
