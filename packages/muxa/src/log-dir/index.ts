@@ -7,11 +7,7 @@ import { listLogFiles, logFileExists, readProcesses, taskLogFile } from "./files
 export { startRun } from "./files";
 export { logLimitsCheck } from "./limits";
 export { type CurrentRun, readCurrentRun } from "./read";
-
-/** The full path of the log file of a task path in the Log directory `logDir` */
-export function logFilePath(logDir: string, taskPath: string): string {
-  return path.join(logDir, taskLogFile(taskPath));
-}
+export { openStartLogFiles, type StartLogFiles } from "./start";
 
 /**
  * The full path of the log file of the process with this name, or with this command and no name,

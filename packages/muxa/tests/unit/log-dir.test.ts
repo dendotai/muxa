@@ -7,8 +7,15 @@ import {
   deleteCreatedDirs,
 } from "@tests/helpers/fixture-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type DirLayout, dirLayout } from "@/dir-layout";
-import { findLogFile, logFilesToClean, logLimitsCheck, readCurrentRun, startRun } from "@/log-dir";
+import { type DirLayout, dirLayout, readLogDirList } from "@/dir-layout";
+import {
+  findLogFile,
+  logFilesToClean,
+  logLimitsCheck,
+  openStartLogFiles,
+  readCurrentRun,
+  startRun,
+} from "@/log-dir";
 
 const KB = 1024;
 const START_LINE = /=== muxa started [\d-]+ [\d:]+[+-]\d\d:\d\d ===\n/g;
@@ -140,6 +147,63 @@ describe("startRun", () => {
       { name: "api", file: "api.log" },
       { name: ".web", file: "web.log" },
     ]);
+  });
+});
+
+describe("openStartLogFiles", () => {
+  let lines: string[];
+  const output = {
+    log: (line: string) => lines.push(`log: ${line}`),
+    error: (line: string) => lines.push(`error: ${line}`),
+  };
+  const limits = { maxSizePerProcess: 2 * KB, maxSizeTotal: 4 * KB };
+  const open = (testMode = false) =>
+    openStartLogFiles(layout, [{ typed: "web", taskPath: "web" }], limits, { output, testMode });
+
+  beforeEach(() => {
+    lines = [];
+    vi.stubEnv("XDG_STATE_HOME", createTempDir("muxa-state"));
+  });
+
+  it("writes the start lines and adds the Log directory to the log directory list", () => {
+    const logFiles = open();
+
+    expect(read("web.log")).toMatch(/^=== muxa started .* ===\n$/);
+    expect(JSON.parse(read("processes.json"))).toEqual([{ name: "web", file: "web.log" }]);
+    expect(readLogDirList()).toEqual([dir]);
+    expect(logFiles?.logFileOf("web")).toBe(file("web.log"));
+    expect(logFiles?.muxadConfig).toEqual({ logDir: dir, logFiles: [file("web.log")], limits });
+    expect(lines).toEqual([]);
+  });
+
+  it("keeps the log files when the log directory list cannot take the Log directory", () => {
+    fs.writeFileSync(path.join(process.env.XDG_STATE_HOME ?? "", "muxa"), "");
+
+    const logFiles = open();
+
+    expect(logFiles?.logFileOf("web")).toBe(file("web.log"));
+    expect(read("web.log")).toMatch(/^=== muxa started .* ===\n$/);
+    expect(lines).toEqual([]);
+  });
+
+  it("warns and gives no log files when the Log directory cannot take them", () => {
+    fs.mkdirSync(path.dirname(dir), { recursive: true });
+    fs.writeFileSync(dir, "");
+
+    expect(open()).toBeUndefined();
+    expect(lines).toEqual([
+      expect.stringMatching(/^error: Warning: muxa cannot write log files in \.muxa\/logs: /u),
+    ]);
+    expect(readLogDirList()).toEqual([]);
+  });
+
+  it("in test mode, writes nothing and still names the log file of each process", () => {
+    const logFiles = open(true);
+
+    expect(fs.existsSync(dir)).toBe(false);
+    expect(readLogDirList()).toEqual([]);
+    expect(logFiles?.logFileOf("web")).toBe(file("web.log"));
+    expect(lines).toEqual([]);
   });
 });
 

@@ -25,7 +25,7 @@ On Linux, `muxa logs -f` into a pipe runs `tail --pid` beside it, which tells mu
 Biome's `noImportCycles` fails an import cycle; a type-only import does not count. A cycle is fixed in this order:
 
 - A function that sits in the wrong concern moves to the module whose job it does.
-- A function in the right module that a lower-level module needs is passed in by the caller that imports both: `runStart` gives the Runner `logFileOf`, built from `logFilePath` in the Log directory module, so the Runner does not import that module.
+- A function in the right module that a lower-level module needs is passed in by the caller that imports both: `runStart` gives the Runner `logFileOf` from `openStartLogFiles` in the Log directory module, so the Runner does not import that module.
 - A function that belongs to two concerns splits its module along them.
 
 ## Command context
@@ -53,12 +53,11 @@ A directory with no project keeps its files under a name made of its full path, 
 
 `packages/muxa/src/log-dir/index.ts` is the one entry to the files of a Log directory, and only it builds their names from a task path (`<task path>.log`, its `.log.1`, and the `.log.1.tmp` copy of a Rotation), the listing of them, `processes.json`, and the start line:
 
-- `startRun` writes the start lines and `processes.json` at a start.
+- `openStartLogFiles` opens the log files of a start: `startRun` writes the start lines and `processes.json`, and the Log directory joins the log directory list. It gives the Runner `logFileOf` and muxad what it keeps under the size limits, or, after a warning, no log files; in test mode it writes nothing.
 - `logLimitsCheck` builds the check that muxad runs: the Rotation and the size limits.
 - `findLogFile` finds the log file of a name for `muxa logs`, from `processes.json` and, for a log file it does not list, from the names `possibleTaskPaths` gives.
 - `readCurrentRun` gives the bytes since the last start line, and with `follow` the bytes after them across Rotations; the logs command (`packages/muxa/src/logs/index.ts`) makes the terminal text from them.
 - `logFilesToClean` gives `muxa clean` the files of one Log directory, from whether its processes run, which `runClean` asks the Runner.
-- `logFilePath` gives the log file of a task; `runStart` passes it to the Runner as `logFileOf` (Directory modules above).
 
 The module never imports the Runner. Its tests (`packages/muxa/tests/unit/log-dir.test.ts`) write as dekit does, through a file kept open in append mode.
 
