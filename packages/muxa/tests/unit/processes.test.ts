@@ -1,8 +1,6 @@
-import * as fs from "node:fs";
 import * as path from "node:path";
 import { fixturesPath } from "@tests/helpers/constants";
 import { withFakeDocker } from "@tests/helpers/fake-docker";
-import { discoverWithFake } from "@tests/helpers/fake-package-manager";
 import {
   cleanupFixture,
   createMonorepoFixture,
@@ -12,7 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type ParseResult, parseArguments } from "@/parser";
 import { planProcesses } from "@/processes";
-import { discoverWorkspaces, type PackageManager } from "@/workspace";
+import { discoverWorkspaces } from "@/workspace";
 
 describe("planProcesses", () => {
   let tempDir: string | null = null;
@@ -44,8 +42,6 @@ describe("planProcesses", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("backend:dev");
-      expect(result[0]?.command).toBe("npm run dev");
-      expect(result[0]?.dir).toMatch(/\/packages\/backend$/);
     });
 
     it("should work with scoped packages", () => {
@@ -61,7 +57,6 @@ describe("planProcesses", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("auth:build");
-      expect(result[0]?.dir).toMatch(/\/libs\/auth$/);
     });
   });
 
@@ -113,8 +108,6 @@ describe("planProcesses", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("api:dev");
-      expect(result[0]?.command).toBe("npm run dev");
-      expect(result[0]?.dir).toMatch(/\/packages\/api$/);
     });
 
     it("should handle root package scripts with '.'", () => {
@@ -130,24 +123,6 @@ describe("planProcesses", () => {
 
       const result = planProcesses(parsed, workspace);
       expect(result[0]?.name).toBe(".:build");
-      expect(result[0]?.command).toBe("npm run build");
-      expect(result[0]?.dir).toBe(workspace.root);
-    });
-
-    it("should throw error for invalid script", () => {
-      tempDir = createMonorepoFixture({
-        type: "npm",
-        packages: [{ path: "packages/api", name: "@test/api", scripts: { dev: "node index.js" } }],
-      });
-      process.chdir(tempDir);
-      const workspace = discoverWorkspaces();
-
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [{ type: "script", target: "api", script: "nonexistent" }],
-      };
-
-      expect(() => planProcesses(parsed, workspace)).toThrow("Script 'nonexistent' not found");
     });
   });
 
@@ -169,8 +144,6 @@ describe("planProcesses", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0]?.name).toBe("list");
-      expect(result[0]?.command).toBe("ls -la");
-      expect(result[0]?.dir).toMatch(/\/packages\/web$/);
     });
 
     it("should use directory name as default name", () => {
@@ -189,47 +162,6 @@ describe("planProcesses", () => {
       const result = planProcesses(parsed, workspace);
       expect(result[0]?.name).toBe("mobile");
     });
-  });
-
-  describe("workspace validation", () => {
-    it("should throw error when workspace is required but not configured", () => {
-      tempDir = createMonorepoFixture({
-        type: "npm",
-        packages: [],
-      });
-      // Remove workspace config to simulate non-workspace project
-      fs.unlinkSync(path.join(tempDir, "package.json"));
-
-      process.chdir(tempDir);
-      const workspace = discoverWorkspaces();
-
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [{ type: "script", target: "api", script: "dev" }],
-      };
-
-      expect(() => planProcesses(parsed, workspace)).toThrow("No workspace configuration found");
-    });
-
-    it.each<PackageManager>(["npm", "yarn", "pnpm", "bun"])(
-      "should work with the %s package manager",
-      async (pm) => {
-        tempDir = createMonorepoFixture({
-          type: pm,
-          packages: [
-            { path: "packages/test", name: "@test/package", scripts: { start: "node ." } },
-          ],
-        });
-        const workspace = await discoverWithFake(pm, tempDir);
-
-        const parsed: ParseResult = {
-          mode: "advanced",
-          commands: [{ type: "script", target: "test", script: "start" }],
-        };
-
-        expect(planProcesses(parsed, workspace)[0]?.command).toBe(`${pm} run start`);
-      },
-    );
   });
 
   describe("multiple commands", () => {

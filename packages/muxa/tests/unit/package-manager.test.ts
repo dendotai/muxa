@@ -2,8 +2,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { discoverWithFake, discoverWithPath } from "@tests/helpers/fake-package-manager";
 import { cleanupFixture, createTempWorkspace } from "@tests/helpers/fixture-helpers";
+import { scriptCommand } from "@tests/helpers/script-command";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { discoverWorkspaces, type PackageManager, runCommand, scriptCommand } from "@/workspace";
+import { discoverWorkspaces, type PackageManager, runCommand } from "@/workspace";
 
 let dir: string;
 afterEach(() => cleanupFixture(dir));

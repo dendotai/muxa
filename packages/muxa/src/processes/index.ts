@@ -8,12 +8,7 @@ import {
 import { imageCommand, imageTabName, volumePrefix } from "../image";
 import type { ParsedCommand, ParseResult, ReadyCheck } from "../parser";
 import { listText } from "../utils";
-import {
-  checkScriptsCanRun,
-  resolvePackage,
-  scriptCommand,
-  type WorkspaceConfig,
-} from "../workspace";
+import { type CommandInPackage, packageCommands, type WorkspaceConfig } from "../workspace";
 import { type NamedProcess, nameProcesses } from "./names";
 
 export { controlProcess } from "./control";
@@ -72,19 +67,19 @@ export function planProcesses(
   cwd = process.cwd(),
   running: NamedProcess[] = [],
 ): Process[] {
-  // Before any other check, and before docker runs for a Compose service
-  if (parsed.commands.some((cmd) => cmd.type === "script")) checkScriptsCanRun(workspace);
-
-  // `-s .` runs a root script, which needs no workspace config
-  const needsWorkspace = parsed.commands.some(
-    (cmd) => cmd.type === "workspace" || (cmd.type === "script" && cmd.target !== "."),
+  // Before docker runs for a Compose service
+  const inPackages = parsed.commands.filter(
+    (cmd) => cmd.type === "script" || cmd.type === "workspace",
   );
-  if (needsWorkspace && workspace.type === null) {
-    throw new Error(
-      "No workspace configuration found\n" +
-        "Please ensure you're in a monorepo root with workspaces configured",
-    );
-  }
+  const fromWorkspace = packageCommands(workspace, inPackages);
+  const commandInPackage = new Map<ParsedCommand, CommandInPackage | undefined>(
+    inPackages.map((cmd, i) => [cmd, fromWorkspace[i]]),
+  );
+  const inPackageOf = (cmd: ParsedCommand): CommandInPackage => {
+    const found = commandInPackage.get(cmd);
+    if (!found) throw new Error("The Workspace gave no command for a -s or -w command");
+    return found;
+  };
 
   const services = parsed.commands.flatMap((cmd) => (cmd.type === "compose" ? [cmd.service] : []));
   const compose = services.length > 0 ? composeProcesses(services, readComposeServices(cwd)) : [];
@@ -104,7 +99,7 @@ export function planProcesses(
         ...(cmd.type === "compose"
           ? // composeProcesses returns each named service, or throws
             fromCompose(namedServices.get(cmd.service) as ComposeProcess, cmd.name)
-          : planCommand(cmd, workspace, cwd)),
+          : planCommand(cmd, inPackageOf, cwd)),
         deps: cmd.deps ?? [],
         ...(cmd.ready && { ready: cmd.ready }),
       }),
@@ -136,7 +131,7 @@ export function planProcesses(
 
 function planCommand(
   cmd: Exclude<ParsedCommand, { type: "compose" }>,
-  workspace: WorkspaceConfig,
+  inPackageOf: (cmd: ParsedCommand) => CommandInPackage,
   cwd: string,
 ): Omit<Planned, "deps"> {
   switch (cmd.type) {
@@ -150,7 +145,7 @@ function planCommand(
     case "command":
       return withCommand(cmd.command, cmd.name || "");
     case "script": {
-      const { command, dir, info } = scriptCommand(workspace, cmd.target, cmd.script);
+      const { command, dir, info } = inPackageOf(cmd);
       // The root package's default name is a literal "." (ADR 0005)
       const packageName = cmd.target === "." ? "." : info.dirName;
       return {
@@ -160,11 +155,8 @@ function planCommand(
       };
     }
     case "workspace": {
-      const info = resolvePackage(cmd.target, workspace);
-      return {
-        ...withCommand(cmd.command, cmd.name || info.dirName),
-        dir: path.join(workspace.root, info.path),
-      };
+      const { command, dir, info } = inPackageOf(cmd);
+      return { ...withCommand(command, cmd.name || info.dirName), dir };
     }
   }
 }

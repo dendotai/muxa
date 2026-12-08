@@ -9,7 +9,7 @@ import { duplicateNames, planProcesses } from "./processes";
 import { type AttachResult, openRunner } from "./runner";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
 import { type Ask, debugLog, formatError, listText, shellExitCode } from "./utils";
-import { discoverWorkspaces, uniquePackages } from "./workspace";
+import { discoverWorkspaces, startWarning, uniquePackages } from "./workspace";
 
 /** What only a start reads; in test mode a start writes no log file and tells muxad nothing */
 export interface StartContext extends CommandContext {
@@ -38,9 +38,8 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   debugLog(`Found ${uniquePackages(workspace).length} workspace packages`);
 
   debugLog(`Detected package manager: ${workspace.scriptManager}`);
-  if (workspace.fallbackWarning && parsed.commands.some((cmd) => cmd.type === "script")) {
-    output.error(`Warning: ${workspace.fallbackWarning}`);
-  }
+  const warning = startWarning(workspace, parsed.commands);
+  if (warning) output.error(`Warning: ${warning}`);
 
   const layout = dirLayout(cwd);
   const settings = readSettings(layout);

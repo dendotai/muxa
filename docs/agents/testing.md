@@ -91,7 +91,7 @@ The directories in `packages/muxa/tests/fixtures/`:
 ## Coverage the tests need
 
 - Each package manager: bun, pnpm, npm, yarn, deno.
-- Package manager detection (unit tests in `packages/muxa/tests/unit/package-manager.test.ts`, which assert the Workspace's `namedManager` and the command `scriptCommand` gives):
+- Package manager detection (unit tests in `packages/muxa/tests/unit/package-manager.test.ts`, which assert the Workspace's `namedManager` and the command `packageCommands` gives a script):
   - each lockfile muxa checks (`bun.lock`, `bun.lockb`, `yarn.lock`, `pnpm-lock.yaml`, `package-lock.json`)
   - the `packageManager` field in the root `package.json`, valid and invalid values
   - a lockfile beside a `packageManager` field that names another manager: the lockfile wins

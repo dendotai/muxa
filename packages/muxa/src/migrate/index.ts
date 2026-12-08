@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { CommandContext } from "../command-context";
 import { escapeRegex, listText } from "../utils";
-import { discoverWorkspaces, type PackageManager, runCommand } from "../workspace";
+import { discoverWorkspaces, type PackageManager, rootScripts, runCommand } from "../workspace";
 import { type Conversion, convertScript, shellWords } from "./convert";
 
 const MUXA_PACKAGE = "@den-ai/muxa";
@@ -31,12 +31,8 @@ export async function runMigrate(
   const { cwd, ask, output } = context;
   if (!fs.existsSync(path.join(cwd, "package.json")))
     throw new Error(`muxa migrate found no package.json in ${cwd}`);
-  const scripts: Record<string, string> =
-    JSON.parse(fs.readFileSync(path.join(cwd, "package.json"), "utf8")).scripts ?? {};
-
   const workspace = discoverWorkspaces(cwd);
-  // The script runs on other machines, so it takes the named manager even when it is not in PATH
-  const manager = workspace.namedManager ?? "npm";
+  const { scripts, manager } = rootScripts(workspace);
   const packagePaths = [...workspace.packages.values()]
     .map((info) => info.path)
     .filter((p) => p !== ".");

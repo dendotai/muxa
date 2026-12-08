@@ -7,12 +7,13 @@ import {
   createTempWorkspace,
   writeDenoConfig,
 } from "@tests/helpers/fixture-helpers";
+import { scriptCommand } from "@tests/helpers/script-command";
 import { afterEach, describe, expect, it } from "vitest";
 import { dirLayout } from "@/dir-layout";
 import { parseArguments } from "@/parser";
 import { planProcesses } from "@/processes";
 import { readSettings, resolveProcessListTitle } from "@/settings";
-import { DENO_MISSING_ERROR, discoverWorkspaces, scriptCommand } from "@/workspace";
+import { DENO_MISSING_ERROR, discoverWorkspaces } from "@/workspace";
 
 let dir: string;
 afterEach(() => cleanupFixture(dir));
