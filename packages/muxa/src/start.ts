@@ -49,7 +49,7 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
   const processEnv: { MUXA_RUNNING: "1"; FORCE_COLOR?: "1" } = { MUXA_RUNNING: "1" };
   if (!context.forceColor) processEnv.FORCE_COLOR = "1";
 
-  const runner = openRunner(layout, processListTitle, processEnv, context.dekit);
+  const runner = openRunner(layout, processListTitle, context.dekit);
   // A missing Deno, an unknown --dep name, or a loop stops muxa here, before a question or a start
   const plan = runner.plan((running) => planProcesses(parsed, workspace, cwd, running), cwd);
   const { processes } = plan;
