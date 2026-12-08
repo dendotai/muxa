@@ -22,6 +22,8 @@ export interface CurrentRun {
   output(): Generator<Buffer>;
   /** With `follow`: the bytes the process adds after `output`, for ever, and an empty buffer whenever there are none yet */
   newOutput?: AsyncGenerator<Buffer>;
+  /** Ends the follow, whose timer would keep muxa running, also when `newOutput` never started */
+  close(): void;
 }
 
 /**
@@ -51,6 +53,7 @@ export async function readCurrentRun(file: string, follow?: KeptFilesLimit): Pro
       }
     },
     ...(rotated && { newOutput: newOutput(file, rotated) }),
+    close: () => rotated?.close(),
   };
 }
 

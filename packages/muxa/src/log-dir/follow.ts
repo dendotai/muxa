@@ -84,6 +84,7 @@ export async function* newOutput(file: string, rotated: RotatedFiles): AsyncGene
       // The next `.log.1` file holds the lines before those of the log file
       if (rotated.isWaiting()) continue;
       // Also when the log file is deleted: the next run of muxa writes a new one
+      yield Buffer.alloc(0);
       await sleep(LOOK_INTERVAL_MS);
     }
   } finally {

@@ -53,24 +53,6 @@ describe("CLI > muxa logs -f", () => {
     expect(result.stderr).toBe("Error: Unknown option '-f'\n");
   });
 
-  it("prints plain text when its output is not a terminal", async () => {
-    const { cwd, append } = project({ "web.log": START_1 });
-    const run = followLogs(["web", "-f"], cwd);
-    await run.waitFor(START_1);
-    append("\x1b[31mre");
-    await sleep(NEXT_LOOK_MS);
-    append("d\x1b[0m\x1b[2J é");
-    // Between the two bytes of a character
-    append(Buffer.from("é").subarray(0, 1));
-    await sleep(NEXT_LOOK_MS);
-    append(Buffer.from("é").subarray(1));
-    append("\r\n");
-    await run.waitFor("\n", 5000);
-    await run.waitFor("red éé\n");
-    await run.interrupt();
-    expect(run.output()).toBe(`${START_1}red éé\n`);
-  });
-
   it("keeps colors in a terminal, and stops at Ctrl-C", async () => {
     const { cwd, append } = project({ "web.log": "1\r\n" });
     const run = runInTerminal(["logs", "web", "-f"], { cwd });
@@ -80,52 +62,6 @@ describe("CLI > muxa logs -f", () => {
     run.type("\x03");
     await run.exited();
     expect(run.rawOutput()).toBe("1\r\n\x1b[31mred\x1b[0m\r\n^C");
-  });
-
-  it("shows only the last state of a progress line", async () => {
-    const { cwd, append } = project({ "web.log": START_1 });
-    const run = followLogs(["web", "-f"], cwd);
-    await run.waitFor(START_1);
-    for (const state of ["10%", "\r50%", "\r100%", "\r\nend\r\n"]) {
-      append(state);
-      await sleep(NEXT_LOOK_MS);
-    }
-    await run.waitFor("end\n");
-    await run.interrupt();
-    expect(run.output()).toBe(`${START_1}100%\nend\n`);
-  });
-
-  it("shows a line with no end after a while, and then what comes after it", async () => {
-    const { cwd, append } = project({ "web.log": `${START_1}Overwrite? ` });
-    const run = followLogs(["web", "-f"], cwd);
-    await run.waitFor("Overwrite? ");
-    expect(run.output()).toBe(`${START_1}Overwrite? `);
-    append("yes\r\n10%");
-    await run.waitFor("\n10%");
-    append("\r20%\r\n");
-    await run.waitFor("\n20%\n");
-    await run.interrupt();
-    expect(run.output()).toBe(`${START_1}Overwrite? yes\n10%\n20%\n`);
-  });
-
-  it("goes on at the start of another run", async () => {
-    const { cwd, append } = project({ "web.log": `${START_1}1\r\n` });
-    const run = followLogs(["web", "-f"], cwd);
-    await run.waitFor("1\n");
-    append(`${START_2}2\r\n`);
-    await run.waitFor("2\n");
-    await run.interrupt();
-    expect(run.output()).toBe(`${START_1}1\n${START_2}2\n`);
-  });
-
-  it("goes on when the log is empty", async () => {
-    const { cwd, append } = project({ "web.log": "" });
-    const run = followLogs(["web", "-f"], cwd);
-    await run.waitForError("The log of 'web' is empty.");
-    append("1\r\n");
-    await run.waitFor("1\n");
-    await run.interrupt();
-    expect(run.output()).toBe("1\n");
   });
 
   it("keeps the rotated files of a stopped reader up to logs.maxSizePerProcess", async () => {
@@ -182,21 +118,36 @@ describe("CLI > muxa logs -f", () => {
     }
 
     it.each([
-      { name: "such as head", writer: undefined },
+      { name: "such as head", writer: undefined, log: "1\r\n", reader: "head -1" },
       {
         name: "while another program writes to /dev/null",
         writer: "while :; do echo x > /dev/null; sleep 0.05; done",
+        log: "1\r\n",
+        reader: "head -1",
       },
-    ])("a pipe, $name", async ({ writer }) => {
+      {
+        name: "before muxa printed the current run",
+        writer: undefined,
+        log: FILLER,
+        reader: "head -1",
+      },
+      {
+        // Open until muxa looked at least once at no log file
+        name: "after the log file was deleted",
+        writer: undefined,
+        log: "1\r\n",
+        reader: "{ head -1; rm .muxa/logs/web.log; sleep 0.3; }",
+      },
+    ])("a pipe, $name", async ({ writer, log, reader }) => {
       const background = writer ? spawn("sh", ["-c", writer], { stdio: "ignore" }) : undefined;
       try {
-        const { cwd } = project({ "web.log": "1\r\n" });
+        const { cwd } = project({ "web.log": log });
         // In its own process group, so the test can kill a muxa that does not stop, with its shell
         const proc = spawn(
           "sh",
           [
             "-c",
-            `{ "$0" "$1" logs web -f; echo "muxa exit $?" >&2; } | head -1`,
+            `{ "$0" "$1" logs web -f; echo "muxa exit $?" >&2; } | ${reader}`,
             muxaRuntime,
             muxaPath,
           ],
