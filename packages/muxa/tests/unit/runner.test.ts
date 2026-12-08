@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { dirLayout } from "@/dir-layout";
 import type { Process } from "@/processes";
-import { openRunner, runnerAt, type StartPlan } from "@/runner";
+import { type DekitTask, openRunner, runnerAt, type StartPlan } from "@/runner";
 
 /** A process record, as planProcesses returns it, with the task path and log file of its name */
 const processOf = (typed: string, command: string, more: Partial<Process> = {}): Process => {
@@ -176,17 +176,41 @@ describe("a start", () => {
     runner.start(plan, options(cwd));
     const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
     expect(Object.keys(config.tasks)).toEqual(["db", "migrate", "api", "web"]);
-    expect(config.tasks.db).toEqual({
-      label: "db *",
-      cmd: ["docker", "compose", "up", "db"],
-      cwd: "/repo",
-      autostart: true,
-      ready: { log: "Attaching to db-1" },
-      tags: ["added-dependency"],
-    });
-    expect(config.tasks.migrate.type).toBe("job");
     expect(config.tasks.api.cmd).toBe("echo 2");
     expect(dekit.calls).toEqual(["ls --json", "reload --yes", "start web", "restart api"]);
+  });
+
+  it("keeps every key of a task of the runner, and sets it to autostart and append its log", () => {
+    const cwd = startedDir("dev");
+    const spec: Required<DekitTask> = {
+      label: "migrate *",
+      cmd: ["docker", "compose", "up", "--no-deps", "migrate"],
+      cwd: "/repo",
+      autostart: true,
+      log: { file: "/repo/.muxa/logs/migrate.log", mode: "append" },
+      deps: ["db"],
+      ready: { log: "Attaching to migrate-1" },
+      tags: ["added-dependency"],
+      type: "job",
+    };
+    const dekitSpec = {
+      ...spec,
+      autostart: false,
+      log: { enabled: true, file: spec.log.file, mode: "truncate" },
+    };
+    const dekit = scriptedDekit({
+      read: (command) =>
+        command === "ls --json"
+          ? lsJson({ path: "migrate", state: "running", live: true, spec: dekitSpec })
+          : undefined,
+    });
+    const runner = openRunner(dirLayout(cwd), "dev", {}, dekit);
+    runner.start(
+      runner.plan(() => [processOf("web", "echo 1")], cwd),
+      options(cwd),
+    );
+    const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
+    expect(config.tasks.migrate).toEqual({ ...spec, log: { enabled: true, ...spec.log } });
   });
 
   it("names the command that failed and dekit's error", () => {
