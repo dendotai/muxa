@@ -27,7 +27,7 @@ A process that another process names with `--dep`. muxa starts it first, and the
 A process is ready when its `--ready` check passes, or once it starts when it has none.
 
 **Added dependency**:
-A Compose service that muxa starts because a named Compose service depends on it. Its tab name ends with ` *`.
+A Compose service that muxa starts because a named Compose service depends on it. Its tab name ends with a space and `*`.
 
 **Package**:
 A directory of the monorepo that `-s` and `-w` name.
