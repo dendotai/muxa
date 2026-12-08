@@ -52,6 +52,6 @@
   "dependencies": {
     "@dekit/cli": "0.11.0"
   },
-  "homepage": "https://docs.den.ai/muxa",
+  "homepage": "https://den.ai/muxa",
   "bugs": "https://github.com/dendotai/muxa/issues"
 }
