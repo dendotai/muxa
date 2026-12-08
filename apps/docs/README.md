@@ -69,7 +69,7 @@ The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request th
   - These routes win over the den.ai main site's Worker, which holds the Custom Domain `den.ai` and the route `den.ai/*`: Cloudflare runs a route before a Custom Domain on the same hostname, and the more specific route first.
   - The workers.dev URL and preview URLs are off, so no second public copy exists.
 - Decision: the site deploys only from `main`, and pull requests get no preview deploy.
-  - The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) builds the site on each pull request and deploys on a push to `main`.
+  - The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) builds the site on each pull request and deploys on a push to `main` or a manual run on `main`.
   - Its Cloudflare API token needs permission to claim routes on the `den.ai` zone.
 - Rejected: Next.js, `docs.den.ai`, PR previews.
 
