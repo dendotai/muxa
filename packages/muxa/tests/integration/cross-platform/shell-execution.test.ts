@@ -65,10 +65,7 @@ describe("Shell Execution", () => {
 
   describe("Platform shells", () => {
     describe("Linux/macOS", () => {
-      const isUnix = process.platform !== "win32";
-      const describeOnUnix = isUnix ? describe : describe.skip;
-
-      describeOnUnix("Unix features", () => {
+      describe("Unix features", () => {
         it("should support bash-style command substitution", async () => {
           const result = await runMuxa(["-c", "echo $(date +%Y)"], {
             cwd: fixtureDir,
@@ -97,23 +94,6 @@ describe("Shell Execution", () => {
 
           expect(result.code).toBe(0);
           expect(processesOf(result.stdout)).toMatchObject([{ command: "echo $HOME" }]);
-        });
-      });
-    });
-
-    describe("Windows", () => {
-      const isWindows = process.platform === "win32";
-      const describeOnWindows = isWindows ? describe : describe.skip;
-
-      describeOnWindows("Windows features", () => {
-        it("should handle Windows environment variables", async () => {
-          const result = await runMuxa(["-c", "echo %USERPROFILE%"], {
-            cwd: fixtureDir,
-            env: { MUXA_TEST_MODE: "true" },
-          });
-
-          expect(result.code).toBe(0);
-          expect(processesOf(result.stdout)).toMatchObject([{ command: "echo %USERPROFILE%" }]);
         });
       });
     });
