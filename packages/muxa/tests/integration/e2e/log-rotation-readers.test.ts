@@ -101,7 +101,7 @@ describe("muxa logs -f", () => {
   });
 
   it("prints all that a fast writer leaves in the log files, once and in order", async () => {
-    const { cwd, dir } = createProject({ maxSizePerProcess: "2MB" });
+    const { cwd, dir } = createProject({ maxSizePerProcess: "200KB" });
     const file = path.join(dir, "web.log");
     const muxa = runInTerminal(["-c", numbers(1, 100_000_000), "web"], { cwd });
     // A second name keeps a rotated file, and its inode from another one
