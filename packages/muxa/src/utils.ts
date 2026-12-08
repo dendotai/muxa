@@ -48,13 +48,16 @@ export function escapeRegex(text: string): string {
 }
 
 export function formatSize(bytes: number): string {
-  const units = ["KB", "MB", "GB"];
+  const units = ["KB", "MB", "GB", "TB"];
   if (bytes < 1024) return `${bytes} B`;
   let size = bytes / 1024;
   let unit = 0;
-  while (size >= 1024 && unit < units.length - 1) {
+  // Compare the printed value, so 1048575 bytes print as 1.0 MB, not 1024.0 KB
+  let printed = size.toFixed(1);
+  while (Number(printed) >= 1024 && unit < units.length - 1) {
     size /= 1024;
     unit++;
+    printed = size.toFixed(1);
   }
-  return `${size.toFixed(1)} ${units[unit]}`;
+  return `${printed} ${units[unit]}`;
 }
