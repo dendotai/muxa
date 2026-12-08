@@ -102,8 +102,8 @@ export function realDekit(): Dekit {
     return { status, stdout: stdout ?? "", stderr: stderr ?? "", ...(error && { error }) };
   };
   return {
-    read: (args) => result(args),
-    run: (args) => result(args),
+    read: result,
+    run: result,
     spawn(args, { detached = false } = {}) {
       const child = spawn(binary(), args, { stdio: "ignore", detached });
       if (detached) child.unref();
