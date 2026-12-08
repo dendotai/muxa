@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { denoTaskNames, denoWorkspacePatterns, readDenoConfig } from "./deno-config";
 import { topLevelKeyLine } from "./json-key-line";
+import type { PackageCommand, ParsedCommand, ScriptCommand } from "./parser";
 import { quotedWord } from "./shell";
 
 export type PackageManager = "npm" | "yarn" | "pnpm" | "bun" | "deno";
@@ -150,36 +151,71 @@ export function resolvePackage(identifier: string, config: WorkspaceConfig): Wor
   return info;
 }
 
-/** How a Package runs one of its scripts: the command, the Package directory, and the Package */
-export interface ScriptCommand {
+/** A `-s` or `-w` command as the parser gives it */
+export type ScriptOrPackageCommand =
+  | Pick<ScriptCommand, "type" | "target" | "script">
+  | Pick<PackageCommand, "type" | "target" | "command">;
+
+/** How a `-s` or `-w` command runs: the command, the Package directory, and the Package */
+export interface CommandInPackage {
   command: string;
   dir: string;
   info: WorkspaceInfo;
 }
 
+export const NO_WORKSPACE_CONFIG_ERROR =
+  "No workspace configuration found\n" +
+  "Please ensure you're in a monorepo root with workspaces configured";
+
 /**
- * The command of `script` in the Package that `target` names. Throws when Deno must run it and is
- * not installed, when no Package matches, and when the Package has no such script or Deno task.
+ * The command and Package directory of each command, in its order. Before any of them, throws
+ * the Deno-missing error when one runs a script, then the error for a missing workspace config when
+ * one needs it (`-s .` runs a root script, which needs none). Then throws, for each command in turn,
+ * the error for an unknown Package and for a missing script or Deno task.
  */
-export function scriptCommand(
+export function packageCommands(
   workspace: WorkspaceConfig,
-  target: string,
-  script: string,
-): ScriptCommand {
-  checkScriptsCanRun(workspace);
-  const info = resolvePackage(target, workspace);
-  const dir = path.join(workspace.root, info.path);
-  if (workspace.scriptManager === "deno") {
-    validateDenoTask(script, dir, info.name, workspace.root);
-  } else {
-    validateScript(script, dir, info.name);
+  commands: readonly ScriptOrPackageCommand[],
+): CommandInPackage[] {
+  if (workspace.denoMissing && commands.some((cmd) => cmd.type === "script")) {
+    throw new Error(DENO_MISSING_ERROR);
   }
-  return { command: `${runCommand(workspace.scriptManager)} ${quotedWord(script)}`, dir, info };
+  const needsConfig = commands.some((cmd) => cmd.type === "workspace" || cmd.target !== ".");
+  if (needsConfig && workspace.type === null) throw new Error(NO_WORKSPACE_CONFIG_ERROR);
+
+  return commands.map((cmd) => {
+    const info = resolvePackage(cmd.target, workspace);
+    const dir = path.join(workspace.root, info.path);
+    if (cmd.type === "workspace") return { command: cmd.command, dir, info };
+    if (workspace.scriptManager === "deno") {
+      validateDenoTask(cmd.script, dir, info.name, workspace.root);
+    } else {
+      validateScript(cmd.script, dir, info.name);
+    }
+    const command = `${runCommand(workspace.scriptManager)} ${quotedWord(cmd.script)}`;
+    return { command, dir, info };
+  });
 }
 
-/** Throws when no script can run: Deno runs them and is not installed */
-export function checkScriptsCanRun(workspace: WorkspaceConfig): void {
-  if (workspace.denoMissing) throw new Error(DENO_MISSING_ERROR);
+/** The warning a start prints before it runs scripts with npm in place of the named manager */
+export function startWarning(
+  workspace: WorkspaceConfig,
+  commands: readonly Pick<ParsedCommand, "type">[],
+): string | undefined {
+  return commands.some(({ type }) => type === "script") ? workspace.fallbackWarning : undefined;
+}
+
+/**
+ * The scripts of the root `package.json`, and the manager whose run command a script that muxa
+ * migrate writes uses: the named one even when it is not in PATH, because the script runs on other
+ * machines, or npm when none is named
+ */
+export function rootScripts(workspace: WorkspaceConfig): {
+  scripts: Record<string, string>;
+  manager: PackageManager;
+} {
+  const { scripts } = readPackageScripts(path.join(workspace.root, "package.json"));
+  return { scripts, manager: workspace.namedManager ?? "npm" };
 }
 
 export function runCommand(manager: PackageManager): string {

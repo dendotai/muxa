@@ -36,10 +36,10 @@ Biome's `noImportCycles` fails an import cycle; a type-only import does not coun
 
 `packages/muxa/src/workspace.ts` answers how the directory muxa runs in runs a script. `discoverWorkspaces` reads its Packages and its managers once:
 
-- `namedManager`: the manager a lockfile, a Deno config, or the `packageManager` field names, in that order, even when it is not in PATH, or none. It picks whether `pnpm-workspace.yaml` lists the Packages, and `runMigrate` writes its run command, `npm run` when there is none.
-- `scriptManager`: the manager that runs each script, npm when none is named or the named one is not in PATH, with `fallbackWarning` for the second case, which `runStart` prints when the command runs scripts. Deno never falls back, because npm cannot run a `deno.json` task.
+- `namedManager`: the manager a lockfile, a Deno config, or the `packageManager` field names, in that order, even when it is not in PATH, or none. It picks whether `pnpm-workspace.yaml` lists the Packages, and `rootScripts` gives it to `runMigrate` for the run command it writes, npm when there is none.
+- `scriptManager`: the manager that runs each script, npm when none is named or the named one is not in PATH, with `fallbackWarning` for the second case, which `startWarning` gives `runStart` when the command runs scripts. Deno never falls back, because npm cannot run a `deno.json` task.
 
-`scriptCommand` gives `planProcesses` the command of a script in a Package (`pnpm run dev`, `deno task dev`) and the Package directory, and throws, in this order, the Deno-missing error, the error for an unknown Package, and the error for a missing script or task. `planProcesses` first calls `checkScriptsCanRun` when the command runs a script, so the Deno-missing error shows before any other error and before docker runs for a Compose service. The Deno config reader stays in `packages/muxa/src/deno-config.ts`, because the Settings and directory layout modules read it too.
+`packageCommands` gives `planProcesses` the command and the Package directory of each `-s` and `-w` command: the script's run command (`pnpm run dev`, `deno task dev`), or the `-w` command as typed. Before any command, it throws the Deno-missing error when one runs a script, then the error for a missing workspace config when one needs it; then, for each command in turn, the error for an unknown Package and for a missing script or task. `planProcesses` calls it before docker runs for a Compose service. The Deno config reader stays in `packages/muxa/src/deno-config.ts`, because the Settings and directory layout modules read it too.
 
 ## Directory layout
 

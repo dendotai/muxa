@@ -8,14 +8,19 @@ import {
   createPnpmWorkspace,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
+import { scriptCommand } from "@tests/helpers/script-command";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { shellWords } from "@/shell";
 import {
   discoverWorkspaces,
   formatWorkspaceList,
   getWorkspacePatternsFromPackageJson,
+  NO_WORKSPACE_CONFIG_ERROR,
+  packageCommands,
   resolvePackage,
-  scriptCommand,
+  rootScripts,
+  type ScriptOrPackageCommand,
+  startWarning,
   uniquePackages,
   type WorkspaceConfig,
 } from "@/workspace";
@@ -608,6 +613,127 @@ describe("Workspace", () => {
 
       expect(workspace.scriptManager).toBe("pnpm");
       expect(workspace.fallbackWarning).toBeUndefined();
+    });
+  });
+});
+
+describe("Workspace: what a start and migrate ask", () => {
+  let tempDir: string;
+
+  beforeEach(() => {
+    tempDir = createTempWorkspace();
+  });
+
+  afterEach(() => {
+    cleanupFixture(tempDir);
+  });
+
+  describe("packageCommands", () => {
+    it("runs a -w command as typed, in the Package directory", () => {
+      createNpmWorkspace(tempDir, ["packages/*"]);
+      createPackageJson(tempDir, "packages/web", "@test/web");
+
+      const [planned] = packageCommands(discoverWorkspaces(tempDir), [
+        { type: "workspace", target: "web", command: "ls -la" },
+      ]);
+
+      expect(planned).toMatchObject({
+        command: "ls -la",
+        dir: path.join(tempDir, "packages/web"),
+        info: { name: "@test/web", dirName: "web" },
+      });
+    });
+
+    it("gives each command in the order of the requests", () => {
+      createNpmWorkspace(tempDir, ["apps/*"]);
+      createPackageJson(tempDir, "apps/api", "api", { scripts: { dev: "x" } });
+      createPackageJson(tempDir, "apps/web", "web");
+
+      const planned = packageCommands(discoverWorkspaces(tempDir), [
+        { type: "workspace", target: "web", command: "pwd" },
+        { type: "script", target: "api", script: "dev" },
+      ]);
+
+      expect(planned.map(({ command }) => command)).toEqual(["pwd", "npm run dev"]);
+    });
+
+    it("names the unknown Package of a -w command", () => {
+      createNpmWorkspace(tempDir, ["packages/*"]);
+      createPackageJson(tempDir, "packages/web", "web");
+
+      expect(() =>
+        packageCommands(discoverWorkspaces(tempDir), [
+          { type: "workspace", target: "nope", command: "ls" },
+        ]),
+      ).toThrow("Package 'nope' not found in workspace");
+    });
+
+    it.each<[string, ScriptOrPackageCommand]>([
+      ["a -w command", { type: "workspace", target: ".", command: "ls" }],
+      ["a -s command of a Package", { type: "script", target: "api", script: "dev" }],
+    ])("stops %s with no workspace config", (_, request) => {
+      createPackageJson(tempDir, ".", "app", { scripts: { dev: "x" } });
+      const workspace = discoverWorkspaces(tempDir);
+      expect(workspace.type).toBeNull();
+
+      expect(() => packageCommands(workspace, [request])).toThrow(NO_WORKSPACE_CONFIG_ERROR);
+    });
+
+    it("runs a root script with no workspace config", () => {
+      createPackageJson(tempDir, ".", "app", { scripts: { dev: "x" } });
+
+      expect(scriptCommand(discoverWorkspaces(tempDir), ".", "dev").dir).toBe(tempDir);
+    });
+
+    it("names the missing workspace config before the missing script of an earlier command", () => {
+      createPackageJson(tempDir, ".", "app", { scripts: { dev: "x" } });
+
+      expect(() =>
+        packageCommands(discoverWorkspaces(tempDir), [
+          { type: "script", target: ".", script: "nope" },
+          { type: "workspace", target: "web", command: "ls" },
+        ]),
+      ).toThrow(NO_WORKSPACE_CONFIG_ERROR);
+    });
+  });
+
+  describe("startWarning", () => {
+    const fallsBack = { fallbackWarning: "yarn is not in PATH, so muxa runs scripts with npm." };
+
+    it("warns a start that runs a script with npm in place of the named manager", () => {
+      const workspace = { ...discoverWorkspaces(tempDir), ...fallsBack };
+
+      expect(startWarning(workspace, [{ type: "command" }, { type: "script" }])).toBe(
+        "yarn is not in PATH, so muxa runs scripts with npm.",
+      );
+    });
+
+    it("says nothing to a start that runs no script", () => {
+      const workspace = { ...discoverWorkspaces(tempDir), ...fallsBack };
+
+      expect(startWarning(workspace, [{ type: "workspace" }, { type: "command" }])).toBeUndefined();
+    });
+
+    it("says nothing when the named manager runs the scripts", () => {
+      expect(startWarning(discoverWorkspaces(tempDir), [{ type: "script" }])).toBeUndefined();
+    });
+  });
+
+  describe("rootScripts", () => {
+    it("gives the root scripts and the named manager, even when it is not in PATH", () => {
+      createPackageJson(tempDir, ".", "app", { scripts: { dev: "a & b" } });
+      fs.writeFileSync(path.join(tempDir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+
+      expect(rootScripts(discoverWithPath(tempDir, ""))).toEqual({
+        scripts: { dev: "a & b" },
+        manager: "pnpm",
+      });
+    });
+
+    it("gives npm when no manager is named, and no scripts for a package.json with none", () => {
+      createPackageJson(tempDir, ".", "app");
+
+      expect(rootScripts(discoverWorkspaces(tempDir))).toEqual({ scripts: {}, manager: "npm" });
     });
   });
 });
