@@ -174,7 +174,7 @@ muxa -c 'PORT=3000 npm run dev' api \
 
 ## Log Files
 
-muxa writes the output of every process to a file in `.muxa/logs/`, beside the `package.json` of the directory you run it from. A process that is not selected, and the lines that scrolled off the screen, are in its file too:
+muxa writes the output of every process to a file in `.muxa/logs/`, beside the `package.json`, `deno.json`, or `deno.jsonc` of the directory you run it from. A process that is not selected, and the lines that scrolled off the screen, are in its file too:
 
 ```bash
 muxa -s backend dev api -s frontend start web
@@ -228,7 +228,7 @@ Each does what <kbd>r</kbd>, <kbd>x</kbd> or <kbd>s</kbd> does on the screen of 
 
 ### Logs for Agents
 
-An agent such as Claude Code reads a process's output with `muxa logs <process>` or from `.muxa/logs/`. When neither `CLAUDE.md` nor `AGENTS.md` beside the `package.json` mentions `muxa logs`, muxa asks once at start:
+An agent such as Claude Code reads a process's output with `muxa logs <process>` or from `.muxa/logs/`. When neither `CLAUDE.md` nor `AGENTS.md` beside the `package.json`, `deno.json`, or `deno.jsonc` mentions `muxa logs`, muxa asks once at start:
 
 ```text
 Add a line about `muxa logs` to CLAUDE.md? (y/N)
@@ -240,7 +240,7 @@ Add a line about `muxa logs` to CLAUDE.md? (y/N)
 For a process's output under muxa, run `muxa logs <process>`.
 ```
 
-`n` or <kbd>Enter</kbd> leaves `CLAUDE.md` as it is, and muxa stores the answer in `.muxa/claude-md-line-declined` and does not ask again. Delete that file to be asked again. With no terminal on its input, or in a directory with no `package.json`, muxa does not ask.
+`n` or <kbd>Enter</kbd> leaves `CLAUDE.md` as it is, and muxa stores the answer in `.muxa/claude-md-line-declined` and does not ask again. Delete that file to be asked again. With no terminal on its input, or in a directory with no `package.json`, `deno.json`, or `deno.jsonc`, muxa does not ask.
 
 ## Real-World Examples
 

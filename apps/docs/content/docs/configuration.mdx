@@ -220,11 +220,10 @@ Keep related scripts together:
 
 ### 4. Process Dependencies
 
-muxa does not read the dependencies between your packages, and has no [start order](/cli-reference#start). Start a service that others need before muxa:
+muxa does not read the dependencies between your packages. Give the start order with [`--dep` and `--ready`](/cli-reference#--dep-tab-name-and---ready-check):
 
 ```bash
-docker-compose up -d postgres
-muxa -s frontend dev web -s backend dev api
+muxa -d postgres db --ready tcp:5432 -s backend dev api --dep db -s frontend dev web --dep api
 ```
 
 ## Troubleshooting

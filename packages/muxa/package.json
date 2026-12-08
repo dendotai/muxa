@@ -12,9 +12,7 @@
     "test:clean": "vitest run --bail 1",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit --skipLibCheck",
-    "prepack": "bun run build",
-    "lint": "markdownlint '**/*.md' --ignore node_modules",
-    "lint:fix": "markdownlint '**/*.md' --ignore node_modules --fix"
+    "prepack": "bun run build"
   },
   "keywords": [
     "concurrently",
@@ -36,7 +34,6 @@
     "@types/node": "26.6.11",
     "@xterm/headless": "6.0.0",
     "jsonc-parser": "3.3.1",
-    "markdownlint-cli": "0.50.1",
     "node-pty": "1.2.0-beta.19",
     "typescript": "7.0.2",
     "yaml": "2.9.1"

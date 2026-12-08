@@ -20,7 +20,7 @@ concurrently -n "api,web,db" "npm run dev --workspace=api" "npm run dev --worksp
 muxa -s api dev -s web dev -c "docker-compose up postgres" db
 ```
 
-### Command Breakdown
+## Command Breakdown
 
 ```text
 muxa -s api dev -s web dev -c "docker-compose up postgres" db
@@ -206,7 +206,7 @@ In a directory with none of these files, muxa reads the same keys from `~/.confi
 - `FORCE_COLOR` - muxa sets it to `1` for every process, unless you set a value
 - `MUXA_RUNNING` - muxa sets it to `1` for every process, and starts no process when it is set, so a script that muxa runs cannot start muxa
 - `MUXA_DEBUG=1` - Print what muxa detected and the dekit command
-- `MUXA_TEST_MODE=true` - Print the dekit command, and start nothing
+- `MUXA_TEST_MODE=true` - Print the `dekit.yaml` and the dekit commands, and start nothing
 
 ## Exit Codes
 
@@ -226,7 +226,7 @@ In a directory with none of these files, muxa reads the same keys from `~/.confi
    muxa 'npm run dev' 'npm run test'
    ```
 
-2. **Advanced mode** - Using flags (`-c`, `-s`, `-w`) for more control:
+2. **Advanced mode** - Using flags (`-c`, `-s`, `-w`, `-d`, `-i`) for more control:
 
    ```sh
    muxa -c 'npm run dev' -c 'npm run test'

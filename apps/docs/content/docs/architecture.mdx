@@ -22,7 +22,7 @@ muxa is built as a wrapper around [dekit](https://github.com/pvolok/dekit), the 
 
 ### Command Parser
 
-Reads the arguments of basic mode and of `-c`, `-s` and `-w` by position ([Options](/cli-reference#options)). muxa parses them itself, with no CLI framework, because a flag takes several arguments.
+Reads the arguments of basic mode and of `-c`, `-s`, `-w`, `-d` and `-i` by position ([Options](/cli-reference#options)). muxa parses them itself, with no CLI framework, because a flag takes several arguments.
 
 ### Workspace Resolver
 
@@ -82,7 +82,7 @@ dekit provides:
 3. **Build** - Generate the `dekit.yaml`, with commands [wrapped in `sh -c`](/cli-reference#shell-wrapping) where needed
 4. **Check** - Validate Settings, and ask about duplicate names
 5. **Log** - Add the start line to each [log file](/usage#log-files)
-6. **Execute** - Run `dekit up`, `dekit reload --yes` and `dekit attach`; after the screen closes, stop the runner
+6. **Execute** - Run `dekit up` and `dekit reload --yes`, then open the screen with `dekit -C <runner directory>`; after the screen closes, stop the runner
 
 ## Performance Considerations
 

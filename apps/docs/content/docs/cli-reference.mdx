@@ -47,7 +47,7 @@ muxa 'npm run dev' 'npm run test' 'npm run lint:watch'
 
 ### Advanced Mode
 
-Each process is a flag (`-c`, `-s`, `-w` or `-d`) and the arguments that belong to it. Unlike in most CLIs, a flag takes several arguments, separated by spaces:
+Each process is a flag (`-c`, `-s`, `-w`, `-d` or `-i`) and the arguments that belong to it. Unlike in most CLIs, a flag takes several arguments, separated by spaces:
 
 ```bash
 muxa -s backend dev api -w mobile 'npx expo start' expo -c 'docker-compose up' db
@@ -398,13 +398,13 @@ DEBUG=app:* muxa -c 'npm run dev' app
 | `FORCE_COLOR`    | muxa   | `1` for every process, so tools keep their colors. A value you set is kept.                                              |
 | `MUXA_RUNNING`   | muxa   | `1` for every process. muxa starts no process when it is set, so a script that muxa runs cannot start muxa.              |
 | `MUXA_DEBUG`     | you    | Any value: muxa prints what it detected and the dekit command, with `[muxa debug]` in front.                             |
-| `MUXA_TEST_MODE` | you    | `true`, and no other value: muxa prints the dekit command and some environment variables, and starts nothing. A dry run. |
+| `MUXA_TEST_MODE` | you    | `true`, and no other value: muxa prints the `dekit.yaml` and the dekit commands, and starts nothing. A dry run.          |
 
 ## Process Management
 
 ### Start
 
-- All processes start at once. muxa has no start order; to start one later, wait inside its command: `muxa -c 'sleep 2 && npm start'`.
+- All processes start at once, except one that waits on another with [`--dep` and `--ready`](#--dep-tab-name-and---ready-check).
 - A process that fails does not stop the others.
 - Each process gets its own pseudo-terminal, so colors, prompts, QR codes and single-key shortcuts work.
 
@@ -470,6 +470,7 @@ MUXA_DEBUG=1 MUXA_TEST_MODE=true muxa -s frontend dev
 [muxa debug] Found 5 workspace packages
 [muxa debug] Detected package manager: npm
 [muxa debug] Executing: dekit '-C' '/path/to/.muxa/runners/myapp' 'up'
+[muxa debug] Executing: dekit '-C' '/path/to/.muxa/runners/myapp' 'reload' '--yes'
 Would write /path/to/.muxa/runners/myapp/dekit.yaml:
 "defaults":
   "env":
@@ -484,12 +485,12 @@ Would write /path/to/.muxa/runners/myapp/dekit.yaml:
     "log":
       "file": "/path/to/.muxa/logs/frontend_dev.log"
       "mode": "append"
+"on_init":
+  ...
 Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'up'
 Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'reload' '--yes'
-Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' '.'
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp'
 Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'runner' 'stop'
-FORCE_COLOR=1
-...
 ```
 
 The number of workspace packages in this line is the number of packages `muxa workspaces` lists, the directory you run muxa from included.
