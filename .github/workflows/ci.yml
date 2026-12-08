@@ -104,9 +104,12 @@ jobs:
       - run: bun install --frozen-lockfile
 
       # On a pull_request run, semantic-release reads the branch from GitHub's variables as `refs/pull/<n>/merge`, a branch no config lists, and exits before it checks anything. With GITHUB_ACTIONS unset it reads the branch from git instead: the PR head, checked out as a local branch of the same name, which `--branches` makes the release branch for this run.
-      # `--plugins` leaves out @semantic-release/npm: its auth check needs the OIDC token that npmjs.com issues only to release.yml, and fails here with ENONPMTOKEN.
       - run: |
           git checkout -B "$GITHUB_HEAD_REF"
-          env -u GITHUB_ACTIONS npx semantic-release@26.0.1 --dry-run --branches "$GITHUB_HEAD_REF" --plugins @semantic-release/commit-analyzer,@semantic-release/release-notes-generator,@semantic-release/github
+          env -u GITHUB_ACTIONS npx semantic-release@26.0.1 --dry-run --branches "$GITHUB_HEAD_REF"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Say whether the merge publishes to npm
+        if: github.base_ref == 'main'
+        run: bun release/npm-changes.mjs HEAD
