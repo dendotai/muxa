@@ -7,7 +7,7 @@
     "muxa": "dist/index.js"
   },
   "scripts": {
-    "build": "bun build ./src/index.ts --outdir ./dist --target node --sourcemap=linked && tsc --emitDeclarationOnly",
+    "build": "rm -rf dist && bun build ./src/index.ts --outdir ./dist --target node --sourcemap=linked",
     "test": "vitest run",
     "test:clean": "vitest run --bail 1",
     "test:watch": "vitest",
