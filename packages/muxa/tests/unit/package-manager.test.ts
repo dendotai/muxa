@@ -62,6 +62,35 @@ describe("Workspace: package manager", () => {
     expect(workspace.fallbackWarning).toBe("yarn is not in PATH, so muxa runs scripts with npm.");
   });
 
+  describe("on Windows", () => {
+    const platform = process.platform;
+    afterEach(() => {
+      Object.defineProperty(process, "platform", { value: platform, configurable: true });
+      vi.unstubAllEnvs();
+    });
+
+    /** A Workspace with `yarn.lock`, read on win32 with a `PATH` of one directory, in double quotes when `quoted`, that holds `file` */
+    const discoverOnWindows = (file: string, quoted: boolean) => {
+      dir = createTempWorkspace("muxa-pm-test");
+      writeRoot();
+      fs.writeFileSync(path.join(dir, "yarn.lock"), "");
+      const binDir = path.join(dir, "bin");
+      fs.mkdirSync(binDir);
+      fs.writeFileSync(path.join(binDir, file), "", { mode: 0o755 });
+      Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+      vi.stubEnv("PATHEXT", ".EXE;.CMD");
+      return discoverWithPath(dir, quoted ? `"${binDir}"` : binDir);
+    };
+
+    it("finds the manager by an extension of PATHEXT, in a PATH directory in double quotes", () => {
+      expect(devCommand(discoverOnWindows("yarn.CMD", true))).toBe("yarn run dev");
+    });
+
+    it("runs scripts with npm when the manager's file has no extension of PATHEXT", () => {
+      expect(devCommand(discoverOnWindows("yarn", false))).toBe("npm run dev");
+    });
+  });
+
   it("names the lockfile's manager over the packageManager field", () => {
     dir = createTempWorkspace("muxa-pm-test");
     writeRoot({ packageManager: "pnpm@8.0.0" });

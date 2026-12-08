@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { discoverWithPath, withFakePackageManager } from "@tests/helpers/fake-package-manager";
+import { fixturesPath } from "@tests/helpers/constants";
+import { discoverWithFake, discoverWithPath } from "@tests/helpers/fake-package-manager";
 import {
   cleanupFixture,
   createNpmWorkspace,
@@ -86,72 +87,41 @@ describe("Workspace", () => {
 
   describe("discoverWorkspaces with different package managers", () => {
     it("should detect workspaces with bun (via bun.lock)", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "bun-workspace"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "bun-workspace"));
 
       expect(config.type).toBe("bun");
       expect(config.packages.has("@bun-test/core")).toBe(true);
       expect(config.packages.has("bun-workspace-root")).toBe(true);
-
-      process.chdir(originalCwd);
     });
 
     it("should detect pnpm workspaces via pnpm-workspace.yaml", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "pnpm-workspace"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "pnpm-workspace"));
 
       expect(config.type).toBe("pnpm");
       expect(config.packages.has("@pnpm-test/utils")).toBe(true);
       expect(config.packages.has("pnpm-workspace-root")).toBe(true);
-
-      process.chdir(originalCwd);
     });
 
     it("should discover yarn workspaces", async () => {
-      const originalCwd = process.cwd();
-      const originalPath = process.env.PATH;
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "yarn-workspace"));
+      const config = await discoverWithFake("yarn", path.join(fixturesPath, "yarn-workspace"));
 
-      try {
-        // discoverWorkspaces runs `which yarn` with process.env, so the fake yarn goes there
-        const config = await withFakePackageManager("yarn", (PATH) => {
-          process.env.PATH = PATH;
-          return discoverWorkspaces();
-        });
-
-        expect(config.type).toBe("yarn");
-        expect(config.packages.has("@yarn-test/core")).toBe(true);
-        expect(config.packages.has("@yarn-test/utils")).toBe(true);
-      } finally {
-        process.env.PATH = originalPath;
-        process.chdir(originalCwd);
-      }
+      expect(config.type).toBe("yarn");
+      expect(config.packages.has("@yarn-test/core")).toBe(true);
+      expect(config.packages.has("@yarn-test/utils")).toBe(true);
     });
 
     it("should return null workspace type when no workspace config exists", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "no-workspace"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "no-workspace"));
 
       expect(config.type).toBe(null); // No workspace configuration
       expect(config.packages.has(".")).toBe(true); // But root package is still added
       expect(config.packages.has("no-workspace-project")).toBe(true);
-
-      process.chdir(originalCwd);
     });
   });
 
   describe("discoverWorkspaces", () => {
     it("should discover npm workspaces", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       expect(config.type).toBe("npm");
       expect(config.packages.size).toBeGreaterThan(0);
 
@@ -163,15 +133,10 @@ describe("Workspace", () => {
       expect(config.packages.has("@basic/frontend")).toBe(true);
       expect(config.packages.has("@basic/backend")).toBe(true);
       expect(config.packages.has("shared")).toBe(true);
-
-      process.chdir(originalCwd);
     });
 
     it("should handle ambiguous directory names", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "ambiguous-names"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "ambiguous-names"));
 
       // All packages should be discoverable by full name
       expect(config.packages.has("@app/backend")).toBe(true);
@@ -180,105 +145,68 @@ describe("Workspace", () => {
 
       // Ambiguous directory name should NOT be mapped
       expect(config.packages.has("backend")).toBe(false);
-
-      process.chdir(originalCwd);
     });
   });
 
   describe("resolvePackage", () => {
     it("should resolve by package name", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       const info = resolvePackage("@basic/frontend", config);
 
       expect(info.name).toBe("@basic/frontend");
       expect(info.path).toBe("packages/frontend");
-
-      process.chdir(originalCwd);
     });
 
     it("should resolve by path", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       const info = resolvePackage("packages/backend", config);
 
       expect(info.name).toBe("@basic/backend");
       expect(info.path).toBe("packages/backend");
-
-      process.chdir(originalCwd);
     });
 
     it("should resolve by unique directory name", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       const info = resolvePackage("shared", config);
 
       expect(info.name).toBe("@basic/shared");
       expect(info.path).toBe("packages/shared");
-
-      process.chdir(originalCwd);
     });
 
     it("should resolve root package with .", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       const info = resolvePackage(".", config);
 
       expect(info.name).toBe("basic-npm-monorepo");
       expect(info.path).toBe(".");
-
-      process.chdir(originalCwd);
     });
 
     it("should throw on ambiguous directory name", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "ambiguous-names"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "ambiguous-names"));
 
       expect(() => resolvePackage("backend", config)).toThrow(
         "Ambiguous package identifier 'backend'",
       );
-
-      process.chdir(originalCwd);
     });
 
     it("should throw on package not found", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
 
       expect(() => resolvePackage("nonexistent", config)).toThrow(
         "Package 'nonexistent' not found",
       );
-
-      process.chdir(originalCwd);
     });
   });
 
   describe("formatWorkspaceList", () => {
     it("should format workspace list nicely", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(import.meta.dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       const output = formatWorkspaceList(config);
 
       expect(output).toContain("Found 5 workspaces");
       expect(output).toContain("basic-npm-monorepo");
       expect(output).toContain("@basic/frontend");
       expect(output).toContain("packages/frontend");
-
-      process.chdir(originalCwd);
     });
 
     it("should handle empty workspace list", () => {
@@ -298,13 +226,11 @@ describe("Workspace", () => {
 
   describe("Error handling with MUXA_DEBUG", () => {
     let tempDir: string;
-    let originalCwd: string;
     let originalDebug: string | undefined;
     let errorMessages: string[] = [];
     let originalError: typeof console.error;
 
     beforeEach(() => {
-      originalCwd = process.cwd();
       originalDebug = process.env.MUXA_DEBUG;
       originalError = console.error;
       errorMessages = [];
@@ -314,7 +240,6 @@ describe("Workspace", () => {
     });
 
     afterEach(() => {
-      process.chdir(originalCwd);
       if (originalDebug !== undefined) {
         process.env.MUXA_DEBUG = originalDebug;
       } else {
@@ -330,9 +255,7 @@ describe("Workspace", () => {
       tempDir = createTempWorkspace("invalid-json-test");
       fs.writeFileSync(path.join(tempDir, "package.json"), "{ invalid json");
       process.env.MUXA_DEBUG = "1";
-      process.chdir(tempDir);
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(tempDir);
 
       expect(config.packages.size).toBe(0); // No packages found
       expect(errorMessages.some((msg) => msg.includes("Failed to read root package.json"))).toBe(
@@ -352,9 +275,7 @@ describe("Workspace", () => {
       );
 
       process.env.MUXA_DEBUG = "1";
-      process.chdir(tempDir);
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(tempDir);
 
       // Should have root and valid package, but not invalid
       expect(config.packages.has("test-root")).toBe(true);
@@ -374,9 +295,7 @@ describe("Workspace", () => {
       fs.writeFileSync(path.join(tempDir, "broken", "package.json"), "not valid json");
 
       process.env.MUXA_DEBUG = "1";
-      process.chdir(tempDir);
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(tempDir);
 
       expect(config.packages.has("wildcard-root")).toBe(true);
       expect(config.packages.has("valid-pkg")).toBe(true);
@@ -394,9 +313,7 @@ describe("Workspace", () => {
       fs.writeFileSync(path.join(tempDir, "packages", "bad", "package.json"), "{ broken json");
 
       process.env.MUXA_DEBUG = "1";
-      process.chdir(tempDir);
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(tempDir);
 
       expect(config.type).toBe("pnpm");
       expect(config.packages.has("good-pkg")).toBe(true);
@@ -419,9 +336,7 @@ describe("Workspace", () => {
       createPackageJson(tempDir, "another-package", "valid-package");
 
       process.env.MUXA_DEBUG = "1";
-      process.chdir(tempDir);
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(tempDir);
 
       expect(config.type).toBe("pnpm");
       expect(config.packages.has("valid-package")).toBe(true);
@@ -433,25 +348,18 @@ describe("Workspace", () => {
 
   describe("Workspace patterns", () => {
     let tempDir: string;
-    let originalCwd: string;
-    let originalPath: string | undefined;
 
     beforeEach(() => {
-      originalCwd = process.cwd();
-      originalPath = process.env.PATH;
       tempDir = createTempWorkspace("patterns-test");
     });
 
     afterEach(() => {
-      process.chdir(originalCwd);
-      process.env.PATH = originalPath;
       cleanupFixture(tempDir);
     });
 
     /** The directories of the packages muxa finds, the root left out */
-    const packagePaths = (): string[] => {
-      process.chdir(tempDir);
-      return uniquePackages(discoverWorkspaces())
+    const packagePaths = (workspace = discoverWorkspaces(tempDir)): string[] => {
+      return uniquePackages(workspace)
         .map((info) => info.path)
         .filter((p) => p !== ".")
         .sort();
@@ -540,10 +448,10 @@ describe("Workspace", () => {
       createPnpmWorkspace(tempDir, ["packages/*"]);
       fs.writeFileSync(path.join(tempDir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
       createPackageJson(tempDir, "packages/a", "a");
-      process.env.PATH = path.join(tempDir, "empty-bin");
-      fs.mkdirSync(process.env.PATH);
+      const emptyBin = path.join(tempDir, "empty-bin");
+      fs.mkdirSync(emptyBin);
 
-      expect(packagePaths()).toEqual(["packages/a"]);
+      expect(packagePaths(discoverWithPath(tempDir, emptyBin))).toEqual(["packages/a"]);
     });
   });
 

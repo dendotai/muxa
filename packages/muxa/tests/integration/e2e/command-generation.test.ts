@@ -1,5 +1,5 @@
-import { spawn } from "node:child_process";
-import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
 import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -161,31 +161,16 @@ describe("E2E: Command Generation and Validation", () => {
     });
   });
 
-  describe("Real script execution (single command)", () => {
-    it("should execute a single npm script", async () => {
-      // Run a single script without mprocs to test basic execution
-      const proc = spawn(muxaRuntime, [muxaPath, "-s", "backend", "test"], {
-        cwd: fixtureDir,
-        env: { ...process.env, MUXA_SINGLE_MODE: "true" }, // Hypothetical single mode
-      });
+  it("starts one script of a package with npm run in its directory", async () => {
+    const result = await runMuxa(["-s", "backend", "test"], { cwd: fixtureDir });
 
-      proc.stdout?.on("data", (data) => {
-        // Handle stdout if needed
-        data.toString();
-      });
-
-      proc.stderr?.on("data", (data) => {
-        // Handle stderr if needed
-        data.toString();
-      });
-
-      const code = await new Promise<number>((resolve) => {
-        proc.on("exit", (code) => resolve(code || 0));
-      });
-
-      // Even without single mode, muxa should fail gracefully when mprocs can't start
-      // We're mainly testing that muxa itself doesn't crash
-      expect(code).toBeDefined();
-    });
+    expect(result.code).toBe(0);
+    expect(processesOf(result.stdout)).toMatchObject([
+      {
+        name: "backend:test",
+        command: "npm run test",
+        dir: fs.realpathSync(path.join(fixtureDir, "packages", "backend")),
+      },
+    ]);
   });
 });

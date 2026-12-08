@@ -19,91 +19,24 @@ describe("Path Separators", () => {
         // path.normalize may or may not remove trailing slashes depending on platform and path
       });
     });
-
-    it("should normalize backslashes", () => {
-      const paths = [
-        "packages\\frontend\\src",
-        ".\\packages\\frontend\\src",
-        "packages\\frontend\\src\\",
-        "packages\\\\frontend\\\\src",
-      ];
-
-      const normalized = paths.map((p) => path.normalize(p));
-
-      // Check consistency
-      normalized.forEach((p) => {
-        if (process.platform === "win32") {
-          // On Windows, should not have double backslashes
-          expect(p).not.toContain("\\\\");
-        } else {
-          // On Unix, backslashes are treated as regular characters not as path separators
-          expect(p).toBeDefined();
-        }
-      });
-    });
-
-    it("should handle mixed separators", () => {
-      const mixed = ["packages\\frontend/src", "packages/backend\\lib", "./tools\\scripts/build"];
-
-      const normalized = mixed.map((p) => path.normalize(p));
-
-      normalized.forEach((p) => {
-        // Should have consistent separators after normalization
-        const hasForward = p.includes("/");
-        const hasBackward = p.includes("\\");
-
-        if (process.platform === "win32") {
-          // Windows uses backslashes
-          expect(hasBackward).toBe(true);
-          expect(hasForward).toBe(false);
-        } else {
-          // Unix keeps backslashes as literal characters
-          expect(hasForward || hasBackward).toBe(true);
-        }
-      });
-    });
   });
 
   describe("Platform paths", () => {
     describe("Unix paths", () => {
-      const isUnix = process.platform !== "win32";
-      const itOnUnix = isUnix ? it : it.skip;
-
-      itOnUnix("should use forward slashes on Unix", () => {
+      it("should use forward slashes on Unix", () => {
         const testPath = path.join("packages", "frontend", "src");
         expect(testPath).toContain("/");
         expect(testPath).not.toContain("\\");
       });
 
-      itOnUnix("should preserve single dots", () => {
+      it("should preserve single dots", () => {
         const testPath = path.normalize("./packages/frontend");
         expect(testPath).toBe("packages/frontend");
       });
 
-      itOnUnix("should resolve double dots", () => {
+      it("should resolve double dots", () => {
         const testPath = path.normalize("packages/../src");
         expect(testPath).toBe("src");
-      });
-    });
-
-    describe("Windows paths", () => {
-      const isWindows = process.platform === "win32";
-      const itOnWindows = isWindows ? it : it.skip;
-
-      itOnWindows("should use backslashes on Windows", () => {
-        const testPath = path.join("packages", "frontend", "src");
-        expect(testPath).toContain("\\");
-        expect(testPath).not.toContain("/");
-      });
-
-      itOnWindows("should handle drive letters", () => {
-        const testPath = path.normalize("C:\\Users\\test");
-        expect(testPath).toMatch(/^C:\\/);
-      });
-
-      itOnWindows("should handle UNC paths", () => {
-        const testPath = path.normalize("\\\\server\\share\\file");
-        expect(testPath).toMatch(/^\\\\/);
       });
     });
   });

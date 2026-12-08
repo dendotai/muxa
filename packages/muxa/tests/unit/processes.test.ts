@@ -21,14 +21,7 @@ const startOf = (commands: ParsedCommand[]): StartCommand => ({
 
 describe("planProcesses", () => {
   let tempDir: string | null = null;
-  let originalCwd: string;
-
-  beforeEach(() => {
-    originalCwd = process.cwd();
-  });
-
   afterEach(() => {
-    process.chdir(originalCwd);
     if (tempDir) {
       cleanupFixture(tempDir);
       tempDir = null;
@@ -37,8 +30,7 @@ describe("planProcesses", () => {
 
   describe("using real fixtures", () => {
     it("should work with npm workspace fixture", () => {
-      process.chdir(path.join(fixturesPath, "basic-npm"));
-      const workspace = discoverWorkspaces();
+      const workspace = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
 
       const parsed = startOf([{ type: "script", target: "@basic/backend", script: "dev" }]);
 
@@ -49,8 +41,7 @@ describe("planProcesses", () => {
     });
 
     it("should work with scoped packages", () => {
-      process.chdir(path.join(fixturesPath, "scoped-packages"));
-      const workspace = discoverWorkspaces();
+      const workspace = discoverWorkspaces(path.join(fixturesPath, "scoped-packages"));
 
       const parsed = startOf([{ type: "script", target: "@company/auth", script: "build" }]);
 
@@ -67,8 +58,7 @@ describe("planProcesses", () => {
         type: "npm",
         packages: [],
       });
-      process.chdir(tempDir);
-      const workspace = discoverWorkspaces();
+      const workspace = discoverWorkspaces(tempDir);
 
       const parsed = startOf([{ type: "command", command: "echo hello", name: "test" }]);
 
@@ -94,8 +84,7 @@ describe("planProcesses", () => {
         type: "npm",
         packages: [{ path: "packages/api", name: "@test/api", scripts: { dev: "node index.js" } }],
       });
-      process.chdir(tempDir);
-      const workspace = discoverWorkspaces();
+      const workspace = discoverWorkspaces(tempDir);
 
       const parsed = startOf([{ type: "script", target: "api", script: "dev", name: "api:dev" }]);
 
@@ -108,8 +97,7 @@ describe("planProcesses", () => {
     it("should handle root package scripts with '.'", () => {
       tempDir = createRootPackageWorkspace({ workspaces: [], scripts: { build: "echo building" } });
 
-      process.chdir(tempDir);
-      const workspace = discoverWorkspaces();
+      const workspace = discoverWorkspaces(tempDir);
 
       const parsed = startOf([{ type: "script", target: ".", script: "build" }]);
 
@@ -124,8 +112,7 @@ describe("planProcesses", () => {
         type: "yarn",
         packages: [{ path: "packages/web", name: "@test/web" }],
       });
-      process.chdir(tempDir);
-      const workspace = discoverWorkspaces();
+      const workspace = discoverWorkspaces(tempDir);
 
       const parsed = startOf([
         { type: "workspace", target: "web", command: "ls -la", name: "list" },
@@ -142,8 +129,7 @@ describe("planProcesses", () => {
         type: "pnpm",
         packages: [{ path: "apps/mobile", name: "mobile-app" }],
       });
-      process.chdir(tempDir);
-      const workspace = discoverWorkspaces();
+      const workspace = discoverWorkspaces(tempDir);
 
       const parsed = startOf([{ type: "workspace", target: "mobile", command: "pwd" }]);
 
@@ -161,8 +147,7 @@ describe("planProcesses", () => {
           { path: "apps/web", name: "web" },
         ],
       });
-      process.chdir(tempDir);
-      const workspace = discoverWorkspaces();
+      const workspace = discoverWorkspaces(tempDir);
 
       const parsed = startOf([
         { type: "command", command: "echo start", name: "startup" },
@@ -182,8 +167,7 @@ describe("planProcesses", () => {
   describe("start order", () => {
     const plan = (args: string[], cwd = createTempWorkspace()) => {
       tempDir = cwd;
-      process.chdir(cwd);
-      const workspace = discoverWorkspaces();
+      const workspace = discoverWorkspaces(cwd);
       return planProcesses(parseStart(args), workspace, cwd);
     };
 
@@ -215,12 +199,13 @@ describe("planProcesses", () => {
     });
 
     it("tells the processes that share a --dep name by their package directory", () => {
-      process.chdir(path.join(fixturesPath, "basic-npm"));
+      const root = path.join(fixturesPath, "basic-npm");
       const args = ["-s", "@basic/backend", "dev", "web", "-s", "@basic/frontend", "dev", "web"];
       expect(() =>
         planProcesses(
           parseStart([...args, "-c", "echo x", "x", "--dep", "web"]),
-          discoverWorkspaces(),
+          discoverWorkspaces(root),
+          root,
         ),
       ).toThrow(
         "More than one process 'web' to depend on: npm run dev in packages/backend and npm run dev in packages/frontend",

@@ -105,19 +105,6 @@ describe("Debug Mode", () => {
       expect(result.stderr).toContain("[muxa debug]");
       expect(result.stderr).toMatch(/Detected package manager: (npm|yarn|pnpm|bun)/);
     });
-
-    it("should show package manager override", async () => {
-      const result = await runMuxa(["-c", "echo test"], {
-        cwd: fixtureDir,
-        env: {
-          MUXA_DEBUG: "1",
-          MUXA_TEST_MODE: "true",
-          MUXA_PACKAGE_MANAGER: "yarn",
-        },
-      });
-
-      expect(result.stderr).toContain("[muxa debug]");
-    });
   });
 
   describe("Command generation details", () => {

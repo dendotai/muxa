@@ -11,25 +11,3 @@ export const fixturesPath = path.join(import.meta.dirname, "..", "fixtures");
 
 // Only stops a muxa that hangs; below the 5000 ms that Vitest gives a test
 export const DEFAULT_TIMEOUT = 4000;
-export const QUICK_TIMEOUT = 4000;
-export const FIXTURE_TIMEOUT = 4000;
-
-// Test environment variables - ALWAYS use test mode, which starts no dekit
-export const TEST_ENV = {
-  MUXA_TEST_MODE: "true",
-};
-
-// Platform mocking
-export function mockPlatform(platform: NodeJS.Platform): () => void {
-  const original = process.platform;
-  Object.defineProperty(process, "platform", {
-    value: platform,
-    configurable: true,
-  });
-  return () => {
-    Object.defineProperty(process, "platform", {
-      value: original,
-      configurable: true,
-    });
-  };
-}
