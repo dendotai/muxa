@@ -81,6 +81,11 @@ jobs:
         if: env.RUN_PLATFORM_INDEPENDENT_CHECKS == 'true'
         run: bun run build
 
+      # The tests run inside the repo, so only this step sees a fault that shows after an install from npm.
+      - name: Install the packed package
+        if: env.RUN_PLATFORM_INDEPENDENT_CHECKS == 'true'
+        run: bun release/install-packed-package.mjs
+
   # A pinned semantic-release that cannot load the release config fails on its PR instead of at the next release on main.
   semantic-release-dry-run:
     if: github.event_name == 'pull_request'
