@@ -26,7 +26,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
-      # @semantic-release/npm calls `npm publish`, and only npm 11.5.1 or later publishes through OIDC; Node 24 ships it.
+      # Only npm 11.5.1 or later publishes through OIDC; Node 24 ships it.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -34,26 +34,43 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      # The files `bin` names must exist when npm first reads the manifest; `prepack` builds them again after semantic-release writes the version, and that build ships.
-      - run: bun run build
-        working-directory: packages/muxa
-
-      # npm shows the package's own README, and the full one lives at the repo root.
-      - run: cp README.md packages/muxa/README.md
-
+      # Pushes the tag and writes the GitHub release; it publishes nothing.
       - name: Release
         run: npx semantic-release@26.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # The npm plugin runs `npm version` in `packages/muxa`; with the default, npm then installs every workspace over bun's node_modules, which takes minutes.
+
+      # Empty when this push released nothing (only `chore:` or `ci:` commits). A re-run after a failed publish releases nothing new and reads the same tag.
+      - name: Read the release tag
+        id: tag
+        run: echo "tag=$(git tag --points-at "$GITHUB_SHA" | grep '^v' | head -1 || true)" >> "$GITHUB_OUTPUT"
+
+      - name: List what changed since the previous release
+        id: npm
+        if: steps.tag.outputs.tag != ''
+        run: bun release/npm-changes.mjs "$TAG"
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+
+      # npm shows the package's own README, and the full one lives at the repo root. The first build puts the file `bin` names in place before npm reads the manifest, which otherwise warns `No bin file found`; `prepack` builds again after `npm version` writes the version, and that build ships.
+      - name: Publish to npm
+        if: steps.npm.outputs.publish == 'true'
+        working-directory: packages/muxa
+        run: |
+          cp ../../README.md README.md
+          bun run build
+          npm version "${TAG#v}" --no-git-tag-version --allow-same-version
+          npm publish
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          # With the default, `npm version` installs every workspace over bun's node_modules, which takes minutes.
           NPM_CONFIG_WORKSPACES_UPDATE: "false"
 
-      # A release PR opens as "Release TBD", because the version does not exist until the Release step computes it. This step writes the real title ("Release v1.4.2") onto the PR whose merge started the run. Cosmetic: npm already has the release, so a failure here must not fail the run.
+      # A release PR opens as "Release TBD", because the version does not exist until the Release step computes it. This step writes the real title ("Release v1.4.2") onto the PR whose merge started the run. Cosmetic: the release is out, so a failure here must not fail the run.
       - name: Rename the merged release PR
         continue-on-error: true
         run: |
-          tag=$(git tag --points-at "$GITHUB_SHA" | grep '^v' | head -1 || true)
-          if [ -z "$tag" ]; then
+          if [ -z "$TAG" ]; then
             echo "no release tag on $GITHUB_SHA: nothing was released"
             exit 0
           fi
@@ -62,6 +79,7 @@ jobs:
             echo "no PR behind $GITHUB_SHA (a direct push)"
             exit 0
           fi
-          gh pr edit "$pr" --title "Release $tag"
+          gh pr edit "$pr" --title "Release $TAG"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
