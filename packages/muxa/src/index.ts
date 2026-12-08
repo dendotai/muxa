@@ -3,7 +3,7 @@ import { confirm } from "@den-ai/yeah-no";
 import { version as VERSION } from "../package.json";
 import { runClean } from "./clean";
 import type { CommandContext } from "./command-context";
-import { printLog } from "./logs";
+import { printLog, stdoutLogOutput } from "./logs";
 import { runMigrate } from "./migrate";
 import { runMuxad } from "./muxad";
 import { parseArguments, RESERVED_WORDS } from "./parser";
@@ -44,7 +44,11 @@ async function main() {
         break;
       case "verb":
         if (parsed.verb === "logs") {
-          await printLog(process.cwd(), parsed.process, parsed.follow);
+          process.exitCode = await printLog(
+            { ...commandContext(), stdout: stdoutLogOutput() },
+            parsed.process,
+            parsed.follow,
+          );
         } else {
           process.exitCode = controlProcess(commandContext(), parsed.verb, parsed.process);
         }
