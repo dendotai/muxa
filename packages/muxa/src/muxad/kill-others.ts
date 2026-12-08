@@ -7,6 +7,9 @@ export type MuxadRunner = Pick<Runner, "watch" | "stop">;
 /** ADR 0011's cap: muxad checks for an ended process at most once per second */
 const CHECK_GAP_MS = 1000;
 
+/** dekit's own limit for the runner's answer to a quit */
+const STOP_AGAIN_MS = 2000;
+
 /**
  * The first process that ended by itself and is not in `ignored`. dekit shows a stop that it was
  * asked for as `idle`, so `muxa stop` never counts.
@@ -46,6 +49,9 @@ export function watchExits(root: string, runner: MuxadRunner): void {
     writeEndedProcess(root, { name, exitCode: exit?.code ?? null, signal: exit?.signal ?? null });
     // A process group of its own, because the stop ends muxad's group
     runner.stop();
+    // `dekit runner stop` sends its quit once and drops it after 2 s, then waits 35 s before a kill;
+    // a quit that reaches the runner stops muxad's task, so a muxad still running asks again
+    setInterval(() => runner.stop(), STOP_AGAIN_MS);
   };
 
   runner.watch({

@@ -35,10 +35,24 @@ describe("with -k", () => {
     runner.send(running("web"), exited("e2e", 3));
     vi.advanceTimersByTime(0);
     runner.send(exited("web", 1), exited("e2e", 3));
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(1999);
 
     expect(runner.stops).toBe(1);
     expect(start.reports().ended).toEqual({ name: "e2e", exitCode: 3, signal: null });
+  });
+
+  it("stops the runner again each 2 s while muxad still runs, since a quit that reached it stops muxad", () => {
+    startMuxad(root, { endedBefore: [], runnerRuns: false });
+    const runner = fakeRunner();
+    runMuxad(root, runner);
+
+    runner.send(exited("web", 1));
+    vi.advanceTimersByTime(0);
+    expect(runner.stops).toBe(1);
+    vi.advanceTimersByTime(2000);
+    expect(runner.stops).toBe(2);
+    vi.advanceTimersByTime(2000);
+    expect(runner.stops).toBe(3);
   });
 
   it("counts a process that ended before this start only after it runs again", () => {
