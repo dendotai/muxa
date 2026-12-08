@@ -150,6 +150,7 @@ export interface DekitTaskState {
   state: TaskState;
   /** While dekit runs the task, or keeps it running, with no one acting */
   live?: boolean;
+  /** dekit gives keys DekitTask leaves out too, such as `log.enabled` */
   spec: Partial<DekitTask>;
   /** From the last run of a task that is `done`, `exited`, or in `backoff` */
   exit_code?: number | null;
@@ -602,16 +603,14 @@ function mergeTasks(
   const merged = Object.fromEntries(
     running.map(({ path: taskPath, spec }): [string, DekitTask] => [
       taskPath,
+      // The whole spec, so a key muxa never names stays across a reload
       tasks[taskPath] ?? {
-        label: spec.label ?? taskPath,
-        cmd: spec.cmd ?? [],
-        cwd: spec.cwd ?? "",
+        label: taskPath,
+        cmd: [],
+        cwd: "",
+        ...spec,
         autostart: true,
-        ...(spec.log && { log: { file: spec.log.file, mode: "append" } }),
-        ...(spec.deps && { deps: spec.deps }),
-        ...(spec.ready && { ready: spec.ready }),
-        ...(spec.tags && { tags: spec.tags }),
-        ...(spec.type && { type: spec.type }),
+        ...(spec.log && { log: { ...spec.log, mode: "append" } }),
       },
     ]),
   );
