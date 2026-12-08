@@ -15,16 +15,26 @@ test("the npm package holds only what a user of the CLI needs", { timeout: 30_00
   const [{ files }] = JSON.parse(output) as [{ files: { path: string }[] }];
 
   expect(files.map((file) => file.path).sort()).toEqual([
-    "LICENSE",
+    "LICENSE.md",
     "README.md",
     "dist/index.js",
     "package.json",
   ]);
 });
 
-// npm packs only a LICENSE inside the package's directory, so the package keeps a copy of the repo's.
-test("the package's LICENSE is the repo's LICENSE", () => {
-  const repoLicense = readFileSync(path.join(packageDir, "..", "..", "LICENSE"), "utf8");
+test("the package's licence file holds muxa's licence and one entry per bundled library", () => {
+  const license = readFileSync(path.join(packageDir, "LICENSE.md"), "utf8");
+  const built = readFileSync(path.join(packageDir, "dist", "index.js"), "utf8");
+  // Bun marks each bundled file with a `// <path>` comment, so these are the libraries the built file holds.
+  const bundled = new Set(
+    [...built.matchAll(/^\/\/ .*node_modules\/((?:@[^/\n]+\/)?[^/\n]+)\//gm)].map(
+      ([, name]) => name,
+    ),
+  );
 
-  expect(readFileSync(path.join(packageDir, "LICENSE"), "utf8")).toBe(repoLicense);
+  expect(license).toContain(
+    readFileSync(path.join(packageDir, "..", "..", "LICENSE"), "utf8").trim(),
+  );
+  expect(bundled.size).toBeGreaterThan(0);
+  for (const name of bundled) expect(license).toContain(`\n## ${name}\n`);
 });

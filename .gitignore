@@ -21,3 +21,6 @@ tsconfig.tsbuildinfo
 coverage/
 
 .env.local
+
+# The licence file the npm package ships, which the build writes
+packages/muxa/LICENSE.md
