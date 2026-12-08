@@ -8,8 +8,13 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
-// The package's own directory, the root README that release.yml copies into it, and the root LICENSE that the build writes into the package's licence file. A new path whose change must reach npm joins this list.
-const PUBLISHED_PATHS = ["packages/muxa", "README.md", "LICENSE"];
+// The package's own directory, the root README that release.yml copies into it, and the root LICENSE with the script that writes it into the package's licence file. A new path whose change must reach npm joins this list.
+const PUBLISHED_PATHS = [
+  "packages/muxa",
+  "README.md",
+  "LICENSE",
+  "release/write-package-license.mjs",
+];
 
 function git(cwd, ...args) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

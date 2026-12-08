@@ -1,15 +1,15 @@
 #!/usr/bin/env bun
 // Write the licence file the npm package ships: muxa's own licence, then the licence of each library the build copied into dist/index.js. Their licences ask for the text in each copy.
 //
-//   bun scripts/write-license.mjs
+//   bun release/write-package-license.mjs
 //
-// The `build` script runs it after the bundle exists. The shape is the one of Vite's LICENSE.md.
+// The `build` script of packages/muxa runs it after the bundle exists. The shape is the one of Vite's LICENSE.md.
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const packageDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+const packageDir = join(dirname(fileURLToPath(import.meta.url)), "..", "packages", "muxa");
 const built = readFileSync(join(packageDir, "dist", "index.js"), "utf8");
 
 // Bun marks each bundled file with a `// <path>` comment, relative to the package's directory. The directory after the last `node_modules/` is the library's own, also for a library nested inside another one's.
