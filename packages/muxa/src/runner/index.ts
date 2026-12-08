@@ -90,31 +90,27 @@ export interface DekitExit {
   signal: NodeJS.Signals | null;
 }
 
-/** `env` is every variable of the dekit commands that change the runner */
-export function realDekit(env: NodeJS.ProcessEnv = process.env): Dekit {
+export function realDekit(): Dekit {
   // At the first call, so a command that never reaches dekit runs where dekit has no binary
   let found: string | undefined;
   const binary = () => {
     found ??= dekitBinaryPath();
     return found;
   };
-  const result = (args: string[], withEnv?: boolean): DekitResult => {
-    const { status, stdout, stderr, error } = spawnSync(binary(), args, {
-      encoding: "utf8",
-      ...(withEnv && { env }),
-    });
+  const result = (args: string[]): DekitResult => {
+    const { status, stdout, stderr, error } = spawnSync(binary(), args, { encoding: "utf8" });
     return { status, stdout: stdout ?? "", stderr: stderr ?? "", ...(error && { error }) };
   };
   return {
-    read: (args) => result(args),
-    run: (args) => result(args, true),
+    read: result,
+    run: result,
     spawn(args, { detached = false } = {}) {
-      const child = spawn(binary(), args, { env, stdio: "ignore", detached });
+      const child = spawn(binary(), args, { stdio: "ignore", detached });
       if (detached) child.unref();
     },
     attach: (args) =>
       new Promise((resolve, reject) => {
-        const child = spawn(binary(), args, { stdio: "inherit", env });
+        const child = spawn(binary(), args, { stdio: "inherit" });
         child.on("error", reject);
         child.on("exit", (code, signal) => resolve({ code, signal }));
       }),
@@ -268,20 +264,9 @@ export interface RunnerWatchHandlers {
   onError(message: string): void;
 }
 
-/**
- * The runner of the layout's processes under `title`; `env` is the variables of every process,
- * which the real dekit gets when no `dekit` is given
- */
-export function openRunner(
-  layout: DirLayout,
-  title: string,
-  env: Record<string, string>,
-  dekit?: Dekit,
-): Runner {
-  return runnerAt(
-    path.join(layout.runnersDir, dirName(title)),
-    dekit ?? realDekit({ ...process.env, ...env }),
-  );
+/** The runner of the layout's processes under `title` */
+export function openRunner(layout: DirLayout, title: string, dekit: Dekit): Runner {
+  return runnerAt(path.join(layout.runnersDir, dirName(title)), dekit);
 }
 
 /** The runner of every muxa that started in the layout's directory, under any title */
