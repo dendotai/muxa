@@ -1,7 +1,7 @@
 import * as os from "node:os";
 import type { CommandContext } from "./command-context";
-import { dirLayout, recordLogDir } from "./dir-layout";
-import { logFilePath, startRun } from "./log-dir";
+import { dirLayout } from "./dir-layout";
+import { openStartLogFiles } from "./log-dir";
 import { offerLogsLine } from "./logs";
 import { type EndedProcess, type MuxadHandle, startMuxad } from "./muxad";
 import type { ParseResult } from "./parser";
@@ -88,30 +88,11 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
     }
   }
 
-  let logFiles: string[] = [];
-  let writesLogFiles = true;
-  // Test mode starts nothing, so its run gets no start line
-  if (!context.testMode) {
-    try {
-      logFiles = startRun(layout, startedProcesses);
-      try {
-        recordLogDir(layout);
-      } catch (error) {
-        // Only `muxa clean` misses the directory
-        debugLog(
-          `muxa cannot add ${layout.shortLogDir} to the log directory list: ${formatError(error)}`,
-        );
-      }
-    } catch (error) {
-      output.error(
-        `Warning: muxa cannot write log files in ${layout.shortLogDir}: ${formatError(error)}`,
-      );
-      writesLogFiles = false;
-      // dekit's screen hides the warning until the user quits
-      if (context.interactive && !(await ask("Continue without log files?", { default: false }))) {
-        return 1;
-      }
-    }
+  const limits = resolveLogLimits(layout, settings);
+  const startLogFiles = openStartLogFiles(layout, startedProcesses, limits, context);
+  // dekit's screen hides the warning until the user quits
+  if (!startLogFiles && context.interactive) {
+    if (!(await ask("Continue without log files?", { default: false }))) return 1;
   }
 
   // Before muxad's first check, which can rotate the log files the old title's processes write
@@ -121,15 +102,13 @@ export async function runStart(parsed: ParseResult, context: StartContext): Prom
     muxad = startMuxad(runner.root, {
       // A process that ended before this start does not stop the others
       endedBefore: parsed.killOthers ? plan.endedBefore : undefined,
-      config: writesLogFiles
-        ? { logDir: layout.logDir, logFiles, limits: resolveLogLimits(layout, settings) }
-        : undefined,
+      config: startLogFiles?.muxadConfig,
       runnerRuns: plan.joins,
     });
   }
   runner.start(plan, {
     layout,
-    logFileOf: writesLogFiles ? (taskPath) => logFilePath(layout.logDir, taskPath) : undefined,
+    logFileOf: startLogFiles?.logFileOf,
     env: processEnv,
     mouseScrollSpeed: settings.mouseScrollSpeed,
   });
