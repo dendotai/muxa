@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { expect, test } from "vitest";
 
@@ -14,8 +15,16 @@ test("the npm package holds only what a user of the CLI needs", { timeout: 30_00
   const [{ files }] = JSON.parse(output) as [{ files: { path: string }[] }];
 
   expect(files.map((file) => file.path).sort()).toEqual([
+    "LICENSE",
     "README.md",
     "dist/index.js",
     "package.json",
   ]);
+});
+
+// npm packs only a LICENSE inside the package's directory, so the package keeps a copy of the repo's.
+test("the package's LICENSE is the repo's LICENSE", () => {
+  const repoLicense = readFileSync(path.join(packageDir, "..", "..", "LICENSE"), "utf8");
+
+  expect(readFileSync(path.join(packageDir, "LICENSE"), "utf8")).toBe(repoLicense);
 });
