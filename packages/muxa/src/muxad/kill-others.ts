@@ -49,7 +49,7 @@ export function watchExits(root: string, runner: MuxadRunner): void {
     writeEndedProcess(root, { name, exitCode: exit?.code ?? null, signal: exit?.signal ?? null });
     // A process group of its own, because the stop ends muxad's group
     runner.stop();
-    // `dekit runner stop` sends its quit once and drops it after 2 s, then waits 35 s before a kill;
+    // `dekit runner stop` drops its one quit after STOP_AGAIN_MS and waits 35 s before a kill;
     // a quit that reaches the runner stops muxad's task, so a muxad still running asks again
     setInterval(() => runner.stop(), STOP_AGAIN_MS);
   };
