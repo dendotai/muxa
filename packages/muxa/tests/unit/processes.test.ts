@@ -7,10 +7,17 @@ import {
   createRootPackageWorkspace,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
+import { parseStart } from "@tests/helpers/parse-start";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type ParseResult, parseArguments } from "@/parser";
+import type { ParsedCommand, StartCommand } from "@/parser";
 import { planProcesses } from "@/processes";
 import { discoverWorkspaces } from "@/workspace";
+
+const startOf = (commands: ParsedCommand[]): StartCommand => ({
+  kind: "start",
+  commands,
+  killOthers: false,
+});
 
 describe("planProcesses", () => {
   let tempDir: string | null = null;
@@ -33,10 +40,7 @@ describe("planProcesses", () => {
       process.chdir(path.join(fixturesPath, "basic-npm"));
       const workspace = discoverWorkspaces();
 
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [{ type: "script", target: "@basic/backend", script: "dev" }],
-      };
+      const parsed = startOf([{ type: "script", target: "@basic/backend", script: "dev" }]);
 
       const result = planProcesses(parsed, workspace);
 
@@ -48,10 +52,7 @@ describe("planProcesses", () => {
       process.chdir(path.join(fixturesPath, "scoped-packages"));
       const workspace = discoverWorkspaces();
 
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [{ type: "script", target: "@company/auth", script: "build" }],
-      };
+      const parsed = startOf([{ type: "script", target: "@company/auth", script: "build" }]);
 
       const result = planProcesses(parsed, workspace);
 
@@ -69,10 +70,7 @@ describe("planProcesses", () => {
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
 
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [{ type: "command", command: "echo hello", name: "test" }],
-      };
+      const parsed = startOf([{ type: "command", command: "echo hello", name: "test" }]);
 
       const result = planProcesses(parsed, workspace);
 
@@ -99,10 +97,7 @@ describe("planProcesses", () => {
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
 
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [{ type: "script", target: "api", script: "dev", name: "api:dev" }],
-      };
+      const parsed = startOf([{ type: "script", target: "api", script: "dev", name: "api:dev" }]);
 
       const result = planProcesses(parsed, workspace);
 
@@ -116,10 +111,7 @@ describe("planProcesses", () => {
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
 
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [{ type: "script", target: ".", script: "build" }],
-      };
+      const parsed = startOf([{ type: "script", target: ".", script: "build" }]);
 
       const result = planProcesses(parsed, workspace);
       expect(result[0]?.name).toBe(".:build");
@@ -135,10 +127,9 @@ describe("planProcesses", () => {
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
 
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [{ type: "workspace", target: "web", command: "ls -la", name: "list" }],
-      };
+      const parsed = startOf([
+        { type: "workspace", target: "web", command: "ls -la", name: "list" },
+      ]);
 
       const result = planProcesses(parsed, workspace);
 
@@ -154,10 +145,7 @@ describe("planProcesses", () => {
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
 
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [{ type: "workspace", target: "mobile", command: "pwd" }],
-      };
+      const parsed = startOf([{ type: "workspace", target: "mobile", command: "pwd" }]);
 
       const result = planProcesses(parsed, workspace);
       expect(result[0]?.name).toBe("mobile");
@@ -176,14 +164,11 @@ describe("planProcesses", () => {
       process.chdir(tempDir);
       const workspace = discoverWorkspaces();
 
-      const parsed: ParseResult = {
-        mode: "advanced",
-        commands: [
-          { type: "command", command: "echo start", name: "startup" },
-          { type: "script", target: "api", script: "dev" },
-          { type: "workspace", target: "web", command: "npm install" },
-        ],
-      };
+      const parsed = startOf([
+        { type: "command", command: "echo start", name: "startup" },
+        { type: "script", target: "api", script: "dev" },
+        { type: "workspace", target: "web", command: "npm install" },
+      ]);
 
       const result = planProcesses(parsed, workspace);
 
@@ -199,7 +184,7 @@ describe("planProcesses", () => {
       tempDir = cwd;
       process.chdir(cwd);
       const workspace = discoverWorkspaces();
-      return planProcesses(parseArguments(args), workspace, cwd);
+      return planProcesses(parseStart(args), workspace, cwd);
     };
 
     it("gives a process the task path of each process its --dep names", () => {
@@ -234,7 +219,7 @@ describe("planProcesses", () => {
       const args = ["-s", "@basic/backend", "dev", "web", "-s", "@basic/frontend", "dev", "web"];
       expect(() =>
         planProcesses(
-          parseArguments([...args, "-c", "echo x", "x", "--dep", "web"]),
+          parseStart([...args, "-c", "echo x", "x", "--dep", "web"]),
           discoverWorkspaces(),
         ),
       ).toThrow(

@@ -4,7 +4,7 @@ import { dirLayout } from "./dir-layout";
 import { openStartLogFiles } from "./log-dir";
 import { offerLogsLine } from "./logs";
 import { type EndedProcess, type MuxadHandle, startMuxad } from "./muxad";
-import type { ParseResult } from "./parser";
+import type { StartCommand } from "./parser";
 import { duplicateNames, planProcesses } from "./processes";
 import { type AttachResult, openRunner } from "./runner";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
@@ -31,7 +31,7 @@ export function checkNestedExecution(): void {
 }
 
 /** Start the processes of `parsed` in the runner of the directory, and return muxa's exit code */
-export async function runStart(parsed: ParseResult, context: StartContext): Promise<number> {
+export async function runStart(parsed: StartCommand, context: StartContext): Promise<number> {
   const { cwd, ask, output } = context;
 
   const workspace = discoverWorkspaces(cwd);

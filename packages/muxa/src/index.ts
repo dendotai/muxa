@@ -23,77 +23,53 @@ async function main() {
       return;
     }
 
-    // Parse arguments
-    const args = process.argv.slice(2);
-    if (args.length === 0) {
-      showHelp();
-      process.exit(0);
+    const parsed = parseArguments(process.argv.slice(2));
+
+    switch (parsed.kind) {
+      case "help":
+        showHelp();
+        process.exit(0);
+        break;
+      case "version":
+        console.log(VERSION);
+        process.exit(0);
+        break;
+      case "workspaces":
+        console.log(formatWorkspaceList(discoverWorkspaces()));
+        process.exit(0);
+        break;
+      // clean, verb and migrate set exitCode, not exit(), so the process ends once its output reaches a pipe
+      case "clean":
+        process.exitCode = await runClean(commandContext(), parsed.yes);
+        break;
+      case "verb":
+        if (parsed.verb === "logs") {
+          await printLog(process.cwd(), parsed.process, parsed.follow);
+        } else {
+          process.exitCode = controlProcess(commandContext(), parsed.verb, parsed.process);
+        }
+        break;
+      case "migrate":
+        process.exitCode = await runMigrate(commandContext(), {
+          dryRun: parsed.dryRun,
+          yes: parsed.yes,
+        });
+        break;
+      case "start": {
+        const context = commandContext();
+        // After the commands that start nothing: an agent that muxa runs as a process reads the other processes with `muxa logs`
+        checkNestedExecution();
+        process.exit(
+          await runStart(parsed, {
+            ...context,
+            // Only a start gets test mode's dekit, so muxa restart, stop, and start act on the runner
+            dekit: context.testMode ? testModeDekit(context.output) : context.dekit,
+            forceColor: process.env.FORCE_COLOR,
+            skipLogsLineQuestion: Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION),
+          }),
+        );
+      }
     }
-
-    const parsed = parseArguments(args);
-
-    // Handle special commands
-    if (parsed.help) {
-      showHelp();
-      process.exit(0);
-    }
-
-    if (parsed.version) {
-      console.log(VERSION);
-      process.exit(0);
-    }
-
-    if (parsed.workspaces) {
-      const workspace = discoverWorkspaces();
-      console.log(formatWorkspaceList(workspace));
-      process.exit(0);
-    }
-
-    if (parsed.verbCall?.verb === "logs") {
-      await printLog(process.cwd(), parsed.verbCall.process, parsed.verbCall.follow);
-      return;
-    }
-
-    const context = commandContext();
-
-    // exitCode, not exit(), so the process ends once its output reaches a pipe
-    if (parsed.clean) {
-      process.exitCode = await runClean(context, parsed.yes ?? false);
-      return;
-    }
-
-    if (parsed.verbCall) {
-      const { verb, process: name } = parsed.verbCall;
-      process.exitCode = controlProcess(context, verb, name);
-      return;
-    }
-
-    if (parsed.migrate) {
-      process.exitCode = await runMigrate(context, {
-        dryRun: parsed.dryRun ?? false,
-        yes: parsed.yes ?? false,
-      });
-      return;
-    }
-
-    // We need commands to proceed
-    if (parsed.commands.length === 0) {
-      showHelp();
-      process.exit(0);
-    }
-
-    // After the commands that start nothing: an agent that muxa runs as a process reads the other processes with `muxa logs`
-    checkNestedExecution();
-
-    process.exit(
-      await runStart(parsed, {
-        ...context,
-        // Only a start gets test mode's dekit, so muxa restart, stop, and start act on the runner
-        dekit: context.testMode ? testModeDekit(context.output) : context.dekit,
-        forceColor: process.env.FORCE_COLOR,
-        skipLogsLineQuestion: Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION),
-      }),
-    );
   } catch (error) {
     console.error(`Error: ${formatError(error)}`);
     process.exit(1);

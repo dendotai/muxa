@@ -1,11 +1,11 @@
+import { parseStart } from "@tests/helpers/parse-start";
 import { describe, expect, it } from "vitest";
 import { ParseError, parseArguments } from "@/parser";
 
 describe("Parser", () => {
   describe("parseArguments", () => {
     it("should parse basic commands", () => {
-      const result = parseArguments(["cmd1", "cmd2"]);
-      expect(result.mode).toBe("basic");
+      const result = parseStart(["cmd1", "cmd2"]);
       expect(result.commands).toEqual([
         { command: "cmd1", type: "command" },
         { command: "cmd2", type: "command" },
@@ -13,8 +13,7 @@ describe("Parser", () => {
     });
 
     it("should parse -c flag commands", () => {
-      const result = parseArguments(["-c", "cmd1", "-c", "cmd2"]);
-      expect(result.mode).toBe("advanced");
+      const result = parseStart(["-c", "cmd1", "-c", "cmd2"]);
       expect(result.commands).toEqual([
         { command: "cmd1", type: "command" },
         { command: "cmd2", type: "command" },
@@ -22,8 +21,7 @@ describe("Parser", () => {
     });
 
     it("should parse -c with optional names", () => {
-      const result = parseArguments(["-c", "cmd1", "api", "-c", "cmd2", "web"]);
-      expect(result.mode).toBe("advanced");
+      const result = parseStart(["-c", "cmd1", "api", "-c", "cmd2", "web"]);
       expect(result.commands).toEqual([
         { command: "cmd1", type: "command", name: "api" },
         { command: "cmd2", type: "command", name: "web" },
@@ -31,37 +29,33 @@ describe("Parser", () => {
     });
 
     it("should parse -w workspace commands", () => {
-      const result = parseArguments(["-w", "backend", "npm run dev"]);
-      expect(result.mode).toBe("advanced");
+      const result = parseStart(["-w", "backend", "npm run dev"]);
       expect(result.commands).toEqual([
         { command: "npm run dev", target: "backend", type: "workspace" },
       ]);
     });
 
     it("should parse -w with optional name", () => {
-      const result = parseArguments(["-w", "backend", "npm run dev", "api"]);
-      expect(result.mode).toBe("advanced");
+      const result = parseStart(["-w", "backend", "npm run dev", "api"]);
       expect(result.commands).toEqual([
         { command: "npm run dev", target: "backend", type: "workspace", name: "api" },
       ]);
     });
 
     it("should parse -s script commands", () => {
-      const result = parseArguments(["-s", "backend", "dev"]);
-      expect(result.mode).toBe("advanced");
+      const result = parseStart(["-s", "backend", "dev"]);
       expect(result.commands).toEqual([{ target: "backend", script: "dev", type: "script" }]);
     });
 
     it("should parse -s with optional name", () => {
-      const result = parseArguments(["-s", "backend", "dev", "api"]);
-      expect(result.mode).toBe("advanced");
+      const result = parseStart(["-s", "backend", "dev", "api"]);
       expect(result.commands).toEqual([
         { target: "backend", script: "dev", type: "script", name: "api" },
       ]);
     });
 
     it("should parse mixed flags", () => {
-      const result = parseArguments([
+      const result = parseStart([
         "-s",
         "backend",
         "dev",
@@ -74,7 +68,6 @@ describe("Parser", () => {
         "docker-compose up",
         "db",
       ]);
-      expect(result.mode).toBe("advanced");
       expect(result.commands).toHaveLength(3);
       expect(result.commands[0]?.type).toBe("script");
       expect(result.commands[1]?.type).toBe("workspace");
@@ -91,30 +84,63 @@ describe("Parser", () => {
     });
 
     it("should parse special commands", () => {
-      expect(parseArguments(["--help"]).help).toBe(true);
-      expect(parseArguments(["-h"]).help).toBe(true);
-      expect(parseArguments(["--version"]).version).toBe(true);
-      expect(parseArguments(["-V"]).version).toBe(true);
-      expect(parseArguments(["workspaces"]).workspaces).toBe(true);
-      expect(parseArguments(["ws"]).workspaces).toBe(true);
+      expect(parseArguments(["--help"])).toEqual({ kind: "help" });
+      expect(parseArguments(["-h"])).toEqual({ kind: "help" });
+      expect(parseArguments(["--version"])).toEqual({ kind: "version" });
+      expect(parseArguments(["-V"])).toEqual({ kind: "version" });
+      expect(parseArguments(["workspaces"])).toEqual({ kind: "workspaces" });
+      expect(parseArguments(["ws"])).toEqual({ kind: "workspaces" });
     });
 
     it("should parse migration commands", () => {
-      expect(parseArguments(["check"]).migrate).toBe(true);
-      expect(parseArguments(["check"]).dryRun).toBe(true);
-
-      expect(parseArguments(["migrate"]).migrate).toBe(true);
-      expect(parseArguments(["migrate"]).dryRun).toBeFalsy();
-
-      expect(parseArguments(["migrate", "--dry-run"]).dryRun).toBe(true);
-      expect(parseArguments(["migrate", "--yes"]).yes).toBe(true);
-      expect(parseArguments(["migrate", "-y"]).yes).toBe(true);
+      const migrate = (dryRun: boolean, yes: boolean) => ({ kind: "migrate", dryRun, yes });
+      expect(parseArguments(["check"])).toEqual(migrate(true, false));
+      expect(parseArguments(["migrate"])).toEqual(migrate(false, false));
+      expect(parseArguments(["migrate", "--dry-run"])).toEqual(migrate(true, false));
+      expect(parseArguments(["migrate", "--yes"])).toEqual(migrate(false, true));
+      expect(parseArguments(["migrate", "-y", "--dry-run"])).toEqual(migrate(true, true));
     });
 
     it("parses clean with -y or --yes", () => {
-      expect(parseArguments(["clean"]).yes).toBeFalsy();
-      expect(parseArguments(["clean", "-y"])).toMatchObject({ clean: true, yes: true });
-      expect(parseArguments(["clean", "--yes"])).toMatchObject({ clean: true, yes: true });
+      expect(parseArguments(["clean"])).toEqual({ kind: "clean", yes: false });
+      expect(parseArguments(["clean", "-y"])).toEqual({ kind: "clean", yes: true });
+      expect(parseArguments(["clean", "--yes"])).toEqual({ kind: "clean", yes: true });
+    });
+
+    it("parses a verb with its process", () => {
+      expect(parseArguments(["logs", "web"])).toEqual({
+        kind: "verb",
+        verb: "logs",
+        process: "web",
+        follow: false,
+      });
+      expect(parseArguments(["logs", "-f", "web"])).toEqual({
+        kind: "verb",
+        verb: "logs",
+        process: "web",
+        follow: true,
+      });
+      for (const verb of ["restart", "stop", "start"]) {
+        expect(parseArguments([verb, "api"])).toEqual({
+          kind: "verb",
+          verb,
+          process: "api",
+          follow: false,
+        });
+      }
+    });
+
+    it("gives help for a line with no process", () => {
+      expect(parseArguments([])).toEqual({ kind: "help" });
+      expect(parseArguments(["", ""])).toEqual({ kind: "help" });
+    });
+
+    it("gives a start its commands and -k", () => {
+      expect(parseArguments(["cmd1"])).toEqual({
+        kind: "start",
+        commands: [{ command: "cmd1", type: "command" }],
+        killOthers: false,
+      });
     });
 
     it("rejects an argument that migrate and check do not take", () => {
@@ -144,8 +170,7 @@ describe("Parser", () => {
 
     it("should handle null or empty arguments", () => {
       // Test null/empty in argv array
-      const result = parseArguments(["", "cmd1", "", "cmd2"]);
-      expect(result.mode).toBe("basic");
+      const result = parseStart(["", "cmd1", "", "cmd2"]);
       expect(result.commands).toEqual([
         { command: "cmd1", type: "command" },
         { command: "cmd2", type: "command" },
@@ -182,20 +207,19 @@ describe("Parser", () => {
 
     it("should allow non-flag arguments in basic mode", () => {
       // In basic mode, any non-flag argument is treated as a command
-      const result = parseArguments(["cmd1", "cmd2", "cmd3"]);
-      expect(result.mode).toBe("basic");
+      const result = parseStart(["cmd1", "cmd2", "cmd3"]);
       expect(result.commands).toHaveLength(3);
     });
 
     it("should handle all flag variations", () => {
       // Test long forms
-      const result1 = parseArguments(["--command", "cmd1"]);
+      const result1 = parseStart(["--command", "cmd1"]);
       expect(result1.commands[0]?.type).toBe("command");
 
-      const result2 = parseArguments(["--script", "backend", "dev"]);
+      const result2 = parseStart(["--script", "backend", "dev"]);
       expect(result2.commands[0]?.type).toBe("script");
 
-      const result3 = parseArguments(["--workspace", "backend", "npm test"]);
+      const result3 = parseStart(["--workspace", "backend", "npm test"]);
       expect(result3.commands[0]?.type).toBe("workspace");
     });
 
@@ -229,9 +253,8 @@ describe("Parser", () => {
   describe("-k, --kill-others", () => {
     it("sets killOthers before basic commands, and is not a command", () => {
       for (const flag of ["-k", "--kill-others"]) {
-        const result = parseArguments([flag, "cmd1", "cmd2"]);
+        const result = parseStart([flag, "cmd1", "cmd2"]);
         expect(result.killOthers).toBe(true);
-        expect(result.mode).toBe("basic");
         expect(result.commands).toEqual([
           { command: "cmd1", type: "command" },
           { command: "cmd2", type: "command" },
@@ -240,18 +263,18 @@ describe("Parser", () => {
     });
 
     it("sets killOthers between and after flagged commands", () => {
-      expect(parseArguments(["-c", "cmd1", "api", "-k", "-s", "web", "dev"])).toMatchObject({
+      expect(parseStart(["-c", "cmd1", "api", "-k", "-s", "web", "dev"])).toMatchObject({
         killOthers: true,
         commands: [
           { command: "cmd1", name: "api" },
           { target: "web", script: "dev" },
         ],
       });
-      expect(parseArguments(["-c", "cmd1", "-k"]).killOthers).toBe(true);
+      expect(parseStart(["-c", "cmd1", "-k"]).killOthers).toBe(true);
     });
 
-    it("leaves killOthers unset without the flag", () => {
-      expect(parseArguments(["cmd1"]).killOthers).toBeUndefined();
+    it("sets killOthers to false without the flag", () => {
+      expect(parseStart(["cmd1"]).killOthers).toBe(false);
     });
 
     it("needs a process to stop", () => {
@@ -262,8 +285,7 @@ describe("Parser", () => {
   describe("-d, --docker-compose", () => {
     it("runs each named Compose service, beside other processes", () => {
       for (const flag of ["-d", "--docker-compose"]) {
-        const result = parseArguments([flag, "postgres", flag, "redis", "-s", "backend", "dev"]);
-        expect(result.mode).toBe("advanced");
+        const result = parseStart([flag, "postgres", flag, "redis", "-s", "backend", "dev"]);
         expect(result.commands).toEqual([
           { service: "postgres", type: "compose" },
           { service: "redis", type: "compose" },
@@ -277,7 +299,7 @@ describe("Parser", () => {
     });
 
     it("takes an optional name after the service", () => {
-      expect(parseArguments(["-d", "postgres", "db", "-d", "redis"]).commands).toEqual([
+      expect(parseStart(["-d", "postgres", "db", "-d", "redis"]).commands).toEqual([
         { service: "postgres", type: "compose", name: "db" },
         { service: "redis", type: "compose" },
       ]);
@@ -293,8 +315,7 @@ describe("Parser", () => {
   describe("-i, --image", () => {
     it("runs each image, beside other processes", () => {
       for (const flag of ["-i", "--image"]) {
-        const result = parseArguments([flag, "postgres:16", flag, "redis", "-s", "backend", "dev"]);
-        expect(result.mode).toBe("advanced");
+        const result = parseStart([flag, "postgres:16", flag, "redis", "-s", "backend", "dev"]);
         expect(result.commands).toEqual([
           { image: "postgres:16", env: [], type: "image" },
           { image: "redis", env: [], type: "image" },
@@ -305,7 +326,7 @@ describe("Parser", () => {
 
     it("takes env values before the image and an optional name after it", () => {
       expect(
-        parseArguments(["-i", "POSTGRES_PASSWORD=password", "PGPORT=5433", "postgres:16", "db"])
+        parseStart(["-i", "POSTGRES_PASSWORD=password", "PGPORT=5433", "postgres:16", "db"])
           .commands,
       ).toEqual([
         {
@@ -334,7 +355,7 @@ describe("Parser", () => {
 
 describe("--dep and --ready", () => {
   it("give the process before them its dependencies and its ready check, in any order", () => {
-    const result = parseArguments([
+    const result = parseStart([
       "-d",
       "db",
       "--ready",
@@ -370,8 +391,7 @@ describe("--dep and --ready", () => {
   });
 
   it("reads each form of a ready check", () => {
-    const readyOf = (check: string) =>
-      parseArguments(["-c", "x", "--ready", check]).commands[0]?.ready;
+    const readyOf = (check: string) => parseStart(["-c", "x", "--ready", check]).commands[0]?.ready;
     expect(readyOf("tcp:db:5432")).toEqual({ tcp: "db:5432" });
     expect(readyOf("log:Listening on: 3000")).toEqual({ log: "Listening on: 3000" });
     expect(readyOf("cmd:pg_isready -h localhost")).toEqual({ cmd: "pg_isready -h localhost" });
@@ -469,25 +489,21 @@ describe("an argument that starts with -", () => {
 describe("--help and --version", () => {
   it("work anywhere on the line", () => {
     for (const flag of ["--help", "-h"]) {
-      expect(parseArguments(["npm run dev", flag])).toEqual({
-        mode: "basic",
-        commands: [],
-        help: true,
-      });
-      expect(parseArguments(["-c", flag]).help).toBe(true);
-      expect(parseArguments(["-c", "x", "web", flag]).help).toBe(true);
-      expect(parseArguments(["-x", flag]).help).toBe(true);
+      expect(parseArguments(["npm run dev", flag])).toEqual({ kind: "help" });
+      expect(parseArguments(["-c", flag])).toEqual({ kind: "help" });
+      expect(parseArguments(["-c", "x", "web", flag])).toEqual({ kind: "help" });
+      expect(parseArguments(["-x", flag])).toEqual({ kind: "help" });
     }
     for (const flag of ["--version", "-V"]) {
-      expect(parseArguments(["npm run dev", flag]).version).toBe(true);
-      expect(parseArguments(["-c", flag]).version).toBe(true);
+      expect(parseArguments(["npm run dev", flag])).toEqual({ kind: "version" });
+      expect(parseArguments(["-c", flag])).toEqual({ kind: "version" });
     }
   });
 
   it("work after a subcommand", () => {
-    expect(parseArguments(["logs", "web", "--help"]).help).toBe(true);
-    expect(parseArguments(["migrate", "-h"]).help).toBe(true);
-    expect(parseArguments(["clean", "-V"]).version).toBe(true);
+    expect(parseArguments(["logs", "web", "--help"])).toEqual({ kind: "help" });
+    expect(parseArguments(["migrate", "-h"])).toEqual({ kind: "help" });
+    expect(parseArguments(["clean", "-V"])).toEqual({ kind: "version" });
   });
 });
 
