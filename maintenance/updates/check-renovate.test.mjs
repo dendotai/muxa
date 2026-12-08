@@ -1,8 +1,8 @@
-import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { describe, expect, test } from "vitest";
 
 const pins = [
   { file: "packages/api/e2e/CONVEX_LOCAL_BACKEND_VERSION", depName: "convex-local-backend" },
@@ -55,7 +55,7 @@ function check({
   mkdirSync(join(dir, "maintenance/updates"), { recursive: true });
   writeFileSync(join(dir, "maintenance/updates/renovate-pins.json"), JSON.stringify(list));
   copyFileSync(
-    join(import.meta.dir, "check-renovate.mjs"),
+    join(import.meta.dirname, "check-renovate.mjs"),
     join(dir, "maintenance/updates/check-renovate.mjs"),
   );
   spawnSync("git", ["init", "-q"], { cwd: dir });
@@ -115,7 +115,7 @@ describe("check-renovate", () => {
 
 // The regex rules in renovate.json, applied to the repo's own files, find exactly the places in renovate-pins.json, so a change that moves a line or adds a rule fails here before a Renovate run.
 test("renovate-pins.json lists every place the regex rules in renovate.json match", () => {
-  const root = join(import.meta.dir, "../..");
+  const root = join(import.meta.dirname, "../..");
   const { customManagers } = JSON.parse(readFileSync(join(root, "renovate.json"), "utf8"));
   const tracked = spawnSync("git", ["ls-files"], { cwd: root, encoding: "utf8" })
     .stdout.split("\n")
@@ -125,8 +125,10 @@ test("renovate-pins.json lists every place the regex rules in renovate.json matc
     const patterns = rule.managerFilePatterns.map((p) => new RegExp(p.slice(1, -1)));
     for (const file of tracked.filter((f) => patterns.some((p) => p.test(f)))) {
       const content = readFileSync(join(root, file), "utf8");
-      if (rule.matchStrings.some((s) => new RegExp(s, "g").test(content))) {
-        matched.add(`${rule.depNameTemplate} in ${file}`);
+      for (const s of rule.matchStrings) {
+        for (const match of content.matchAll(new RegExp(s, "g"))) {
+          matched.add(`${match.groups.depName ?? rule.depNameTemplate} in ${file}`);
+        }
       }
     }
   }

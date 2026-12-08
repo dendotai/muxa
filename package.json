@@ -8,15 +8,15 @@
   ],
   "scripts": {
     "typecheck": "bun run --filter=@muxa/docs generate && tsc --build --noEmit",
-    "lint": "bun run --filter='*' lint",
-    "lint:fix": "bun run --filter='*' lint:fix",
-    "format": "prettier --check .",
-    "format:fix": "prettier --write .",
+    "lint": "biome check --error-on-warnings . && bun run lint:md && bun run --filter='*' --if-present lint",
+    "lint:fix": "biome check --write . && bun run lint:md:fix && bun run --filter='*' --if-present lint:fix",
+    "lint:md": "markdownlint '**/*.md' --ignore-path .gitignore",
+    "lint:md:fix": "markdownlint '**/*.md' --ignore-path .gitignore --fix",
+    "format": "biome format .",
+    "format:fix": "biome format --write .",
     "check": "bun run typecheck && bun run lint && bun run format",
     "check:fix": "bun run lint:fix && bun run format:fix",
-    "test": "bun test:coverage && bun run test:root",
-    "test:coverage": "cd packages/muxa && bun test:coverage",
-    "test:root": "bun test ./checks/ ./maintenance/",
+    "test": "vitest run --coverage",
     "dev:docs": "muxa -s docs dev",
     "muxa:local": "bun run packages/muxa/src/index.ts",
     "build": "bun run --filter='*' build",
@@ -26,30 +26,56 @@
     "githook:pre-push": "bun run typecheck && bun run test"
   },
   "devDependencies": {
-    "@commitlint/cli": "21.2.3",
-    "@commitlint/config-conventional": "21.2.3",
+    "@biomejs/biome": "2.6.10",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@den-ai/muxa": "workspace:*",
     "@total-typescript/tsconfig": "1.0.4",
-    "prettier": "3.6.2",
-    "strip-ansi": "7.1.0",
-    "typescript": "5.9.2"
+    "@vitest/coverage-v8": "5.1.2",
+    "conventional-changelog-conventionalcommits": "10.4.1",
+    "markdownlint-cli": "0.50.1",
+    "strip-ansi": "7.2.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   },
   "release": {
     "branches": [
       "main"
     ],
-    "plugins": [
-      [
-        "@semantic-release/commit-analyzer",
+    "preset": "conventionalcommits",
+    "presetConfig": {
+      "types": [
         {
-          "releaseRules": [
-            {
-              "breaking": true,
-              "release": "minor"
-            }
-          ]
+          "type": "feat",
+          "section": "Features"
+        },
+        {
+          "type": "fix",
+          "section": "Bug Fixes"
+        },
+        {
+          "type": "perf",
+          "section": "Performance Improvements"
+        },
+        {
+          "type": "revert",
+          "section": "Reverts"
+        },
+        {
+          "type": "docs",
+          "section": "Documentation"
         }
-      ],
+      ]
+    },
+    "releaseRules": [
+      {
+        "type": "docs",
+        "release": "patch"
+      }
+    ],
+    "plugins": [
+      "@semantic-release/commit-analyzer",
       "@semantic-release/release-notes-generator",
       [
         "@semantic-release/npm",

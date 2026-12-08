@@ -1,5 +1,5 @@
-import { describe, it, expect } from "bun:test";
 import { processesOf, runMuxaInFixture } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("Fixture Tests > scoped-packages", () => {
   it("should handle complex scoped names", async () => {
@@ -9,7 +9,7 @@ describe("Fixture Tests > scoped-packages", () => {
       "npm run storybook",
     ]);
     expect(result.code).toBe(0);
-    expect(processesOf(result.stdout).map(({ folder }) => folder)).toContainEqual(
+    expect(processesOf(result.stdout).map(({ dir }) => dir)).toContainEqual(
       expect.stringMatching(/\/libs\/ui$/),
     );
   });

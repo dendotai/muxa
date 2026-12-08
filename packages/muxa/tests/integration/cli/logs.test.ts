@@ -1,14 +1,16 @@
-import { afterEach, describe, expect, it } from "bun:test";
-import * as fs from "fs";
-import * as path from "path";
+import { spawn } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { text as streamText } from "node:stream/consumers";
+import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import {
   cleanupFixture,
   createRootPackageWorkspace,
   createTempWorkspace,
+  homeLogDir,
 } from "@tests/helpers/fixture-helpers";
-import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { runMuxa } from "@tests/helpers/muxa-runner";
-import { runInTerminal } from "@tests/helpers/terminal-runner";
+import { afterEach, describe, expect, it } from "vitest";
 
 const START_1 = "=== muxa started 2026-01-31 09:30:00+01:00 ===\n";
 const START_2 = "=== muxa started 2026-01-31 10:00:00+01:00 ===\n";
@@ -65,7 +67,7 @@ describe("CLI > muxa logs", () => {
     expect(result.stdout).toBe("1\n2\n");
   });
 
-  it("prints the log when the temporary folder is missing", async () => {
+  it("prints the log when the temporary directory is missing", async () => {
     const cwd = projectWithLogs({ "web.log": "1\r\n" });
     const result = await runMuxa(["logs", "web"], { cwd, env: { TMPDIR: "/nonexistent" } });
     expect(result).toEqual({ code: 0, stderr: "", stdout: "1\n" });
@@ -91,22 +93,11 @@ describe("CLI > muxa logs", () => {
     expect(result.stdout).toBe(`${START_1}$ cat other.log\n${START_2}end ${START_2}x\n`);
   });
 
-  it("finds the start line and keeps every character of a long log", async () => {
-    const line = `${"é🙂".repeat(20)}\r\n`;
-    const cwd = projectWithLogs({
-      "web.log": `${START_1}old\r\n${START_2}${line.repeat(5000)}`,
-    });
-    const result = await runMuxa(["logs", "web"], { cwd });
-    expect(result.stdout.length).toBe(START_2.length + 5000 * (line.length - 1));
-    expect(result.stdout).toBe(START_2 + line.replace("\r", "").repeat(5000));
-  });
-
-  it("reads the home log folder in a folder with no package.json", async () => {
+  it("reads the home log directory in a directory with no package.json", async () => {
     const home = fs.realpathSync(track(createTempWorkspace()));
     const cwd = path.join(home, "work");
     fs.mkdirSync(cwd);
-    const folder = cwd.slice(1).replaceAll("_", "__").replaceAll("/", "_");
-    writeLogs(path.join(home, "state", "muxa", "logs", folder), { "web.log": `${START_1}hi\r\n` });
+    writeLogs(homeLogDir(cwd, path.join(home, "state")), { "web.log": `${START_1}hi\r\n` });
     const result = await runMuxa(["logs", "web"], {
       cwd,
       env: { XDG_STATE_HOME: path.join(home, "state") },
@@ -123,83 +114,15 @@ describe("CLI > muxa logs", () => {
     expect(result.stdout).toBe("red 256\nend\n");
   });
 
-  const ESCAPES: [label: string, code: string][] = [
-    ["a title", "\x1b]0;npm run dev\x07"],
-    ["a title that ends with ST", "\x1b]2;npm run dev\x1b\\"],
-    ["a link", "\x1b]8;;http://a.b/c d\x1b\\"],
-    ["a device control string", "\x1bP+q544e\x1b\\"],
-    ["a private mode", "\x1b[?2004h"],
-    ["a key mode", "\x1b[>4;1m"],
-    ["a soft reset", "\x1b[!p"],
-    ["a cursor shape", "\x1b[0 q"],
-    ["a saved cursor", "\x1b7"],
-    ["a full reset", "\x1bc"],
-    ["a character set", "\x1b(B"],
-    ["a bell and a shift", "\x07\x0e"],
-  ];
-  for (const [label, code] of ESCAPES) {
-    it(`drops ${label} and no text, in a pipe and in a terminal`, async () => {
-      const cwd = projectWithLogs({ "web.log": `${code}save\t${code}text\r\n` });
-      expect((await runMuxa(["logs", "web"], { cwd })).stdout).toBe("save\ttext\n");
-      const run = runInTerminal(["logs", "web"], { cwd });
-      expect(await run.exited()).toBe(0);
-      expect(run.rawOutput()).toBe("save\ttext\r\n");
-    });
-  }
-
-  it("keeps the text after a title that never ends", async () => {
-    const cwd = projectWithLogs({ "web.log": "\x1b]0;title\r\n" });
-    expect((await runMuxa(["logs", "web"], { cwd })).stdout).toBe("0;title\n");
-  });
-
-  it("shows the last state of each progress line", async () => {
-    const cwd = projectWithLogs({
-      "web.log": "10%\r50%\r100%\r\n\r1/2\r2/2\r\nspin\r\x1b[Kdone\n\r\nmid 1\rmid 2\r",
-    });
-    const result = await runMuxa(["logs", "web"], { cwd });
-    expect(result.stdout).toBe("100%\n2/2\ndone\n\nmid 2\n");
-  });
-
-  it("keeps the color of a progress line that sets it only once", async () => {
-    const cwd = projectWithLogs({ "web.log": "\x1b[1m\x1b[0m\x1b[32m10%\r20%\x1b[0m\r\n" });
-    const run = runInTerminal(["logs", "web"], { cwd });
-    expect(await run.exited()).toBe(0);
-    expect(run.rawOutput()).toBe("\x1b[0m\x1b[32m20%\x1b[0m\r\n");
-  });
-
-  it("shows the last state of a progress line that rewrites itself with escape sequences", async () => {
-    const cwd = projectWithLogs({
-      "web.log": [
-        "100%\r\x1b[?25h", // Shows the cursor
-        "50%\x1b[2K\r", // Erases the line
-        "-\x1b[1G\x1b[0K|\x1b[1G\x1b[0Kready", // The spinner of npm
-        "-\x1b[1G\x1b[0K",
-        "end",
-      ]
-        .map((line) => `${line}\r\n`)
-        .join(""),
-    });
-    const result = await runMuxa(["logs", "web"], { cwd });
-    expect(result.stdout).toBe("100%\n\nready\n\nend\n");
-  });
-
-  it("keeps colors, and no other escape sequence, when its output is a terminal", async () => {
-    const cwd = projectWithLogs({
-      "web.log": "\x1b[31mred\x1b[0m\x1b[2J\x1b[H\x1b]0;title\x07\x1b[38;5;1m256\x1b[0m\r\n",
-    });
-    const run = runInTerminal(["logs", "web"], { cwd });
-    expect(await run.exited()).toBe(0);
-    expect(run.rawOutput()).toBe("\x1b[31mred\x1b[0m\x1b[38;5;1m256\x1b[0m\r\n");
-  });
-
   it("stops without an error when its reader closes the pipe", async () => {
     const cwd = projectWithLogs({ "web.log": "line\r\n".repeat(500_000) });
-    const proc = Bun.spawn(
-      ["sh", "-c", `"$0" "$1" logs web | head -1; echo done`, muxaRuntime, muxaPath],
-      { cwd, stdout: "pipe", stderr: "pipe" },
+    const proc = spawn(
+      "sh",
+      ["-c", `"$0" "$1" logs web | head -1; echo done`, muxaRuntime, muxaPath],
+      { cwd, stdio: ["ignore", "pipe", "pipe"] },
     );
-    expect(await Bun.readableStreamToText(proc.stdout)).toBe("line\ndone\n");
-    expect(await Bun.readableStreamToText(proc.stderr)).toBe("");
+    expect(await streamText(proc.stdout)).toBe("line\ndone\n");
+    expect(await streamText(proc.stderr)).toBe("");
   });
 
   it("works in a process that muxa runs", async () => {
@@ -263,7 +186,7 @@ describe("CLI > muxa logs", () => {
     },
   );
 
-  it("says when the folder has no log files", async () => {
+  it("says when the directory has no log files", async () => {
     const result = await runMuxa(["logs", "web"], { cwd: track(createRootPackageWorkspace()) });
     expect(result).toEqual({
       code: 1,

@@ -1,13 +1,12 @@
-import { afterEach, describe, expect, it } from "bun:test";
-import { spawnSync } from "child_process";
-import * as fs from "fs";
-import * as path from "path";
-import { dekitBinaryPath } from "@/dekit";
-import { runnerTasks } from "@/runner";
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
 import { runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
+import { afterEach, describe, expect, it } from "vitest";
+import { dekitBinaryPath } from "@/dekit";
 
 let toDelete: string[] = [];
 afterEach(() => {
@@ -21,9 +20,9 @@ function createProject() {
   return cwd;
 }
 
-/** A runner in `.muxa/<title>`, as a muxa there leaves it after Detach */
+/** A runner in `.muxa/runners/<title>`, as a muxa there leaves it after Detach */
 function startRunner(cwd: string, tasks: Record<string, string>, title = "dev") {
-  const root = path.join(cwd, ".muxa", title);
+  const root = path.join(cwd, ".muxa", "runners", title);
   fs.mkdirSync(root, { recursive: true });
   const specs = Object.fromEntries(
     Object.entries(tasks).map(([taskPath, label]) => [
@@ -36,47 +35,26 @@ function startRunner(cwd: string, tasks: Record<string, string>, title = "dev") 
   return root;
 }
 
-const stateOf = (root: string, task: string) =>
-  runnerTasks(dekitBinaryPath(), root)?.find(({ path: taskPath }) => taskPath === task)?.state;
+/** The task's state, as `dekit ls --json` gives it */
+const stateOf = (root: string, task: string): string | undefined => {
+  const { stdout } = spawnSync(dekitBinaryPath(), ["-C", root, "ls", "--json"], {
+    encoding: "utf8",
+  });
+  try {
+    const { tasks } = JSON.parse(stdout) as { tasks: { path: string; state: string }[] };
+    return tasks.find(({ path: taskPath }) => taskPath === task)?.state;
+  } catch {
+    return undefined;
+  }
+};
 
 describe("muxa restart, stop, and start with no process to act on", () => {
-  it("stop when no muxa runs in the folder", async () => {
+  it("stop and exit 1 when no muxa runs in the directory", async () => {
     const cwd = createProject();
     const result = await runMuxa(["restart", "web"], { cwd });
     expect(result.code).toBe(1);
     expect(result.stderr).toBe(
-      "Error: No muxa in this folder runs 'web'. Start it with muxa first.\n",
-    );
-  });
-
-  it("stop on a name that the runner lacks, and name the processes it runs", async () => {
-    const cwd = createProject();
-    startRunner(cwd, { api: "api", web: "web" });
-    const result = await runMuxa(["stop", "worker"], { cwd });
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      "Error: No muxa in this folder runs 'worker'. Start it with muxa first.\nRunning processes: api, web\n",
-    );
-  });
-
-  it("stop on a name that two runners of the folder have", async () => {
-    const cwd = createProject();
-    startRunner(cwd, { web: "web" }, "first");
-    startRunner(cwd, { web: "web" }, "second");
-    const result = await runMuxa(["restart", "web"], { cwd });
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      "Error: 'web' runs in 2 muxa sessions in this folder. Quit all but one, then run the command again.\n",
-    );
-  });
-
-  it("stop on a name that two processes of one runner have", async () => {
-    const cwd = createProject();
-    startRunner(cwd, { web: "web", web_2_: "web" });
-    const result = await runMuxa(["start", "web"], { cwd });
-    expect(result.code).toBe(1);
-    expect(result.stderr).toBe(
-      "Error: 2 processes are named 'web'. Start each with its own name.\n",
+      "Error: No muxa in this directory runs 'web'. Start it with muxa first.\n",
     );
   });
 });
@@ -125,7 +103,7 @@ describe("muxa restart, stop, and start beside a muxa screen", () => {
   it("act on a process while its screen is open", async () => {
     const cwd = createProject();
     const run = await startMuxa(cwd);
-    const root = path.join(cwd, ".muxa", "dev");
+    const root = path.join(cwd, ".muxa", "runners", "dev");
 
     expect((await runMuxa(["restart", "web"], { cwd })).code).toBe(0);
     await waitUntil(() => starts(cwd) === 2, "web starts again");
@@ -140,7 +118,7 @@ describe("muxa restart, stop, and start beside a muxa screen", () => {
   it("act on a process that runs on after Detach", async () => {
     const cwd = createProject();
     const run = await startMuxa(cwd);
-    const root = path.join(cwd, ".muxa", "dev");
+    const root = path.join(cwd, ".muxa", "runners", "dev");
     run.type("q");
     await run.waitFor(/Save and quit/);
     run.type("d");

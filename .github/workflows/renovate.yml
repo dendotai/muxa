@@ -4,21 +4,26 @@ on:
   schedule:
     - cron: "17 3 * * 1" # Mondays, 03:17 UTC
   workflow_dispatch:
-
-concurrency:
-  group: renovate
-  cancel-in-progress: false
+  # A tick of the checkbox in a Renovate PR's description edits the PR. `pull_request_target`, not `pull_request`: GitHub starts no `pull_request` workflow for a PR in conflict, and that is the PR whose checkbox gets ticked. The job checks out the PR's base branch, never the PR's code.
+  pull_request_target:
+    types: [edited]
 
 jobs:
   renovate:
-    runs-on: ubuntu-24.04
+    # Renovate edits a PR's description itself, with the checkbox empty, so most `edited` events are not a tick. The head repo test keeps a PR from a fork, which anyone can name `renovate/…`, from starting a run with the repo's secrets.
+    if: github.event_name != 'pull_request_target' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'renovate/') && contains(github.event.pull_request.body, '- [x] <!-- rebase-check -->'))
+    # On the job, not the workflow: a run this `if` skips must not cancel a run that a tick started. A new run cancels a running one, because each run reads the whole repo and every update PR again.
+    concurrency:
+      group: renovate
+      cancel-in-progress: true
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     # Renovate writes with the app token below, not with GITHUB_TOKEN: a PR opened with GITHUB_TOKEN starts no workflow, so its checks would never run.
     permissions:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -26,16 +31,18 @@ jobs:
 
       - name: Create the app token
         id: app-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.RENOVATE_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_PRIVATE_KEY }}
 
-      - uses: renovatebot/github-action@f0f41e5f2e706165f6814b1d0f0d0e319de7d1d9 # v46.3.8
+      - uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
         with:
           token: ${{ steps.app-token.outputs.token }}
-          renovate-version: 44.165.3
+          renovate-version: 45.19.1
         env:
+          # Renovate skips an empty value, so the PRs open with no assignee until the organization variable is set.
+          RENOVATE_ASSIGNEES: ${{ vars.WORKFLOW_DEFAULT_ASSIGNEE }}
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           # Commits through the GitHub API, which signs them as the app, so a branch rule that requires signed commits accepts them.
           RENOVATE_PLATFORM_COMMIT: enabled
@@ -56,10 +63,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: Renovate missed an expected version pin
+          WORKFLOW_DEFAULT_ASSIGNEE: ${{ vars.WORKFLOW_DEFAULT_ASSIGNEE }}
         run: |
           issue=$(gh issue list --state open --label needs-human --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
           if [ -n "$issue" ]; then
             gh issue comment "$issue" --body-file /tmp/check-renovate.txt
           else
-            gh issue create --title "$TITLE" --label needs-human --body-file /tmp/check-renovate.txt
+            gh issue create --title "$TITLE" --label needs-human ${WORKFLOW_DEFAULT_ASSIGNEE:+--assignee "$WORKFLOW_DEFAULT_ASSIGNEE"} --body-file /tmp/check-renovate.txt
           fi

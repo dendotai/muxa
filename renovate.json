@@ -4,23 +4,10 @@
     "config:recommended",
     ":pinAllExceptPeerDependencies",
     "helpers:pinGitHubActionDigests",
-    "group:allNonMajor"
+    "group:all"
   ],
   "dependencyDashboard": false,
-  "prHourlyLimit": 0,
-  "prConcurrentLimit": 0,
   "packageRules": [
-    {
-      "description": "A closed PR skips the version its title names. The default major title names only the major (`to v5`), so closing it would skip every later v5 release.",
-      "matchUpdateTypes": ["major"],
-      "commitMessageExtra": "to {{{newVersion}}}"
-    },
-    {
-      "description": "Major updates only, since group:allNonMajor holds every other update. Both packages pin a workerd version; one bumped without the other runs two runtimes.",
-      "groupName": "wrangler",
-      "matchPackageNames": ["wrangler", "@cloudflare/vite-plugin"],
-      "matchUpdateTypes": ["major"]
-    },
     {
       "description": "Every update type, because each wrangler release can pin a new workerd. The script runs once per matching package in the PR, and a second run changes nothing.",
       "matchPackageNames": ["wrangler", "@cloudflare/vite-plugin"],
@@ -33,14 +20,10 @@
       }
     },
     {
-      "description": "update-dekit-canary.yml updates the canary (ADR 0009). npm tags each new canary latest, so Renovate would open a second PR for the same version.",
-      "matchPackageNames": ["@den-ai/dekit-canary-*"],
-      "enabled": false
-    },
-    {
-      "description": "@den-ai/muxa is published to npm, so its dependencies keep ranges: an exact version would force every consumer to install that exact copy.",
-      "matchFileNames": ["packages/muxa/package.json"],
-      "rangeStrategy": "auto"
+      "description": "The `test` job in ci.yml runs on Node 22, the oldest Node that `engines.node` accepts, so the line stays on 22.x.",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["node"],
+      "allowedVersions": "<23"
     }
   ],
   "customManagers": [
@@ -51,6 +34,21 @@
       "matchStrings": ["\\bsemantic-release@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "semantic-release",
       "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "The Node versions in the `test` matrix of ci.yml, which the github-actions manager reads only from a literal `node-version:`.",
+      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
+      "matchStrings": ["node-version:\\n\\s+- \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "node",
+      "datasourceTemplate": "node-version"
+    },
+    {
+      "customType": "regex",
+      "description": "The runners in the `test` matrix of ci.yml, which the github-actions manager reads only from a literal `runs-on:`.",
+      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
+      "matchStrings": ["\\s+- (?<depName>ubuntu|macos)-(?<currentValue>\\d+(?:\\.\\d+)?)\\n"],
+      "datasourceTemplate": "github-runners"
     }
   ]
 }

@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
 import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
-import { createMonorepoFixture, cleanupFixture } from "@tests/helpers/fixture-helpers";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("Monorepo Workflows", () => {
   let fixtureDir: string;
@@ -149,10 +149,10 @@ describe("Monorepo Workflows", () => {
 
       expect(result.code).toBe(0);
       const commands = processesOf(result.stdout).map(({ command }) => command);
-      expect(processesOf(result.stdout).map(({ folder }) => folder)).toContainEqual(
+      expect(processesOf(result.stdout).map(({ dir }) => dir)).toContainEqual(
         expect.stringMatching(/\/packages\/backend$/),
       );
-      expect(processesOf(result.stdout).map(({ folder }) => folder)).toContainEqual(
+      expect(processesOf(result.stdout).map(({ dir }) => dir)).toContainEqual(
         expect.stringMatching(/\/packages\/frontend$/),
       );
       expect(commands).toContain("npm run migrate");

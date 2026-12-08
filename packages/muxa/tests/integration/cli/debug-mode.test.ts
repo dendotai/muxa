@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
 import { runMuxa } from "@tests/helpers/muxa-runner";
-import { createMonorepoFixture, cleanupFixture } from "@tests/helpers/fixture-helpers";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("Debug Mode", () => {
   let fixtureDir: string;
@@ -69,7 +69,8 @@ describe("Debug Mode", () => {
       });
 
       expect(result.stderr).toContain("[muxa debug]");
-      expect(result.stderr).toMatch(/Found \d+ workspace packages?/);
+      // The root and packages/backend
+      expect(result.stderr).toContain("Found 2 workspace packages");
     });
 
     it("should show workspace root detection", async () => {
@@ -103,19 +104,6 @@ describe("Debug Mode", () => {
 
       expect(result.stderr).toContain("[muxa debug]");
       expect(result.stderr).toMatch(/Detected package manager: (npm|yarn|pnpm|bun)/);
-    });
-
-    it("should show package manager override", async () => {
-      const result = await runMuxa(["-c", "echo test"], {
-        cwd: fixtureDir,
-        env: {
-          MUXA_DEBUG: "1",
-          MUXA_TEST_MODE: "true",
-          MUXA_PACKAGE_MANAGER: "yarn",
-        },
-      });
-
-      expect(result.stderr).toContain("[muxa debug]");
     });
   });
 

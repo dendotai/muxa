@@ -1,4 +1,4 @@
-import { ChildProcess } from "child_process";
+import type { ChildProcess } from "node:child_process";
 
 // Track all spawned processes
 const activeProcesses = new Set<ChildProcess>();

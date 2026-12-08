@@ -5,7 +5,7 @@ Thank you for your interest in contributing to `muxa`! This guide will help you 
 ## Prerequisites
 
 - Bun, the version in `packageManager` of the root `package.json` (required package manager)
-- Node.js >= 22 (for TypeScript tooling)
+- Node.js >= 22.17 (for TypeScript tooling)
 
 ## Getting Started
 
@@ -52,9 +52,9 @@ bun run check:fix       # Fix all auto-fixable issues
 
 # Individual checks:
 bun run typecheck       # Check TypeScript types
-bun run lint            # Run ESLint
-bun run lint:fix        # Auto-fix ESLint issues
-bun run format          # Check Prettier formatting
+bun run lint            # Run Biome and markdownlint
+bun run lint:fix        # Auto-fix lint issues
+bun run format          # Check Biome formatting
 bun run format:fix      # Auto-fix formatting
 ```
 
@@ -85,7 +85,7 @@ A merge from `dev` into `main` releases. [RELEASING.md](RELEASING.md) has the fl
 
 ## Code Style
 
-- We use ESLint and Prettier for code formatting
+- We use Biome for linting and formatting
 - TypeScript for type safety
 - Follow existing code patterns and conventions
 - Keep commits focused and atomic

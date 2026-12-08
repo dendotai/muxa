@@ -1,6 +1,6 @@
 # 0009. dekit canary in muxa's own npm packages
 
-**Status:** Accepted
+**Status:** Superseded (by #155)
 
 ## Context
 

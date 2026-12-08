@@ -13,7 +13,7 @@ This is the "this looks wrong but is deliberate" bar. It is **not** a log of eve
 
 ## Format
 
-- One file per decision, directly in this folder: `NNNN-kebab-title.md`, zero-padded sequential number (`0001-…`, `0002-…`). `0000-template.md` is the template, not a decision.
+- One file per decision, directly in this directory: `NNNN-kebab-title.md`, zero-padded sequential number (`0001-…`, `0002-…`). `0000-template.md` is the template, not a decision.
 - Copy `0000-template.md` to start.
 - Sections: **Title**, **Status**, **Context**, **Decision**, **Consequences**, and **Rejected** when a declined option is likely to be proposed again.
 - **Status**: `Proposed` · `Accepted` · `Superseded` (note the superseding ADR).

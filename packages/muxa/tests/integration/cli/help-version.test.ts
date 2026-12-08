@@ -1,5 +1,5 @@
-import { describe, it, expect } from "bun:test";
 import { runMuxa } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("Muxa CLI Integration > Help and Version", () => {
   it("should show help when no arguments provided", async () => {
@@ -17,6 +17,12 @@ describe("Muxa CLI Integration > Help and Version", () => {
     expect(result.stdout).toContain("-c, --command");
     expect(result.stdout).toContain("-s, --script");
     expect(result.stdout).toContain("-w, --workspace");
+  });
+
+  it("lists muxa migrate and muxa check", async () => {
+    const result = await runMuxa(["--help"]);
+    expect(result.stdout).toContain("muxa migrate [--dry-run] [--yes]");
+    expect(result.stdout).toContain("muxa check");
   });
 
   it("should show help with -h", async () => {

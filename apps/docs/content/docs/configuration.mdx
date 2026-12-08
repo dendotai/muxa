@@ -13,14 +13,14 @@ muxa is designed to work with zero configuration, but understanding how it detec
 
 muxa requires no configuration files. It automatically:
 
-- Detects your package manager (npm, yarn, pnpm, bun)
+- Detects your package manager (npm, yarn, pnpm, bun, deno)
 - Finds workspace packages in monorepos
 - Handles different monorepo structures
 - Wraps commands appropriately
 
 ## Settings
 
-Settings are optional values under the `muxa` key of the `package.json` in the folder you run muxa from; muxa does not look in parent folders. Your commands stay self-contained: Settings change how muxa shows processes and how much of their output it keeps, never what runs.
+Settings are optional values under the `muxa` key of the `package.json` in the directory you run muxa from, or of its `deno.json` or `deno.jsonc` when the directory has no `package.json`; muxa does not look in parent directories. Both Deno files may hold comments. Your commands stay self-contained: Settings change how muxa shows processes and how much of their output it keeps, never what runs.
 
 ```json
 {
@@ -35,12 +35,12 @@ Settings are optional values under the `muxa` key of the `package.json` in the f
 }
 ```
 
-| Key                      | Value                     | Default                                    | Effect                                                        |
-| ------------------------ | ------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
-| `mouseScrollSpeed`       | Whole number of 1 or more | 5                                          | Lines to scroll per mouse or touchpad scroll event.           |
-| `processListTitle`       | Non-empty string          | `name` in `package.json`, else folder name | Heading above the process list.                               |
-| `logs.maxSizePerProcess` | Size                      | `"100MB"`                                  | [Limit](#log-size-limits) for the log files of one process.   |
-| `logs.maxSizeTotal`      | Size                      | `"500MB"`                                  | [Limit](#log-size-limits) for the log files of all processes. |
+| Key                      | Value                     | Default                                       | Effect                                                        |
+| ------------------------ | ------------------------- | --------------------------------------------- | ------------------------------------------------------------- |
+| `mouseScrollSpeed`       | Whole number of 1 or more | 5                                             | Lines to scroll per mouse or touchpad scroll event.           |
+| `processListTitle`       | Non-empty string          | `name` in `package.json`, else directory name | Heading above the process list.                               |
+| `logs.maxSizePerProcess` | Size                      | `"100MB"`                                     | [Limit](#log-size-limits) for the log files of one process.   |
+| `logs.maxSizeTotal`      | Size                      | `"500MB"`                                     | [Limit](#log-size-limits) for the log files of all processes. |
 
 A size is a number with `KB`, `MB`, or `GB`, where 1 MB is 1024 KB.
 
@@ -48,9 +48,9 @@ An unknown key or a bad value stops muxa before any process starts, with an erro
 
 muxa writes `mouseScrollSpeed` as `mouse_scroll_speed` for every process in the `dekit.yaml` it writes. Your dekit config (`~/.config/dekit/config.yaml`) still applies for anything Settings do not set, such as key bindings.
 
-### Folders With No `package.json`
+### Directories With No Project File
 
-For a run in a folder with no `package.json`, muxa reads the same keys from `~/.config/muxa/settings.json` (or `$XDG_CONFIG_HOME/muxa/settings.json`), with no `muxa` key around them:
+For a run in a directory with no `package.json`, `deno.json`, or `deno.jsonc`, muxa reads the same keys from `~/.config/muxa/settings.json` (or `$XDG_CONFIG_HOME/muxa/settings.json`), with no `muxa` key around them:
 
 ```json
 {
@@ -60,7 +60,7 @@ For a run in a folder with no `package.json`, muxa reads the same keys from `~/.
 }
 ```
 
-There, `maxSizePerProcess` is `"50MB"` by default, and `maxSizeTotal` is `"200MB"` for all such folders together. A folder with a `package.json` never reads this file.
+There, `maxSizePerProcess` is `"50MB"` by default, and `maxSizeTotal` is `"200MB"` for all such directories together. A directory with one of those files never reads this file.
 
 ### Log Size Limits
 
@@ -70,9 +70,9 @@ Once per second while the processes run, muxa checks the sizes. When `web.log` r
 
 When the log files together reach `maxSizeTotal`, muxa frees space in this order, until they are under it:
 
-1. The log files of processes that muxa does not hold in this folder, oldest first. A `.log.1` file is deleted, and a `.log` file is emptied.
-2. The `.log.1` files of the processes muxa holds in this folder, the largest process first.
-3. The `.log` files of the processes muxa holds in this folder, emptied, the largest first.
+1. The log files of processes that muxa does not hold in this directory, oldest first. A `.log.1` file is deleted, and a `.log` file is emptied.
+2. The `.log.1` files of the processes muxa holds in this directory, the largest process first.
+3. The `.log` files of the processes muxa holds in this directory, emptied, the largest first.
 
 <Callout type="warn">
   A line that a process writes in the moment between the copy and the emptying is lost. This is
@@ -83,15 +83,16 @@ When muxa cannot keep the files under their limits, for example on a full disk, 
 
 ## Package Manager Detection
 
-`-s` runs scripts with the package manager your project uses. muxa checks at startup, in the folder you run it from, and takes the first match:
+`-s` runs scripts with the package manager your project uses. muxa checks at startup, in the directory you run it from, and takes the first match:
 
 1. A lockfile, in this order:
-   - `bun.lockb` → `bun run <script>` (muxa does not read `bun.lock` yet, [issue #39](https://github.com/dendotai/muxa/issues/39))
+   - `bun.lock` or `bun.lockb` → `bun run <script>`
    - `yarn.lock` → `yarn run <script>`
    - `pnpm-lock.yaml` → `pnpm run <script>`
    - `package-lock.json` → `npm run <script>`
-2. The `packageManager` field in `package.json`, with a version (`pnpm@8.0.0`)
-3. npm
+2. Deno, when the directory has `deno.lock`, a `deno.json` or `deno.jsonc` with a `workspace` field, or either file with no `package.json` → `deno task <task>`
+3. The `packageManager` field in `package.json`, with a version (`pnpm@8.0.0`)
+4. npm
 
 If that package manager is not in your `PATH`, muxa uses npm:
 
@@ -99,11 +100,17 @@ If that package manager is not in your `PATH`, muxa uses npm:
 Warning: yarn is not in PATH, so muxa runs scripts with npm.
 ```
 
+npm cannot run a `deno.json` task, so when Deno is not in your `PATH`, muxa exits:
+
+```text
+Error: Deno is not installed, and muxa runs the tasks with deno task. Install Deno: https://docs.deno.com/runtime/getting_started/installation/
+```
+
 `-c` and `-w` run your command as you wrote it, whatever muxa detected.
 
 ## Monorepo Support
 
-muxa reads the workspaces of the folder you run it from, and does not look in parent folders. In a folder without workspaces, `-c`, basic mode and `-s .` work, and `-w` and any other `-s` stop with `No workspace configuration found`.
+muxa reads the workspaces of the directory you run it from, and does not look in parent directories. In a directory without workspaces, `-c`, basic mode and `-s .` work, and `-w` and any other `-s` stop with `No workspace configuration found`.
 
 ### npm/Yarn/Bun Workspaces
 
@@ -126,19 +133,36 @@ packages:
   - "apps/*"
 ```
 
-When this file exists, muxa does not read `workspaces` in `package.json`. muxa reads one pattern per line, with no comment after it, and no list in brackets.
+muxa reads this file when the lockfile or the `packageManager` field names pnpm, or names no package manager, and in a Deno project. It then does not read `workspaces` in `package.json`, or a Deno workspace.
+
+### Deno Workspaces
+
+The `workspace` field of `deno.json` or `deno.jsonc`, as an array or with `members`:
+
+```jsonc
+{
+  // deno.json
+  "workspace": ["./packages/*", "./tools/cli"]
+}
+```
+
+A member is a directory with a `deno.json`, a `package.json`, or both; its name is the `name` in `deno.json`, else in `package.json`. `muxa -s <member> <task>` runs `deno task <task>` in the member's directory, so Deno finds the task in the member's `deno.json`, then its `package.json` scripts, then the root `deno.json`.
 
 ### Patterns
 
-| Pattern                                  | Packages muxa finds                         |
-| ---------------------------------------- | ------------------------------------------- |
-| `packages/*`                             | The folders in `packages`, one level deep   |
-| `*`                                      | The folders in the folder you run muxa from |
-| `tools/cli`                              | That folder                                 |
-| `packages/**`, `packages/*/lib`, `{a,b}` | None: muxa does not read these patterns     |
-| `!packages/old`                          | Excludes nothing: muxa skips the pattern    |
+| Pattern          | Packages muxa finds                                    |
+| ---------------- | ------------------------------------------------------ |
+| `packages/*`     | The directories in `packages`, one level deep          |
+| `packages/**`    | The directories in `packages`, at any depth            |
+| `packages/*/lib` | The `lib` directory in each directory of `packages`    |
+| `packages/{a,b}` | `packages/a` and `packages/b`                          |
+| `*`              | The directories in the directory you run muxa from     |
+| `tools/cli`      | That directory                                         |
+| `!packages/old`  | Leaves `packages/old` out, wherever the pattern stands |
 
-A package is a folder with a `package.json` that has a `name`. The folder you run muxa from is one too when it has a `package.json`, by the name `.`.
+muxa skips every `node_modules` directory.
+
+A package is a directory with a `package.json` that has a `name`, or a Deno member with a name. The directory you run muxa from is one too when it has a `package.json`, or a `deno.json` in a Deno project, by the name `.`.
 
 <Callout type="info">Run `muxa workspaces` to see the packages muxa finds.</Callout>
 
@@ -196,11 +220,10 @@ Keep related scripts together:
 
 ### 4. Process Dependencies
 
-muxa does not read the dependencies between your packages, and has no [start order](/cli-reference#start). Start a service that others need before muxa:
+muxa does not read the dependencies between your packages. Give the start order with [`--dep` and `--ready`](/cli-reference#--dep-tab-name-and---ready-check):
 
 ```bash
-docker-compose up -d postgres
-muxa -s frontend dev web -s backend dev api
+muxa -d postgres db --ready tcp:5432 -s backend dev api --dep db -s frontend dev web --dep api
 ```
 
 ## Troubleshooting
@@ -208,12 +231,12 @@ muxa -s frontend dev web -s backend dev api
 ### Package Not Found
 
 - Run `muxa workspaces` to see the packages muxa finds
-- Check that the workspace [pattern](#patterns) is one muxa reads, and that the package's `package.json` has a `name`
+- Check that a workspace [pattern](#patterns) matches the package's directory, and that its `package.json` has a `name`
 - Use the package's full name or path
 
 ### No Workspace Configuration Found
 
-Run muxa from the folder that holds the workspace configuration.
+Run muxa from the directory that holds the workspace configuration.
 
 ### Script Not Found
 

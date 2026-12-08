@@ -1,5 +1,5 @@
-import { describe, it, expect } from "bun:test";
 import { processesOf, runMuxaInFixture } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("Fixture Tests > ambiguous-names", () => {
   it("should error on ambiguous directory name", async () => {
@@ -18,7 +18,7 @@ describe("Fixture Tests > ambiguous-names", () => {
       "npm run dev",
     ]);
     expect(result.code).toBe(0);
-    expect(processesOf(result.stdout).map(({ folder }) => folder)).toContainEqual(
+    expect(processesOf(result.stdout).map(({ dir }) => dir)).toContainEqual(
       expect.stringMatching(/\/tools\/backend$/),
     );
   });
@@ -30,7 +30,7 @@ describe("Fixture Tests > ambiguous-names", () => {
       "npm run dev",
     ]);
     expect(result.code).toBe(0);
-    expect(processesOf(result.stdout).map(({ folder }) => folder)).toContainEqual(
+    expect(processesOf(result.stdout).map(({ dir }) => dir)).toContainEqual(
       expect.stringMatching(/\/services\/backend$/),
     );
   });

@@ -4,25 +4,42 @@ Every version pin in the project gets an update job or a reason why it has none.
 
 ## How updates run
 
-Renovate opens the update PRs. [`.github/workflows/renovate.yml`](../../.github/workflows/renovate.yml) runs it every Monday at 03:17 UTC, and **Run workflow** on the workflow's page in the Actions tab starts a run at any time. It runs as the project's own GitHub App: a PR opened with `GITHUB_TOKEN` starts no workflow, so its checks would never run. The workflow pins the Renovate version it runs (`renovate-version`), and Renovate bumps that line too.
+Renovate opens the update PRs. [`.github/workflows/renovate.yml`](../../.github/workflows/renovate.yml) runs it every Monday at 03:17 UTC, and **Run workflow** on the workflow's page in the Actions tab starts a run at any time. A tick of the checkbox "If you want to rebase/retry this PR, check this box" in an update PR's description starts a run too (the `pull_request_target` trigger on `edited`); every other edit of the description starts a run that the job's `if` skips, which shows as a `renovate` check with the result `skipping` on the PR. It runs as the project's own GitHub App: a PR opened with `GITHUB_TOKEN` starts no workflow, so its checks would never run. The workflow pins the Renovate version it runs (`renovate-version`), and Renovate bumps that line too.
 
 Each update PR runs every check in `.github/workflows/ci.yml` on the new version: typecheck, lint, format, the tests, and the build of every workspace, the docs app included. Nothing merges unattended.
 
 [`renovate.json`](../../renovate.json) holds the rules:
 
-- Every dependency stays at an exact version (`:pinAllExceptPeerDependencies`), so what runs is what the PR tested. `packages/muxa/package.json` is the exception (below).
+- Every dependency stays at an exact version (`:pinAllExceptPeerDependencies`), so what runs is what the PR tested.
 - Every `uses:` keeps its full commit SHA, and Renovate updates the SHA and the `# vX.Y.Z` comment together.
-- Every minor and patch update arrives in one PR a week (`group:allNonMajor`), so a green PR is one merge. Each major update gets its own PR, because a major often needs a code change, and a red major in the weekly PR would hold every other update.
-- Each weekly run opens every update (`prHourlyLimit` and `prConcurrentLimit` at `0`), because the default limits of 2 new PRs an hour and 10 open left every other update a week behind. Renovate keeps no Dependency Dashboard issue (`dependencyDashboard` off).
-- Major updates of packages that must move together share one PR: `react` with `react-dom`, through the monorepo groups of `config:recommended`.
+- Every update, majors included, arrives in one PR a week (`group:all`), so a week's updates take one check run and one merge. Separate PRs all change `package.json`, `bun.lock` or a workflow, so the merge of one puts the others in conflict, and each PR after the first runs its checks two times. A major that needs a code change holds back the other updates until its fix is in the PR ("An update PR with hand commits" below).
+- Renovate keeps no Dependency Dashboard issue (`dependencyDashboard` off).
 - Bun's version is `packageManager` in the root `package.json`. `oven-sh/setup-bun` reads it in every workflow, and Renovate bumps it like a dependency.
-- Renovate leaves the `@den-ai/dekit-canary-*` packages alone: [`update-dekit-canary.yml`](../../.github/workflows/update-dekit-canary.yml) updates them (ADR 0009), and npm tags each new canary `latest`, so Renovate would open a second PR for the same version.
-- Every update PR that bumps `wrangler` runs `maintenance/updates/compatibility-date.mjs`, which writes the date of the `workerd` version in `bun.lock` into `compatibility_date` in `apps/docs/wrangler.jsonc` (`1.20260625.1` → `2026-06-25`). Local `wrangler` falls back to the newest date its runtime supports, so this keeps prod on the date the PR's checks ran. A hand bump of `wrangler` that leaves the date behind is fixed by the next update PR. Renovate runs only the commands that `RENOVATE_ALLOWED_COMMANDS` in `.github/workflows/renovate.yml` matches, so a new task command adds its pattern there.
+- Node's version is `.node-version`. `actions/setup-node` reads it in every workflow, and Renovate bumps it.
+- The `test` job in `ci.yml` runs as a matrix over its runners and over two Node versions: the newest release of the oldest major that `engines.node` accepts, and `.node-version`. The `github-actions` manager reads a version only from a literal `runs-on:` or `node-version:`, so two regex rules read the matrix lists.
+- A rule keeps the matrix's oldest Node on its major (`allowedVersions: "<23"`), so the run keeps testing what `engines.node` promises. A release that raises `engines.node` moves that line and that rule together.
+- Every update PR that bumps `wrangler` or `@cloudflare/vite-plugin` runs `maintenance/updates/compatibility-date.mjs`, which writes the date of the `workerd` version in `bun.lock` into `compatibility_date` in `apps/docs/wrangler.jsonc` (`1.20260625.1` → `2026-06-25`). Local `wrangler` falls back to the newest date its runtime supports, so this keeps prod on the date the PR's checks ran. A hand bump of either package that leaves the date behind is fixed by the next update PR. Renovate runs only the commands that `RENOVATE_ALLOWED_COMMANDS` in `.github/workflows/renovate.yml` matches, so a new task command adds its pattern there.
 - `semantic-release` runs through `npx`, outside `package.json`, so a rule finds `semantic-release@<version>` in the workflows and bumps every line together. The `semantic-release-dry-run` job in `ci.yml` runs that version with `--dry-run` on each PR, so a version that cannot load the release config fails its update PR, not the next release.
+
+## The weekly PR across runs
+
+The weekly PR keeps its branch (`renovate/all`), so each later run updates that branch and the same PR. A run with no update left closes the PR, adds `- autoclosed` to its title, and deletes the branch.
+
+## An update PR in conflict
+
+Tick the checkbox "If you want to rebase/retry this PR, check this box" in the PR's description. The tick starts the Renovate workflow, which makes the PR's commit again from the PR's base branch, and the PR's checks run on the new commit. Renovate empties the checkbox after its run.
+
+## An update PR with hand commits
+
+An update that needs a code change gets the fix as commits by hand in the PR's own branch, and the PR merges with them. Renovate stops updating a branch that has a commit by hand ([Renovate's docs](https://docs.renovatebot.com/updating-rebasing/)), so later runs leave the PR as it is until it merges.
+
+- Never tick the checkbox on such a PR: the tick makes Renovate make its commit again and throws the hand commits away.
+- A conflict there is cleared by merging the PR's base branch into the PR's branch by hand.
+- A run that finds no update left for such a branch adds `- abandoned` to the PR's title and leaves the PR open; merge it or close it by hand.
 
 ## The GitHub App
 
-Renovate and `update-dekit-canary.yml` run as one GitHub App, which the repository reads from the `RENOVATE_CLIENT_ID` variable and the `RENOVATE_PRIVATE_KEY` secret. The app needs these repository permissions:
+Renovate runs as a GitHub App, which the repository reads from the `RENOVATE_CLIENT_ID` variable and the `RENOVATE_PRIVATE_KEY` secret. The app needs these repository permissions:
 
 - Read and write: Checks, Commit statuses, Contents, Issues, Pull requests, Workflows.
 - Read: Administration, Dependabot alerts, Metadata.
@@ -31,17 +48,16 @@ Renovate and `update-dekit-canary.yml` run as one GitHub App, which the reposito
 
 Renovate keeps no record of the updates it proposed: each run proposes the newest version of every package that is behind.
 
-- **One update in the weekly PR breaks a check:** revert that package in the PR's branch and merge the rest. The next run proposes it again, so a fixed release arrives on its own. Until one ships, add a rule to `renovate.json` that skips the broken version (`"matchPackageNames": ["<name>"], "allowedVersions": "!/^1\\.2\\.3$/"`) so the weekly PR stays green, and delete the rule once a newer release passes.
+- **Decline an update with a rule in `renovate.json`** that skips its version (`"matchPackageNames": ["<name>"], "allowedVersions": "!/^1\\.2\\.3$/"`), then tick the checkbox in the weekly PR, so the PR is made again without it; a PR with hand commits reverts the package in its branch by hand instead. Delete the rule once a newer release passes.
 - **Closing the weekly PR declines nothing:** the next run opens it again with the same title.
-- **Closing a major-update PR** skips the exact version its title names (`to 5.0.0`, not `to v5`), so the next release of that major opens a new PR, which is the retest.
 
-## Exact pins, and the exception
+## Exact pins
 
-Every `dependencies` and `devDependencies` entry is an exact version, except `koffi` in `packages/muxa/package.json`. `@den-ai/muxa` is published to npm, and an exact version in its `dependencies` would force every consumer to install that exact copy, so a rule in `renovate.json` gives that file `"rangeStrategy": "auto"`: a range stays a range, and an exact version stays exact.
+Every `dependencies` and `devDependencies` entry is an exact version. `@den-ai/muxa` is published to npm with one dependency, `@dekit/cli`: its build bundles every other package it runs, so an exact version forces no copy of those on its users, and the exact `@dekit/cli` gives its users the dekit version that muxa's tests ran on.
 
 ## Version pins with no update job
 
-- `gh`: it comes with the runner image, which `runs-on: ubuntu-24.04` pins.
+- `gh`: it comes with the runner image, which `runs-on: ubuntu-26.04` pins.
 - `cloudflare/wrangler-action` in `deploy-docs.yml` names no `wranglerVersion`: it runs the `wrangler` that `bun install` put in place, which `apps/docs/package.json` pins.
 - The `$schema` URLs in `apps/docs/wrangler.jsonc` and `renovate.json`: editor hints, always the newest on purpose.
 - `engines.node` in `packages/muxa/package.json`: the oldest Node version muxa supports, which a release changes on purpose.

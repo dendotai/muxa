@@ -16,7 +16,12 @@ muxa <command> [<command> ...]
 muxa -c <command> [name] [-c ...]
 muxa -s <package> <script> [name] [-s ...]
 muxa -w <package> <command> [name] [-w ...]
+muxa -d <service> [name] [-d ...]
+muxa -i [KEY=value ...] <image> [name] [-i ...]
+muxa -k <command> [<command> ...]
 muxa workspaces
+muxa migrate [--dry-run] [--yes]
+muxa check
 muxa logs <process> [-f]
 muxa restart|stop|start <process>
 muxa clean [-y]
@@ -42,7 +47,7 @@ muxa 'npm run dev' 'npm run test' 'npm run lint:watch'
 
 ### Advanced Mode
 
-Each process is a flag (`-c`, `-s` or `-w`) and the arguments that belong to it. Unlike in most CLIs, a flag takes several arguments, separated by spaces:
+Each process is a flag (`-c`, `-s`, `-w`, `-d` or `-i`) and the arguments that belong to it. Unlike in most CLIs, a flag takes several arguments, separated by spaces:
 
 ```bash
 muxa -s backend dev api -w mobile 'npx expo start' expo -c 'docker-compose up' db
@@ -58,7 +63,7 @@ muxa -s backend dev api -w mobile 'npx expo start' expo -c 'docker-compose up' d
 
 ### `-c, --command <command> [name]`
 
-Run any command in the folder you run muxa from.
+Run any command in the directory you run muxa from.
 
 ```bash
 # Without name
@@ -70,13 +75,13 @@ muxa -c 'npm run dev' frontend
 
 ### `-s, --script <package> <script> [name]`
 
-Run a `package.json` script of a workspace package. The package `.` is the folder you run muxa from.
+Run a `package.json` script of a workspace package. The package `.` is the directory you run muxa from.
 
 ```bash
 # Run 'dev' script from 'backend' package
 muxa -s backend dev
 
-# Run 'dev' script from the package.json in the folder you run muxa from
+# Run 'dev' script from the package.json in the directory you run muxa from
 muxa -s . dev
 
 # With custom name
@@ -93,27 +98,97 @@ muxa -w frontend 'npm run build --ignore-scripts'
 
 ### `-w, --workspace <package> <command> [name]`
 
-Run any command in the folder of a workspace package.
+Run any command in the directory of a workspace package.
 
 ```bash
-# Run 'npx vite' in the folder of the 'frontend' package
+# Run 'npx vite' in the directory of the 'frontend' package
 muxa -w frontend 'npx vite'
 
 # With name
 muxa -w frontend 'npx vite' dev-server
 ```
 
+### `-d, --docker-compose <service> [name]`
+
+Run a service of the Docker Compose file in the directory you run muxa from, beside the other processes. Each service is its own process, named after the service or the name you give it, with its own tab, log file, `muxa logs`, `muxa stop` and `muxa restart`.
+
+```bash
+# The whole dev stack in one command
+muxa -d postgres -d redis -s backend dev
+
+# With name
+muxa -d postgres db
+```
+
+- muxa runs `docker compose --ansi never up --menu=false --no-log-prefix --no-deps --exit-code-from <service> <service>`, so the log file is plain text, the process starts only its own container, and it exits with the container's exit code.
+- A service that a named service depends on (`depends_on`), and that no `-d` names, runs as a process too, named after the service. Its tab name ends with ` *`, as in `db *`; `muxa logs db`, `muxa stop db` and `muxa restart db` take the plain name.
+- A service starts after the services it depends on are ready: healthy when the Compose file gives them a healthcheck, otherwise attached. A dependency with `condition: service_completed_successfully` must end before its dependents start.
+- A service that a running service needs starts again right after `muxa stop`. To keep it stopped, stop the services that need it first. `muxa restart` of a service also restarts the services that need it.
+- `muxa stop` and quitting stop the containers and keep them: muxa never runs `docker compose down`.
+- With `-k`, a container that exits with code N makes muxa exit with N.
+- The [limitations](https://github.com/dendotai/muxa/blob/main/docs/limitations.md) list the known gaps of Compose services.
+
+### `-i, --image [KEY=value ...] <image> [name]`
+
+Run a Docker image as a process, with no Compose file, beside the other processes. Each image has its own tab, log file, `muxa logs`, `muxa stop` and `muxa restart`. The tab name is the last part of the image name, with no tag or digest: `postgres:16` gives `postgres`, `ghcr.io/acme/api:1.2` gives `api`.
+
+```bash
+# Postgres beside the backend; env values come before the image
+muxa -i POSTGRES_PASSWORD=password postgres:16 -s backend dev
+
+# Two of one image need a second name
+muxa -i redis:7 -i redis:7 cache
+```
+
+- muxa runs `docker run --rm --init`, so `muxa stop` and quitting stop the container and remove it, also when the image's program ignores the stop signal.
+- An image that is not on the computer is pulled first, in its tab.
+- Each port of the image's `EXPOSE` is published on the same port of `127.0.0.1` only: `postgres:16` gets `127.0.0.1:5432`. To publish another port, run `docker run` with `-c`.
+- Each data directory of the image (`VOLUME`) gets a named volume, so the data stays between runs: `muxa-<directory>-<hash>-<tab name>-<tag>-<data directory>`, where `<directory>` is the directory you run muxa from, as `muxa-shop-3f2a-postgres-16-var-lib-postgresql-data`. The hash of the directory's path keeps two clones of one repo apart, and the tag keeps `postgres:15` and `postgres:16` apart. An image with no tag takes `latest`, and a pinned image (`@sha256:…`) takes the start of its digest. `postgres:latest` keeps its volume when `latest` moves to a new version, so name the version in the tag. `muxa clean` leaves the volumes; `docker volume rm` deletes one.
+- With `-k`, a container that exits with code N makes muxa exit with N.
+
+### `--dep <tab name>` and `--ready <check>`
+
+Start a process once another one is ready. Both go after the parts of the process they change, in any order. They have two hyphens only: a flag with one hyphen starts a new process or sets something for the whole run.
+
+```bash
+# The backend starts once Postgres accepts connections, the web app once the backend answers
+muxa -d postgres db --ready tcp:5432 \
+     -s backend dev api --dep db --ready http://localhost:3000/health \
+     -s frontend dev web --dep api
+```
+
+- `--dep` takes the tab name of a process of the same command. Give it once per process to wait on. Starting the process starts the ones it waits on too.
+- `--ready` takes one check: `tcp:<port>` or `tcp:<host>:<port>` (a connection succeeds), `http://<url>` (a 2xx or 3xx answer), `log:<text>` (a line of output holds the text), `cmd:<command>` (the command exits with 0), or `file:<path>` (the file exists).
+- A process with no `--ready` is ready once it starts. A Compose service with no `--ready` is ready when Docker reports it healthy, if the Compose file gives it a healthcheck, and otherwise once Docker attaches to its container.
+- A name that no process of the command has stops muxa before anything starts, as do processes that wait on each other, and `--ready` on a Compose service that its dependents wait to end (`condition: service_completed_successfully`).
+- Basic mode takes neither flag.
+
+### `-k, --kill-others`
+
+When one process exits, with any exit code, muxa stops every process and exits with that process's code. It goes before, between, or after the commands, in either mode.
+
+```bash
+# Stop the server when the tests end
+muxa -k 'npm run server' 'npm run e2e'
+```
+
+- muxa prints which process ended, such as `e2e exited with code 1, so muxa stopped every process.` A process that a signal stopped exits muxa with 128 plus the signal's number, as a shell does.
+- `muxa stop <process>` does not count: the other processes keep running.
+- It holds for every process of the directory's runner, and the latest start in the directory turns it on or off.
+- It keeps working after Detach.
+- A process that had already ended when `-k` came on does not stop the others.
+
 ### `-h, --help`
 
-Display help information. Only as the first argument.
+Display help information. Works anywhere on the line.
 
 ### `-V, --version`
 
-Display the version number. Only as the first argument.
+Display the version number. Works anywhere on the line.
 
 ### `workspaces`, `ws`
 
-List the packages muxa finds in the folder you run it from, with that folder itself as `.`.
+List the packages muxa finds in the directory you run it from, with that directory itself as `.`.
 
 ```bash
 muxa workspaces
@@ -129,11 +204,11 @@ Found 4 workspaces (using npm workspaces):
   @myapp/shared     packages/shared
 ```
 
-With no `package.json` in the folder, it prints `No workspaces found in current directory`.
+With no `package.json` in the directory, it prints `No workspaces found in current directory`.
 
 ### `logs <process>`
 
-Print the output of a process, from the last [start line](/usage#log-files) to the end. It reads the log files of the folder you run it from, so it also works after muxa quit.
+Print the output of a process, from the last [start line](/usage#log-files) to the end. It reads the log files of the directory you run it from, so it also works after muxa quit.
 
 ```bash
 muxa logs web
@@ -151,16 +226,17 @@ muxa logs web | grep -i warning
 - `<process>` is the name as you typed it, the name in the process list, or the command of a process with no name.
 - In a terminal, the output keeps its colors. Anywhere else it is plain text. The log file and the screen of muxa keep every code.
 - A line that rewrites itself, such as a progress bar, shows only its last state.
-- With `-f` or `--follow`, before or after the process, it prints on as the process writes, until `Ctrl+C`. It goes on when muxa quits and starts again, and when a log file [rotates](/configuration#log-size-limits). A line shows when it ends; a line without an end, such as a question, shows after 2 seconds with no new output.
+- With `-f` or `--follow`, before or after the process, it prints on as the process writes, until `Ctrl+C`. When the program that reads its output closes the pipe, such as `grep -m1`, it exits with 0 at once, also when the process writes nothing more. It goes on when muxa quits and starts again, and when a log file [rotates](/configuration#log-size-limits). A line shows when it ends; a line without an end, such as a question, shows after 2 seconds with no new output.
+  - On Linux, it learns of the closed pipe through a `tail` process that it starts. A Linux whose `tail` has no `--pid` option, such as Alpine, exits only at the next line of the process.
 - A process that the last start did not run prints the output of its own last run.
-- When the program that reads the output of `muxa logs -f` stops reading, such as a pager, muxa waits for it. Lines that rotate away twice meanwhile are lost.
+- When the program that reads the output of `muxa logs -f` stops reading, such as a pager, muxa waits for it and keeps each rotated log file open until its lines are printed, so the file keeps its space on the disk, up to [`logs.maxSizePerProcess`](/configuration#log-size-limits) in all. Past that, it closes the oldest and prints the lost size on stderr: `muxa: 312.5 KB of web's output was lost while the reader stopped`.
 - When muxa emptied the log to keep the files under their [size limits](/configuration#log-size-limits), and nothing new is in it, `muxa logs` says so on stderr and exits with 0, or waits for new output with `-f`.
 - When two processes have one name, `muxa logs` stops with an error. The second one also answers to the name with the number that the process list shows: `muxa logs 'web (2)'`.
-- It works in a process that muxa runs, so an agent started with `muxa -c 'npm run dev' web -c claude agent` can read `web`. A process from `-s` or `-w` runs in its package's folder: go to the folder of the muxa command first.
+- It works in a process that muxa runs, so an agent started with `muxa -c 'npm run dev' web -c claude agent` can read `web`. A process from `-s` or `-w` runs in its package's directory: go to the directory of the muxa command first.
 
 ### `restart <process>`, `stop <process>`, `start <process>`
 
-Restart, stop, or start a process of the muxa that runs in the folder you run the command from, as <kbd>r</kbd>, <kbd>x</kbd> and <kbd>s</kbd> do on its screen. They work while the screen is open and after Detach. An agent runs them like any shell command, so it can restart a server after a change.
+Restart, stop, or start a process of the muxa that runs in the directory you run the command from, as <kbd>r</kbd>, <kbd>x</kbd> and <kbd>s</kbd> do on its screen. They work while the screen is open and after Detach. An agent runs them like any shell command, so it can restart a server after a change.
 
 ```bash
 muxa restart web
@@ -170,22 +246,46 @@ muxa start 'web (2)'
 
 - `<process>` takes the same names as [`muxa logs`](#logs-process).
 - On success, muxa prints what it did, such as `Restarted web`.
-- The command stops with an error when no muxa in the folder runs the process, when two muxa in the folder run it, or when two processes of one muxa have the name. The error says what to do.
+- The command stops with an error when no muxa in the directory runs the process, when two muxa in the directory run it, or when two processes of one muxa have the name. The error says what to do.
 
 ### `clean [-y]`
 
-Delete the [log files](/usage#log-files) of every folder where muxa ran, from any folder. muxa lists the folders with their sizes, then asks before it deletes:
+Delete the [log files](/usage#log-files) of every directory where muxa ran, from any directory. muxa lists the directories with their sizes, then asks before it deletes:
 
 ```text
  12.4 MB  /Users/me/app/.muxa/logs
-180.0 KB  /Users/me/.local/state/muxa/logs/Users_me_scripts
-Delete 12.6 MB of log files? (y/N):
+180.0 KB  /Users/me/.local/state/muxa/logs/Users_me_scripts-04268e3d
+Delete 12.6 MB of log files? (y/N)
 ```
 
 - `-y`, `--yes`: delete with no question. Without it, a `clean` whose input is not a terminal deletes nothing.
-- It deletes the `.log`, `.log.1`, and `.log.1.tmp` files and leaves the other files in the folder.
+- It deletes the `.log`, `.log.1`, and `.log.1.tmp` files and leaves the other files in the directory.
 - The log files of processes that still run, after Detach too, are emptied and not deleted, so the processes write on into them.
-- muxa adds a folder to the list at each start, in `~/.local/state/muxa/log-folders` (`$XDG_STATE_HOME/muxa/log-folders` when set). A folder whose processes were last started by a muxa older than `clean` is not in the list.
+- muxa adds a directory to the list at each start, in `~/.local/state/muxa/log-directories` (`$XDG_STATE_HOME/muxa/log-directories` when set). A directory whose processes were last started by a muxa older than `clean` is not in the list.
+
+### `migrate [--dry-run] [--yes]`, `check`
+
+Replace the scripts of the `package.json` in the directory you run it from that start several processes at the same time. For each script, muxa shows the muxa command, lets you try it, and replaces the script on a yes:
+
+```text
+$ npx @den-ai/muxa migrate
+"dev": "concurrently -n web,api 'npm run web' 'npm run api'"
+     → "muxa -c 'npm run web' web -c 'npm run api' api"
+Try it now? (Y/n)
+```
+
+`Try it now?` opens muxa with the new command. After you quit, muxa asks `Replace "dev" in package.json? (y/N)`.
+
+- `check` and `--dry-run`: list the scripts and their muxa commands, and change nothing.
+- `-y`, `--yes`: replace every script it converts, with no try and no question. Without it, a `migrate` whose input is not a terminal lists the scripts and replaces none.
+- It reads the command of each script, never its name. It converts `concurrently` with plain commands, `-n` names and the `npm:<script>` short form; `run-p` and `npm-run-all --parallel`; and `a & b & wait`. A `cd X && cmd` in one of them becomes `-w X 'cmd'` when `X` is a workspace package. Variables in front of the tool (`cross-env NODE_ENV=dev`, `NODE_ENV=dev`) stay in front of muxa, which passes them to every process.
+- It drops the options that only change how output looks (`concurrently` `-c`, `-p`, `npm-run-all` `--print-label`), because muxa shows each process in its own tab.
+- A pattern (`run-p dev:*`) becomes the scripts it matches when `migrate` runs, and muxa says so beside the script: a matching script added later does not start.
+- It converts `concurrently` `-k` and `--kill-others` to `muxa -k`.
+- It skips, and lists with the reason: `run-s` and `npm-run-all` without `--parallel`; `--kill-others-on-fail`, `--success`, `--race` and `--bail`, because they decide by how a process exits, and `muxa -k` stops the other processes on any exit; `--restart-tries` and `--restart-after`; a tool behind another program (`dotenv -- concurrently`), named in the reason; and pipes and other shell.
+- It warns when a CI workflow (`.github/workflows/`) or a git hook (`.githooks/`, `.husky/`, `core.hooksPath`) runs the script, because muxa stops there with `Stdin is not a tty`.
+- Before the first replace, when git cannot restore `package.json` (not tracked, or with uncommitted changes), it asks to save a copy to `package.json.bak`.
+- After the first replace, when `@den-ai/muxa` is not in `devDependencies`, it asks to add it with the package manager of your project.
 
 ## Reserved Words
 
@@ -214,15 +314,15 @@ muxa -c restart
   muxa -s ./packages/backend dev
   ```
 
-- **Folder name**, when only one package has it
+- **Directory name**, when only one package has it and no package has it as its name
 
   ```bash
   muxa -s backend dev
   ```
 
-When one package's name is another package's folder name, muxa takes the folder name.
+When one package's name is another package's directory name, muxa takes the directory name.
 
-If several packages have the folder name, muxa shows them all:
+If several packages have the directory name, muxa shows them all:
 
 ```text
 Error: Ambiguous package identifier 'backend'
@@ -246,7 +346,7 @@ A process without a name in the command gets one:
 | `-s .` | `muxa -s . build`                 | `.:build`     |
 | `-w`   | `muxa -w mobile 'npx expo start'` | `mobile`      |
 
-`-s` and `-w` use the package's folder name, however the command names the package.
+`-s` and `-w` use the package's directory name, however the command names the package.
 
 - A name cannot start with `-`.
 - A name over 200 characters shows in full, and its [log file](/usage#log-files) takes its first 200 characters.
@@ -255,7 +355,7 @@ A process without a name in the command gets one:
 
 ## Shell Wrapping
 
-dekit runs a command without a shell. muxa runs a command through `sh -c` when it contains:
+dekit runs a command without a shell. muxa runs a command, and the command of a `--ready cmd:` check, through `sh -c` when it contains:
 
 - Shell operators and redirections: `&`, `|`, `;`, `>`, `<`
 - Glob patterns: `*`, `?`, `[`, `]`
@@ -268,7 +368,7 @@ dekit runs a command without a shell. muxa runs a command through `sh -c` when i
 - A `#` at the start of a word, or a line break
 - A shell keyword or builtin as its first word: `if`, `cd`, `exit`, `export`
 
-Commands from `-s` and `-w` follow the same rules; they run in the package folder.
+Commands from `-s` and `-w` follow the same rules; they run in the package directory.
 
 ```bash
 # Run through sh -c
@@ -298,13 +398,13 @@ DEBUG=app:* muxa -c 'npm run dev' app
 | `FORCE_COLOR`    | muxa   | `1` for every process, so tools keep their colors. A value you set is kept.                                              |
 | `MUXA_RUNNING`   | muxa   | `1` for every process. muxa starts no process when it is set, so a script that muxa runs cannot start muxa.              |
 | `MUXA_DEBUG`     | you    | Any value: muxa prints what it detected and the dekit command, with `[muxa debug]` in front.                             |
-| `MUXA_TEST_MODE` | you    | `true`, and no other value: muxa prints the dekit command and some environment variables, and starts nothing. A dry run. |
+| `MUXA_TEST_MODE` | you    | `true`, and no other value: muxa prints the `dekit.yaml` and the dekit commands, and starts nothing. A dry run.          |
 
 ## Process Management
 
 ### Start
 
-- All processes start at once. muxa has no start order; to start one later, wait inside its command: `muxa -c 'sleep 2 && npm start'`.
+- All processes start at once, except one that waits on another with [`--dep` and `--ready`](#--dep-tab-name-and---ready-check).
 - A process that fails does not stop the others.
 - Each process gets its own pseudo-terminal, so colors, prompts, QR codes and single-key shortcuts work.
 
@@ -312,26 +412,26 @@ DEBUG=app:* muxa -c 'npm run dev' app
 
 The keys act on the process list until you focus the output. While the output has focus, every key except `Ctrl+A` goes to the process.
 
-| Key                                        | Effect                                                        |
-| ------------------------------------------ | ------------------------------------------------------------- |
-| `j`, `k`, `Down`, `Up`, or a click         | Select a process; a click on its output focuses the output    |
-| `Ctrl+A`                                   | Switch between the process list and the output                |
-| `Ctrl+C`                                   | Send `Ctrl+C` to the selected process                         |
-| `s` `x` `r`                                | Start, stop, restart the selected process                     |
-| `Page Up`, `Page Down`, `Ctrl+U`, `Ctrl+D` | Scroll the output; the mouse wheel scrolls it too             |
-| `z`                                        | Show only the output; `Ctrl+A` goes back                      |
-| `v`                                        | Copy mode: move, `v` again to start the selection, `c` copies |
-| `p`                                        | All commands                                                  |
-| `q`, then `x` or `s`                       | Quit: stop every process and exit                             |
-| `Q`                                        | Quit at once, without the menu                                |
-| `q`, then `d`                              | Detach: exit and leave every process running                  |
-| `q`, then `r`                              | Switch project: open the screen of a runner in another folder |
+| Key                                        | Effect                                                           |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| `j`, `k`, `Down`, `Up`, or a click         | Select a process; a click on its output focuses the output       |
+| `Ctrl+A`                                   | Switch between the process list and the output                   |
+| `Ctrl+C`                                   | Send `Ctrl+C` to the selected process                            |
+| `s` `x` `r`                                | Start, stop, restart the selected process                        |
+| `Page Up`, `Page Down`, `Ctrl+U`, `Ctrl+D` | Scroll the output; the mouse wheel scrolls it too                |
+| `z`                                        | Show only the output; `Ctrl+A` goes back                         |
+| `v`                                        | Copy mode: move, `v` again to start the selection, `c` copies    |
+| `p`                                        | All commands                                                     |
+| `q`, then `x` or `s`                       | Quit: stop every process and exit                                |
+| `Q`                                        | Quit at once, without the menu                                   |
+| `q`, then `d`                              | Detach: exit and leave every process running                     |
+| `q`, then `r`                              | Switch project: open the screen of a runner in another directory |
 
-After Detach, muxa prints the names of the processes that keep running, such as `web and api keep running. Run muxa here to open them again.` `muxa` in the same folder then opens the screen on them, and `muxa logs` reads their output while no screen is open.
+After Detach, muxa prints the names of the processes that keep running, such as `web and api keep running. Run muxa here to open them again.` `muxa` in the same directory then opens the screen on them, and `muxa logs` reads their output while no screen is open.
 
 ### Exit of a Process
 
-A process that exits shows `DOWN` and its exit code in the process list. Its output stays readable, the other processes keep running, and muxa stays open when every process is down.
+A process that exits shows `DOWN` in the process list, with its exit code when the code is not 0. Its output stays readable, the other processes keep running, and muxa stays open when every process is down. With `-k`, muxa stops every process instead.
 
 ### Signals
 
@@ -339,9 +439,10 @@ On `SIGINT`, `SIGTERM` or `SIGHUP` (a closed terminal), muxa stops every process
 
 ## Exit Codes
 
-- `0`: You quit muxa, even when a process failed, or a signal stopped it. Also `--help`, `--version`, `logs`, and `workspaces`, even when it finds none, and `restart`, `stop` and `start` that reached the process, and `clean` that deleted the files or found none.
-- `1`: muxa stopped before it started any process: a bad argument, an unknown package or script, a Settings error, a rejected duplicate name, muxa inside muxa, no terminal (`Stdin is not a tty`), or no dekit binary for the platform. Also `logs` with no log file for the process, `restart`, `stop` and `start` that did not reach it, `clean` answered with No or with no terminal and no `-y`, `migrate` and `check`.
-- `130`: `Ctrl+C` stopped `logs -f`.
+- The exit code of the process that ended, with `-k`; 128 plus the signal's number when a signal stopped it.
+- `0`: You quit muxa, even when a process failed, or a signal stopped it. Also `--help`, `--version`, `logs`, and `workspaces`, even when it finds none, and `restart`, `stop` and `start` that reached the process, `clean` that deleted the files or found none, and `migrate` and `check` that went through every script, whatever the answers.
+- `1`: muxa stopped before it started any process: a bad argument, an unknown package or script, a Settings error, a rejected duplicate name, muxa inside muxa, no terminal (`Stdin is not a tty`), or no dekit binary for the platform. Also `logs` with no log file for the process, `restart`, `stop` and `start` that did not reach it, `clean` answered with No or with no terminal and no `-y`, and `migrate` with no `package.json`, or with no terminal and no `--yes`.
+- `130`: `Ctrl+C` stopped `logs -f` or a question.
 
 ## Errors
 
@@ -366,10 +467,11 @@ MUXA_DEBUG=1 MUXA_TEST_MODE=true muxa -s frontend dev
 ```
 
 ```text
-[muxa debug] Found 16 workspace packages
+[muxa debug] Found 5 workspace packages
 [muxa debug] Detected package manager: npm
-[muxa debug] Executing: dekit '-C' '/path/to/.muxa/myapp' 'up'
-Would write /path/to/.muxa/myapp/dekit.yaml:
+[muxa debug] Executing: dekit '-C' '/path/to/.muxa/runners/myapp' 'up'
+[muxa debug] Executing: dekit '-C' '/path/to/.muxa/runners/myapp' 'reload' '--yes'
+Would write /path/to/.muxa/runners/myapp/dekit.yaml:
 "defaults":
   "env":
     "MUXA_RUNNING": "1"
@@ -383,21 +485,14 @@ Would write /path/to/.muxa/myapp/dekit.yaml:
     "log":
       "file": "/path/to/.muxa/logs/frontend_dev.log"
       "mode": "append"
-Would execute: dekit '-C' '/path/to/.muxa/myapp' 'up'
-Would execute: dekit '-C' '/path/to/.muxa/myapp' 'reload' '--yes'
-Would execute: dekit '-C' '/path/to/.muxa/myapp' 'attach'
-Would execute: dekit '-C' '/path/to/.muxa/myapp' 'runner' 'stop'
-FORCE_COLOR=1
-...
+"on_init":
+  ...
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'up'
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'reload' '--yes'
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp'
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'runner' 'stop'
 ```
 
-The number of workspace packages in this line counts each name and path a package answers to; `muxa workspaces` shows the packages.
+The number of workspace packages in this line is the number of packages `muxa workspaces` lists, the directory you run muxa from included.
 
 Fixes for common problems: [Troubleshooting](/configuration#troubleshooting).
-
-## Limitations
-
-- In basic mode, an option after the first argument (`muxa 'npm run dev' --help`) and an unknown option with one dash (`-x`) run as commands.
-- When input ends with no answer to the duplicate-name question, muxa starts nothing and exits 0.
-- `muxa migrate` and `muxa check` only print `Migration tool not yet implemented` ([issue #37](https://github.com/dendotai/muxa/issues/37)).
-- `muxa restart`, `muxa stop` and `muxa start` only print `muxa restart is not yet implemented`, and the same for each ([issue #19](https://github.com/dendotai/muxa/issues/19)).

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
 import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("CLI > Reserved words", () => {
   it("are all in the help", async () => {
@@ -28,9 +28,9 @@ describe("CLI > Reserved words", () => {
     });
 
     it(`take no option: ${verb}`, async () => {
-      const result = await runMuxa([verb, "--help"]);
+      const result = await runMuxa([verb, "--foo"]);
       expect(result.code).toBe(1);
-      expect(result.stderr).toBe("Error: Unknown option '--help'\n");
+      expect(result.stderr).toBe("Error: Unknown option '--foo'\n");
     });
 
     it(`take one process: ${verb}`, async () => {

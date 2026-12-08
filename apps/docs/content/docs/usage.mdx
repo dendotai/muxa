@@ -56,9 +56,9 @@ muxa -s backend dev api -s frontend start web
 
 ### Package Identifiers
 
-Name a package by its name, its path, or its folder name ([how muxa resolves it](/cli-reference#package-resolution)):
+Name a package by its name, its path, or its directory name ([how muxa resolves it](/cli-reference#package-resolution)):
 
-<Tabs items={["By Name", "By Path", "By Folder Name"]}>
+<Tabs items={["By Name", "By Path", "By Directory Name"]}>
   <Tab value="By Name">
 
     ```bash
@@ -75,7 +75,7 @@ Name a package by its name, its path, or its folder name ([how muxa resolves it]
     ```
 
   </Tab>
-  <Tab value="By Folder Name">
+  <Tab value="By Directory Name">
 
     ```bash
     muxa -s backend dev
@@ -89,7 +89,7 @@ Name a package by its name, its path, or its folder name ([how muxa resolves it]
 
 One muxa command runs the script with the [package manager your project uses](/configuration#package-manager-detection):
 
-<Tabs items={["npm", "Yarn", "pnpm", "Bun"]}>
+<Tabs items={["npm", "Yarn", "pnpm", "Bun", "Deno"]}>
   <Tab value="npm">
 
     ```bash
@@ -117,8 +117,16 @@ One muxa command runs the script with the [package manager your project uses](/c
   <Tab value="Bun">
 
     ```bash
-    # bun.lockb
+    # bun.lock
     muxa -s frontend dev   # bun run dev
+    ```
+
+  </Tab>
+  <Tab value="Deno">
+
+    ```bash
+    # deno.lock, a "workspace" field in deno.json, or deno.json with no package.json
+    muxa -s frontend dev   # deno task dev
     ```
 
   </Tab>
@@ -166,7 +174,7 @@ muxa -c 'PORT=3000 npm run dev' api \
 
 ## Log Files
 
-muxa writes the output of every process to a file in `.muxa/logs/`, beside the `package.json` of the folder you run it from. A process that is not selected, and the lines that scrolled off the screen, are in its file too:
+muxa writes the output of every process to a file in `.muxa/logs/`, beside the `package.json`, `deno.json`, or `deno.jsonc` of the directory you run it from. A process that is not selected, and the lines that scrolled off the screen, are in its file too:
 
 ```bash
 muxa -s backend dev api -s frontend start web
@@ -178,7 +186,7 @@ grep -i warning .muxa/logs/*.log
 
 [`muxa logs`](/cli-reference#logs-process) prints the output of one process since the last start, also after muxa quit. `muxa logs web -f` prints each new line too.
 
-A file is named after the [tab name](/cli-reference#tab-names) of its process. Every character outside `A-Z`, `a-z`, `0-9`, `-`, `_` and `.` becomes `_`: `backend:dev` writes `.muxa/logs/backend_dev.log`. Different names that would give one file get a [suffix](/cli-reference#tab-names): `.web` beside `web` writes `web-oyv.log`. `processes.json`, in the same folder, holds the name and the file of each process, those of the last start first. A process of an earlier start stays in it until its file is gone, or a later process takes its name or its file.
+A file is named after the [tab name](/cli-reference#tab-names) of its process. Every character outside `A-Z`, `a-z`, `0-9`, `-`, `_` and `.` becomes `_`: `backend:dev` writes `.muxa/logs/backend_dev.log`. Different names that would give one file get a [suffix](/cli-reference#tab-names): `.web` beside `web` writes `web-oyv.log`. `processes.json`, in the same directory, holds the name and the file of each process, those of the last start first. A process of an earlier start stays in it until its file is gone, or a later process takes its name or its file.
 
 At each start, muxa adds a line with the local date, time, and time zone to the file of each process it starts:
 
@@ -188,27 +196,27 @@ At each start, muxa adds a line with the local date, time, and time zone to the 
 
 The lines after the last start line belong to the current run, and those above it to earlier runs. muxa keeps the output of earlier runs until the files reach their [size limits](/configuration#log-size-limits).
 
-`.muxa/.gitignore` keeps the folder out of git; your own `.gitignore` stays as it is.
+`.muxa/.gitignore` keeps the directory out of git; your own `.gitignore` stays as it is.
 
-In a folder with no `package.json`, the files go to `~/.local/state/muxa/logs/<folder path>/` (or `$XDG_STATE_HOME/muxa/logs/<folder path>/`), where each `/` of the folder path is `_` and each `_` is `__`. A run in `/Users/me/Downloads` writes to `~/.local/state/muxa/logs/Users_me_Downloads/`.
+In a directory with no `package.json`, `deno.json`, or `deno.jsonc`, the files go to `~/.local/state/muxa/logs/<directory path>/` (or `$XDG_STATE_HOME/muxa/logs/<directory path>/`), where each `/` of the directory path is `_`, and `-` with 8 characters of a hash of the path ends the name, so two paths never share it. A run in `/Users/me/Downloads` writes to `~/.local/state/muxa/logs/Users_me_Downloads-60946cae/`.
 
 When muxa cannot write the files, it asks whether to continue without them. With no terminal on its input, it prints a warning and starts.
 
-### A Second muxa in One Folder
+### A Second muxa in One Directory
 
-Every muxa in one folder shows one set of processes. A second muxa there opens the screen on the processes that already run, and starts the names they lack: `muxa web api` beside a running `web` starts `api`, and the screen shows both. When a name already runs a different command, muxa asks first:
+Every muxa in one directory shows one set of processes. A second muxa there opens the screen on the processes that already run, and starts the names they lack: `muxa web api` beside a running `web` starts `api`, and the screen shows both. When a name already runs a different command, muxa asks first:
 
 ```text
-web already runs "bun dev" in this folder. Replace it with "bun start"? (y/N):
+web already runs "bun dev" in this directory. Replace it with "bun start"? (y/N)
 ```
 
 `y` restarts `web` with the new command. `n` or <kbd>Enter</kbd> exits, and the processes run on. With no terminal on its input, muxa answers No and exits 1.
 
-A quit that stops the processes, from any screen in the folder, stops all of them.
+A quit that stops the processes, from any screen in the directory, stops all of them.
 
 ### Restart, Stop, and Start From Another Terminal
 
-From another terminal in the same folder, or from an agent that muxa runs, act on a process of the running muxa:
+From another terminal in the same directory, or from an agent that muxa runs, act on a process of the running muxa:
 
 ```bash
 muxa restart web
@@ -220,10 +228,10 @@ Each does what <kbd>r</kbd>, <kbd>x</kbd> or <kbd>s</kbd> does on the screen of 
 
 ### Logs for Agents
 
-An agent such as Claude Code reads a process's output with `muxa logs <process>` or from `.muxa/logs/`. When neither `CLAUDE.md` nor `AGENTS.md` beside the `package.json` mentions `muxa logs`, muxa asks once at start:
+An agent such as Claude Code reads a process's output with `muxa logs <process>` or from `.muxa/logs/`. When neither `CLAUDE.md` nor `AGENTS.md` beside the `package.json`, `deno.json`, or `deno.jsonc` mentions `muxa logs`, muxa asks once at start:
 
 ```text
-Add a line about `muxa logs` to CLAUDE.md? (y/N):
+Add a line about `muxa logs` to CLAUDE.md? (y/N)
 ```
 
 `y` adds this line to the end of `CLAUDE.md`, and makes the file when there is none:
@@ -232,7 +240,7 @@ Add a line about `muxa logs` to CLAUDE.md? (y/N):
 For a process's output under muxa, run `muxa logs <process>`.
 ```
 
-`n` or <kbd>Enter</kbd> leaves `CLAUDE.md` as it is, and muxa stores the answer in `.muxa/claude-md-line-declined` and does not ask again. Delete that file to be asked again. With no terminal on its input, or in a folder with no `package.json`, muxa does not ask.
+`n` or <kbd>Enter</kbd> leaves `CLAUDE.md` as it is, and muxa stores the answer in `.muxa/claude-md-line-declined` and does not ask again. Delete that file to be asked again. With no terminal on its input, or in a directory with no `package.json`, `deno.json`, or `deno.jsonc`, muxa does not ask.
 
 ## Real-World Examples
 

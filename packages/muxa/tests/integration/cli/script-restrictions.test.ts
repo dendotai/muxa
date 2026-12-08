@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { withFakePackageManager } from "@tests/helpers/fake-package-manager";
+import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
 import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
-import { createMonorepoFixture, cleanupFixture } from "@tests/helpers/fixture-helpers";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("Script Restrictions", () => {
   let fixtureDir: string;
@@ -174,7 +175,7 @@ describe("Script Restrictions", () => {
       });
 
       expect(result.code).not.toBe(0);
-      expect(result.stderr).toContain("Script '--dev' not found");
+      expect(result.stderr).toContain("Option -s requires a script name after package identifier");
     });
   });
 
@@ -234,6 +235,30 @@ describe("Script Restrictions", () => {
       expect(processesOf(result.stdout).map(({ command }) => command)).toContain("npm run dev");
     });
 
+    it.each(["yarn", "pnpm"] as const)("should handle %s run correctly", async (manager) => {
+      const fixture = createMonorepoFixture({
+        type: manager,
+        packages: [
+          {
+            path: "packages/backend",
+            name: "@test/backend",
+            scripts: { dev: `echo ${manager} dev` },
+          },
+        ],
+      });
+
+      const result = await withFakePackageManager(manager, (PATH) =>
+        runMuxa(["-s", "backend", "dev"], { cwd: fixture, env: { PATH } }),
+      );
+
+      cleanupFixture(fixture);
+
+      expect(result.code).toBe(0);
+      expect(processesOf(result.stdout).map(({ command }) => command)).toContain(
+        `${manager} run dev`,
+      );
+    });
+
     it("should handle bun run correctly", async () => {
       const bunFixture = createMonorepoFixture({
         type: "bun",
@@ -267,7 +292,7 @@ describe("Script Restrictions", () => {
 
       expect(result.code).toBe(0);
       expect(processesOf(result.stdout)).toMatchObject([
-        { command: "npm run dev", folder: expect.stringMatching(/\/backend$/) },
+        { command: "npm run dev", dir: expect.stringMatching(/\/backend$/) },
       ]);
     });
 
@@ -280,7 +305,7 @@ describe("Script Restrictions", () => {
       // Should work if shared package exists
       if (result.code === 0) {
         expect(processesOf(result.stdout)).toMatchObject([
-          { folder: expect.stringMatching(/\/shared$/) },
+          { dir: expect.stringMatching(/\/shared$/) },
         ]);
       } else {
         expect(result.stderr).toContain("shared");

@@ -1,14 +1,30 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { fixturesPath } from "@tests/helpers/constants";
+import { discoverWithFake, discoverWithPath } from "@tests/helpers/fake-package-manager";
+import {
+  cleanupFixture,
+  createNpmWorkspace,
+  createPackageJson,
+  createPnpmWorkspace,
+  createTempWorkspace,
+} from "@tests/helpers/fixture-helpers";
+import { scriptCommand } from "@tests/helpers/script-command";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { shellWords } from "@/shell";
 import {
   discoverWorkspaces,
   formatWorkspaceList,
   getWorkspacePatternsFromPackageJson,
+  NO_WORKSPACE_CONFIG_ERROR,
+  packageCommands,
   resolvePackage,
+  rootScripts,
+  type ScriptOrPackageCommand,
+  startWarning,
+  uniquePackages,
   type WorkspaceConfig,
 } from "@/workspace";
-import { describe, expect, it, beforeEach, afterEach } from "bun:test";
-import * as path from "path";
-import * as fs from "fs";
-import { createTempWorkspace, cleanupFixture } from "@tests/helpers/fixture-helpers";
 
 describe("Workspace", () => {
   describe("getWorkspacePatternsFromPackageJson", () => {
@@ -70,52 +86,42 @@ describe("Workspace", () => {
   });
 
   describe("discoverWorkspaces with different package managers", () => {
-    it("should detect workspaces with bun (via bun.lockb)", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "bun-workspace"));
-
-      const config = discoverWorkspaces();
+    it("should detect workspaces with bun (via bun.lock)", () => {
+      const config = discoverWorkspaces(path.join(fixturesPath, "bun-workspace"));
 
       expect(config.type).toBe("bun");
       expect(config.packages.has("@bun-test/core")).toBe(true);
       expect(config.packages.has("bun-workspace-root")).toBe(true);
-
-      process.chdir(originalCwd);
     });
 
     it("should detect pnpm workspaces via pnpm-workspace.yaml", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "pnpm-workspace"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "pnpm-workspace"));
 
       expect(config.type).toBe("pnpm");
       expect(config.packages.has("@pnpm-test/utils")).toBe(true);
       expect(config.packages.has("pnpm-workspace-root")).toBe(true);
+    });
 
-      process.chdir(originalCwd);
+    it("should discover yarn workspaces", async () => {
+      const config = await discoverWithFake("yarn", path.join(fixturesPath, "yarn-workspace"));
+
+      expect(config.type).toBe("yarn");
+      expect(config.packages.has("@yarn-test/core")).toBe(true);
+      expect(config.packages.has("@yarn-test/utils")).toBe(true);
     });
 
     it("should return null workspace type when no workspace config exists", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "no-workspace"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "no-workspace"));
 
       expect(config.type).toBe(null); // No workspace configuration
       expect(config.packages.has(".")).toBe(true); // But root package is still added
       expect(config.packages.has("no-workspace-project")).toBe(true);
-
-      process.chdir(originalCwd);
     });
   });
 
   describe("discoverWorkspaces", () => {
     it("should discover npm workspaces", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       expect(config.type).toBe("npm");
       expect(config.packages.size).toBeGreaterThan(0);
 
@@ -127,15 +133,10 @@ describe("Workspace", () => {
       expect(config.packages.has("@basic/frontend")).toBe(true);
       expect(config.packages.has("@basic/backend")).toBe(true);
       expect(config.packages.has("shared")).toBe(true);
-
-      process.chdir(originalCwd);
     });
 
     it("should handle ambiguous directory names", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "ambiguous-names"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "ambiguous-names"));
 
       // All packages should be discoverable by full name
       expect(config.packages.has("@app/backend")).toBe(true);
@@ -144,105 +145,68 @@ describe("Workspace", () => {
 
       // Ambiguous directory name should NOT be mapped
       expect(config.packages.has("backend")).toBe(false);
-
-      process.chdir(originalCwd);
     });
   });
 
   describe("resolvePackage", () => {
     it("should resolve by package name", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       const info = resolvePackage("@basic/frontend", config);
 
       expect(info.name).toBe("@basic/frontend");
       expect(info.path).toBe("packages/frontend");
-
-      process.chdir(originalCwd);
     });
 
     it("should resolve by path", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       const info = resolvePackage("packages/backend", config);
 
       expect(info.name).toBe("@basic/backend");
       expect(info.path).toBe("packages/backend");
-
-      process.chdir(originalCwd);
     });
 
     it("should resolve by unique directory name", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       const info = resolvePackage("shared", config);
 
       expect(info.name).toBe("@basic/shared");
       expect(info.path).toBe("packages/shared");
-
-      process.chdir(originalCwd);
     });
 
     it("should resolve root package with .", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       const info = resolvePackage(".", config);
 
       expect(info.name).toBe("basic-npm-monorepo");
       expect(info.path).toBe(".");
-
-      process.chdir(originalCwd);
     });
 
     it("should throw on ambiguous directory name", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "ambiguous-names"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "ambiguous-names"));
 
       expect(() => resolvePackage("backend", config)).toThrow(
         "Ambiguous package identifier 'backend'",
       );
-
-      process.chdir(originalCwd);
     });
 
     it("should throw on package not found", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
 
       expect(() => resolvePackage("nonexistent", config)).toThrow(
         "Package 'nonexistent' not found",
       );
-
-      process.chdir(originalCwd);
     });
   });
 
   describe("formatWorkspaceList", () => {
     it("should format workspace list nicely", () => {
-      const originalCwd = process.cwd();
-      process.chdir(path.join(__dirname, "..", "fixtures", "basic-npm"));
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(path.join(fixturesPath, "basic-npm"));
       const output = formatWorkspaceList(config);
 
       expect(output).toContain("Found 5 workspaces");
       expect(output).toContain("basic-npm-monorepo");
       expect(output).toContain("@basic/frontend");
       expect(output).toContain("packages/frontend");
-
-      process.chdir(originalCwd);
     });
 
     it("should handle empty workspace list", () => {
@@ -250,6 +214,9 @@ describe("Workspace", () => {
         packages: new Map(),
         root: "/fake/path",
         type: null,
+        namedManager: null,
+        scriptManager: "npm",
+        denoMissing: false,
       };
 
       const output = formatWorkspaceList(config);
@@ -259,23 +226,20 @@ describe("Workspace", () => {
 
   describe("Error handling with MUXA_DEBUG", () => {
     let tempDir: string;
-    let originalCwd: string;
     let originalDebug: string | undefined;
     let errorMessages: string[] = [];
     let originalError: typeof console.error;
 
     beforeEach(() => {
-      originalCwd = process.cwd();
       originalDebug = process.env.MUXA_DEBUG;
       originalError = console.error;
       errorMessages = [];
-      console.error = (...args: any[]) => {
+      console.error = (...args: unknown[]) => {
         errorMessages.push(args.join(" "));
       };
     });
 
     afterEach(() => {
-      process.chdir(originalCwd);
       if (originalDebug !== undefined) {
         process.env.MUXA_DEBUG = originalDebug;
       } else {
@@ -291,9 +255,7 @@ describe("Workspace", () => {
       tempDir = createTempWorkspace("invalid-json-test");
       fs.writeFileSync(path.join(tempDir, "package.json"), "{ invalid json");
       process.env.MUXA_DEBUG = "1";
-      process.chdir(tempDir);
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(tempDir);
 
       expect(config.packages.size).toBe(0); // No packages found
       expect(errorMessages.some((msg) => msg.includes("Failed to read root package.json"))).toBe(
@@ -304,72 +266,36 @@ describe("Workspace", () => {
     it("should handle malformed workspace package.json files", () => {
       tempDir = createTempWorkspace("invalid-workspace-test");
 
-      // Create valid root package.json with workspaces
-      fs.writeFileSync(
-        path.join(tempDir, "package.json"),
-        JSON.stringify({
-          name: "test-root",
-          workspaces: ["packages/*"],
-        }),
-      );
-
-      // Create packages directory
-      fs.mkdirSync(path.join(tempDir, "packages"));
-      fs.mkdirSync(path.join(tempDir, "packages", "valid"));
+      createPackageJson(tempDir, ".", "test-root", { workspaces: ["packages/*"] });
+      createPackageJson(tempDir, "packages/valid", "valid-package");
       fs.mkdirSync(path.join(tempDir, "packages", "invalid"));
-
-      // Create valid package
-      fs.writeFileSync(
-        path.join(tempDir, "packages", "valid", "package.json"),
-        JSON.stringify({ name: "valid-package" }),
-      );
-
-      // Create invalid package.json
       fs.writeFileSync(
         path.join(tempDir, "packages", "invalid", "package.json"),
         "{ invalid json syntax",
       );
 
       process.env.MUXA_DEBUG = "1";
-      process.chdir(tempDir);
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(tempDir);
 
       // Should have root and valid package, but not invalid
       expect(config.packages.has("test-root")).toBe(true);
       expect(config.packages.has("valid-package")).toBe(true);
       expect(config.packages.has("invalid-package")).toBe(false);
-      expect(
-        errorMessages.some((msg) => msg.includes("Failed to read package.json in yarn workspace")),
-      ).toBe(true);
+      expect(errorMessages.some((msg) => msg.includes("Failed to read package.json at"))).toBe(
+        true,
+      );
     });
 
     it("should handle root wildcard pattern with invalid package.json", () => {
       tempDir = createTempWorkspace("wildcard-test");
 
-      // Create root package.json with wildcard workspace
-      fs.writeFileSync(
-        path.join(tempDir, "package.json"),
-        JSON.stringify({
-          name: "wildcard-root",
-          workspaces: ["*"],
-        }),
-      );
-
-      // Create directories with package.json files
-      fs.mkdirSync(path.join(tempDir, "valid"));
-      fs.writeFileSync(
-        path.join(tempDir, "valid", "package.json"),
-        JSON.stringify({ name: "valid-pkg" }),
-      );
-
+      createPackageJson(tempDir, ".", "wildcard-root", { workspaces: ["*"] });
+      createPackageJson(tempDir, "valid", "valid-pkg");
       fs.mkdirSync(path.join(tempDir, "broken"));
       fs.writeFileSync(path.join(tempDir, "broken", "package.json"), "not valid json");
 
       process.env.MUXA_DEBUG = "1";
-      process.chdir(tempDir);
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(tempDir);
 
       expect(config.packages.has("wildcard-root")).toBe(true);
       expect(config.packages.has("valid-pkg")).toBe(true);
@@ -381,25 +307,13 @@ describe("Workspace", () => {
     it("should detect pnpm workspaces and handle errors", () => {
       tempDir = createTempWorkspace("pnpm-error-test");
 
-      // Create pnpm-workspace.yaml
-      fs.writeFileSync(path.join(tempDir, "pnpm-workspace.yaml"), "packages:\n  - 'packages/*'\n");
-
-      // Create packages
-      fs.mkdirSync(path.join(tempDir, "packages"));
-      fs.mkdirSync(path.join(tempDir, "packages", "good"));
+      createPnpmWorkspace(tempDir, ["packages/*"]);
+      createPackageJson(tempDir, "packages/good", "good-pkg");
       fs.mkdirSync(path.join(tempDir, "packages", "bad"));
-
-      fs.writeFileSync(
-        path.join(tempDir, "packages", "good", "package.json"),
-        JSON.stringify({ name: "good-pkg" }),
-      );
-
       fs.writeFileSync(path.join(tempDir, "packages", "bad", "package.json"), "{ broken json");
 
       process.env.MUXA_DEBUG = "1";
-      process.chdir(tempDir);
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(tempDir);
 
       expect(config.type).toBe("pnpm");
       expect(config.packages.has("good-pkg")).toBe(true);
@@ -413,129 +327,321 @@ describe("Workspace", () => {
     it("should handle malformed package.json in direct path patterns for pnpm", () => {
       tempDir = createTempWorkspace("pnpm-direct-path-test");
 
-      // Create pnpm-workspace.yaml with direct path pattern (not wildcard)
-      fs.writeFileSync(
-        path.join(tempDir, "pnpm-workspace.yaml"),
-        "packages:\n  - 'specific-package'\n  - 'another-package'\n",
-      );
-
-      // Create specific-package with invalid JSON
+      createPnpmWorkspace(tempDir, ["specific-package", "another-package"]);
       fs.mkdirSync(path.join(tempDir, "specific-package"));
       fs.writeFileSync(
         path.join(tempDir, "specific-package", "package.json"),
         "{ invalid json content",
       );
-
-      // Create another-package with valid JSON
-      fs.mkdirSync(path.join(tempDir, "another-package"));
-      fs.writeFileSync(
-        path.join(tempDir, "another-package", "package.json"),
-        JSON.stringify({ name: "valid-package" }),
-      );
+      createPackageJson(tempDir, "another-package", "valid-package");
 
       process.env.MUXA_DEBUG = "1";
-      process.chdir(tempDir);
-
-      const config = discoverWorkspaces();
+      const config = discoverWorkspaces(tempDir);
 
       expect(config.type).toBe("pnpm");
       expect(config.packages.has("valid-package")).toBe(true);
-      // Check that the specific error message for pnpm workspace is logged
-      expect(
-        errorMessages.some((msg) => msg.includes("Failed to read package.json in pnpm workspace")),
-      ).toBe(true);
+      expect(errorMessages.some((msg) => msg.includes("Failed to read package.json at"))).toBe(
+        true,
+      );
     });
   });
 
-  describe("Advanced pnpm workspace support", () => {
-    it("should handle pnpm-workspace.yaml with negation patterns", () => {
-      // This test would need a fixture with negation patterns
-      // For now, we'll test the pattern parsing logic
-      const patterns = ["packages/*", "!packages/test", "!**/dist/**"];
+  describe("Workspace patterns", () => {
+    let tempDir: string;
 
-      // Test that negation patterns are recognized
-      expect(patterns.filter((p) => p.startsWith("!"))).toHaveLength(2);
-      expect(patterns.filter((p) => !p.startsWith("!"))).toHaveLength(1);
+    beforeEach(() => {
+      tempDir = createTempWorkspace("patterns-test");
     });
 
-    it("should handle complex glob patterns in pnpm workspaces", () => {
-      // Test complex patterns
-      const complexPatterns = [
-        "packages/**",
-        "apps/**/src",
-        "tools/*/packages/*",
-        "!**/.git/**",
-        "!**/node_modules/**",
-        "packages/*/lib",
-        "packages/{foo,bar}/*",
-      ];
+    afterEach(() => {
+      cleanupFixture(tempDir);
+    });
 
-      // Verify pattern structure
-      complexPatterns.forEach((pattern) => {
-        expect(typeof pattern).toBe("string");
+    /** The directories of the packages muxa finds, the root left out */
+    const packagePaths = (workspace = discoverWorkspaces(tempDir)): string[] => {
+      return uniquePackages(workspace)
+        .map((info) => info.path)
+        .filter((p) => p !== ".")
+        .sort();
+    };
+
+    const writePnpmWorkspace = (yaml: string) =>
+      fs.writeFileSync(path.join(tempDir, "pnpm-workspace.yaml"), yaml);
+
+    it("finds packages at any depth under `**`, skipping node_modules", () => {
+      createNpmWorkspace(tempDir, ["packages/**"]);
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "packages/group/b", "b");
+      createPackageJson(tempDir, "packages/a/node_modules/dep", "dep");
+
+      expect(packagePaths()).toEqual(["packages/a", "packages/group/b"]);
+    });
+
+    it("finds packages that `packages/*/lib` names", () => {
+      createNpmWorkspace(tempDir, ["packages/*/lib"]);
+      createPackageJson(tempDir, "packages/a/lib", "a-lib");
+      createPackageJson(tempDir, "packages/b", "b");
+
+      expect(packagePaths()).toEqual(["packages/a/lib"]);
+    });
+
+    it("finds packages that `packages/{a,b}` names", () => {
+      createNpmWorkspace(tempDir, ["packages/{a,b}"]);
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "packages/b", "b");
+      createPackageJson(tempDir, "packages/c", "c");
+
+      expect(packagePaths()).toEqual(["packages/a", "packages/b"]);
+    });
+
+    it("leaves out a directory that a `!` pattern in package.json names", () => {
+      createNpmWorkspace(tempDir, ["packages/*", "!packages/old"]);
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "packages/old", "old");
+
+      expect(packagePaths()).toEqual(["packages/a"]);
+    });
+
+    it("keeps a package inside a directory that a `!` pattern leaves out", () => {
+      createNpmWorkspace(tempDir, ["packages/**", "!packages/old"]);
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "packages/old", "old");
+      createPackageJson(tempDir, "packages/old/sub", "sub");
+
+      expect(packagePaths()).toEqual(["packages/a", "packages/old/sub"]);
+    });
+
+    it("leaves out a directory that a `!` pattern in pnpm-workspace.yaml names", () => {
+      createPnpmWorkspace(tempDir, ["packages/*", "!packages/old"]);
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "packages/old", "old");
+
+      expect(packagePaths()).toEqual(["packages/a"]);
+    });
+
+    it("reads a pnpm-workspace.yaml pattern with a comment after it", () => {
+      writePnpmWorkspace("packages:\n  - 'packages/*' # every package\n");
+      createPackageJson(tempDir, "packages/a", "a");
+
+      expect(packagePaths()).toEqual(["packages/a"]);
+    });
+
+    it("reads pnpm-workspace.yaml `packages` as a list in brackets", () => {
+      writePnpmWorkspace("packages: [packages/a, tools/*]\n");
+      createPackageJson(tempDir, "packages/a", "a");
+      createPackageJson(tempDir, "tools/cli", "cli");
+
+      expect(packagePaths()).toEqual(["packages/a", "tools/cli"]);
+    });
+
+    it("reads package.json workspaces when the lockfile is npm's and pnpm-workspace.yaml is left over", () => {
+      createNpmWorkspace(tempDir, ["apps/*"]);
+      fs.writeFileSync(path.join(tempDir, "package-lock.json"), "{}");
+      createPnpmWorkspace(tempDir, ["packages/*"]);
+      createPackageJson(tempDir, "apps/web", "web");
+      createPackageJson(tempDir, "packages/a", "a");
+
+      expect(packagePaths()).toEqual(["apps/web"]);
+    });
+
+    it("reads pnpm-workspace.yaml for a pnpm lockfile when pnpm is not installed", () => {
+      createPnpmWorkspace(tempDir, ["packages/*"]);
+      fs.writeFileSync(path.join(tempDir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+      createPackageJson(tempDir, "packages/a", "a");
+      const emptyBin = path.join(tempDir, "empty-bin");
+      fs.mkdirSync(emptyBin);
+
+      expect(packagePaths(discoverWithPath(tempDir, emptyBin))).toEqual(["packages/a"]);
+    });
+  });
+
+  describe("scriptCommand", () => {
+    let tempDir: string;
+
+    beforeEach(() => {
+      tempDir = createTempWorkspace();
+    });
+
+    afterEach(() => {
+      cleanupFixture(tempDir);
+    });
+
+    it("runs the package named `utils` when another package's directory is `utils`", () => {
+      createNpmWorkspace(tempDir, ["packages/*"]);
+      createPackageJson(tempDir, "packages/a", "utils", { scripts: { dev: "a" } });
+      createPackageJson(tempDir, "packages/utils", "@org/b", { scripts: { dev: "b" } });
+
+      const { dir } = scriptCommand(discoverWorkspaces(tempDir), "utils", "dev");
+
+      expect(dir).toBe(path.join(tempDir, "packages/a"));
+    });
+
+    it("runs the root package named `utils` when a package's directory is `utils`", () => {
+      createPackageJson(tempDir, ".", "utils", {
+        workspaces: ["packages/*"],
+        scripts: { dev: "root" },
       });
+      createPackageJson(tempDir, "packages/utils", "@org/b", { scripts: { dev: "b" } });
 
-      // Test double-star patterns
-      const doubleStarPatterns = complexPatterns.filter((p) => p.includes("**"));
-      expect(doubleStarPatterns).toHaveLength(4);
+      const { dir } = scriptCommand(discoverWorkspaces(tempDir), "utils", "dev");
 
-      // Test brace expansion patterns
-      const bracePatterns = complexPatterns.filter((p) => p.includes("{") && p.includes("}"));
-      expect(bracePatterns).toHaveLength(1);
+      expect(dir).toBe(tempDir);
     });
 
-    it("should parse pnpm-workspace.yaml format correctly", () => {
-      // In a real implementation, this would parse YAML
-      // For testing, we verify the expected structure
-      const expectedPatterns = [
-        "packages/*",
-        "apps/*",
-        "!packages/test-*",
-        "!**/dist",
-        "tools/{cli,scripts}",
-      ];
+    it("keeps a script name with a space or a shell operator as one word", () => {
+      const scripts = { "my script": "x", "a&b;c": "y" };
+      createPackageJson(tempDir, ".", "app", { scripts });
+      const workspace = discoverWorkspaces(tempDir);
 
-      expect(expectedPatterns).toHaveLength(5);
-      expect(expectedPatterns.filter((p) => p.startsWith("!"))).toHaveLength(2);
+      for (const script of Object.keys(scripts)) {
+        const { command } = scriptCommand(workspace, ".", script);
+        expect(shellWords(command)).toEqual(["npm", "run", script]);
+      }
     });
 
-    it("should handle pnpm workspace with deeply nested patterns", () => {
-      const nestedPatterns = [
-        "packages/*/packages/*",
-        "apps/**/components/*/src",
-        "!**/node_modules/**",
-        "!**/.turbo/**",
-      ];
+    it("cites the line of the `scripts` key when `scripts` is also a value above it", () => {
+      fs.writeFileSync(
+        path.join(tempDir, "package.json"),
+        '{\n  "name": "app",\n  "files": ["scripts"],\n  "scripts": { "dev": "x" }\n}\n',
+      );
 
-      // Count path separators to verify nesting depth
-      const maxDepth = Math.max(...nestedPatterns.map((p) => (p.match(/\//g) || []).length));
-      expect(maxDepth).toBeGreaterThanOrEqual(3);
+      expect(() => scriptCommand(discoverWorkspaces(tempDir), ".", "build")).toThrow(
+        `(${path.join(tempDir, "package.json")}:4)`,
+      );
     });
 
-    it("should support pnpm workspace protocol references", () => {
-      // Test workspace protocol patterns
-      const workspaceProtocols = ["workspace:*", "workspace:^", "workspace:~", "workspace:^1.2.3"];
+    it("finds the named manager when PATH holds only its directory", () => {
+      createPackageJson(tempDir, ".", "app", { scripts: { dev: "x" } });
+      fs.writeFileSync(path.join(tempDir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+      const binDir = path.join(tempDir, "bin");
+      fs.mkdirSync(binDir);
+      fs.writeFileSync(path.join(binDir, "pnpm"), "#!/bin/sh\n", { mode: 0o755 });
 
-      workspaceProtocols.forEach((protocol) => {
-        expect(protocol).toMatch(/^workspace:/);
+      const workspace = discoverWithPath(tempDir, binDir);
+
+      expect(workspace.scriptManager).toBe("pnpm");
+      expect(workspace.fallbackWarning).toBeUndefined();
+    });
+  });
+});
+
+describe("Workspace: what a start and migrate ask", () => {
+  let tempDir: string;
+
+  beforeEach(() => {
+    tempDir = createTempWorkspace();
+  });
+
+  afterEach(() => {
+    cleanupFixture(tempDir);
+  });
+
+  describe("packageCommands", () => {
+    it("runs a -w command as typed, in the Package directory", () => {
+      createNpmWorkspace(tempDir, ["packages/*"]);
+      createPackageJson(tempDir, "packages/web", "@test/web");
+
+      const [planned] = packageCommands(discoverWorkspaces(tempDir), [
+        { type: "workspace", target: "web", command: "ls -la" },
+      ]);
+
+      expect(planned).toMatchObject({
+        command: "ls -la",
+        dir: path.join(tempDir, "packages/web"),
+        info: { name: "@test/web", dirName: "web" },
       });
     });
 
-    it("should handle special pnpm patterns", () => {
-      // Test special patterns that pnpm supports
-      const specialPatterns = [
-        ".", // Root workspace
-        "./packages/*", // Relative paths
-        "../sibling/*", // Parent directory access
-        "packages/!(*test*)", // Extended glob negation
-        "**/*.workspace.json", // File-specific patterns
-      ];
+    it("gives each command in the order of the requests", () => {
+      createNpmWorkspace(tempDir, ["apps/*"]);
+      createPackageJson(tempDir, "apps/api", "api", { scripts: { dev: "x" } });
+      createPackageJson(tempDir, "apps/web", "web");
 
-      // Verify each pattern type
-      expect(specialPatterns).toContain(".");
-      expect(specialPatterns.some((p) => p.startsWith("./"))).toBe(true);
-      expect(specialPatterns.some((p) => p.startsWith("../"))).toBe(true);
-      expect(specialPatterns.some((p) => p.includes("!(*"))).toBe(true);
+      const planned = packageCommands(discoverWorkspaces(tempDir), [
+        { type: "workspace", target: "web", command: "pwd" },
+        { type: "script", target: "api", script: "dev" },
+      ]);
+
+      expect(planned.map(({ command }) => command)).toEqual(["pwd", "npm run dev"]);
+    });
+
+    it("names the unknown Package of a -w command", () => {
+      createNpmWorkspace(tempDir, ["packages/*"]);
+      createPackageJson(tempDir, "packages/web", "web");
+
+      expect(() =>
+        packageCommands(discoverWorkspaces(tempDir), [
+          { type: "workspace", target: "nope", command: "ls" },
+        ]),
+      ).toThrow("Package 'nope' not found in workspace");
+    });
+
+    it.each<[string, ScriptOrPackageCommand]>([
+      ["a -w command", { type: "workspace", target: ".", command: "ls" }],
+      ["a -s command of a Package", { type: "script", target: "api", script: "dev" }],
+    ])("stops %s with no workspace config", (_, request) => {
+      createPackageJson(tempDir, ".", "app", { scripts: { dev: "x" } });
+      const workspace = discoverWorkspaces(tempDir);
+      expect(workspace.type).toBeNull();
+
+      expect(() => packageCommands(workspace, [request])).toThrow(NO_WORKSPACE_CONFIG_ERROR);
+    });
+
+    it("runs a root script with no workspace config", () => {
+      createPackageJson(tempDir, ".", "app", { scripts: { dev: "x" } });
+
+      expect(scriptCommand(discoverWorkspaces(tempDir), ".", "dev").dir).toBe(tempDir);
+    });
+
+    it("names the missing workspace config before the missing script of an earlier command", () => {
+      createPackageJson(tempDir, ".", "app", { scripts: { dev: "x" } });
+
+      expect(() =>
+        packageCommands(discoverWorkspaces(tempDir), [
+          { type: "script", target: ".", script: "nope" },
+          { type: "workspace", target: "web", command: "ls" },
+        ]),
+      ).toThrow(NO_WORKSPACE_CONFIG_ERROR);
+    });
+  });
+
+  describe("startWarning", () => {
+    const fallsBack = { fallbackWarning: "yarn is not in PATH, so muxa runs scripts with npm." };
+
+    it("warns a start that runs a script with npm in place of the named manager", () => {
+      const workspace = { ...discoverWorkspaces(tempDir), ...fallsBack };
+
+      expect(startWarning(workspace, [{ type: "command" }, { type: "script" }])).toBe(
+        "yarn is not in PATH, so muxa runs scripts with npm.",
+      );
+    });
+
+    it("says nothing to a start that runs no script", () => {
+      const workspace = { ...discoverWorkspaces(tempDir), ...fallsBack };
+
+      expect(startWarning(workspace, [{ type: "workspace" }, { type: "command" }])).toBeUndefined();
+    });
+
+    it("says nothing when the named manager runs the scripts", () => {
+      expect(startWarning(discoverWorkspaces(tempDir), [{ type: "script" }])).toBeUndefined();
+    });
+  });
+
+  describe("rootScripts", () => {
+    it("gives the root scripts and the named manager, even when it is not in PATH", () => {
+      createPackageJson(tempDir, ".", "app", { scripts: { dev: "a & b" } });
+      fs.writeFileSync(path.join(tempDir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+
+      expect(rootScripts(discoverWithPath(tempDir, ""))).toEqual({
+        scripts: { dev: "a & b" },
+        manager: "pnpm",
+      });
+    });
+
+    it("gives npm when no manager is named, and no scripts for a package.json with none", () => {
+      createPackageJson(tempDir, ".", "app");
+
+      expect(rootScripts(discoverWorkspaces(tempDir))).toEqual({ scripts: {}, manager: "npm" });
     });
   });
 });

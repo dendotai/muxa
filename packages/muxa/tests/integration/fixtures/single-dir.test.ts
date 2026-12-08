@@ -1,12 +1,12 @@
-import { describe, it, expect } from "bun:test";
 import { processesOf, runMuxaInFixture } from "@tests/helpers/muxa-runner";
+import { describe, expect, it } from "vitest";
 
 describe("Fixture Tests > single-dir", () => {
   it("should handle single directory workspaces", async () => {
     const result = await runMuxaInFixture("single-dir", ["-w", "api", "npm run dev"]);
     expect(result.code).toBe(0);
     expect(processesOf(result.stdout)).toMatchObject([
-      { command: "npm run dev", folder: expect.stringMatching(/\/single-dir\/api$/) },
+      { command: "npm run dev", dir: expect.stringMatching(/\/single-dir\/api$/) },
     ]);
   });
 

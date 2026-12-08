@@ -1,6 +1,5 @@
-import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import {
   cleanupFixture,
   createRootPackageWorkspace,
@@ -8,8 +7,9 @@ import {
 } from "@tests/helpers/fixture-helpers";
 import { processesOf, runMuxa } from "@tests/helpers/muxa-runner";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-const QUESTION = /Add a line about `muxa logs` to CLAUDE\.md\? \(y\/N\): /;
+const QUESTION = /Add a line about `muxa logs` to CLAUDE\.md\? \(y\/N\) /;
 const LINE = "For a process's output under muxa, run `muxa logs <process>`.";
 
 const toDelete: string[] = [];
@@ -42,7 +42,7 @@ async function startWithoutQuestion(cwd: string) {
   expect(run.output()).not.toContain("Add a line about");
 }
 
-setDefaultTimeout(15000);
+vi.setConfig({ testTimeout: 15000 });
 
 describe("The question about a muxa logs line in CLAUDE.md", () => {
   it("adds the line to a new CLAUDE.md on y", async () => {
@@ -64,12 +64,14 @@ describe("The question about a muxa logs line in CLAUDE.md", () => {
     expect(read(cwd, "CLAUDE.md")).toBe(`# Rules\n\nUse bun.\n\n${LINE}\n`);
   });
 
-  it("stores n in .muxa/ and does not ask again", async () => {
+  it("shows n once, stores it in .muxa/, and does not ask again", async () => {
     const cwd = project({ "CLAUDE.md": "# Rules\n" });
     const run = start(cwd);
     await run.waitFor(QUESTION);
     run.type("n");
     expect(await run.exited()).toBe(0);
+    // A terminal that echoes the key as well as the prompt's answer shows "nn"
+    expect(run.output()).toMatch(/CLAUDE\.md\? \(y\/N\) n\r?\n/);
     expect(read(cwd, "CLAUDE.md")).toBe("# Rules\n");
     expect(fs.existsSync(path.join(cwd, ".muxa", "claude-md-line-declined"))).toBe(true);
     expect(read(cwd, ".muxa/.gitignore")).toBe("*\n");
@@ -106,7 +108,7 @@ describe("The question about a muxa logs line in CLAUDE.md", () => {
     await startWithoutQuestion(project({ "AGENTS.md": "Run muxa logs api.\n" }));
   });
 
-  it("does not ask in a folder with no package.json", async () => {
+  it("does not ask in a directory with no package.json", async () => {
     const cwd = createTempWorkspace();
     toDelete.push(cwd);
     await startWithoutQuestion(cwd);

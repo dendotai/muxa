@@ -1,9 +1,10 @@
-import { spawnSync } from "child_process";
-import * as fs from "fs";
-import * as path from "path";
-import * as os from "os";
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { dekitBinaryPath } from "@/dekit";
-import type { PackageManager } from "@/package-manager";
+import { dirLayout } from "@/dir-layout";
+import type { PackageManager } from "@/workspace";
 
 interface PackageExtras {
   scripts?: Record<string, string>;
@@ -37,11 +38,24 @@ export function createPackageJson(
   fs.writeFileSync(path.join(packageDir, "package.json"), JSON.stringify(packageJson, null, 2));
 }
 
-// Create a temporary folder whose root package.json holds `extras`
+// Create a temporary directory whose root package.json holds `extras`
 export function createRootPackageWorkspace(extras?: PackageExtras): string {
   const dir = createTempWorkspace("muxa-settings");
   createPackageJson(dir, ".", "root", extras);
   return dir;
+}
+
+// Write a deno.json, or `file`, in a directory: an object as JSON, a string as it is (comments included)
+export function writeDenoConfig(
+  rootDir: string,
+  relativePath: string,
+  config: Record<string, unknown> | string,
+  file = "deno.json",
+): void {
+  const dir = path.join(rootDir, relativePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const text = typeof config === "string" ? config : JSON.stringify(config, null, 2);
+  fs.writeFileSync(path.join(dir, file), text);
 }
 
 // Create a pnpm-workspace.yaml file
@@ -81,14 +95,48 @@ export function cleanupFixture(dir: string): void {
   }
 }
 
+// Directories made for one test; a test file that calls `deleteAfterTest` runs `deleteCreatedDirs`
+// in its `afterEach`
+let created: string[] = [];
+
+export function deleteAfterTest(dir: string): string {
+  created.push(dir);
+  return dir;
+}
+
+export function deleteCreatedDirs(): void {
+  created.forEach(cleanupFixture);
+  created = [];
+}
+
+export function createRootDir(extras?: PackageExtras): string {
+  return deleteAfterTest(createRootPackageWorkspace(extras));
+}
+
+export function createTempDir(prefix?: string): string {
+  return deleteAfterTest(createTempWorkspace(prefix));
+}
+
+/** The Log directory of `cwd`, a directory with no project, for a muxa whose XDG_STATE_HOME is `stateHome` */
+export function homeLogDir(cwd: string, stateHome: string): string {
+  const before = process.env.XDG_STATE_HOME;
+  process.env.XDG_STATE_HOME = stateHome;
+  try {
+    return dirLayout(cwd).logDir;
+  } finally {
+    if (before === undefined) delete process.env.XDG_STATE_HOME;
+    else process.env.XDG_STATE_HOME = before;
+  }
+}
+
 /** A runner outlives a muxa that a test killed, and the deletion of its root */
 function stopRunnersIn(dir: string): void {
   const dekit = dekitBinaryPath();
   const list = spawnSync(dekit, ["runner", "list"], { encoding: "utf8" }).stdout ?? "";
   for (const [, root] of list.matchAll(/^\[running\] .*? root=(\S+)/gm)) {
-    if (root === dir || root!.startsWith(`${dir}${path.sep}`)) {
-      fs.mkdirSync(root!, { recursive: true });
-      spawnSync(dekit, ["-C", root!, "runner", "stop"]);
+    if (root !== undefined && (root === dir || root.startsWith(`${dir}${path.sep}`))) {
+      fs.mkdirSync(root, { recursive: true });
+      spawnSync(dekit, ["-C", root, "runner", "stop"]);
     }
   }
 }
@@ -128,12 +176,25 @@ export function createMonorepoFixture(config: MonorepoConfig): string {
       // Create empty bun.lockb (binary file, just create empty)
       fs.writeFileSync(path.join(tempDir, "bun.lockb"), "");
       break;
+    case "deno":
+      writeDenoConfig(tempDir, ".", { workspace: packagePaths.map((p) => `./${p}`) });
+      break;
   }
 
   // Create individual packages
   for (const pkg of config.packages) {
-    createPackageJson(tempDir, pkg.path, pkg.name, { scripts: pkg.scripts });
+    if (config.type === "deno") {
+      writeDenoConfig(tempDir, pkg.path, { name: pkg.name, tasks: pkg.scripts ?? {} });
+    } else {
+      createPackageJson(tempDir, pkg.path, pkg.name, { scripts: pkg.scripts });
+    }
   }
 
   return tempDir;
+}
+
+/** A file in place of the Log directory `logDir`, which fails each log-limits check */
+export function breakLogDir(logDir: string): void {
+  fs.rmSync(logDir, { recursive: true, force: true });
+  fs.writeFileSync(logDir, "");
 }

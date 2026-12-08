@@ -11,7 +11,7 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 
 ## File structure
 
-Single-context repo: one glossary and one ADR folder.
+Single-context repo: one glossary and one ADR directory.
 
 ```text
 /
@@ -19,7 +19,7 @@ Single-context repo: one glossary and one ADR folder.
 └── docs/
     └── adr/
         ├── README.md, 0000-template.md
-        └── NNNN-*.md  ← the ADRs, directly in the folder
+        └── NNNN-*.md  ← the ADRs, directly in the directory
 ```
 
 - A new term goes to `GLOSSARY.md`, in its existing format.

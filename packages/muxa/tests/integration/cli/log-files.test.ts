@@ -1,12 +1,12 @@
-import { afterEach, describe, expect, it } from "bun:test";
-import * as fs from "fs";
-import * as path from "path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import {
   cleanupFixture,
   createRootPackageWorkspace,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
 import { dekitTasksOf, processesOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { afterEach, describe, expect, it } from "vitest";
 
 describe("CLI > Log files", () => {
   let created: string[] = [];
@@ -29,10 +29,12 @@ describe("CLI > Log files", () => {
     });
   });
 
-  it("gives the root folder a log folder of its own", async () => {
+  it("gives the root directory a log directory of its own", async () => {
     const result = await runMuxa(["echo hi"], { cwd: "/", env: { XDG_STATE_HOME: "/state" } });
     expect(result.code).toBe(0);
-    expect(processesOf(result.stdout)[0]?.log).toBe("/state/muxa/logs/_/echo_hi.log");
+    expect(processesOf(result.stdout)[0]?.log).toMatch(
+      /^\/state\/muxa\/logs\/_-[0-9a-f]{8}\/echo_hi\.log$/,
+    );
   });
 
   it("shortens a log file name that would be too long", async () => {
@@ -45,13 +47,13 @@ describe("CLI > Log files", () => {
     ]);
   });
 
-  it("puts the log files in the home folder when the folder has no package.json", async () => {
+  it("puts the log files in the home directory when the directory has no package.json", async () => {
     const result = await runMuxa(["echo hi"], {
       cwd: track(createTempWorkspace()),
       env: { HOME: "/home/me", XDG_STATE_HOME: "relative/is-ignored" },
     });
     expect(result.code).toBe(0);
-    expect(processesOf(result.stdout)[0]?.log).toStartWith("/home/me/.local/state/muxa/logs/");
+    expect(processesOf(result.stdout)[0]?.log).toMatch(/^\/home\/me\/\.local\/state\/muxa\/logs\//);
   });
 
   describe("with names that would give one log file", () => {
@@ -69,7 +71,7 @@ describe("CLI > Log files", () => {
       const [kept, changed] = await logFiles(named(names));
       expect(kept).toBe("web.log");
       expect(changed).toMatch(suffixed);
-      expect(await logFiles(named([...names].reverse()))).toEqual([changed!, kept!]);
+      expect(await logFiles(named([...names].reverse()))).toEqual([String(changed), String(kept)]);
     });
 
     it("adds a suffix after the first one when none is the file's name", async () => {
@@ -110,9 +112,9 @@ describe("CLI > Log files", () => {
 
     it("makes a suffix longer when a typed name equals the name with the suffix", async () => {
       const [, suffixed] = await logFiles(named(["web", ".web"]));
-      const typedName = `.${suffixed!.replace(/\.log$/, "")}`;
+      const typedName = `.${suffixed?.replace(/\.log$/, "")}`;
       const [, longer, typed] = await logFiles(named(["web", ".web", typedName]));
-      expect(typed).toBe(suffixed!);
+      expect(typed).toBe(suffixed);
       expect(longer).toMatch(/^web-[a-z0-9]{4}\.log$/);
     });
 

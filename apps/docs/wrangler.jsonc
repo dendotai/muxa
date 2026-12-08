@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
   "name": "muxa-prod",
-  "compatibility_date": "2026-11-23",
+  "compatibility_date": "2026-12-03",
   // `den.ai/muxa*` would also claim `den.ai/muxapp` and every other path that starts with `/muxa`.
   "routes": [
     { "pattern": "den.ai/muxa", "zone_name": "den.ai" },

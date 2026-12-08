@@ -1,55 +1,108 @@
 // Command line argument parser for muxa
 
-export type ParseMode = "basic" | "advanced";
+import { quotedWord, shellWords, shellWrapped } from "./shell";
+
+/** The one check of a task's `ready`, as `dekit help config/tasks` lists them, less `sd_notify` */
+export type ReadyCheck =
+  // `dekit ls` gives a port back as a number
+  | { tcp: string | number }
+  | { http: string }
+  | { log: string }
+  | { cmd: string | string[] }
+  | { file: string };
 
 /** Each verb acts on one process: `muxa <verb> <process>` */
 const VERBS = ["logs", "restart", "stop", "start"] as const;
 
 export interface VerbCall {
+  kind: "verb";
   verb: (typeof VERBS)[number];
   process: string;
   /** `logs` prints on as the process writes */
-  follow?: boolean;
+  follow: boolean;
 }
 
 /** A first argument that muxa does not run as a command */
 export const RESERVED_WORDS = ["workspaces", "ws", "check", "migrate", ...VERBS, "clean"] as const;
 
-export interface ParsedCommand {
-  /** The command to execute */
-  command: string;
-  /** Optional custom name for the process */
+export const isReservedWord = (word: string | undefined) =>
+  RESERVED_WORDS.find((reserved) => reserved === word);
+
+const HELP_FLAGS = ["--help", "-h"];
+const VERSION_FLAGS = ["--version", "-V"];
+
+/** The options of each subcommand that takes any */
+const SUBCOMMAND_OPTIONS = { migrate: ["--dry-run", "-y", "--yes"], clean: ["-y", "--yes"] };
+
+/** The options every process takes */
+interface ProcessOptions {
+  /** The custom name for the process */
   name?: string;
-  /** Optional workspace target package (for -w flag) */
-  target?: string;
-  /** Optional script name (for -s flag) */
-  script?: string;
-  /** Type of command */
-  type: "command" | "script" | "workspace";
+  /** The tab names of the processes that must be ready before it starts (`--dep`) */
+  deps?: string[];
+  /** When it counts as ready, so the processes that name it in `--dep` start (`--ready`) */
+  ready?: ReadyCheck;
 }
 
-export interface ParseResult {
-  /** Parsing mode - either basic (simple args) or advanced (using flags) */
-  mode: ParseMode;
-  /** Parsed commands to execute */
-  commands: ParsedCommand[];
-  /** Show help */
-  help?: boolean;
-  /** Show version */
-  version?: boolean;
-  /** Show workspaces */
-  workspaces?: boolean;
-  /** A verb and the process it acts on */
-  verbCall?: VerbCall;
-  /** Delete the log files of every folder where muxa ran */
-  clean?: boolean;
-  /** Migration command */
-  migrate?: boolean;
-  /** Dry run for migration */
-  dryRun?: boolean;
-  /** Skip confirmation prompts */
-  yes?: boolean;
+/** A command as typed, with `-c` or in basic mode */
+export interface PlainCommand extends ProcessOptions {
+  type: "command";
+  command: string;
 }
+
+/** A script of a package (`-s`) */
+export interface ScriptCommand extends ProcessOptions {
+  type: "script";
+  target: string;
+  script: string;
+}
+
+/** A command in a package's directory (`-w`) */
+export interface PackageCommand extends ProcessOptions {
+  type: "workspace";
+  target: string;
+  command: string;
+}
+
+/** A Compose service (`-d`) */
+export interface ComposeCommand extends ProcessOptions {
+  type: "compose";
+  service: string;
+}
+
+/** A Docker image (`-i`), with the env values of its container, `KEY=value` */
+export interface ImageCommand extends ProcessOptions {
+  type: "image";
+  image: string;
+  env: string[];
+}
+
+export type ParsedCommand =
+  | PlainCommand
+  | ScriptCommand
+  | PackageCommand
+  | ComposeCommand
+  | ImageCommand;
+
+/** A command line that starts processes */
+export interface StartCommand {
+  kind: "start";
+  commands: ParsedCommand[];
+  /** When one process exits, muxa stops every process (`-k`) */
+  killOthers: boolean;
+}
+
+/** The one command a command line gives, chosen by its first word */
+export type ParseResult =
+  | { kind: "help" }
+  | { kind: "version" }
+  | { kind: "workspaces" }
+  /** Delete the log files of every directory where muxa ran */
+  | { kind: "clean"; yes: boolean }
+  | VerbCall
+  /** `muxa check` is a migrate with `dryRun` */
+  | { kind: "migrate"; dryRun: boolean; yes: boolean }
+  | StartCommand;
 
 export class ParseError extends Error {
   constructor(message: string) {
@@ -58,39 +111,97 @@ export class ParseError extends Error {
   }
 }
 
+/** The values after a process flag, read in order */
+interface FlagValues {
+  /** The next value, or a ParseError with this text when it is missing */
+  next(missing: string): string;
+  /** The `KEY=value` values that come next, possibly none */
+  env(): string[];
+}
+
+/** A flag that adds one process: its values, then an optional tab name */
+interface ProcessFlag {
+  short: string;
+  long: string;
+  read: (values: FlagValues) => ParsedCommand;
+}
+
+const PROCESS_FLAGS: ProcessFlag[] = [
+  {
+    short: "-c",
+    long: "--command",
+    read: (values) => ({ command: values.next("Option -c requires a command"), type: "command" }),
+  },
+  {
+    short: "-s",
+    long: "--script",
+    read: (values) => ({
+      target: values.next("Option -s requires a package identifier"),
+      script: values.next("Option -s requires a script name after package identifier"),
+      type: "script",
+    }),
+  },
+  {
+    short: "-w",
+    long: "--workspace",
+    read: (values) => ({
+      target: values.next("Option -w requires a package identifier"),
+      command: values.next("Option -w requires a command after package identifier"),
+      type: "workspace",
+    }),
+  },
+  {
+    short: "-d",
+    long: "--docker-compose",
+    read: (values) => ({
+      service: values.next("Option -d requires a Compose service"),
+      type: "compose",
+    }),
+  },
+  {
+    short: "-i",
+    long: "--image",
+    read: (values) => {
+      const env = values.env();
+      const image = values.next(
+        env.length > 0
+          ? "Option -i requires an image after the env values"
+          : "Option -i requires an image",
+      );
+      return { image, env, type: "image" };
+    },
+  },
+];
+
 /**
  * Parse command line arguments according to muxa spec
  */
 export function parseArguments(argv: string[]): ParseResult {
-  const result: ParseResult = {
-    mode: "basic",
-    commands: [],
-  };
+  const helpOrVersion = argv.find((arg) => HELP_FLAGS.includes(arg) || VERSION_FLAGS.includes(arg));
+  if (helpOrVersion && HELP_FLAGS.includes(helpOrVersion)) return { kind: "help" };
+  if (helpOrVersion) return { kind: "version" };
+
+  const reserved = isReservedWord(argv[0]);
+  if (reserved) return parseReserved(reserved, argv.slice(1));
+
+  const start = parseProcesses(argv);
+  return start.commands.length > 0 ? start : { kind: "help" };
+}
+
+/** A command line with no reserved first word: its processes and `-k` */
+function parseProcesses(argv: string[]): StartCommand {
+  const result: StartCommand = { kind: "start", commands: [], killOthers: false };
 
   let i = 0;
   let inAdvancedMode = false;
 
-  // Check for special commands first
-  if (argv.length > 0) {
-    const firstArg = argv[0];
-
-    // Handle help
-    if (firstArg === "--help" || firstArg === "-h") {
-      result.help = true;
-      return result;
+  /** Throws when a process flag, `--dep` or `--ready` comes after a bare command (basic mode) */
+  const rejectMix = () => {
+    if (!inAdvancedMode && result.commands.length > 0) {
+      throw new ParseError("Cannot mix basic and advanced arguments");
     }
+  };
 
-    // Handle version
-    if (firstArg === "--version" || firstArg === "-V") {
-      result.version = true;
-      return result;
-    }
-
-    const reserved = RESERVED_WORDS.find((word) => word === firstArg);
-    if (reserved) return { ...result, ...parseReserved(reserved, argv.slice(1)) };
-  }
-
-  // Parse command flags
   while (i < argv.length) {
     const arg = argv[i];
     if (!arg) {
@@ -98,140 +209,72 @@ export function parseArguments(argv: string[]): ParseResult {
       continue;
     }
 
-    if (arg.startsWith("--") && !isKnownFlag(arg)) {
-      throw new ParseError(`Unknown option '${arg}'`);
-    }
-
-    // Handle -c flag (arbitrary commands)
-    if (arg === "-c" || arg === "--command") {
-      if (!inAdvancedMode && result.commands.length > 0) {
-        throw new ParseError("Cannot mix basic and advanced arguments");
-      }
-      inAdvancedMode = true;
-      result.mode = "advanced";
-
-      i++;
-      if (i >= argv.length) {
-        throw new ParseError("Option -c requires a command");
-      }
-
-      const command = argv[i];
-      if (!command) {
-        throw new ParseError("Option -c requires a command");
-      }
-      const cmd: ParsedCommand = {
-        command,
-        type: "command",
-      };
-
-      // Check if next arg is a name (not a flag)
-      if (i + 1 < argv.length) {
-        const nextArg = argv[i + 1];
-        if (nextArg && !nextArg.startsWith("-")) {
-          cmd.name = nextArg;
-          i++; // Skip the name
-        }
-      }
-
-      result.commands.push(cmd);
+    if (arg === "-k" || arg === "--kill-others") {
+      result.killOthers = true;
       i++;
       continue;
     }
 
-    // Handle -s flag (scripts in workspace)
-    if (arg === "-s" || arg === "--script") {
-      if (!inAdvancedMode && result.commands.length > 0) {
-        throw new ParseError("Cannot mix basic and advanced arguments");
+    if (arg === "--dep" || arg === "--ready") {
+      rejectMix();
+      const process = result.commands.at(-1);
+      if (!process) throw new ParseError(`Option ${arg} must follow a process`);
+      const value = valueAt(argv, i + 1);
+      if (arg === "--dep") {
+        if (!value) throw new ParseError("Option --dep requires a tab name");
+        process.deps = [...(process.deps ?? []), value];
+      } else {
+        if (!value) throw new ParseError("Option --ready requires a ready check");
+        if (process.ready) throw new ParseError("Option --ready is given twice for one process");
+        process.ready = parseReadyCheck(value);
       }
-      inAdvancedMode = true;
-      result.mode = "advanced";
-
-      i++;
-      if (i >= argv.length) {
-        throw new ParseError("Option -s requires a package identifier");
-      }
-
-      const target = argv[i];
-      if (!target) {
-        throw new ParseError("Option -s requires a package identifier");
-      }
-      i++;
-      if (i >= argv.length) {
-        throw new ParseError("Option -s requires a script name after package identifier");
-      }
-
-      const script = argv[i];
-      if (!script) {
-        throw new ParseError("Option -s requires a script name after package identifier");
-      }
-      const cmd: ParsedCommand = {
-        command: "", // Will be filled in by command builder
-        target,
-        script,
-        type: "script",
-      };
-
-      // Check if next arg is a name (not a flag)
-      if (i + 1 < argv.length) {
-        const nextArg = argv[i + 1];
-        if (nextArg && !nextArg.startsWith("-")) {
-          cmd.name = nextArg;
-          i++; // Skip the name
-        }
-      }
-
-      result.commands.push(cmd);
-      i++;
+      i += 2;
       continue;
     }
 
-    // Handle -w flag (workspace commands)
-    if (arg === "-w" || arg === "--workspace") {
-      if (!inAdvancedMode && result.commands.length > 0) {
-        throw new ParseError("Cannot mix basic and advanced arguments");
-      }
+    if (arg.startsWith("--dep")) {
+      throw new ParseError(`Unknown option '${arg}'. Did you mean '--dep'?`);
+    }
+
+    const flag = PROCESS_FLAGS.find((row) => row.short === arg || row.long === arg);
+    if (flag) {
+      rejectMix();
       inAdvancedMode = true;
-      result.mode = "advanced";
 
       i++;
-      if (i >= argv.length) {
-        throw new ParseError("Option -w requires a package identifier");
+      const process = flag.read({
+        next: (missing) => {
+          const value = valueAt(argv, i);
+          if (!value) throw new ParseError(missing);
+          i++;
+          return value;
+        },
+        env: () => {
+          const env: string[] = [];
+          for (let value = valueAt(argv, i); value?.includes("="); value = valueAt(argv, i)) {
+            env.push(value);
+            i++;
+          }
+          return env;
+        },
+      });
+      const name = valueAt(argv, i);
+      if (name) {
+        process.name = name;
+        i++;
       }
-
-      const target = argv[i];
-      if (!target) {
-        throw new ParseError("Option -w requires a package identifier");
-      }
-      i++;
-      if (i >= argv.length) {
-        throw new ParseError("Option -w requires a command after package identifier");
-      }
-
-      const command = argv[i];
-      if (!command) {
-        throw new ParseError("Option -w requires a command after package identifier");
-      }
-      const cmd: ParsedCommand = {
-        command,
-        target,
-        type: "workspace",
-      };
-
-      // Check if next arg is a name (not a flag)
-      if (i + 1 < argv.length) {
-        const nextArg = argv[i + 1];
-        if (nextArg && !nextArg.startsWith("-")) {
-          cmd.name = nextArg;
-          i++; // Skip the name
-        }
-      }
-
-      result.commands.push(cmd);
-      i++;
+      result.commands.push(process);
       continue;
     }
 
-    // In basic mode, everything is a command
+    const owners = Object.entries(SUBCOMMAND_OPTIONS)
+      .filter(([, options]) => options.includes(arg))
+      .map(([word]) => `muxa ${word}`);
+    if (owners.length > 0) {
+      throw new ParseError(`Option ${arg} works only with ${owners.join(" and ")}`);
+    }
+    if (arg.startsWith("-")) throw new ParseError(`Unknown option '${arg}'`);
+
     if (!inAdvancedMode) {
       result.commands.push({
         command: arg,
@@ -244,37 +287,50 @@ export function parseArguments(argv: string[]): ParseResult {
     throw new ParseError(`Unexpected argument: ${arg}`);
   }
 
+  if (result.killOthers && result.commands.length === 0) {
+    throw new ParseError("-k needs at least one process to run");
+  }
+
   return result;
 }
 
-function parseReserved(
-  word: (typeof RESERVED_WORDS)[number],
-  args: string[],
-): Omit<ParseResult, "mode" | "commands"> {
+function parseReserved(word: (typeof RESERVED_WORDS)[number], args: string[]): ParseResult {
   switch (word) {
     case "workspaces":
     case "ws":
-      return { workspaces: true };
+      rejectExtra(args, []);
+      return { kind: "workspaces" };
     case "check":
-      return { migrate: true, dryRun: true };
+      rejectExtra(args, []);
+      return { kind: "migrate", dryRun: true, yes: false };
     case "migrate":
+      rejectExtra(args, SUBCOMMAND_OPTIONS.migrate);
       return {
-        migrate: true,
-        dryRun: args.includes("--dry-run") || undefined,
-        yes: args.includes("--yes") || args.includes("-y") || undefined,
+        kind: "migrate",
+        dryRun: args.includes("--dry-run"),
+        yes: args.includes("--yes") || args.includes("-y"),
       };
-    case "clean": {
-      const extra = args.find((arg) => arg !== "-y" && arg !== "--yes");
-      if (extra?.startsWith("-")) throw new ParseError(`Unknown option '${extra}'`);
-      if (extra !== undefined) throw new ParseError(`Unexpected argument: ${extra}`);
-      return { clean: true, yes: args.length > 0 || undefined };
-    }
+    case "clean":
+      rejectExtra(args, SUBCOMMAND_OPTIONS.clean);
+      return { kind: "clean", yes: args.length > 0 };
     case "logs":
     case "restart":
     case "stop":
     case "start":
-      return { verbCall: parseVerb(word, args) };
+      return parseVerb(word, args);
   }
+}
+
+/** A process's parts and its tab name cannot start with `-`, which is the next flag (ADR 0003) */
+function valueAt(argv: string[], i: number): string | undefined {
+  const arg = argv[i];
+  return arg && !arg.startsWith("-") ? arg : undefined;
+}
+
+function rejectExtra(args: string[], options: string[]): void {
+  const extra = args.find((arg) => !options.includes(arg));
+  if (extra?.startsWith("-")) throw new ParseError(`Unknown option '${extra}'`);
+  if (extra !== undefined) throw new ParseError(`Unexpected argument: ${extra}`);
 }
 
 function parseVerb(verb: VerbCall["verb"], args: string[]): VerbCall {
@@ -288,24 +344,37 @@ function parseVerb(verb: VerbCall["verb"], args: string[]): VerbCall {
   if (target.startsWith("-")) throw new ParseError(`Unknown option '${target}'`);
   if (extra?.startsWith("-")) throw new ParseError(`Unknown option '${extra}'`);
   if (extra !== undefined) throw new ParseError(`Unexpected argument: ${extra}`);
-  return { verb, process: target, follow: args.some(isFollow) || undefined };
+  return { kind: "verb", verb, process: target, follow: args.some(isFollow) };
 }
 
-function isKnownFlag(flag: string): boolean {
-  const knownFlags = [
-    "--help",
-    "-h",
-    "--version",
-    "-V",
-    "--command",
-    "-c",
-    "--script",
-    "-s",
-    "--workspace",
-    "-w",
-    "--dry-run",
-    "--yes",
-    "-y",
-  ];
-  return knownFlags.includes(flag);
+/**
+ * The `--ready` value that `parseReadyCheck` reads as `check`, one text for each check dekit runs
+ * alike: `dekit ls` gives back a `tcp` port as a number and a `cmd` as its words
+ */
+export function readyCheckText(check: ReadyCheck): string {
+  if ("tcp" in check) return `tcp:${check.tcp}`;
+  if ("http" in check) return check.http;
+  if ("log" in check) return `log:${check.log}`;
+  if ("cmd" in check) {
+    const words = shellWords(check.cmd);
+    return `cmd:${shellWrapped(words) ?? words.map(quotedWord).join(" ")}`;
+  }
+  return `file:${check.file}`;
+}
+
+/** A `--ready` value, in the forms of dekit's ready checks (`dekit help config/tasks`) */
+function parseReadyCheck(value: string): ReadyCheck {
+  if (value.startsWith("http://") && value !== "http://") return { http: value };
+  const separator = value.indexOf(":");
+  const kind = value.slice(0, separator);
+  const rest = value.slice(separator + 1);
+  if (separator > 0 && rest) {
+    if (kind === "tcp") return { tcp: rest };
+    if (kind === "log") return { log: rest };
+    if (kind === "cmd") return { cmd: rest };
+    if (kind === "file") return { file: rest };
+  }
+  throw new ParseError(
+    `Unknown ready check '${value}'. Use tcp:<port>, http://<url>, log:<text>, cmd:<command>, or file:<path>`,
+  );
 }

@@ -22,11 +22,11 @@ muxa is built as a wrapper around [dekit](https://github.com/pvolok/dekit), the 
 
 ### Command Parser
 
-Reads the arguments of basic mode and of `-c`, `-s` and `-w` by position ([Options](/cli-reference#options)). muxa parses them itself, with no CLI framework, because a flag takes several arguments.
+Reads the arguments of basic mode and of `-c`, `-s`, `-w`, `-d` and `-i` by position ([Options](/cli-reference#options)). muxa parses them itself, with no CLI framework, because a flag takes several arguments.
 
 ### Workspace Resolver
 
-Finds the packages of npm, Yarn, pnpm and Bun workspaces ([Monorepo Support](/configuration#monorepo-support)), and the package a command names ([Package Resolution](/cli-reference#package-resolution)).
+Finds the packages of npm, Yarn, pnpm, Bun and Deno workspaces ([Monorepo Support](/configuration#monorepo-support)), and the package a command names ([Package Resolution](/cli-reference#package-resolution)).
 
 ### Package Manager Detection
 
@@ -34,7 +34,7 @@ Picks the package manager that runs scripts ([Package Manager Detection](/config
 
 ### Command Builder
 
-Turns the arguments into the tasks of a `dekit.yaml`, which muxa writes in `.muxa/<title>/`, where `<title>` is the process list title:
+Turns the arguments into the tasks of a `dekit.yaml`, which muxa writes in `.muxa/runners/<title>/`, where `<title>` is the process list title:
 
 ```bash
 # User input, with yarn.lock present
@@ -42,7 +42,7 @@ muxa -s backend dev api -w mobile 'npx expo start'
 ```
 
 ```yaml
-# .muxa/myapp/dekit.yaml
+# .muxa/runners/myapp/dekit.yaml
 "tasks":
   "api":
     "label": "api"
@@ -62,7 +62,7 @@ muxa -s backend dev api -w mobile 'npx expo start'
       "mode": "append"
 ```
 
-A folder with no `package.json` keeps this folder in `~/.local/state/muxa/runners/`.
+A directory with no `package.json`, `deno.json`, or `deno.jsonc` keeps this directory in `~/.local/state/muxa/runners/`.
 
 ## Technical Design
 
@@ -82,7 +82,7 @@ dekit provides:
 3. **Build** - Generate the `dekit.yaml`, with commands [wrapped in `sh -c`](/cli-reference#shell-wrapping) where needed
 4. **Check** - Validate Settings, and ask about duplicate names
 5. **Log** - Add the start line to each [log file](/usage#log-files)
-6. **Execute** - Run `dekit up`, `dekit reload --yes` and `dekit attach`; after the screen closes, stop the runner
+6. **Execute** - Run `dekit up` and `dekit reload --yes`, then open the screen with `dekit -C <runner directory>`; after the screen closes, stop the runner
 
 ## Performance Considerations
 
@@ -98,8 +98,8 @@ muxa starts the dekit binary (Rust) directly. A hidden task in the same runner c
 
 ### File System Access
 
-- Reads `package.json` files, `pnpm-workspace.yaml`, the names of lockfiles, and `~/.config/muxa/settings.json`
-- Writes the [log files](/usage#log-files), with a `processes.json` and a `.gitignore` beside them, the temporary copy that [`muxa logs`](/cli-reference#logs-process) prints, and the `dekit.yaml` of the processes in `.muxa/<title>/`
+- Reads `package.json` files, `deno.json` and `deno.jsonc` files, `pnpm-workspace.yaml`, the names of lockfiles, and `~/.config/muxa/settings.json`
+- Writes the [log files](/usage#log-files), with a `processes.json` and a `.gitignore` beside them, the temporary copy that [`muxa logs`](/cli-reference#logs-process) prints, and the `dekit.yaml` of the processes in `.muxa/runners/<title>/`
 
 ## Comparison with Alternatives
 

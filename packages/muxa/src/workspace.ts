@@ -1,8 +1,18 @@
-// Workspace discovery and resolution for muxa
+// The Workspace: the packages of the directory muxa runs in, and how it runs their scripts
 
-import * as fs from "fs";
-import * as path from "path";
-import { detectPackageManager, type PackageManager } from "./package-manager";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { parse as parseYaml } from "yaml";
+import { denoTaskNames, denoWorkspacePatterns, readDenoConfig } from "./deno-config";
+import { topLevelKeyLine } from "./json-key-line";
+import type { PackageCommand, ParsedCommand, ScriptCommand } from "./parser";
+import { quotedWord } from "./shell";
+
+export type PackageManager = "npm" | "yarn" | "pnpm" | "bun" | "deno";
+
+/** npm cannot run a deno.json task, so a start that runs tasks stops when Deno is missing */
+export const DENO_MISSING_ERROR =
+  "Deno is not installed, and muxa runs the tasks with deno task. Install Deno: https://docs.deno.com/runtime/getting_started/installation/";
 
 export interface WorkspaceInfo {
   /** Package name from package.json */
@@ -20,87 +30,94 @@ export interface WorkspaceConfig {
   root: string;
   /** Type of workspace configuration found */
   type: PackageManager | null;
+  /** The manager a lockfile, a Deno config, or the `packageManager` field names, even when it is not in PATH */
+  namedManager: PackageManager | null;
+  /** The manager that runs each script: npm when none is named or the named one is not in PATH, but never for Deno */
+  scriptManager: PackageManager;
+  /** Deno runs the scripts and is not in PATH, so a script cannot run */
+  denoMissing: boolean;
+  /** The warning for a named manager that is not in PATH, which a start that runs scripts prints */
+  fallbackWarning?: string;
 }
 
 /**
- * Discover workspace packages in the current directory
+ * Discover workspace packages in `root`, the current directory by default
  */
-export function discoverWorkspaces(): WorkspaceConfig {
+export function discoverWorkspaces(root = process.cwd()): WorkspaceConfig {
   const packages = new Map<string, WorkspaceInfo>();
-  const root = process.cwd();
 
-  // First detect the package manager being used
-  const packageManagerInfo = detectPackageManager(root);
-  const packageManager = packageManagerInfo.type;
+  const namedManager = detectNamedManager(root);
+  const named = namedManager ?? "npm";
+  const namedInPath = isInPath(named);
+  // npm cannot run a deno.json task, so a missing deno stays deno and a start that runs tasks stops
+  const fallsBack = !namedInPath && named !== "npm" && named !== "deno";
+  const scriptManager: PackageManager = fallsBack ? "npm" : named;
 
-  // Then check for workspace configuration based on package manager
   let workspaceType: PackageManager | null = null;
   let workspacePatterns: string[] = [];
 
-  // Always check for pnpm-workspace.yaml first, regardless of detected package manager
-  // This allows discovering pnpm workspace structure even when pnpm isn't installed
-  // TODO: I like pnpm but this is disgusting
   const pnpmWorkspacePath = path.join(root, "pnpm-workspace.yaml");
-  if (fs.existsSync(pnpmWorkspacePath)) {
+  // A repo with a Deno and a pnpm workspace keeps pnpm's list (#57)
+  const readsPnpmFile = namedManager === null || namedManager === "pnpm" || namedManager === "deno";
+  if (readsPnpmFile && fs.existsSync(pnpmWorkspacePath)) {
     workspaceType = "pnpm";
     workspacePatterns = parsePnpmWorkspace(pnpmWorkspacePath);
   } else {
     // If no pnpm workspace config, check based on package manager
-    switch (packageManager) {
+    switch (scriptManager) {
       case "npm":
       case "yarn":
       case "bun":
-      case "pnpm": {
-        // npm, yarn, bun, and pnpm (when no pnpm-workspace.yaml) can use package.json workspaces field
-        const rootPackageJsonPath = path.join(root, "package.json");
-        if (fs.existsSync(rootPackageJsonPath)) {
-          try {
-            const rootPackageJson = JSON.parse(fs.readFileSync(rootPackageJsonPath, "utf-8"));
-            workspacePatterns = getWorkspacePatternsFromPackageJson(rootPackageJson);
-            if (workspacePatterns.length > 0) {
-              workspaceType = packageManager;
-            }
-          } catch (e) {
-            // Ignore invalid package.json
-            if (process.env.MUXA_DEBUG) {
-              console.error(`[workspace] Failed to read root package.json:`, e);
-            }
-          }
-        }
+      case "pnpm":
+        workspacePatterns = packageJsonWorkspacePatterns(root);
+        break;
+      case "deno": {
+        // Deno also reads npm-style workspaces in package.json
+        const denoPatterns = denoWorkspacePatterns(readDenoConfig(root));
+        workspacePatterns =
+          denoPatterns.length > 0 ? denoPatterns : packageJsonWorkspacePatterns(root);
         break;
       }
     }
+    if (workspacePatterns.length > 0) workspaceType = scriptManager;
   }
+
+  // A Deno package can hold a deno.json, a package.json, or both
+  const readName = scriptManager === "deno" ? denoPackageName : packageJsonName;
 
   // Collect packages if workspace patterns were found
   if (workspacePatterns.length > 0) {
-    const workspacePackages = collectPackages(root, workspacePatterns);
-    mergeMaps(packages, workspacePackages);
+    mergeMaps(packages, collectPackages(root, workspacePatterns, readName));
   }
 
   // Always add root package if it exists (even without workspace config)
   const rootPackageJsonPath = path.join(root, "package.json");
-  if (fs.existsSync(rootPackageJsonPath)) {
-    try {
-      const pkg = JSON.parse(fs.readFileSync(rootPackageJsonPath, "utf-8"));
-      const info: WorkspaceInfo = {
-        name: pkg.name || "root",
-        path: ".",
-        dirName: path.basename(root),
-      };
-      packages.set(".", info);
-      if (pkg.name) {
-        packages.set(pkg.name, info);
-      }
-    } catch (e) {
-      // Ignore invalid package.json
-      if (process.env.MUXA_DEBUG) {
-        console.error(`[workspace] Failed to read root package.json:`, e);
-      }
-    }
+  const isRootPackage = fs.existsSync(rootPackageJsonPath)
+    ? isValidJson(rootPackageJsonPath)
+    : scriptManager === "deno" && readDenoConfig(root) !== null;
+  if (isRootPackage) {
+    const name = readName(root);
+    const info: WorkspaceInfo = { name: name ?? "root", path: ".", dirName: path.basename(root) };
+    packages.set(".", info);
+    if (name) packages.set(name, info);
   }
 
-  return { packages, root, type: workspaceType };
+  return {
+    packages,
+    root,
+    type: workspaceType,
+    namedManager,
+    scriptManager,
+    denoMissing: named === "deno" && !namedInPath,
+    ...(fallsBack && {
+      fallbackWarning: `${named} is not in PATH, so muxa runs scripts with npm.`,
+    }),
+  };
+}
+
+/** Each package once: `config.packages` holds a package under each name and path it answers to */
+export function uniquePackages(config: WorkspaceConfig): WorkspaceInfo[] {
+  return [...new Set(config.packages.values())];
 }
 
 /**
@@ -110,19 +127,7 @@ export function resolvePackage(identifier: string, config: WorkspaceConfig): Wor
   const info = config.packages.get(identifier);
 
   if (!info) {
-    // Check if it's an ambiguous directory name by looking at all packages
-    const allInfos = Array.from(config.packages.values());
-
-    // Remove duplicates before checking
-    const seen = new Set<string>();
-    const uniqueInfos: WorkspaceInfo[] = [];
-    for (const info of allInfos) {
-      const key = `${info.name}:${info.path}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        uniqueInfos.push(info);
-      }
-    }
+    const uniqueInfos = uniquePackages(config);
 
     const matches = uniqueInfos.filter((value) => value.dirName === identifier);
 
@@ -146,22 +151,82 @@ export function resolvePackage(identifier: string, config: WorkspaceConfig): Wor
   return info;
 }
 
+/** A `-s` or `-w` command as the parser gives it */
+export type ScriptOrPackageCommand =
+  | Pick<ScriptCommand, "type" | "target" | "script">
+  | Pick<PackageCommand, "type" | "target" | "command">;
+
+/** How a `-s` or `-w` command runs: the command, the Package directory, and the Package */
+export interface CommandInPackage {
+  command: string;
+  dir: string;
+  info: WorkspaceInfo;
+}
+
+export const NO_WORKSPACE_CONFIG_ERROR =
+  "No workspace configuration found\n" +
+  "Please ensure you're in a monorepo root with workspaces configured";
+
+/**
+ * The command and Package directory of each command, in its order. Before any of them, throws
+ * the Deno-missing error when one runs a script, then the error for a missing workspace config when
+ * one needs it (`-s .` runs a root script, which needs none). Then throws, for each command in turn,
+ * the error for an unknown Package and for a missing script or Deno task.
+ */
+export function packageCommands(
+  workspace: WorkspaceConfig,
+  commands: readonly ScriptOrPackageCommand[],
+): CommandInPackage[] {
+  if (workspace.denoMissing && commands.some((cmd) => cmd.type === "script")) {
+    throw new Error(DENO_MISSING_ERROR);
+  }
+  const needsConfig = commands.some((cmd) => cmd.type === "workspace" || cmd.target !== ".");
+  if (needsConfig && workspace.type === null) throw new Error(NO_WORKSPACE_CONFIG_ERROR);
+
+  return commands.map((cmd) => {
+    const info = resolvePackage(cmd.target, workspace);
+    const dir = path.join(workspace.root, info.path);
+    if (cmd.type === "workspace") return { command: cmd.command, dir, info };
+    if (workspace.scriptManager === "deno") {
+      validateDenoTask(cmd.script, dir, info.name, workspace.root);
+    } else {
+      validateScript(cmd.script, dir, info.name);
+    }
+    const command = `${runCommand(workspace.scriptManager)} ${quotedWord(cmd.script)}`;
+    return { command, dir, info };
+  });
+}
+
+/** The warning a start prints before it runs scripts with npm in place of the named manager */
+export function startWarning(
+  workspace: WorkspaceConfig,
+  commands: readonly Pick<ParsedCommand, "type">[],
+): string | undefined {
+  return commands.some(({ type }) => type === "script") ? workspace.fallbackWarning : undefined;
+}
+
+/**
+ * The scripts of the root `package.json`, and the manager whose run command a script that muxa
+ * migrate writes uses: the named one even when it is not in PATH, because the script runs on other
+ * machines, or npm when none is named
+ */
+export function rootScripts(workspace: WorkspaceConfig): {
+  scripts: Record<string, string>;
+  manager: PackageManager;
+} {
+  const { scripts } = readPackageScripts(path.join(workspace.root, "package.json"));
+  return { scripts, manager: workspace.namedManager ?? "npm" };
+}
+
+export function runCommand(manager: PackageManager): string {
+  return manager === "deno" ? "deno task" : `${manager} run`;
+}
+
 /**
  * List all workspace packages in a formatted way
  */
 export function formatWorkspaceList(config: WorkspaceConfig): string {
-  const allInfos = Array.from(config.packages.values());
-  // Remove duplicates by name+path combination
-  const seen = new Set<string>();
-  const uniqueInfos: WorkspaceInfo[] = [];
-
-  for (const info of allInfos) {
-    const key = `${info.name}:${info.path}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      uniqueInfos.push(info);
-    }
-  }
+  const uniqueInfos = uniquePackages(config);
 
   if (uniqueInfos.length === 0) {
     return "No workspaces found in current directory";
@@ -212,37 +277,65 @@ export function getWorkspacePatternsFromPackageJson(packageJson: {
   return [];
 }
 
-function parsePnpmWorkspace(filePath: string): string[] {
-  // Simple YAML parser for pnpm-workspace.yaml
-  // This is a basic implementation - could be enhanced with a proper YAML parser
-  const content = fs.readFileSync(filePath, "utf-8");
-  const patterns: string[] = [];
-
-  const lines = content.split("\n");
-  let inPackages = false;
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed === "packages:") {
-      inPackages = true;
-      continue;
+/** The `name` of the package.json in `dir`, or null when it has none or cannot be read */
+function packageJsonName(dir: string): string | null {
+  const pkgJsonPath = path.join(dir, "package.json");
+  if (!fs.existsSync(pkgJsonPath)) return null;
+  try {
+    const name: unknown = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8")).name;
+    return typeof name === "string" && name !== "" ? name : null;
+  } catch (e) {
+    if (process.env.MUXA_DEBUG) {
+      console.error(`[workspace] Failed to read package.json at ${pkgJsonPath}:`, e);
     }
-
-    if (inPackages && trimmed.startsWith("-")) {
-      // Extract pattern, removing quotes if present
-      const pattern = trimmed
-        .substring(1)
-        .trim()
-        .replace(/^['"]|['"]$/g, "");
-
-      // Skip negation patterns
-      if (!pattern.startsWith("!")) {
-        patterns.push(pattern);
-      }
-    }
+    return null;
   }
+}
 
-  return patterns;
+/** The patterns of the `workspaces` field of the root package.json, or none when it cannot be read */
+function packageJsonWorkspacePatterns(root: string): string[] {
+  const rootPackageJsonPath = path.join(root, "package.json");
+  if (!fs.existsSync(rootPackageJsonPath)) return [];
+  try {
+    return getWorkspacePatternsFromPackageJson(
+      JSON.parse(fs.readFileSync(rootPackageJsonPath, "utf-8")),
+    );
+  } catch (e) {
+    if (process.env.MUXA_DEBUG) {
+      console.error(`[workspace] Failed to read root package.json:`, e);
+    }
+    return [];
+  }
+}
+
+function isValidJson(file: string): boolean {
+  try {
+    JSON.parse(fs.readFileSync(file, "utf-8"));
+    return true;
+  } catch (e) {
+    if (process.env.MUXA_DEBUG) console.error(`[workspace] Failed to read ${file}:`, e);
+    return false;
+  }
+}
+
+/** A Deno package's name: deno.json `name`, then package.json `name` */
+function denoPackageName(dir: string): string | null {
+  const name = readDenoConfig(dir)?.name;
+  return typeof name === "string" && name !== "" ? name : packageJsonName(dir);
+}
+
+/** The `packages` patterns of a pnpm-workspace.yaml, or none when it cannot be read */
+function parsePnpmWorkspace(filePath: string): string[] {
+  try {
+    const doc: unknown = parseYaml(fs.readFileSync(filePath, "utf-8"));
+    const packages =
+      doc !== null && typeof doc === "object" && "packages" in doc ? doc.packages : undefined;
+    if (!Array.isArray(packages)) return [];
+    return packages.filter((p): p is string => typeof p === "string" && p !== "");
+  } catch (e) {
+    if (process.env.MUXA_DEBUG) console.error(`[workspace] Failed to read ${filePath}:`, e);
+    return [];
+  }
 }
 
 /**
@@ -268,95 +361,39 @@ function parsePnpmWorkspace(filePath: string): string[] {
  * // "core" → WorkspaceInfo (only if no other package has dirName "core")
  * // "utils" → WorkspaceInfo (only if no other package has dirName "utils")
  */
-function collectPackages(root: string, patterns: string[]): Map<string, WorkspaceInfo> {
+function collectPackages(
+  root: string,
+  patterns: string[],
+  readName: (dir: string) => string | null,
+): Map<string, WorkspaceInfo> {
   const packages = new Map<string, WorkspaceInfo>();
   const allPackageInfos: WorkspaceInfo[] = [];
 
-  for (const pattern of patterns) {
-    if (pattern === "*") {
-      // Handle root level wildcard
-      const entries = fs.readdirSync(root);
-
-      for (const entry of entries) {
-        const pkgPath = path.join(root, entry);
-        const pkgJsonPath = path.join(pkgPath, "package.json");
-
-        if (fs.existsSync(pkgJsonPath) && fs.statSync(pkgPath).isDirectory()) {
-          try {
-            const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8"));
-            if (pkg.name) {
-              const info: WorkspaceInfo = {
-                name: pkg.name,
-                path: entry,
-                dirName: entry,
-              };
-              allPackageInfos.push(info);
-            }
-          } catch (e) {
-            // Skip invalid package.json files
-            if (process.env.MUXA_DEBUG) {
-              console.error(`[workspace] Failed to read package.json at ${pkgJsonPath}:`, e);
-            }
-          }
-        }
-      }
-    } else if (pattern.endsWith("/*")) {
-      // Simple directory listing
-      const baseDir = pattern.slice(0, -2);
-      const basePath = path.join(root, baseDir);
-
-      if (fs.existsSync(basePath) && fs.statSync(basePath).isDirectory()) {
-        const entries = fs.readdirSync(basePath);
-
-        for (const entry of entries) {
-          const pkgPath = path.join(basePath, entry);
-          const pkgJsonPath = path.join(pkgPath, "package.json");
-
-          if (fs.existsSync(pkgJsonPath)) {
-            try {
-              const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8"));
-              if (pkg.name) {
-                const info: WorkspaceInfo = {
-                  name: pkg.name,
-                  path: path.relative(root, pkgPath),
-                  dirName: entry,
-                };
-                allPackageInfos.push(info);
-              }
-            } catch (e) {
-              // Skip invalid package.json files
-              if (process.env.MUXA_DEBUG) {
-                console.error(`[workspace] Failed to read package.json in yarn workspace:`, e);
-              }
-            }
-          }
-        }
-      }
-    } else {
-      // Direct path pattern
-      const pkgPath = path.join(root, pattern);
-      const pkgJsonPath = path.join(pkgPath, "package.json");
-
-      if (fs.existsSync(pkgJsonPath)) {
-        try {
-          const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, "utf-8"));
-          if (pkg.name) {
-            const info: WorkspaceInfo = {
-              name: pkg.name,
-              path: path.relative(root, pkgPath),
-              dirName: path.basename(pkgPath),
-            };
-            allPackageInfos.push(info);
-          }
-        } catch (e) {
-          // Skip invalid package.json files
-          if (process.env.MUXA_DEBUG) {
-            console.error(`[workspace] Failed to read package.json in pnpm workspace:`, e);
-          }
-        }
-      }
+  const addPackage = (pkgPath: string) => {
+    if (!fs.existsSync(pkgPath) || !fs.statSync(pkgPath).isDirectory()) return;
+    const name = readName(pkgPath);
+    if (name) {
+      allPackageInfos.push({
+        name,
+        path: path.relative(root, pkgPath),
+        dirName: path.basename(pkgPath),
+      });
     }
-  }
+  };
+
+  // Every package manager skips node_modules
+  const glob = (globs: string[]) =>
+    fs
+      .globSync(globs, { cwd: root, exclude: ["**/node_modules", "**/node_modules/**"] })
+      .map((p) => path.normalize(p));
+  const dirs = new Set(glob(patterns.filter((p) => !p.startsWith("!"))));
+  // A `!` pattern removes the directories it matches, not the packages inside them, as npm and pnpm do,
+  // wherever it stands (docs/limitations.md)
+  const negated = patterns.filter((p) => p.startsWith("!")).map((p) => p.slice(1));
+  for (const dir of glob(negated)) dirs.delete(dir);
+  // The root is listed on its own, after the workspace's packages
+  dirs.delete(".");
+  for (const dir of [...dirs].sort()) addPackage(path.join(root, dir));
 
   // Now map all packages, checking for conflicts
   const dirNameConflicts = new Map<string, WorkspaceInfo[]>();
@@ -369,16 +406,14 @@ function collectPackages(root: string, patterns: string[]): Map<string, Workspac
     packages.set(info.path, info);
     packages.set(`./${info.path}`, info);
 
-    // Track directory name conflicts
-    if (!dirNameConflicts.has(info.dirName)) {
-      dirNameConflicts.set(info.dirName, []);
-    }
-    dirNameConflicts.get(info.dirName)!.push(info);
+    const conflicts = dirNameConflicts.get(info.dirName) ?? [];
+    conflicts.push(info);
+    dirNameConflicts.set(info.dirName, conflicts);
   }
 
-  // Only map by directory name if it's unambiguous
+  const names = new Set(allPackageInfos.map((info) => info.name));
   for (const [dirName, infos] of dirNameConflicts.entries()) {
-    if (infos.length === 1) {
+    if (infos.length === 1 && !names.has(dirName)) {
       const info = infos[0];
       if (info) {
         packages.set(dirName, info);
@@ -387,4 +422,175 @@ function collectPackages(root: string, patterns: string[]): Map<string, Workspac
   }
 
   return packages;
+}
+
+/**
+ * The manager the directory names, in this order: a lockfile, a Deno config, the `packageManager`
+ * field. Null when nothing names one.
+ */
+function detectNamedManager(root: string): PackageManager | null {
+  return (
+    detectFromLockfile(root) ?? (isDenoRoot(root) ? "deno" : null) ?? detectFromPackageJson(root)
+  );
+}
+
+function detectFromLockfile(rootDir: string): PackageManager | null {
+  const lockfiles: Array<[string, PackageManager]> = [
+    ["bun.lock", "bun"],
+    ["bun.lockb", "bun"],
+    ["yarn.lock", "yarn"],
+    ["pnpm-lock.yaml", "pnpm"],
+    ["package-lock.json", "npm"],
+  ];
+
+  for (const [lockfile, manager] of lockfiles) {
+    if (fs.existsSync(path.join(rootDir, lockfile))) {
+      return manager;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * A Deno repo often has no deno.lock until it has dependencies, so a `workspace` field counts
+ * too, and so does a deno.json with no package.json, where npm runs nothing
+ */
+function isDenoRoot(rootDir: string): boolean {
+  if (fs.existsSync(path.join(rootDir, "deno.lock"))) return true;
+  const config = readDenoConfig(rootDir);
+  if (config && !fs.existsSync(path.join(rootDir, "package.json"))) return true;
+  return denoWorkspacePatterns(config).length > 0;
+}
+
+function detectFromPackageJson(rootDir: string): PackageManager | null {
+  const packageJsonPath = path.join(rootDir, "package.json");
+  if (!fs.existsSync(packageJsonPath)) {
+    return null;
+  }
+
+  try {
+    const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf-8"));
+    if (packageJson.packageManager) {
+      // Extract the package manager name from strings like "pnpm@8.0.0"
+      const match = packageJson.packageManager.match(/^(npm|yarn|pnpm|bun)@/);
+      if (match) {
+        return match[1] as PackageManager;
+      }
+    }
+  } catch (e) {
+    if (process.env.MUXA_DEBUG) {
+      console.error("Failed to read package.json:", e);
+    }
+  }
+
+  return null;
+}
+
+interface ScriptInfo {
+  scripts: Record<string, string>;
+  /** 1-based */
+  scriptsLine?: number;
+}
+
+/** The scripts of a package.json, and the line of its `scripts` key */
+function readPackageScripts(packageJsonPath: string): ScriptInfo {
+  if (!fs.existsSync(packageJsonPath)) {
+    throw new Error(`Package.json not found at ${packageJsonPath}`);
+  }
+
+  const content = fs.readFileSync(packageJsonPath, "utf-8");
+  const packageJson = JSON.parse(content);
+
+  const scripts = packageJson.scripts || {};
+  return { scripts, scriptsLine: topLevelKeyLine(content, "scripts") };
+}
+
+function validateScript(scriptName: string, packagePath: string, packageName: string): void {
+  const packageJsonPath = path.join(packagePath, "package.json");
+  const { scripts, scriptsLine } = readPackageScripts(packageJsonPath);
+
+  if (!scripts[scriptName]) {
+    const availableScripts = Object.keys(scripts).sort();
+
+    let errorMessage = `Script '${scriptName}' not found in ${packageName} (${fileAtLine(packageJsonPath, scriptsLine)})`;
+
+    if (availableScripts.length > 0) {
+      errorMessage += `\nAvailable scripts: ${availableScripts.join(", ")}`;
+    } else {
+      errorMessage += `\nNo scripts defined in package.json`;
+    }
+
+    throw new Error(errorMessage);
+  }
+}
+
+/**
+ * Check a task the way `deno task` finds it: the member's deno.json tasks, its package.json
+ * scripts, then the root deno.json tasks
+ */
+function validateDenoTask(
+  taskName: string,
+  packagePath: string,
+  packageName: string,
+  rootDir: string,
+): void {
+  const memberConfig = readDenoConfig(packagePath);
+  const packageJsonPath = path.join(packagePath, "package.json");
+  const packageScripts = fs.existsSync(packageJsonPath)
+    ? readPackageScripts(packageJsonPath)
+    : null;
+  const rootConfig =
+    path.resolve(rootDir) === path.resolve(packagePath) ? null : readDenoConfig(rootDir);
+
+  const available = new Set([
+    ...denoTaskNames(memberConfig),
+    ...Object.keys(packageScripts?.scripts ?? {}),
+    ...denoTaskNames(rootConfig),
+  ]);
+  if (available.has(taskName)) return;
+
+  const where = memberConfig
+    ? fileAtLine(memberConfig.file, memberConfig.tasksLine)
+    : fileAtLine(packageJsonPath, packageScripts?.scriptsLine);
+  let errorMessage = `Task '${taskName}' not found in ${packageName} (${where})`;
+  if (rootConfig && denoTaskNames(rootConfig).length > 0) {
+    errorMessage += ` or in the root tasks (${fileAtLine(rootConfig.file, rootConfig.tasksLine)})`;
+  }
+  errorMessage +=
+    available.size > 0
+      ? `\nAvailable tasks: ${[...available].sort().join(", ")}`
+      : "\nNo tasks defined";
+  throw new Error(errorMessage);
+}
+
+/** `file:line`, which an editor's terminal opens at that line */
+function fileAtLine(file: string, line: number | undefined): string {
+  return line ? `${file}:${line}` : file;
+}
+
+/** Whether a `PATH` directory holds the program, read with no `which`, which Windows lacks */
+function isInPath(packageManager: PackageManager): boolean {
+  const extensions =
+    process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";") : [""];
+  return (
+    (process.env.PATH ?? "")
+      .split(path.delimiter)
+      // A Windows PATH entry can hold its directory in double quotes
+      .map((dir) => dir.replace(/^"(.*)"$/, "$1"))
+      .filter(Boolean)
+      .some((dir) =>
+        extensions.some((ext) => isExecutableFile(path.join(dir, packageManager + ext))),
+      )
+  );
+}
+
+function isExecutableFile(file: string): boolean {
+  try {
+    if (!fs.statSync(file).isFile()) return false;
+    fs.accessSync(file, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }

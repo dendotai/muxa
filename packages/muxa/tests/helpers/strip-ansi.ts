@@ -6,11 +6,14 @@
 export function stripAnsi(str: string): string {
   return (
     str
-      // eslint-disable-next-line no-control-regex
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape codes are control characters
       .replace(/[\u001b\u009b]\[[0-9;]*[CHf]/g, " ")
+      // Cursor save and restore, which the general pattern reads as a number that eats the next letter
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape codes are control characters
+      .replace(/\u001b[78]/g, "")
       .replace(
-        // eslint-disable-next-line no-control-regex
-        /[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g,
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape codes are control characters
+        /[\u001b\u009b][[()#;?>]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g,
         "",
       )
   );

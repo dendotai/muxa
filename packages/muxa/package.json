@@ -2,24 +2,17 @@
   "name": "@den-ai/muxa",
   "version": "0.0.0",
   "description": "Run your entire dev stack in multiple virtual terminals with one concise command instead of long config files. Built-in monorepo support, preserved interactivity, and clean output.",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "type": "module",
   "bin": {
     "muxa": "dist/index.js"
   },
   "scripts": {
-    "build": "bun build ./src/index.ts --outdir ./dist --target node --external koffi && tsc --emitDeclarationOnly",
-    "test": "MUXA_TEST_MODE=true bun test",
-    "test:clean": "MUXA_TEST_MODE=true CI=true bun test --bail",
-    "test:watch": "MUXA_TEST_MODE=true bun test --watch",
-    "test:coverage": "MUXA_TEST_MODE=true bun test --coverage --coverage-reporter=lcov",
+    "build": "bun build ./src/index.ts --outdir ./dist --target node --sourcemap=linked && tsc --emitDeclarationOnly",
+    "test": "vitest run",
+    "test:clean": "vitest run --bail 1",
+    "test:watch": "vitest",
     "typecheck": "tsc --noEmit --skipLibCheck",
-    "prepack": "bun run build",
-    "lint:ts": "eslint .",
-    "lint:md": "markdownlint '**/*.md' --ignore node_modules",
-    "lint": "bun run lint:ts && bun run lint:md",
-    "lint:fix": "bun run lint:ts --fix && bun run lint:md --fix"
+    "prepack": "bun run build"
   },
   "keywords": [
     "concurrently",
@@ -35,16 +28,18 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
+    "@den-ai/yeah-no": "1.1.2",
     "@total-typescript/tsconfig": "1.0.4",
     "@types/bun": "1.4.5",
-    "@typescript-eslint/eslint-plugin": "8.38.0",
-    "@typescript-eslint/parser": "8.38.0",
-    "eslint": "9.32.0",
-    "markdownlint-cli": "0.45.0",
-    "typescript": "5.9.2"
+    "@types/node": "26.6.11",
+    "@xterm/headless": "6.0.0",
+    "jsonc-parser": "3.3.1",
+    "node-pty": "1.2.0-beta.19",
+    "typescript": "7.0.2",
+    "yaml": "2.9.1"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.17.0"
   },
   "repository": {
     "type": "git",
@@ -54,13 +49,6 @@
     "dist"
   ],
   "dependencies": {
-    "koffi": "^3.3.8"
-  },
-  "optionalDependencies": {
-    "@den-ai/dekit-canary-darwin-arm64": "0.0.0-canary.20261125.g7d56bc2",
-    "@den-ai/dekit-canary-darwin-x64": "0.0.0-canary.20261125.g7d56bc2",
-    "@den-ai/dekit-canary-linux-arm64": "0.0.0-canary.20261125.g7d56bc2",
-    "@den-ai/dekit-canary-linux-x64": "0.0.0-canary.20261125.g7d56bc2",
-    "@den-ai/dekit-canary-win32-x64": "0.0.0-canary.20261125.g7d56bc2"
+    "@dekit/cli": "0.11.0"
   }
 }

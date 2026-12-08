@@ -38,6 +38,12 @@ The docs are served under `/muxa/docs`, set once in `base-path.ts`. The product 
 
 The docs use Inter from `@fontsource-variable/inter`, imported in `src/styles/app.css` and set as `--font-sans`, as Stack's web app does with Geist. Fumadocs UI sets no font of its own. The font files are served from the site itself, and the browser fetches only the character sets a page uses.
 
+## Images
+
+- Decision: images in the content are hosted on Cloudflare R2, never on a third-party host such as shields.io.
+  - The build reads the size of each remote image from its host, so the page reserves its space; a host that is slow or down fails the build ([issue #98](https://github.com/dendotai/muxa/issues/98)).
+- Rejected: badges on the docs pages; `external: false` in the image plugin's options, because a page without image sizes moves when the image loads.
+
 ## Search
 
 Search uses Orama over a static index.
@@ -63,7 +69,7 @@ The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request th
   - These routes win over the den.ai main site's Worker, which holds the Custom Domain `den.ai` and the route `den.ai/*`: Cloudflare runs a route before a Custom Domain on the same hostname, and the more specific route first.
   - The workers.dev URL and preview URLs are off, so no second public copy exists.
 - Decision: the site deploys only from `main`, and pull requests get no preview deploy.
-  - The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) builds the site on each pull request and deploys on a push to `main`.
+  - The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) builds the site on each pull request and deploys on a push to `main` or a manual run on `main`.
   - Its Cloudflare API token needs permission to claim routes on the `den.ai` zone.
 - Rejected: Next.js, `docs.den.ai`, PR previews.
 

@@ -3,19 +3,18 @@
   "compilerOptions": {
     "outDir": "./dist",
     "rootDir": ".",
-    "types": ["bun"],
+    "types": ["node"],
     "emitDeclarationOnly": true,
     "composite": true,
     "module": "ESNext",
     "moduleResolution": "bundler",
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true,
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
       "@tests/*": ["./tests/*"]
     }
   },
-  "include": ["src/**/*", "tests/**/*", "scripts/**/*", "package.json"],
+  "include": ["src/**/*", "tests/**/*", "package.json"],
   "exclude": ["node_modules", "dist"]
 }

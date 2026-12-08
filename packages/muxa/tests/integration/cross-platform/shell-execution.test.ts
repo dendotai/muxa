@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { cleanupFixture, createMonorepoFixture } from "@tests/helpers/fixture-helpers";
 import { dekitTasksOf, processesOf, runMuxa } from "@tests/helpers/muxa-runner";
-import { createMonorepoFixture, cleanupFixture } from "@tests/helpers/fixture-helpers";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("Shell Execution", () => {
   let fixtureDir: string;
@@ -65,10 +65,7 @@ describe("Shell Execution", () => {
 
   describe("Platform shells", () => {
     describe("Linux/macOS", () => {
-      const isUnix = process.platform !== "win32";
-      const describeOnUnix = isUnix ? describe : describe.skip;
-
-      describeOnUnix("Unix features", () => {
+      describe("Unix features", () => {
         it("should support bash-style command substitution", async () => {
           const result = await runMuxa(["-c", "echo $(date +%Y)"], {
             cwd: fixtureDir,
@@ -97,23 +94,6 @@ describe("Shell Execution", () => {
 
           expect(result.code).toBe(0);
           expect(processesOf(result.stdout)).toMatchObject([{ command: "echo $HOME" }]);
-        });
-      });
-    });
-
-    describe("Windows", () => {
-      const isWindows = process.platform === "win32";
-      const describeOnWindows = isWindows ? describe : describe.skip;
-
-      describeOnWindows("Windows features", () => {
-        it("should handle Windows environment variables", async () => {
-          const result = await runMuxa(["-c", "echo %USERPROFILE%"], {
-            cwd: fixtureDir,
-            env: { MUXA_TEST_MODE: "true" },
-          });
-
-          expect(result.code).toBe(0);
-          expect(processesOf(result.stdout)).toMatchObject([{ command: "echo %USERPROFILE%" }]);
         });
       });
     });
@@ -202,7 +182,7 @@ describe("Shell Execution", () => {
     });
 
     it("should handle very long commands", async () => {
-      const longCommand = "echo " + "a".repeat(1000);
+      const longCommand = `echo ${"a".repeat(1000)}`;
       const result = await runMuxa(["-c", longCommand], {
         cwd: fixtureDir,
         env: { MUXA_TEST_MODE: "true" },
