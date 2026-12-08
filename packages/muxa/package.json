@@ -25,7 +25,7 @@
     "mprocs",
     "dekit"
   ],
-  "author": "",
+  "author": "Den Kasyanov",
   "license": "MIT",
   "devDependencies": {
     "@den-ai/yeah-no": "1.1.2",
@@ -43,12 +43,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/dendotai/muxa"
+    "url": "git+https://github.com/dendotai/muxa.git",
+    "directory": "packages/muxa"
   },
   "files": [
     "dist/index.js"
   ],
   "dependencies": {
     "@dekit/cli": "0.11.0"
-  }
+  },
+  "homepage": "https://docs.den.ai/muxa",
+  "bugs": "https://github.com/dendotai/muxa/issues"
 }
