@@ -30,7 +30,7 @@ Biome's `noImportCycles` fails an import cycle; a type-only import does not coun
 
 ## Command context
 
-`CommandContext` in `packages/muxa/src/command-context.ts` holds what a command reads from outside muxa: the directory, the question function, the output, whether stdin is a terminal, the `Dekit`, and test mode. `commandContext` in `packages/muxa/src/index.ts` builds it once and is the one reader of `MUXA_TEST_MODE`; `runClean`, `runMigrate` and `controlProcess` take it, and `StartContext` extends it with what only a start reads. In test mode the entry point gives `testModeDekit` to the start alone; `restart`, `stop`, and `start` keep the real dekit, so they act on a runner a test started. Each returns muxa's exit code, and only the entry point ends the process. `muxa logs` and `muxa workspaces` take none, because `muxa logs` needs the real output stream to exit on a closed pipe.
+`CommandContext` in `packages/muxa/src/command-context.ts` holds what a command reads from outside muxa: the directory, the question function, the output, whether stdin is a terminal, the `Dekit`, and test mode. `commandContext` in `packages/muxa/src/index.ts` builds it once and is the one reader of `MUXA_TEST_MODE`; `runClean`, `runMigrate`, `controlProcess` and `printLog` take it, `StartContext` extends it with what only a start reads, and `LogsContext` extends it with `stdout`, the real output stream from `stdoutLogOutput`, so `muxa logs` exits on a closed pipe. In test mode the entry point gives `testModeDekit` to the start alone; `restart`, `stop`, and `start` keep the real dekit, so they act on a runner a test started. Each returns muxa's exit code, and only the entry point ends the process. `muxa workspaces` takes none.
 
 ## Workspace
 
