@@ -137,16 +137,21 @@ muxa -c 'npm run build && npm test' -c 'echo "Done" || exit 1'
 - `-i, --image [KEY=value ...] <image> [name]` - Run a Docker image, with its ports on `127.0.0.1` and its data kept between runs
 - `-k, --kill-others` - When one process exits, stop every process and exit with its code
 - `--dep <tab name>` - After a process's parts: start it once that process is ready
-- `--ready <check>` - After a process's parts: when it counts as ready, as `tcp:5432` or `http://localhost:3000/health`
+- `--ready <check>` - After a process's parts: when it counts as ready: `tcp:<port>`, `http://<url>`, `log:<text>`, `cmd:<command>`, or `file:<path>`; with none, once it starts
 - `-h, --help` - Display help
 - `-V, --version` - Display version
 - `workspaces`, `ws` - List the packages muxa finds
-- `logs <process>` - Print a process's output since the last start
+- `logs <process> [-f, --follow]` - Print a process's output since the last start; `-f` prints new output until `Ctrl+C`
 - `restart <process>`, `stop <process>`, `start <process>` - Restart, stop, or start a process of the running muxa
+- `migrate [--dry-run] [-y, --yes]` - Try a muxa command in place of each parallel script in `package.json`, then replace it; `--dry-run` lists the scripts and changes nothing
+- `check` - List the scripts `muxa migrate` replaces
+- `clean [-y, --yes]` - Delete the log files of every directory where muxa ran
+
+A first word of `workspaces`, `ws`, `check`, `migrate`, `logs`, `restart`, `stop`, `start` or `clean` is a muxa command. To run a program with one of these names, use `-c`: `muxa -c logs`.
 
 `-s` takes no script arguments; use `-w backend 'npm run test -- --watch'` for those.
 
-Without a name in the command, the tab name is the command (`-c` and basic mode), the package's directory and the script (`-s`: `backend:dev`, or `.:dev` for `.`), the package's directory (`-w`), the Compose service (`-d`), or the last part of the image name, with no tag (`-i`: `postgres:16` gives `postgres`). A name holds no comma and does not start with `-`. When two processes have one name, given in the command or taken from a package, muxa asks before it starts them, and a `--dep` on that name stops muxa.
+Without a name in the command, the tab name is the command (`-c` and basic mode), the package's directory and the script (`-s`: `backend:dev`, or `.:dev` for `.`), the package's directory (`-w`), the Compose service (`-d`), or the last part of the image name, with no tag (`-i`: `postgres:16` gives `postgres`). A name does not start with `-`. When two processes have one name, given in the command or taken from a package, muxa asks before it starts them, and a `--dep` on that name stops muxa.
 
 ## Keys
 
@@ -164,11 +169,11 @@ Without a name in the command, the tab name is the command (`-c` and basic mode)
 | `q`, then `d`                       | Detach: exit and leave every process running                     |
 | `q`, then `r`                       | Switch project: open the screen of a runner in another directory |
 
-Every other process keeps running when one exits, and muxa stays open until you quit. After Detach, `muxa` in the same directory opens the screen on the running processes again.
+Without `-k`, every other process keeps running when one exits, and muxa stays open until you quit. After Detach, `muxa` in the same directory opens the screen on the running processes again.
 
 ## Logs for Agents
 
-muxa writes each process's output to `.muxa/logs/<process>.log`, the screen's hidden processes and scrolled-off lines included. An agent such as Claude Code reads it there, or with `muxa logs <process>`.
+muxa writes each process's output to `.muxa/logs/<process>.log`, the screen's hidden processes and scrolled-off lines included. In a directory with no `package.json`, `deno.json` or `deno.jsonc`, it writes to `~/.local/state/muxa/logs/<directory>/` (`$XDG_STATE_HOME`). An agent such as Claude Code reads it there, or with `muxa logs <process>`.
 
 To tell your agent, add this line to your `CLAUDE.md`:
 
@@ -212,7 +217,7 @@ In a directory with none of these files, muxa reads the same keys from `~/.confi
 
 - The exit code of the process that ended, with `-k`; 128 plus the signal's number when a signal stopped it
 - `0` - You quit muxa, even when a process failed, or a signal stopped it. Also `restart`, `stop` and `start` that reached the process
-- `1` - muxa stopped before it started any process: a bad argument, an unknown package or script, a Settings error, a rejected duplicate name, muxa inside muxa, no terminal, or no dekit binary for the platform. Also `logs` with no log file for the process, and `restart`, `stop` and `start` that did not reach it
+- `1` - muxa stopped before it started any process: a bad argument, an unknown package or script, a Settings error, a rejected duplicate name, a declined replacement of a running process (always declined with no terminal), a declined start without log files, muxa inside muxa, no terminal, no dekit binary for the platform, or a dekit that fails to start. Also `logs` with no log file for the process, and `restart`, `stop` and `start` that did not reach it
 
 ## Important Usage Notes
 
@@ -338,7 +343,7 @@ muxa -c 'npm run lint && npm run build' -c 'npm test || exit 1'
 - Better output formatting
 - Built-in workspace support
 - Cleaner syntax for complex commands
-- `npx @den-ai/muxa migrate` converts the `concurrently` and `run-p` scripts of a `package.json`
+- `npx @den-ai/muxa migrate` converts the `concurrently`, `run-p` and `npm-run-all --parallel` scripts of a `package.json`
 
 ### vs mprocs (direct usage)
 
