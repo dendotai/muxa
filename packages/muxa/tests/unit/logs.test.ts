@@ -118,7 +118,7 @@ describe("muxa logs", () => {
   it("finds the start line and keeps every character of a long log", async () => {
     const line = `${"é🙂".repeat(20)}\r\n`;
     const { text } = await printed(`${START_1}old\r\n${START_2}${line.repeat(5000)}`);
-    expect(text).toBe(START_2 + line.replace("\r", "").repeat(5000));
+    expect(text).toBe(START_2 + line.replaceAll("\r", "").repeat(5000));
   });
 
   it("ends with the exit code of a reader that is gone", async () => {
