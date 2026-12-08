@@ -34,7 +34,7 @@ The rules are the `conventionalcommits` preset, which reads the `!`, with semant
 ## How npm publishing works
 
 - The `Publish to npm` step of `release.yml` publishes from `packages/muxa`, after semantic-release made the tag. It runs `npm version` with the tag's version, then `npm publish`.
-- It runs only when a file the package ships from changed since the previous tag: a file in `packages/muxa/`, or the root `README.md`, which the step copies into the package. `PUBLISHED_PATHS` in `release/npm-changes.mjs` is that list, and the script compares the previous tag with the new tag.
+- It runs only when a file the package ships from changed since the previous tag: a file in `packages/muxa/`, the root `README.md`, which the step copies into the package, or the root `LICENSE`, which the build writes into the package's `LICENSE.md`. `PUBLISHED_PATHS` in `release/npm-changes.mjs` is that list, and the script compares the previous tag with the new tag.
   - A merge that changes only a site (`apps/docs`) makes a tag and a GitHub release, and npm gets nothing. The next publish takes the newest tag's version, so the versions on npm skip numbers (`0.5.0`, then `0.5.3`).
   - `@den-ai/muxa` can get a minor or a major from a change to a site, because the repo has one version.
   - A change to `bun.lock` alone starts no publish. Each direct dependency has an exact version in `packages/muxa/package.json`, so its update changes that file.
