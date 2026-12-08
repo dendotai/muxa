@@ -6,7 +6,7 @@ import {
   readComposeServices,
 } from "../compose";
 import { imageCommand, imageTabName, volumePrefix } from "../image";
-import type { ParsedCommand, ParseResult, ReadyCheck } from "../parser";
+import type { ParsedCommand, ReadyCheck, StartCommand } from "../parser";
 import { listText } from "../utils";
 import { type CommandInPackage, packageCommands, type WorkspaceConfig } from "../workspace";
 import { type NamedProcess, nameProcesses } from "./names";
@@ -62,7 +62,7 @@ type Named = Planned & Pick<Process, "typed" | "tabName" | "taskPath">;
  * starts.
  */
 export function planProcesses(
-  parsed: ParseResult,
+  parsed: StartCommand,
   workspace: WorkspaceConfig,
   cwd = process.cwd(),
   running: NamedProcess[] = [],

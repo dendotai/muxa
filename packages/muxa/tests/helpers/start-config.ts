@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
+import { parseStart } from "@tests/helpers/parse-start";
 import { parse as parseYaml } from "yaml";
-import { parseArguments } from "@/parser";
 import type { DekitConfig } from "@/runner";
 import { runStart } from "@/start";
 import { formatError } from "@/utils";
@@ -29,7 +29,7 @@ export async function startConfig(
   );
   Object.assign(process.env, options.env);
   try {
-    await runStart(parseArguments(args), {
+    await runStart(parseStart(args), {
       // As muxa's process.cwd() gives it
       cwd: fs.realpathSync(options.cwd ?? process.cwd()),
       ask: async () => false,

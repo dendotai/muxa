@@ -11,16 +11,15 @@ export type ReadyCheck =
   | { cmd: string | string[] }
   | { file: string };
 
-export type ParseMode = "basic" | "advanced";
-
 /** Each verb acts on one process: `muxa <verb> <process>` */
 const VERBS = ["logs", "restart", "stop", "start"] as const;
 
 export interface VerbCall {
+  kind: "verb";
   verb: (typeof VERBS)[number];
   process: string;
   /** `logs` prints on as the process writes */
-  follow?: boolean;
+  follow: boolean;
 }
 
 /** A first argument that muxa does not run as a command */
@@ -85,30 +84,25 @@ export type ParsedCommand =
   | ComposeCommand
   | ImageCommand;
 
-export interface ParseResult {
-  /** Parsing mode - either basic (simple args) or advanced (using flags) */
-  mode: ParseMode;
-  /** Parsed commands to execute */
+/** A command line that starts processes */
+export interface StartCommand {
+  kind: "start";
   commands: ParsedCommand[];
-  /** Show help */
-  help?: boolean;
-  /** Show version */
-  version?: boolean;
-  /** Show workspaces */
-  workspaces?: boolean;
-  /** A verb and the process it acts on */
-  verbCall?: VerbCall;
-  /** Delete the log files of every directory where muxa ran */
-  clean?: boolean;
-  /** Migration command */
-  migrate?: boolean;
-  /** Dry run for migration */
-  dryRun?: boolean;
-  /** Skip confirmation prompts */
-  yes?: boolean;
-  /** When one process exits, muxa stops every process */
-  killOthers?: boolean;
+  /** When one process exits, muxa stops every process (`-k`) */
+  killOthers: boolean;
 }
+
+/** The one command a command line gives, chosen by its first word */
+export type ParseResult =
+  | { kind: "help" }
+  | { kind: "version" }
+  | { kind: "workspaces" }
+  /** Delete the log files of every directory where muxa ran */
+  | { kind: "clean"; yes: boolean }
+  | VerbCall
+  /** `muxa check` is a migrate with `dryRun` */
+  | { kind: "migrate"; dryRun: boolean; yes: boolean }
+  | StartCommand;
 
 export class ParseError extends Error {
   constructor(message: string) {
@@ -183,20 +177,23 @@ const PROCESS_FLAGS: ProcessFlag[] = [
  * Parse command line arguments according to muxa spec
  */
 export function parseArguments(argv: string[]): ParseResult {
-  const result: ParseResult = {
-    mode: "basic",
-    commands: [],
-  };
+  const helpOrVersion = argv.find((arg) => HELP_FLAGS.includes(arg) || VERSION_FLAGS.includes(arg));
+  if (helpOrVersion && HELP_FLAGS.includes(helpOrVersion)) return { kind: "help" };
+  if (helpOrVersion) return { kind: "version" };
+
+  const reserved = isReservedWord(argv[0]);
+  if (reserved) return parseReserved(reserved, argv.slice(1));
+
+  const start = parseProcesses(argv);
+  return start.commands.length > 0 ? start : { kind: "help" };
+}
+
+/** A command line with no reserved first word: its processes and `-k` */
+function parseProcesses(argv: string[]): StartCommand {
+  const result: StartCommand = { kind: "start", commands: [], killOthers: false };
 
   let i = 0;
   let inAdvancedMode = false;
-
-  const helpOrVersion = argv.find((arg) => HELP_FLAGS.includes(arg) || VERSION_FLAGS.includes(arg));
-  if (helpOrVersion && HELP_FLAGS.includes(helpOrVersion)) return { ...result, help: true };
-  if (helpOrVersion) return { ...result, version: true };
-
-  const reserved = isReservedWord(argv[0]);
-  if (reserved) return { ...result, ...parseReserved(reserved, argv.slice(1)) };
 
   /** Throws when a process flag, `--dep` or `--ready` comes after a bare command (basic mode) */
   const rejectMix = () => {
@@ -243,7 +240,6 @@ export function parseArguments(argv: string[]): ParseResult {
     if (flag) {
       rejectMix();
       inAdvancedMode = true;
-      result.mode = "advanced";
 
       i++;
       const process = flag.read({
@@ -298,33 +294,30 @@ export function parseArguments(argv: string[]): ParseResult {
   return result;
 }
 
-function parseReserved(
-  word: (typeof RESERVED_WORDS)[number],
-  args: string[],
-): Omit<ParseResult, "mode" | "commands"> {
+function parseReserved(word: (typeof RESERVED_WORDS)[number], args: string[]): ParseResult {
   switch (word) {
     case "workspaces":
     case "ws":
       rejectExtra(args, []);
-      return { workspaces: true };
+      return { kind: "workspaces" };
     case "check":
       rejectExtra(args, []);
-      return { migrate: true, dryRun: true };
+      return { kind: "migrate", dryRun: true, yes: false };
     case "migrate":
       rejectExtra(args, SUBCOMMAND_OPTIONS.migrate);
       return {
-        migrate: true,
-        dryRun: args.includes("--dry-run") || undefined,
-        yes: args.includes("--yes") || args.includes("-y") || undefined,
+        kind: "migrate",
+        dryRun: args.includes("--dry-run"),
+        yes: args.includes("--yes") || args.includes("-y"),
       };
     case "clean":
       rejectExtra(args, SUBCOMMAND_OPTIONS.clean);
-      return { clean: true, yes: args.length > 0 || undefined };
+      return { kind: "clean", yes: args.length > 0 };
     case "logs":
     case "restart":
     case "stop":
     case "start":
-      return { verbCall: parseVerb(word, args) };
+      return parseVerb(word, args);
   }
 }
 
@@ -351,7 +344,7 @@ function parseVerb(verb: VerbCall["verb"], args: string[]): VerbCall {
   if (target.startsWith("-")) throw new ParseError(`Unknown option '${target}'`);
   if (extra?.startsWith("-")) throw new ParseError(`Unknown option '${extra}'`);
   if (extra !== undefined) throw new ParseError(`Unexpected argument: ${extra}`);
-  return { verb, process: target, follow: args.some(isFollow) || undefined };
+  return { kind: "verb", verb, process: target, follow: args.some(isFollow) };
 }
 
 /**

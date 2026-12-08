@@ -9,6 +9,7 @@ import {
   createTempDir,
   deleteCreatedDirs,
 } from "@tests/helpers/fixture-helpers";
+import { parseStart } from "@tests/helpers/parse-start";
 import {
   lsJson,
   type ScriptedDekit,
@@ -19,7 +20,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { composeCommand } from "@/compose";
 import { runMuxad } from "@/muxad";
-import { parseArguments } from "@/parser";
 import { runStart } from "@/start";
 
 beforeEach(() => {
@@ -48,7 +48,7 @@ const start = async (
   testMode = false,
 ) => {
   const context = recordedContext(cwd, { answers, dekit, testMode });
-  const code = await runStart(parseArguments(args), {
+  const code = await runStart(parseStart(args), {
     ...context,
     forceColor: undefined,
     skipLogsLineQuestion: true,

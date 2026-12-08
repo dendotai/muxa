@@ -7,10 +7,10 @@ import {
   createTempWorkspace,
   writeDenoConfig,
 } from "@tests/helpers/fixture-helpers";
+import { parseStart } from "@tests/helpers/parse-start";
 import { scriptCommand } from "@tests/helpers/script-command";
 import { afterEach, describe, expect, it } from "vitest";
 import { dirLayout } from "@/dir-layout";
-import { parseArguments } from "@/parser";
 import { planProcesses } from "@/processes";
 import { readSettings, resolveProcessListTitle } from "@/settings";
 import { DENO_MISSING_ERROR, discoverWorkspaces } from "@/workspace";
@@ -85,7 +85,7 @@ describe("Deno: package manager", () => {
     dir = createTempWorkspace();
     writeDenoConfig(dir, ".", { tasks: { dev: "deno run main.ts" } });
     const workspace = discoverWithPath(dir, "");
-    expect(() => planProcesses(parseArguments(args), workspace, dir)).toThrow(DENO_MISSING_ERROR);
+    expect(() => planProcesses(parseStart(args), workspace, dir)).toThrow(DENO_MISSING_ERROR);
   });
 
   it("names the missing Deno, not the missing workspace config, for a Package script", () => {
@@ -93,7 +93,7 @@ describe("Deno: package manager", () => {
     writeDenoConfig(dir, ".", { tasks: { dev: "deno run main.ts" } });
     const workspace = discoverWithPath(dir, "");
     expect(workspace.type).toBeNull();
-    expect(() => planProcesses(parseArguments(["-s", "api", "dev"]), workspace, dir)).toThrow(
+    expect(() => planProcesses(parseStart(["-s", "api", "dev"]), workspace, dir)).toThrow(
       DENO_MISSING_ERROR,
     );
   });
