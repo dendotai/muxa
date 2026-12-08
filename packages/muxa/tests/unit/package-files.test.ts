@@ -16,7 +16,6 @@ test("the npm package holds only what a user of the CLI needs", { timeout: 30_00
   expect(files.map((file) => file.path).sort()).toEqual([
     "README.md",
     "dist/index.js",
-    "dist/index.js.map",
     "package.json",
   ]);
 });
