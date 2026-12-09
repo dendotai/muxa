@@ -597,7 +597,7 @@
   opacity: 1;
 }
 
-/* The handle of an edge lies mostly outside the window, and marks that edge of the window's border. */
+/* The handle of an edge lies mostly outside the window. */
 .window-edge {
   position: absolute;
   z-index: 2;
@@ -650,25 +650,9 @@
   transition: border-color 0.1s linear;
 }
 
-.editor-window-frame:has(
-    .window-edge[data-edge$="left"]:is(:hover, :focus-visible, [data-dragging])
-  )
-  .editor-window {
-  border-left-color: var(--accent);
-}
-
-.editor-window-frame:has(
-    .window-edge[data-edge$="right"]:is(:hover, :focus-visible, [data-dragging])
-  )
-  .editor-window {
-  border-right-color: var(--accent);
-}
-
-.editor-window-frame:has(
-    .window-edge[data-edge^="bottom"]:is(:hover, :focus-visible, [data-dragging])
-  )
-  .editor-window {
-  border-bottom-color: var(--accent);
+/* The keyboard focus on an edge marks the whole border of the window; the pointer over an edge changes only the cursor, as on a desktop window. */
+.editor-window-frame:has(.window-edge:focus-visible) .editor-window {
+  border-color: var(--accent);
 }
 
 /* No drag selects the text it passes over. */
