@@ -11,7 +11,7 @@ The product page for muxa, built with [TanStack Start](https://tanstack.com/star
 
 ```bash
 bun run dev    # Vite dev server
-bun run build  # prerender the page to dist/client
+bun run build  # write the generated modules, then prerender the page to dist/client
 ```
 
 ## Base Path
@@ -25,7 +25,18 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
 ## What the Page Holds
 
 - A header, one sentence, the editor window, the command line with what each word does, and the install command.
-- The editor window (`src/components/editor-window.tsx`) shows the sample project: its file tree, the root `package.json` as the open file, an empty preview, and a terminal panel with the simulated screen. The file tree, the editor tabs, the open file, the preview and the panel header are static. The window's files are one array of rows (path, depth, kind) and the open file's text is one constant. `THIRD-PARTY-NOTICES.md` names the projects the window's measures and icons come from, with their licences.
+- The editor window (`src/components/editor-window.tsx`) shows the sample project: its file tree, one open file, an empty preview, and a terminal panel with the simulated screen. `THIRD-PARTY-NOTICES.md` names the projects the window's measures and icons come from, with their licences.
+  - A click on a file of the tree opens it: its row is the selected one, and the editor tab and the line above the text name it. A click on a directory collapses or expands it. With the keyboard, `Tab` reaches one row of the tree, the arrow keys move between rows and expand or collapse a directory, and `Enter` or `Space` does what a click does.
+  - The editor holds one file at a time, with its line numbers, and a visitor edits its text: a text field lies under the coloured lines, with the same font, padding and wrapping, so the caret sits on the character it edits. `Tab` inserts two spaces, and `Escape` and then `Tab` moves the focus on, which a hint tells a screen reader. `Enter` keeps the indent of the line. Undo, redo, copy and paste are the browser's own.
+  - An edit is live, with no save step. Each file keeps its edited text while another file is open or its tab is closed. A file whose text differs from the text it started with has a dot on its row of the tree and on its tab, where the close mark shows under the pointer.
+  - The close mark of the editor's tab closes the file. A click on the editor tab or the preview tab marks that tab as the active one.
+  - The side bar's title, the section header, the panel header and the preview's address are decoration and react to nothing.
+  - The first frame, with the root `package.json` open and every directory expanded, is in the prerendered HTML.
+- The sample project's files are `src/sample-project/files.ts`: one array of `{ path, text }`, in the order of the file tree. `files.test.ts` beside it checks that the root `dev` script is the page's muxa command, that each package the command names has a `dev` script, and that the files agree with what the simulated screen prints.
+- The edited texts are `src/sample-project/edits.ts`: `sampleProjectEdits` gives the current text of a file by its path (`text`), takes a new one (`setText`), tells whether a file differs from the text it started with (`isModified`), restores every file (`reset`), and calls a listener with the path of each change (`subscribe`). `useSampleProjectEdits()` is the same for a component that draws again at each change. Every part of the page that follows an edit reads the texts there.
+- The colours of a file's text come from `highlight(path, text)` in `src/sample-project/highlight.ts`, which returns each line as tokens of `{ text, color? }`. The highlighter is [Shiki](https://shiki.style), with its JavaScript regex engine, the grammars for JSON, YAML, TypeScript and TSX, and the `github-dark-default` theme. A token in the theme's own text colour has no `color` and takes the page's, and the theme's background is not used.
+  - The script the page starts with holds no highlighter. `bun run generate` runs `scripts/build-time-tokens.ts`, which colours every file of the sample project and writes the tokens to `src/sample-project/build-time-tokens.gen.ts`, a file git ignores. `highlight` returns these for a file whose text is unchanged, so the prerendered HTML holds the coloured first file, and a click on another file shows its colours at once.
+  - The first focus of the editor calls `loadHighlighter()`, which imports `shiki-tokens.ts`, the one module that imports Shiki, as a chunk of its own, and colours each file once, so the patterns of the grammars that those files use are compiled before an edit. From then on `highlight` colours an edited text at each change. Until then an edited text is in the plain text colour.
 - The simulated screen (`src/components/simulated-screen.tsx`) is a grid of character cells, as a terminal draws it: the boxes are box-drawing characters, and each row is one line of monospace text. The grid fills the panel, as a program redraws to the size of its terminal: the component measures the panel and one cell of its font, and the rules draw each frame for that many columns and rows. The prerendered first frame is 120 columns by 16 rows. The smallest grid is 66 columns by 9 rows, and a panel narrower than that scrolls it sideways.
 - It takes keys only while it has focus: `j`, `k` and the arrows select a process, `s` starts it, `x` stops it, `r` restarts it; a click on a process selects it.
 - `Page Up` and `Page Down` scroll the output of the selected process, and the mouse wheel does while the pointer is over the output. At the end of the output they scroll the page.
@@ -69,4 +80,5 @@ The first frame is in the prerendered HTML, so the page shows the screen before 
 - `src/simulated-screen/*.test.ts`: unit tests of the rules, an action in and the screen's text out. The root `bun run test` runs them as the `web` project.
 - `src/command-line/*.test.ts`: unit tests of the command line, a text in and the processes, the error text, the explained words or the figure's measures out.
 - `packages/muxa/tests/integration/e2e/product-page-screen.test.ts` starts the real muxa in a pseudo-terminal and compares its screen with the simulated screen's frame; its first comment lists the parts it compares. For it and for the test of the tab names, `packages/muxa/tsconfig.json` includes `src/simulated-screen/*.ts` and `src/command-line/*.ts`, which also fails the typecheck when a file there uses the DOM.
+- `src/sample-project/*.test.ts`: unit tests of the sample project's files, of the edits and of the highlighter, in the same `web` project. That project runs `scripts/build-time-tokens.ts` as its global setup, so the tests need no `generate` first.
 - `apps/docs/e2e/site.test.ts` checks the built page over HTTP, with the docs.

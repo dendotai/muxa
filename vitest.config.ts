@@ -4,7 +4,14 @@ export default defineConfig({
   test: {
     projects: [
       "packages/muxa",
-      { test: { name: "web", include: ["apps/web/src/**/*.test.ts"] } },
+      {
+        test: {
+          name: "web",
+          include: ["apps/web/src/**/*.test.ts"],
+          // Writes the generated module that the highlighter reads.
+          globalSetup: ["apps/web/scripts/build-time-tokens.ts"],
+        },
+      },
       {
         test: {
           name: "repo",
