@@ -26,7 +26,7 @@ The editor window of the product page (`src/components/editor-window.tsx`, `src/
 ## Seti UI
 
 - **Source**: <https://github.com/jesseweed/seti-ui>
-- **Used**: the SVG paths of the file icons `docker`, `json`, `react` and `typescript`, unchanged, drawn in the page's colours.
+- **Used**: the SVG paths of the file icons `json`, `react` and `typescript`, unchanged, drawn in the page's colours.
 - **Licence**: MIT
 - **Copyright**: Copyright (c) 2014 Jesse Weed
 
