@@ -25,6 +25,12 @@
   font-size: 12px;
   line-height: 20px;
   cursor: default;
+  /* A pane that scrolls shows a thin bar in the window's own colours, not the system's light one. */
+  scrollbar-color: var(--selected-row) transparent;
+}
+
+.editor-window * {
+  scrollbar-width: thin;
 }
 
 .window-bar,
