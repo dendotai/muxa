@@ -1,7 +1,6 @@
 export {
   composeServiceCommand,
   firstProcesses,
-  processListTitle,
   type SampleProcess,
   sampleComposeService,
   samplePackageDirs,

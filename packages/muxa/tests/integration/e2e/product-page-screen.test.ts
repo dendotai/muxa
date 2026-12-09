@@ -2,11 +2,15 @@
 // of the real screen's texts or colours fails here until the page follows it. Both are grids of
 // cells 120 columns wide, and a cell is compared by its character, colour, ground and weight.
 //
-// Compared, in the first frame: the menu icon and the project name of the top line, with the top
-// line's ground; every cell of the row with the titles "Tasks" and "Terminal", of the bottom
-// border of the two panes, and of the top and bottom border of the help line's box, so the
-// box-drawing characters, the place of each title and the colours of a focused and an unfocused
-// box; every cell of the process list's rows, borders included, with the left border of the
+// The page leaves the real screen's top line out on purpose, so its boxes start at its first row:
+// a row of the panes counted from the top is compared with the real row one below it
+// (`underTopLine`). Rows counted from the last row have no such offset, and zoom has none either,
+// since the real zoom draws its tip line in the top line's row.
+//
+// Compared, in the first frame: every cell of the row with the titles "Tasks" and "Terminal", of
+// the bottom border of the two panes, and of the top and bottom border of the help line's box, so
+// the box-drawing characters, the place of each title and the colours of a focused and an
+// unfocused box; every cell of the process list's rows, borders included, with the left border of the
 // output pane (tab name, status word and its column, the selected row's ground) and of the first
 // row below them; the side borders of the help line; and each key of the page's help line, cell
 // by cell. After a stop: the process list's rows again, with the status word DOWN.
@@ -18,11 +22,10 @@
 // key, name and text of each entry and the selected entry's ground, first with the first entry
 // selected and then with the second, except the colours of Switch project's key and name, which
 // the page draws dim since it has no other runner; and behind the menu, in their dimmed colours,
-// the menu icon, the row with the titles, the process list's rows and the keys of the help line.
+// the row with the titles, the process list's rows and the keys of the help line.
 //
-// Not compared: the count of rows, since the page's screen is lower than the real one; the word
-// "dekit" and the version in the top line, which the page leaves out on purpose; the output
-// pane's lines, which are the sample project's own; the real help line's other keys, which the
+// Not compared: the real screen's first row, the top line; the count of rows, since the page's
+// screen is lower than the real one; the output pane's lines, which are the sample project's own; the real help line's other keys, which the
 // page does not take; the colour of a failed status, since no process of the page fails; the
 // cursor in zoom, which the terminal draws and no cell holds; scrolling, since the outputs differ;
 // and what a quit menu entry does, since the page has no runner to stop or to leave running.
@@ -39,7 +42,6 @@ import {
   act,
   frame,
   initialScreen,
-  processListTitle,
   type ScreenState,
   sampleProject,
   // biome-ignore lint/style/noRestrictedImports: the rules of the page are a module of another app, reached through its index.ts
@@ -76,8 +78,7 @@ async function realScreen(raw: string): Promise<Cell[][]> {
 }
 
 function simulatedScreen(state: ScreenState): Cell[][] {
-  const title = processListTitle(sampleProject.dir, sampleProject.rootPackageJson);
-  return frame(state, title).rows.map((row) =>
+  return frame(state).rows.map((row) =>
     row.flatMap(({ text, color = "", ground = "", bold = false }) =>
       [...text].map((char) => ({ char, color, ground, bold })),
     ),
@@ -99,6 +100,9 @@ function cellsOf(cells: Cell[], text: string): Cell[] {
   if (at < 0) throw new Error(`"${text}" is not in "${textOf(cells).trimEnd()}"`);
   return cells.slice(at, at + text.length);
 }
+
+/** The real row that draws what the page draws in its row `index` of the panes, counted from the top */
+const underTopLine = (real: Cell[][], index: number) => row(real, index + 1);
 
 // The process list's box and the left border of the output pane
 const processListEnd = 31;
@@ -152,19 +156,14 @@ it("draws the first frame, a stopped process, zoom and the quit menu with the re
   const focused = act(initialScreen, { type: "focus" });
   const simulated = simulatedScreen(focused);
 
-  const projectName = ` ${sampleProject.dir} `;
   await onRealScreen(run, "The first frame", (real) => {
-    expect(cellsOf(row(simulated, 0), " ≡ ")).toEqual(cellsOf(row(real, 0), " ≡ "));
-    expect(cellsOf(row(simulated, 0), projectName)).toEqual(cellsOf(row(real, 0), projectName));
-    expect(row(simulated, 0).at(60)).toEqual(row(real, 0).at(60));
-
-    expect(textOf(row(simulated, 1))).toMatch(/^┌ Tasks ─+┐┌ Terminal ─+┐$/);
-    expect(row(simulated, 1)).toEqual(row(real, 1));
-    for (const index of [2, 3, 4, 5]) {
+    expect(textOf(row(simulated, 0))).toMatch(/^┌ Tasks ─+┐┌ Terminal ─+┐$/);
+    expect(row(simulated, 0)).toEqual(underTopLine(real, 0));
+    for (const index of [1, 2, 3, 4]) {
       expect(row(simulated, index).slice(0, processListEnd)).toEqual(
-        row(real, index).slice(0, processListEnd),
+        underTopLine(real, index).slice(0, processListEnd),
       );
-      expect(row(simulated, index).at(-1)).toEqual(row(real, index).at(-1));
+      expect(row(simulated, index).at(-1)).toEqual(underTopLine(real, index).at(-1));
     }
 
     // From the last row up: the help line's box, and the bottom border of the two panes above it
@@ -188,9 +187,9 @@ it("draws the first frame, a stopped process, zoom and the quit menu with the re
   const stoppedState = act(focused, { type: "stop" });
   const stopped = simulatedScreen(stoppedState);
   await onRealScreen(run, "After a stop", (realStopped) => {
-    for (const index of [2, 3, 4]) {
+    for (const index of [1, 2, 3]) {
       expect(row(stopped, index).slice(0, processListEnd)).toEqual(
-        row(realStopped, index).slice(0, processListEnd),
+        underTopLine(realStopped, index).slice(0, processListEnd),
       );
     }
   });
@@ -241,10 +240,11 @@ it("draws the first frame, a stopped process, zoom and the quit menu with the re
         }
       }
 
-      expect(cellsOf(row(menu, 0), " ≡ ")).toEqual(cellsOf(row(realMenu, 0), " ≡ "));
-      expect(row(menu, 1)).toEqual(row(realMenu, 1));
-      for (const index of [2, 3, 4]) {
-        expect(row(menu, index).slice(0, left)).toEqual(row(realMenu, index).slice(0, left));
+      expect(row(menu, 0)).toEqual(underTopLine(realMenu, 0));
+      for (const index of [1, 2, 3]) {
+        expect(row(menu, index).slice(0, left)).toEqual(
+          underTopLine(realMenu, index).slice(0, left),
+        );
       }
       for (const key of textOf(row(menu, -2)).match(/<[^<>]+>/g) ?? []) {
         expect(cellsOf(row(menu, -2), key), key).toEqual(cellsOf(row(realMenu, -2), key));

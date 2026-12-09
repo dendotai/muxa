@@ -71,11 +71,11 @@ export const defaultSize: ScreenSize = { columns: 120, rows: 16 };
  * The real muxa draws at any size and cuts what does not fit. This is the smallest size that cuts
  * nothing but the help line: the quit menu's width, and the three boxes with a row per process.
  */
-export const minimumSize: ScreenSize = { columns: 66, rows: 9 };
+export const minimumSize: ScreenSize = { columns: 66, rows: 8 };
 // The real process list is this wide on a screen of any width
 const processListWidth = 30;
-// The top line, the help line's box below the panes, and the borders of the pane
-const outputHeight = ({ rows }: ScreenSize) => rows - 1 - 3 - 2;
+// The help line's box below the panes, and the borders of the pane
+const outputHeight = ({ rows }: ScreenSize) => rows - 3 - 2;
 // Older lines are dropped, so the state stays small however long a visitor plays.
 const keptLineCount = 100;
 
@@ -419,21 +419,9 @@ function zoomGrid(state: ScreenState): Cell[][] {
   return grid;
 }
 
-function panesGrid(state: ScreenState, processListTitle: string): Cell[][] {
+function panesGrid(state: ScreenState): Cell[][] {
   const { columns } = state.size;
   const dim = (text: string) => ({ text, color: colors.dim });
-
-  const topLine = fit(
-    cells(
-      [
-        { text: " ≡ ", color: colors.menuIcon, ground: colors.menuIconGround, bold: true },
-        { text: ` ${processListTitle} `, color: colors.projectName, bold: true },
-      ],
-      colors.topLineGround,
-    ),
-    columns,
-    colors.topLineGround,
-  );
 
   const processRows = state.processes.map(({ tabName, up }, index) => {
     const rowGround = index === state.selected ? colors.selectedRow : ground;
@@ -466,7 +454,7 @@ function panesGrid(state: ScreenState, processListTitle: string): Cell[][] {
     ground,
   );
 
-  return [topLine, ...processList.map((row, index) => [...row, ...(output[index] ?? [])]), ...help];
+  return [...processList.map((row, index) => [...row, ...(output[index] ?? [])]), ...help];
 }
 
 /** The quit menu in the middle of the grid, over the rest of the screen in its dimmed colours */
@@ -510,10 +498,10 @@ function underQuitMenu(grid: Cell[][], selectedEntry: number): Cell[][] {
 }
 
 /** What the screen shows: every cell with its colours, as the real muxa draws them. */
-export function frame(state: ScreenState, processListTitle: string): Frame {
+export function frame(state: ScreenState): Frame {
   const { columns } = state.size;
   if (state.closed) return closedFrame(state.closed.leftRunning, state.size);
-  const grid = state.zoomed ? zoomGrid(state) : panesGrid(state, processListTitle);
+  const grid = state.zoomed ? zoomGrid(state) : panesGrid(state);
   if (state.quitMenuEntry !== undefined) {
     return {
       columns,
@@ -523,8 +511,8 @@ export function frame(state: ScreenState, processListTitle: string): Frame {
     };
   }
   const { width, height } = shownOutput(state);
-  // Below the top line and the top border of the box
-  const top = 2;
+  // Below the top border of the box, and in zoom below the tip line too
+  const top = state.zoomed ? 2 : 1;
   const left = state.zoomed ? 1 : processListWidth + 1;
   return {
     columns,

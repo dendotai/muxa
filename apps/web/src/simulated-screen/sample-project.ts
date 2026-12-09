@@ -19,24 +19,6 @@ export const sampleProject = {
 }`,
 } as const;
 
-/** muxa's rule for the process list title: the `processListTitle` setting, else the `name` in `package.json`, else the directory name. */
-export function processListTitle(dir: string, rootPackageJson: string | undefined): string {
-  let root: unknown;
-  try {
-    root = JSON.parse(rootPackageJson ?? "");
-  } catch {
-    return dir;
-  }
-  if (typeof root !== "object" || root === null) return dir;
-  const { name, muxa } = root as { name?: unknown; muxa?: unknown };
-  if (typeof muxa === "object" && muxa !== null) {
-    const { processListTitle: setting } = muxa as { processListTitle?: unknown };
-    if (typeof setting === "string" && setting !== "") return setting;
-  }
-  if (typeof name === "string" && name.trim() !== "") return name;
-  return dir;
-}
-
 /** What a process of the sample project runs: a command, in a package's directory when `dir` names one. */
 export type SampleProcess = { tabName: string; command: string; dir?: string };
 

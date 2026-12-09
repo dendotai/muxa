@@ -53,8 +53,8 @@ describe("a drag past a limit", () => {
     expect(now(resized(defaultSizes, column, "editor", 5000)).editor).toBe(932 - 160);
   });
 
-  it("keeps the panel between 9 rows and the room the editor area leaves", () => {
-    expect(now(resized(defaultSizes, column, "panel", 10)).panel).toBe(126);
+  it("keeps the panel between 8 rows and the room the editor area leaves", () => {
+    expect(now(resized(defaultSizes, column, "panel", 10)).panel).toBe(112);
     // 556 - 2 - 35 - 35 - 120 = 364, and 26 whole rows fit in it
     expect(now(resized(defaultSizes, column, "panel", 5000)).panel).toBe(364);
   });

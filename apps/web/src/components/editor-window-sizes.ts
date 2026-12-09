@@ -54,7 +54,7 @@ const minEditor = minPane + editorBorder;
 /** The tabs, the line under them and a few lines of text. */
 const minEditorAreaHeight = 120;
 /** The smallest grid the simulated screen draws whole. */
-const minPanel = 9 * rowHeight;
+const minPanel = 8 * rowHeight;
 
 /** The editor pane's flex base size and grow factor in the styles, and the preview pane's. */
 const editorFlex = { base: 300, grow: 1.15 };
