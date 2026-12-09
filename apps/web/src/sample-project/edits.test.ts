@@ -6,40 +6,97 @@ const files = [
   { path: "src/b.ts", text: "const b = 1;" },
 ];
 
+/** The edits of two files, with each change of a text in the editor and of a saved text. */
+function edited() {
+  const edits = createSampleProjectEdits(files);
+  const typed: string[] = [];
+  const saved: [string, boolean][] = [];
+  edits.subscribe((path) => {
+    typed.push(path);
+  });
+  edits.subscribeSaves((path, reset) => {
+    saved.push([path, reset]);
+  });
+  return { edits, typed, saved };
+}
+
 describe("the edits of the sample project", () => {
-  it("gives a file the text it started with", () => {
-    const edits = createSampleProjectEdits(files);
+  it("gives a file the text it started with, in the editor and saved", () => {
+    const { edits } = edited();
     expect(edits.text("a.json")).toBe("{}");
+    expect(edits.savedText("a.json")).toBe("{}");
+    expect(edits.isUnsaved("a.json")).toBe(false);
     expect(edits.isModified("a.json")).toBe(false);
   });
 
-  it("keeps the text set for a file and leaves the other files", () => {
-    const edits = createSampleProjectEdits(files);
+  it("keeps a typed text in the editor, and leaves the saved text and the other files", () => {
+    const { edits, typed, saved } = edited();
     edits.setText("a.json", "[]");
     expect(edits.text("a.json")).toBe("[]");
+    expect(edits.savedText("a.json")).toBe("{}");
+    expect(edits.isUnsaved("a.json")).toBe(true);
     expect(edits.isModified("a.json")).toBe(true);
     expect(edits.text("src/b.ts")).toBe("const b = 1;");
-    expect(edits.isModified("src/b.ts")).toBe(false);
+    expect(edits.isUnsaved("src/b.ts")).toBe(false);
+    expect(typed).toEqual(["a.json"]);
+    expect(saved).toEqual([]);
   });
 
-  it("counts a file as not modified once its first text is back", () => {
-    const edits = createSampleProjectEdits(files);
+  it("makes the text in the editor the saved text at a save, and tells a listener of the saves", () => {
+    const { edits, saved } = edited();
     edits.setText("a.json", "[]");
+    edits.save("a.json");
+    expect(edits.savedText("a.json")).toBe("[]");
+    expect(edits.isUnsaved("a.json")).toBe(false);
+    expect(edits.isModified("a.json")).toBe(true);
+    expect(saved).toEqual([["a.json", false]]);
+  });
+
+  it("tells no listener at a save of a file with no unsaved text", () => {
+    const { edits, saved } = edited();
+    edits.save("a.json");
+    edits.setText("a.json", "[]");
+    edits.save("a.json");
+    edits.save("a.json");
+    expect(saved).toEqual([["a.json", false]]);
+  });
+
+  it("writes a file as a program does, in the editor and saved at once", () => {
+    const { edits, typed, saved } = edited();
+    edits.setText("a.json", "[1]");
+    edits.writeFile("a.json", "[1, 2]");
+    expect(edits.text("a.json")).toBe("[1, 2]");
+    expect(edits.isUnsaved("a.json")).toBe(false);
+    expect(typed).toEqual(["a.json", "a.json"]);
+    expect(saved).toEqual([["a.json", false]]);
+  });
+
+  it("counts a file as not modified once its first text is back and saved", () => {
+    const { edits } = edited();
+    edits.writeFile("a.json", "[]");
     edits.setText("a.json", "{}");
+    expect(edits.isModified("a.json")).toBe(true);
+    edits.save("a.json");
     expect(edits.isModified("a.json")).toBe(false);
   });
 
   it("has no text for a path that is no file of the project", () => {
-    const edits = createSampleProjectEdits(files);
+    const { edits, typed } = edited();
     edits.setText("c.txt", "c");
+    edits.writeFile("c.txt", "c");
+    edits.save("c.txt");
     expect(edits.text("c.txt")).toBeUndefined();
+    expect(edits.savedText("c.txt")).toBeUndefined();
     expect(edits.isModified("c.txt")).toBe(false);
+    expect(typed).toEqual([]);
   });
 
   it("tells a listener the path of each change, and not a text set again", () => {
     const edits = createSampleProjectEdits(files);
     const changed: string[] = [];
-    const unsubscribe = edits.subscribe((path) => changed.push(path));
+    const unsubscribe = edits.subscribe((path) => {
+      changed.push(path);
+    });
     edits.setText("a.json", "[]");
     edits.setText("a.json", "[]");
     edits.setText("src/b.ts", "");
@@ -49,14 +106,24 @@ describe("the edits of the sample project", () => {
     expect(changed).toEqual(["a.json", "src/b.ts"]);
   });
 
-  it("resets every modified file and tells a listener each one", () => {
-    const edits = createSampleProjectEdits(files);
-    edits.setText("src/b.ts", "const b = 2;");
-    const changed: string[] = [];
-    edits.subscribe((path) => changed.push(path));
+  it("resets the saved text and the unsaved text of every file, and tells each listener", () => {
+    const { edits } = edited();
+    edits.writeFile("src/b.ts", "const b = 2;");
+    edits.setText("a.json", "[]");
+    const typed: string[] = [];
+    const saved: [string, boolean][] = [];
+    edits.subscribe((path) => {
+      typed.push(path);
+    });
+    edits.subscribeSaves((path, reset) => {
+      saved.push([path, reset]);
+    });
     edits.reset();
     expect(edits.text("src/b.ts")).toBe("const b = 1;");
-    expect(edits.isModified("src/b.ts")).toBe(false);
-    expect(changed).toEqual(["src/b.ts"]);
+    expect(edits.savedText("src/b.ts")).toBe("const b = 1;");
+    expect(edits.isUnsaved("a.json")).toBe(false);
+    expect(edits.isModified("a.json")).toBe(false);
+    expect(typed).toEqual(["a.json", "src/b.ts"]);
+    expect(saved).toEqual([["src/b.ts", true]]);
   });
 });

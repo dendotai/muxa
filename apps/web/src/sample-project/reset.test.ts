@@ -8,7 +8,7 @@ import {
   rowText,
   running,
 } from "../simulated-screen";
-import { editPause } from "./after-pause";
+import { autoSaveDelay, linkAutoSave } from "./auto-save";
 import { linkDevScript } from "./dev-script-link";
 import { serverPath } from "./edit-lines";
 import { createSampleProjectEdits } from "./edits";
@@ -32,6 +32,7 @@ function page() {
   );
   linkDevScript(commandLine, edits);
   linkServerEdits(edits, screen);
+  linkAutoSave(edits);
   const stores = { edits, commandLine, preview, screen };
   const output = () =>
     screen.get().processes.map((process) => process.output.map(rowText).join("\n"));
@@ -106,11 +107,13 @@ describe("each store's reset", () => {
     expect(printed).toEqual(["GET /api/cart 200"]);
   });
 
-  it("tells a listener of the edits that a reset changed the file", () => {
+  it("tells a listener of the saves that a reset changed the file", () => {
     const edits = createSampleProjectEdits();
     const changes: [string, boolean][] = [];
-    edits.subscribe((path, reset) => changes.push([path, reset]));
-    edits.setText("compose.yaml", "services: {}");
+    edits.subscribeSaves((path, reset) => {
+      changes.push([path, reset]);
+    });
+    edits.writeFile("compose.yaml", "services: {}");
     edits.reset();
     expect(changes).toEqual([
       ["compose.yaml", false],
@@ -132,29 +135,31 @@ describe("the reset of the sample project", () => {
     const firstOutput = output();
     expect(isFirstSampleProject(stores)).toBe(true);
 
-    edits.setText("web/src/App.tsx", "export const App = () => null;");
-    edits.setText(serverPath, "// nothing");
+    edits.writeFile("web/src/App.tsx", "export const App = () => null;");
+    edits.writeFile(serverPath, "// nothing");
+    // Typed and not saved yet
     edits.setText("compose.yaml", "services: {}");
     commandLine.set("muxa -s web dev -s api dev");
     preview.firstPageLoaded();
     await add(preview, "mug");
     preview.open("/cart");
     screen.dispatch({ type: "stop" });
-    vi.advanceTimersByTime(editPause);
     expect(output()).not.toEqual(firstOutput);
+    expect(edits.isUnsaved("compose.yaml")).toBe(true);
     expect(isFirstSampleProject(stores)).toBe(false);
 
     resetSampleProject(stores);
     expect(isFirstSampleProject(stores)).toBe(true);
     expect(edits.isModified("web/src/App.tsx")).toBe(false);
     expect(edits.isModified("package.json")).toBe(false);
+    expect(edits.isUnsaved("compose.yaml")).toBe(false);
     expect(commandLine.get().text).toBe(firstCommandLine);
     expect(preview.get().history).toEqual(["/"]);
     expect(screen.get().processes).toBe(initialScreen.processes);
 
-    // Nothing follows the reset: no restart of the api for its file, and no line of the first page
+    // Nothing follows the reset: no save of a file, no restart of the api, no line of the first page
     await Promise.all([preview.fetch("/api/products"), preview.fetch("/api/cart")]);
-    vi.advanceTimersByTime(editPause);
+    vi.advanceTimersByTime(autoSaveDelay);
     expect(output()).toEqual(firstOutput);
     expect(isFirstSampleProject(stores)).toBe(true);
   });

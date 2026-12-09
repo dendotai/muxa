@@ -7,8 +7,10 @@ const rootPackageJson = "package.json";
 type CommandLineStore = Pick<typeof commandLine, "get" | "set" | "subscribe">;
 
 /**
- * Links the command line and the `dev` script of the root `package.json`, which are one command:
- * an edit of either sets the other. Returns the function that ends the link.
+ * Links the command line and the `dev` script of the root `package.json`, which are one command.
+ * A save of the file sets the command line. An edit of the command line writes the script into the
+ * file's text in the editor, unsaved edits and all, and saves the file. Returns the function that
+ * ends the link.
  */
 export function linkDevScript(
   line: CommandLineStore = commandLine,
@@ -30,13 +32,13 @@ export function linkDevScript(
   const unsubscribeLine = line.subscribe(() =>
     answer(() => {
       const text = writeDevScript(edits.text(rootPackageJson) ?? "", line.get().text);
-      if (text !== undefined) edits.setText(rootPackageJson, text);
+      if (text !== undefined) edits.writeFile(rootPackageJson, text);
     }),
   );
-  const unsubscribeEdits = edits.subscribe((path) => {
+  const unsubscribeEdits = edits.subscribeSaves((path) => {
     if (path !== rootPackageJson) return;
     answer(() => {
-      const script = readDevScript(edits.text(rootPackageJson) ?? "");
+      const script = readDevScript(edits.savedText(rootPackageJson) ?? "");
       // A script the command line already writes as it is: an edit elsewhere in the file.
       if (script === undefined || JSON.stringify(script) === devScriptJson(line.get().text)) return;
       line.set(script);
