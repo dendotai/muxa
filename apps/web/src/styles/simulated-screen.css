@@ -35,3 +35,9 @@
   overflow: hidden;
   visibility: hidden;
 }
+
+/* A part of the grid that a click or a tap works, drawn as the cells it is. */
+.screen-button {
+  all: unset;
+  cursor: pointer;
+}

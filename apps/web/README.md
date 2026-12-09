@@ -44,7 +44,7 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
     - On a resize of the window, the side bar keeps its width, the split keeps its ratio, the panel and the status bar keep their height, and the editor area takes the rest. A part gives way only where another would fall under its minimum, and has its chosen size again when there is room.
     - The limits are in `src/components/editor-window-sizes.ts`, as plain functions with their tests beside them: the sizes a visitor chose and the column's width in, the size of each part with its minimum and maximum out. The side bar collapses when it is dragged under half its minimum, and a drag from the window's edge brings it back. The panel takes whole rows of the simulated screen, and no fewer than the smallest grid that the screen draws whole.
     - `src/components/use-editor-window-sizes.ts` holds the sizes as state, measures the column, and gives each handle its attributes and listeners. The sizes reach the styles as custom properties on the window's frame, and the prerendered HTML has the default sizes.
-    - At a page width of 640 pixels or less there are no handles, and every part has its default size.
+    - At a page width of 640 pixels or less there are no handles (see "Narrow Screens").
   - The first frame, with the root `package.json` open, `api` collapsed and every other directory expanded, is in the prerendered HTML. With `api` collapsed the tree fits the side bar at the window's first height; a longer tree scrolls.
 - The status bar (`src/components/status-bar.tsx`) is 22 pixels high, across the window's bottom. An item that reacts is a button, and any other is text.
   - Errors: an icon and the count of the errors the shop's files have now, 0 or 1, since the compiler stops at the first: a text that does not compile, or the last error the script threw. With an error it is in the failed colour, and a click opens the error's file at its line and column, as the place in the error over the shop does. An error that names no file is text.
@@ -64,7 +64,8 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
 - The colours of a file's text come from `highlight(path, text)` in `src/sample-project/highlight.ts`, which returns each line as tokens of `{ text, color? }`. The highlighter is [Shiki](https://shiki.style), with its JavaScript regex engine, the grammars for JSON, YAML, TypeScript and TSX, and the `github-dark-default` theme. A token in the theme's own text colour has no `color` and takes the page's, and the theme's background is not used.
   - The script the page starts with holds no highlighter. `bun run generate` runs `scripts/build-time-tokens.ts`, which colours every file of the sample project and writes the tokens to `src/sample-project/build-time-tokens.gen.ts`, a file git ignores. `highlight` returns these for a file whose text is unchanged, so the prerendered HTML holds the coloured first file, and a click on another file shows its colours at once.
   - The first focus of the editor calls `loadHighlighter()`, which imports `shiki-tokens.ts`, the one module that imports Shiki, as a chunk of its own, and colours each file once, so the patterns of the grammars that those files use are compiled before an edit. From then on `highlight` colours an edited text at each change. Until then an edited text is in the plain text colour.
-- The simulated screen (`src/components/simulated-screen.tsx`) is a grid of character cells, as a terminal draws it: the boxes are box-drawing characters, and each row is one line of monospace text. The grid fills the panel, as a program redraws to the size of its terminal: the component measures the panel and one cell of its font, and the rules draw each frame for that many columns and rows. The prerendered first frame is 120 columns by 16 rows. The smallest grid is 66 columns by 8 rows, and a panel narrower than that scrolls it sideways.
+- The simulated screen (`src/components/simulated-screen.tsx`) is a grid of character cells, as a terminal draws it: the boxes are box-drawing characters, and each row is one line of monospace text. The grid fills the panel, as a program redraws to the size of its terminal: the component measures the panel and one cell of its font, and the rules draw each frame for that many columns and rows. The prerendered first frame is 120 columns by 16 rows. The smallest grid is 36 columns by 8 rows, and a panel narrower than that scrolls it sideways.
+- Every item of the help line is a button that does what its key does, drawn as the text it is, for a visitor with no keyboard. So are the tip line of zoom, which leaves zoom, and the entries of the quit menu; a click beside the quit menu closes it. A finger that drags over the output scrolls it, and at the end of the output the page.
 - It takes keys only while it has focus: `j`, `k` and the arrows select a process, `s` starts it, `x` stops it, `r` restarts it; a click on a process selects it.
 - `Page Up` and `Page Down` scroll the output of the selected process, and the mouse wheel does while the pointer is over the output. At the end of the output they scroll the page.
 - `z` shows zoom, with the tip line of the real muxa. `Ctrl+A` and then `Tab` go back, as the tip line says, and `Escape` does too, which the real muxa sends to the process.
@@ -124,6 +125,26 @@ An error of the shop's script shows over the shop, as a dev server shows it (`sr
 - It lies in a shadow root of its own inside the preview's, so the shop's styles do not reach it, and it takes the product page's colours.
 - An error that the script throws outside a draw is known by the file's name in its stack. A value thrown that is no `Error` has no stack, so it is not caught, and neither is a loop that never ends.
 
+## Narrow Screens
+
+The page works on a phone, at 375 pixels wide and narrower. What changes, and where:
+
+- At a page width of 640 pixels or less (`src/styles/page.css`, `src/styles/editor-window.css`):
+  - The page has 12 pixels at its sides, and the sentence is 22 pixels high.
+  - The editor window is as wide as the page and as high as its parts, with no divider and no edge to drag.
+  - The files are a column of 108 pixels beside the editor: the tree with no title row, no folders and no guides, an indent of 4 pixels a level, and each name cut where the column ends. A row's `title` is the file's path.
+  - The preview lies under the editor, and both are as wide as the window less the files. Three columns side by side would leave the editor 23 characters a line at 375 pixels, and the shop a `+` of 14 pixels. As built the editor holds 29 characters a line, in 11 lines, and the shop has its own size.
+  - The panel and the status bar are as wide as the window. The panel is 13 rows high.
+- With a coarse pointer, at any width: a row of the tree is 30 pixels high, and the preview's buttons are 32 pixels. At 640 pixels or less the status bar is 32 pixels high too, so Save and Reset are.
+- The simulated screen under 90 columns (`narrowColumns` in `src/simulated-screen/screen.ts`) leaves the real muxa's layout, which has no room there. From 90 columns on every cell is the real one's.
+  - The process list is as wide as its longest row: a space, the longest tab name, and the room of `DOWN`, inside its border. That is 16 cells for `api:dev`, against the real 30, and the output has the rest.
+  - The help line goes on in the next row before an item that does not fit, so no item is cut. Its rows come out of the panes.
+  - The quit menu has the keys and the names of its entries, and not what each does.
+- The shop in a preview of 240 pixels or less (`src/styles/shop.css`) has smaller pictures, still square, and less room around its cards.
+- The status bar drops its items by its own width (above), and on a phone shows the errors, the processes, Save and Reset.
+- The explained command is a list under a command that wraps: a word in at most 45% of the width, and its text beside it.
+- iOS enlarges the page at the focus of a field whose font is under 16 pixels. For iOS alone (`@supports (-webkit-touch-callout: none)`), the editor's field and the command's field have a font of 16 pixels and are scaled down to the size of the coloured text over them, so the page keeps its size and a visitor can still zoom it.
+
 ## The Command Line
 
 The command line below the editor window is a field (`src/components/explained-command.tsx`). The page reads what a visitor types with muxa's own parser, and the process list of the simulated screen follows it.
@@ -155,7 +176,7 @@ The first frame is in the prerendered HTML, so the page shows the screen before 
 
 ## Tests
 
-- `src/simulated-screen/*.test.ts`: unit tests of the rules, an action in and the screen's text out. The root `bun run test` runs them as the `web` project.
+- `src/simulated-screen/*.test.ts`: unit tests of the rules, an action in and the screen's text out. `narrow-screen.test.ts` has the rules of a screen under 90 columns at both sides of that width, and the buttons of the screen. The root `bun run test` runs them as the `web` project.
 - `src/components/editor-window-sizes.test.ts`: unit tests of the limits of a resize, in the same `web` project.
 - `src/command-line/*.test.ts`: unit tests of the command line, a text in and the processes, the error text, the explained words or the figure's measures out.
 - `packages/muxa/tests/integration/e2e/product-page-screen.test.ts` starts the real muxa in a pseudo-terminal and compares its screen with the simulated screen's frame; its first comment lists the parts it compares. For it and for the test of the tab names, `packages/muxa/tsconfig.json` includes `src/simulated-screen/*.ts` and `src/command-line/*.ts`, which also fails the typecheck when a file there uses the DOM.

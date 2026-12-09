@@ -820,37 +820,97 @@ body.resizing-editor-window {
   opacity: 0.55;
 }
 
-/* Too narrow for the side bar beside the editor, or the preview beside it: no part is resized, and each has its first size. */
+/* A pointer too coarse for a row of 22 pixels gets taller rows and larger buttons. */
+@media (pointer: coarse) {
+  .tree-row {
+    height: 30px;
+    line-height: 30px;
+  }
+
+  .preview-button {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* A narrow page: the window is as wide as the page, with no part to resize. The files are a narrow column beside the editor and the preview, which lies under the editor, and the panel is as wide as the window. */
 @media (max-width: 640px) {
   .editor-window-frame {
     width: 100%;
     height: auto;
   }
 
-  .side-bar,
   .pane-divider,
-  .window-edge {
+  .window-edge,
+  .side-bar-title,
+  .tree-indent,
+  .folder-icon {
     display: none;
   }
 
+  .window-body {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr);
+  }
+
   .window-main {
-    min-width: 0;
+    display: contents;
+  }
+
+  /* As high as the panes beside it, however long the tree is. */
+  .side-bar,
+  [data-side-bar-collapsed] .side-bar {
+    display: flex;
+    grid-area: 1 / 1;
+    width: auto;
+    height: 0;
+    min-height: 100%;
+  }
+
+  .file-tree {
+    --tree-indent: 4px;
+    font-size: 12px;
+  }
+
+  .tree-twistie {
+    padding-right: 2px;
+    padding-left: calc(4px + var(--depth) * var(--tree-indent));
+  }
+
+  /* A file takes no room for a chevron here, so its name has a few characters more. */
+  .tree-twistie:empty {
+    width: 0;
+  }
+
+  .file-icon {
+    padding-right: 4px;
+  }
+
+  .tree-row .unsaved-dot {
+    margin-right: 6px;
   }
 
   .window-panes {
-    flex-wrap: wrap;
+    grid-area: 1 / 2;
+    flex-direction: column;
+  }
+
+  .panel-header,
+  .window-main .muxa-screen {
+    grid-column: 1 / -1;
   }
 
   .open-file,
   [data-split-chosen] .open-file {
-    box-sizing: content-box;
-    flex: 1.15 1 300px;
+    flex: none;
     min-width: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--divider);
   }
 
   .preview,
   [data-split-chosen] .preview {
-    flex: 1 1 260px;
+    flex: none;
     min-width: 0;
   }
 
@@ -860,14 +920,50 @@ body.resizing-editor-window {
   }
 
   .file-text {
-    height: 203px;
+    height: 198px;
+  }
+
+  /* A narrower room for the line numbers, so a line holds 30 characters on a phone. */
+  .file-lines li,
+  .file-input {
+    padding-left: calc(var(--line-number-width) + 16px);
+  }
+
+  .file-lines li::before {
+    padding: 0 8px 0 4px;
   }
 
   .preview-page {
-    height: 195px;
+    height: 220px;
   }
 
   .window-main .muxa-screen {
-    height: 224px;
+    height: 182px;
+  }
+}
+
+@media (max-width: 640px) and (pointer: coarse) {
+  .status-bar {
+    height: 32px;
+    line-height: 31px;
+  }
+}
+
+/* iOS enlarges the page at the focus of a field with a font under 16 pixels. There the fields have that font and are drawn smaller by as much, so their characters stand where the coloured ones do. */
+@supports (-webkit-touch-callout: none) {
+  .file-input {
+    width: calc(100% * 16 / 12);
+    height: calc(100% * 16 / 12);
+    padding-left: calc(var(--line-number-width) + 28px * 16 / 12);
+    font-size: 16px;
+    line-height: 24px;
+    transform: scale(0.75);
+    transform-origin: 0 0;
+  }
+
+  @media (max-width: 640px) {
+    .file-input {
+      padding-left: calc(var(--line-number-width) + 16px * 16 / 12);
+    }
   }
 }

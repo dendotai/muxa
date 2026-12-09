@@ -273,6 +273,7 @@ export function EditorWindow() {
                         }}
                         className="tree-row"
                         role="treeitem"
+                        title={path}
                         aria-level={depth + 1}
                         aria-expanded={kind === "dir" ? !collapsedDirs.has(path) : undefined}
                         aria-selected={kind === "file" ? path === openPath : undefined}
