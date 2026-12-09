@@ -1,0 +1,40 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import * as path from "node:path";
+import { expect, test } from "vitest";
+
+const packageDir = path.join(import.meta.dirname, "..", "..");
+
+// `--ignore-scripts` skips `prepack`, whose build would replace dist/ under the tests that run it; the global setup built it already.
+test("the npm package holds only what a user of the CLI needs", { timeout: 30_000 }, () => {
+  const output = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+    cwd: packageDir,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const [{ files }] = JSON.parse(output) as [{ files: { path: string }[] }];
+
+  expect(files.map((file) => file.path).sort()).toEqual([
+    "LICENSE.md",
+    "README.md",
+    "dist/index.js",
+    "package.json",
+  ]);
+});
+
+test("the package's licence file holds muxa's licence and one entry per bundled library", () => {
+  const license = readFileSync(path.join(packageDir, "LICENSE.md"), "utf8");
+  const built = readFileSync(path.join(packageDir, "dist", "index.js"), "utf8");
+  // Bun marks each bundled file with a `// <path>` comment, so these are the libraries the built file holds.
+  const bundled = new Set(
+    [...built.matchAll(/^\/\/ .*node_modules\/((?:@[^/\n]+\/)?[^/\n]+)\//gm)].map(
+      ([, name]) => name,
+    ),
+  );
+
+  expect(license).toContain(
+    readFileSync(path.join(packageDir, "..", "..", "LICENSE"), "utf8").trim(),
+  );
+  expect(bundled.size).toBeGreaterThan(0);
+  for (const name of bundled) expect(license).toContain(`\n## ${name}\n`);
+});

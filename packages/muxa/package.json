@@ -7,7 +7,7 @@
     "muxa": "dist/index.js"
   },
   "scripts": {
-    "build": "bun build ./src/index.ts --outdir ./dist --target node --sourcemap=linked && tsc --emitDeclarationOnly",
+    "build": "rm -rf dist && bun build ./src/index.ts --outdir ./dist --target node --sourcemap=linked && bun ../../release/write-package-license.mjs",
     "test": "vitest run",
     "test:clean": "vitest run --bail 1",
     "test:watch": "vitest",
@@ -25,7 +25,7 @@
     "mprocs",
     "dekit"
   ],
-  "author": "",
+  "author": "Den Kasyanov",
   "license": "MIT",
   "devDependencies": {
     "@den-ai/yeah-no": "1.1.2",
@@ -43,12 +43,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/dendotai/muxa"
+    "url": "git+https://github.com/dendotai/muxa.git",
+    "directory": "packages/muxa"
   },
   "files": [
-    "dist"
+    "dist/index.js"
   ],
   "dependencies": {
     "@dekit/cli": "0.11.0"
-  }
+  },
+  "homepage": "https://den.ai/muxa",
+  "bugs": "https://github.com/dendotai/muxa/issues"
 }

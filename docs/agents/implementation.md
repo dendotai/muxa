@@ -6,6 +6,8 @@ How muxa's code is built: its dependencies, its shared utilities, and how it pas
 
 muxa's only runtime dependency is `@dekit/cli`. The build bundles every other package into `dist/index.js`, `@den-ai/yeah-no` for the confirmation prompt (ADR 0012), `jsonc-parser` for `deno.json` and `deno.jsonc` (ADR 0001) and for the line of a key in a `package.json`, and `yaml` for `pnpm-workspace.yaml` included. Workspace patterns go through Node's `fs.globSync`, which is why `engines.node` starts at 22.17.0. muxa parses its arguments with no CLI framework (`packages/muxa/src/parser.ts`).
 
+After the bundle, the build writes `packages/muxa/LICENSE.md`, the licence file the npm package ships: muxa's licence and the licence of each bundled package, read from `dist/index.js` (`release/write-package-license.mjs`).
+
 On Linux, `muxa logs -f` into a pipe runs `tail --pid` beside it, which tells muxa when the reader closes the pipe (`watchWithTail` in `packages/muxa/src/logs/index.ts`); without it, muxa ends at its next write.
 
 `dekitBinaryPath` in `packages/muxa/src/dekit.ts` finds the binary in the `@dekit/dekit-<os>-<cpu>` package that `@dekit/cli` installs for the machine.

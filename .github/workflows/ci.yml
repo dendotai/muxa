@@ -81,6 +81,11 @@ jobs:
         if: env.RUN_PLATFORM_INDEPENDENT_CHECKS == 'true'
         run: bun run build
 
+      # The tests run inside the repo, so only this step sees a fault that shows after an install from npm.
+      - name: Install the packed package
+        if: env.RUN_PLATFORM_INDEPENDENT_CHECKS == 'true'
+        run: bun release/install-packed-package.mjs
+
   # A pinned semantic-release that cannot load the release config fails on its PR instead of at the next release on main.
   semantic-release-dry-run:
     if: github.event_name == 'pull_request'
@@ -90,8 +95,8 @@ jobs:
       contents: write # the dry run still checks it may push (`git push --dry-run`); it pushes nothing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # The default ref of a pull_request run is the merge of the PR into its base. On a release PR that merge holds `main`, whose merge commits carry the release tags; `dev` never gets those commits, so a dry run on the PR head reads an old tag and logs a wrong version.
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0 # semantic-release reads every tag and commit since the last release
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -103,10 +108,13 @@ jobs:
       # The release config's preset (conventional-changelog-conventionalcommits) loads from the repo's node_modules.
       - run: bun install --frozen-lockfile
 
-      # On a pull_request run, semantic-release reads the branch from GitHub's variables as `refs/pull/<n>/merge`, a branch no config lists, and exits before it checks anything. With GITHUB_ACTIONS unset it reads the branch from git instead: the PR head, checked out as a local branch of the same name, which `--branches` makes the release branch for this run.
-      # `--plugins` leaves out @semantic-release/npm: its auth check needs the OIDC token that npmjs.com issues only to release.yml, and fails here with ENONPMTOKEN.
+      # On a pull_request run, semantic-release reads the branch from GitHub's variables as `refs/pull/<n>/merge`, a branch no config lists, and exits before it checks anything. With GITHUB_ACTIONS unset it reads the branch from git instead: the merge commit, checked out as a local branch with the PR head's name, which `--branches` makes the release branch for this run. The PR head on GitHub is an ancestor of the merge commit, so semantic-release reads the local branch as up to date.
       - run: |
           git checkout -B "$GITHUB_HEAD_REF"
-          env -u GITHUB_ACTIONS npx semantic-release@26.0.1 --dry-run --branches "$GITHUB_HEAD_REF" --plugins @semantic-release/commit-analyzer,@semantic-release/release-notes-generator,@semantic-release/github
+          env -u GITHUB_ACTIONS npx semantic-release@26.0.1 --dry-run --branches "$GITHUB_HEAD_REF"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Say whether the merge publishes to npm
+        if: github.base_ref == 'main'
+        run: bun release/npm-changes.mjs HEAD

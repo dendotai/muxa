@@ -4,7 +4,12 @@ export default defineConfig({
   test: {
     projects: [
       "packages/muxa",
-      { test: { name: "repo", include: ["checks/**/*.test.mjs", "maintenance/**/*.test.mjs"] } },
+      {
+        test: {
+          name: "repo",
+          include: ["checks/**/*.test.mjs", "maintenance/**/*.test.mjs", "release/**/*.test.mjs"],
+        },
+      },
     ],
     coverage: {
       provider: "v8",
