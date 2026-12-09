@@ -19,7 +19,7 @@ The editor window of the product page (`src/components/editor-window.tsx`, `src/
 ## Codicons
 
 - **Source**: <https://github.com/microsoft/vscode-codicons>
-- **Used**: the SVG paths of the icons `add`, `arrow-left`, `chevron-down`, `chevron-up`, `close`, `discard`, `error`, `refresh`, `split-horizontal`, `terminal` and `trash`, unchanged, drawn in the page's colours.
+- **Used**: the SVG paths of the icons `add`, `arrow-left`, `chevron-down`, `chevron-up`, `close`, `discard`, `error`, `refresh`, `save`, `split-horizontal`, `terminal` and `trash`, unchanged, drawn in the page's colours.
 - **Licence**: the icons under Creative Commons Attribution 4.0 International (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>; the code under MIT.
 - **Copyright**: Copyright (c) Microsoft Corporation
 

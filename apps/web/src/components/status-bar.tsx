@@ -8,6 +8,7 @@ import {
 import { processCounts, simulatedScreen } from "@/simulated-screen";
 import { Icon } from "./editor-window-icons";
 import { useShopError } from "./preview";
+import { saveItem } from "./status-bar-items";
 
 /** The caret of the open file: where it stands in the text, and where its selection began. */
 export type Caret = { at: number; anchor: number };
@@ -33,18 +34,20 @@ function caretText(text: string, { at, anchor }: Caret): string {
 
 /**
  * The bar under the window's panes, as a desktop editor has it: the errors of the shop's files and
- * the processes on its left, the caret, the indent and the language of the open file and the reset
- * of the sample project on its right. An item that reacts is a button, and any other is text.
+ * the processes on its left, the caret, the indent and the language of the open file, its save and
+ * the reset of the sample project on its right. An item that reacts is a button, and any other is text.
  */
 export function StatusBar({
   openFile,
   caret,
   onOpenFile,
+  onSave,
   onFocusScreen,
 }: {
-  openFile: { path: string; text: string } | undefined;
+  openFile: { path: string; text: string; unsaved: boolean } | undefined;
   caret: Caret;
   onOpenFile: (path: string, line?: number, column?: number) => void;
+  onSave: (path: string) => void;
   onFocusScreen: () => void;
 }) {
   const error = useShopError();
@@ -60,6 +63,7 @@ export function StatusBar({
   );
   const processes = processesText(processCounts(screen));
   const errorFile = error?.file;
+  const save = saveItem(openFile);
   const errors = (
     <>
       <Icon name="error" />
@@ -108,6 +112,16 @@ export function StatusBar({
           </span>
         </>
       )}
+      <button
+        type="button"
+        className="status-item"
+        aria-label={save.name}
+        aria-disabled={!save.enabled}
+        onClick={openFile && save.enabled ? () => onSave(openFile.path) : undefined}
+      >
+        <Icon name="save" />
+        Save
+      </button>
       <button
         type="button"
         className="status-item"

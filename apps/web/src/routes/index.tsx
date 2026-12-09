@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { EditorWindow } from "@/components/editor-window";
 import { ExplainedCommand } from "@/components/explained-command";
-import { linkAutoSave } from "@/sample-project/auto-save";
 import { linkDevScript } from "@/sample-project/dev-script-link";
 import { linkServerEdits } from "@/sample-project/server-edits-link";
 
@@ -13,7 +12,6 @@ const docsUrl = `${import.meta.env.BASE_URL}docs`;
 function ProductPage() {
   useEffect(() => linkDevScript(), []);
   useEffect(() => linkServerEdits(), []);
-  useEffect(() => linkAutoSave(), []);
   return (
     <div className="page">
       <header className="top">

@@ -6,13 +6,11 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { offsetAt } from "@/sample-project/code-frame";
 import { useSampleProjectEdits } from "@/sample-project/edits";
 import { sampleFiles } from "@/sample-project/files";
 import { highlight, loadHighlighter } from "@/sample-project/highlight";
-import { createOpenFile } from "@/sample-project/open-file";
 import { sampleProject } from "@/simulated-screen";
 import { FileTypeIcon, Icon, isFileType } from "./editor-window-icons";
 import { PreviewBar, PreviewPage } from "./preview";
@@ -61,15 +59,8 @@ function insertText(area: HTMLTextAreaElement, text: string) {
 
 const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta"]);
 
-const openFileStore = createOpenFile(firstOpenPath);
-const setOpenPath = openFileStore.open;
-
 export function EditorWindow() {
-  const openPath = useSyncExternalStore(
-    openFileStore.subscribe,
-    openFileStore.get,
-    openFileStore.get,
-  );
+  const [openPath, setOpenPath] = useState<string | undefined>(firstOpenPath);
   const [collapsedDirs, setCollapsedDirs] = useState(firstCollapsedDirs);
   // The one row of the tree that Tab reaches; the arrow keys move it.
   const [focusPath, setFocusPath] = useState(firstOpenPath);
@@ -453,11 +444,12 @@ export function EditorWindow() {
             <StatusBar
               openFile={
                 openFile && openText !== undefined
-                  ? { path: openFile.path, text: openText }
+                  ? { path: openFile.path, text: openText, unsaved: openFileUnsaved }
                   : undefined
               }
               caret={caret}
               onOpenFile={openFileAt}
+              onSave={edits.save}
               onFocusScreen={() =>
                 windowElement.current?.querySelector<HTMLElement>(".muxa-screen")?.focus()
               }
@@ -493,9 +485,8 @@ export function EditorWindow() {
         </div>
       </div>
       <p className="editor-window-hint">
-        A simulation. Edit a file and save it with ⌘S or Ctrl+S, or wait a second. Open a product,
-        and web and api print each request. Select db, stop it with x, press + on a product, then
-        read api.
+        A simulation. Edit a file and save it with ⌘S or Ctrl+S. Open a product, and web and api
+        print each request. Select db, stop it with x, press + on a product, then read api.
       </p>
     </>
   );
