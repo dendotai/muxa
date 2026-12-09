@@ -1,108 +1,93 @@
 import { describe, expect, it } from "vitest";
+import { buildTimeTokens } from "./build-time-tokens.gen";
 import { sampleFiles } from "./files";
-import { highlight, type Token } from "./highlight";
-
-/** The coloured tokens of one line, as `kind:text`. */
-function colored(path: string, line: string): string[] {
-  const [tokens = []] = highlight(path, line);
-  return tokens.filter(({ kind }) => kind).map(({ text, kind }) => `${kind}:${text}`);
-}
+import { highlight, loadHighlighter, type Token } from "./highlight";
 
 const textOf = (lines: Token[][]) =>
   lines.map((line) => line.map(({ text }) => text).join("")).join("\n");
 
-describe("highlight", () => {
-  it("keeps every character of every file of the sample project", () => {
-    for (const { path, text } of sampleFiles) expect(textOf(highlight(path, text))).toBe(text);
+/** The colour of the token of a one-line text that holds the given part. */
+function colorOf(path: string, line: string, part: string): string | undefined {
+  const token = highlight(path, line)[0]?.find(({ text }) => text.includes(part));
+  expect(token, `a token with ${part}`).toBeDefined();
+  return token?.color;
+}
+
+const rootPackage = sampleFiles.find(({ path }) => path === "package.json");
+
+describe("the build-time tokens", () => {
+  it("keep every character of every file of the sample project", () => {
+    for (const { path, text } of sampleFiles)
+      expect(textOf(buildTimeTokens[path] ?? [])).toBe(text);
   });
 
-  it("returns a line of a file type it does not know as plain text", () => {
+  it("hold the dev script of the root package.json, in a colour", () => {
+    const devLine = buildTimeTokens["package.json"]?.find((line) =>
+      line.some(({ text }) => text === '"dev"'),
+    );
+    expect(devLine?.map(({ text }) => text).join("")).toContain(
+      "muxa -s api dev -s web dev -c 'docker compose up postgres' db",
+    );
+    expect(devLine?.some(({ color }) => color)).toBe(true);
+  });
+});
+
+// In this order: the first two run before the highlighter has loaded.
+describe("highlight", () => {
+  it("gives an unchanged file its build-time tokens with no highlighter", () => {
+    expect(highlight("package.json", rootPackage?.text ?? "")).toBe(
+      buildTimeTokens["package.json"],
+    );
+  });
+
+  it("gives an edited text as plain lines until the highlighter has loaded", () => {
+    expect(highlight("package.json", '{\n\n  "a": 1 }')).toEqual([
+      [{ text: "{" }],
+      [],
+      [{ text: '  "a": 1 }' }],
+    ]);
+  });
+
+  it("colours a JSON key and a JSON string differently", async () => {
+    await loadHighlighter();
+    const line = '{ "dev": "vite" }';
+    const key = colorOf("package.json", line, '"dev"');
+    const string = colorOf("package.json", line, '"vite"');
+    expect(key).toMatch(/^#[0-9a-f]{6}$/);
+    expect(string).toMatch(/^#[0-9a-f]{6}$/);
+    expect(key).not.toBe(string);
+  });
+
+  it("colours a TSX tag and a string differently", async () => {
+    await loadHighlighter();
+    const line = '<a href="/docs">Docs</a>';
+    const tag = colorOf("App.tsx", line, "a");
+    const string = colorOf("App.tsx", line, '"/docs"');
+    expect(tag).toMatch(/^#[0-9a-f]{6}$/);
+    expect(string).toMatch(/^#[0-9a-f]{6}$/);
+    expect(tag).not.toBe(string);
+  });
+
+  it("leaves text in the theme's own text colour and blank text with no colour", async () => {
+    await loadHighlighter();
+    expect(colorOf("server.ts", "const a = { b };", "{")).toBeUndefined();
+    expect(highlight("compose.yaml", "    ")).toEqual([[{ text: "    " }]]);
+  });
+
+  it("keeps every character of an edited file of each type", async () => {
+    await loadHighlighter();
+    for (const { path, text } of sampleFiles) {
+      const edited = `${text}\n\n  // "edited" <b>\n`;
+      expect(textOf(highlight(path, edited))).toBe(edited);
+    }
+  });
+
+  it("returns a file type with no grammar as plain lines", async () => {
+    await loadHighlighter();
     expect(highlight("notes.txt", 'a "b"\n\n1')).toEqual([
       [{ text: 'a "b"' }],
       [],
       [{ text: "1" }],
     ]);
-  });
-
-  it("tells a JSON key from a string", () => {
-    expect(colored("package.json", '  "dev": "vite",')).toEqual([
-      'key:"dev"',
-      "punctuation::",
-      'string:"vite"',
-      "punctuation:,",
-    ]);
-  });
-
-  it("colours JSON numbers, literals and brackets", () => {
-    expect(colored("a.json", '{ "a": [-1.5, true, null] }')).toEqual([
-      "punctuation:{",
-      'key:"a"',
-      "punctuation::",
-      "punctuation:[",
-      "number:-1.5",
-      "punctuation:,",
-      "literal:true",
-      "punctuation:,",
-      "literal:null",
-      "punctuation:]",
-      "punctuation:}",
-    ]);
-  });
-
-  it("keeps an escaped quote inside a JSON string", () => {
-    expect(colored("a.json", '"say \\"hi\\""')).toEqual(['string:"say \\"hi\\""']);
-  });
-
-  it("colours a YAML key, its value and a comment", () => {
-    expect(colored("compose.yaml", "# The database")).toEqual(["comment:# The database"]);
-    expect(colored("compose.yaml", "  postgres:")).toEqual(["key:postgres", "punctuation::"]);
-    expect(colored("compose.yaml", "    image: postgres:18 # pinned")).toEqual([
-      "key:image",
-      "punctuation::",
-      "string:postgres:18",
-      "comment:# pinned",
-    ]);
-    expect(colored("compose.yaml", "    replicas: 2")).toEqual([
-      "key:replicas",
-      "punctuation::",
-      "number:2",
-    ]);
-  });
-
-  it("colours a YAML list item", () => {
-    expect(colored("compose.yaml", '      - "5432:5432"')).toEqual([
-      "punctuation:-",
-      'string:"5432:5432"',
-    ]);
-    expect(colored("compose.yaml", "  - true")).toEqual(["punctuation:-", "literal:true"]);
-  });
-
-  it("colours TypeScript keywords, strings, numbers and comments", () => {
-    expect(colored("server.ts", 'import { createServer } from "node:http"; // the server')).toEqual(
-      ["keyword:import", "keyword:from", 'string:"node:http"', "comment:// the server"],
-    );
-    expect(colored("server.ts", "server.listen(3000, () => {")).toEqual(["number:3000"]);
-    expect(colored("server.ts", "const done = format(h1) === undefined;")).toEqual([
-      "keyword:const",
-      "literal:undefined",
-    ]);
-  });
-
-  it("leaves two slashes inside a TypeScript string in the string", () => {
-    expect(colored("server.ts", 'log("http://localhost:3000");')).toEqual([
-      'string:"http://localhost:3000"',
-    ]);
-  });
-
-  it("colours TSX tag names and not type arguments", () => {
-    expect(colored("App.tsx", "      <h1>Corner shop</h1>")).toEqual(["tag:h1", "tag:h1"]);
-    expect(colored("App.tsx", "          <li key={id}>")).toEqual(["tag:li"]);
-    expect(colored("App.tsx", "  const [a, b] = useState<Product[]>([]);")).toEqual([
-      "keyword:const",
-    ]);
-  });
-
-  it("colours no tag name in a .ts file", () => {
-    expect(colored("server.ts", "const a = <T>(value: T) => value;")).toEqual(["keyword:const"]);
   });
 });
