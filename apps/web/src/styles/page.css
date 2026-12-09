@@ -72,16 +72,36 @@ h1 {
   border-radius: 10px;
 }
 
+.install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--divider);
+}
+
+.install-command {
+  white-space: pre-wrap;
+}
+
+.docs-link {
+  padding: 10px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: var(--strong-text);
+  text-decoration: none;
+}
 .explained {
-  position: relative;
-  /* The room the lines take on their way down, beside the boxes. */
-  padding-right: var(--lines-room);
+  container-type: inline-size;
+  /* The command's size, so that one `ch` is one character of the command in every row under it. */
+  font-size: 15px;
 }
 
 .command {
   margin: 0;
-  font-size: 15px;
-  line-height: 36px;
+  line-height: 28px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -111,91 +131,97 @@ h1 {
   --kind: var(--strong-text);
 }
 
-/* A bracket under each word of the command, where the word's line starts. */
 .word {
-  padding: 0 2px 5px;
-  border: solid var(--kind);
-  border-width: 0 1px 1px;
-  border-radius: 0 0 3px 3px;
   color: var(--kind);
 }
 
-.word[data-marked] {
-  background: color-mix(in srgb, var(--kind) 18%, transparent);
-}
-
-.word-boxes {
+.word-rows {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: var(--lines-room) 0 0;
+  gap: 6px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.word-box {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  padding: 8px 16px;
-  border: 1px solid var(--window-border);
-  border-radius: 6px;
+.word-row {
   color: var(--dim-text);
+  line-height: 24px;
 }
 
-.word-box[data-marked] {
-  border-color: var(--kind);
+.word-does {
+  font-size: 14px;
 }
 
-.word-box-text {
+.word-again {
+  margin-right: 2ch;
   color: var(--kind);
 }
 
-.word-box code {
+.word-does code {
   color: var(--text);
   font: inherit;
 }
 
-.word-lines {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
+/* Wide enough for the command on one line: each word gets a line straight down to its row, and the rows need no copy of the word. */
+@container (min-width: 760px) {
+  .word {
+    position: relative;
+  }
 
-.word-lines path {
-  fill: none;
-  stroke: var(--kind);
-  stroke-width: 1;
-}
+  .word::after {
+    position: absolute;
+    right: 0;
+    bottom: -2px;
+    left: 0;
+    border-bottom: 1px solid var(--kind);
+    content: "";
+  }
 
-.word-lines circle {
-  fill: var(--kind);
-}
+  .word-rows {
+    flex-direction: column-reverse;
+    gap: 0;
+    margin-top: 0;
+    padding-top: 10px;
+  }
 
-.word-lines [data-marked] path {
-  stroke-width: 2;
-}
+  .word-row {
+    position: relative;
+    padding-left: calc(var(--middle) * 1ch + 3ch);
+  }
 
-.install {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-top: 20px;
-  border-top: 1px solid var(--divider);
-}
+  .word-line,
+  .word-line-end {
+    position: absolute;
+    left: calc(var(--middle) * 1ch);
+    border-left: 1px solid var(--kind);
+    opacity: 0.6;
+  }
 
-.install-command {
-  white-space: pre-wrap;
-}
+  .word-line {
+    top: 0;
+    bottom: 0;
+  }
 
-.docs-link {
-  padding: 10px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  color: var(--strong-text);
-  text-decoration: none;
+  .word-line-end {
+    top: 0;
+    width: 2ch;
+    height: 50%;
+    border-bottom: 1px solid var(--kind);
+    border-bottom-left-radius: 4px;
+  }
+
+  /* The top row is the last word's: the lines of every word start in the room above it. */
+  .word-row:last-child .word-line,
+  .word-row:last-child .word-line-end {
+    top: -10px;
+  }
+
+  .word-row:last-child .word-line-end {
+    height: calc(50% + 10px);
+  }
+
+  .word-again {
+    display: none;
+  }
 }
