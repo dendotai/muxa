@@ -379,6 +379,12 @@
   overflow: auto;
 }
 
+/* The shop's page scrolls inside the preview, under the error that lies over it. */
+.preview-page {
+  position: relative;
+  overflow: hidden;
+}
+
 .file-text {
   overflow-x: hidden;
   font-size: 12px;

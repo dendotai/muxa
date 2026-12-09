@@ -7,6 +7,36 @@ export const appPath = "web/src/App.tsx";
 /** Why the shop's script did not become the page: a message, with the place in `web/src/App.tsx` when it is known. */
 export type AppError = { message: string; line?: number; column?: number };
 
+const scriptLineOf = (error: Error) => {
+  const [, line] = new RegExp(`${appPath}:(\\d+):\\d+`).exec(error.stack ?? "") ?? [];
+  return line === undefined ? undefined : Number(line);
+};
+
+const scriptOf = (code: string) => `${code}\n//# sourceURL=${appPath}`;
+
+/** The lines a browser counts before the first line of a script that `new Function` runs. */
+const linesBeforeScript = (() => {
+  try {
+    new Function(scriptOf("throw new Error()"))();
+  } catch (error) {
+    if (error instanceof Error) return (scriptLineOf(error) ?? 1) - 1;
+  }
+  return 0;
+})();
+
+/**
+ * An error the script threw as it ran, with the line of `web/src/App.tsx` when the error's stack
+ * names one. The compiler keeps each line in its place and no column, so there is no column.
+ */
+export function appErrorOf(error: unknown): AppError {
+  if (!(error instanceof Error)) return { message: String(error) };
+  const scriptLine = scriptLineOf(error);
+  const line = scriptLine === undefined ? undefined : scriptLine - linesBeforeScript;
+  return line === undefined || line < 1
+    ? { message: error.message }
+    : { message: error.message, line };
+}
+
 /** The globals the shop's script reads, as a browser gives them to a page. */
 export type AppRuntime = {
   fetch(path: string, init?: { method?: string; body?: unknown }): Promise<PreviewResponse>;
@@ -39,17 +69,16 @@ export function loadApp(
   const exports: { App?: unknown } = {};
   try {
     // The name of the file is in each stack trace of the script
-    new Function(
-      "require",
-      "exports",
-      "fetch",
-      "window",
-      "location",
-      "history",
-      `${code}\n//# sourceURL=${appPath}`,
-    )(require, exports, runtime.fetch, runtime, runtime.location, runtime.history);
+    new Function("require", "exports", "fetch", "window", "location", "history", scriptOf(code))(
+      require,
+      exports,
+      runtime.fetch,
+      runtime,
+      runtime.location,
+      runtime.history,
+    );
   } catch (error) {
-    return { error: { message: error instanceof Error ? error.message : String(error) } };
+    return { error: appErrorOf(error) };
   }
   const { App } = exports;
   if (typeof App !== "function") return { error: { message: `${appPath} exports no App` } };
@@ -103,7 +132,7 @@ export function firstDrawError(code: string, runtime: AppRuntime): AppError | un
     loaded.App();
   } catch (error) {
     if (error instanceof UnknownHook) return undefined;
-    return { message: error instanceof Error ? error.message : String(error) };
+    return appErrorOf(error);
   }
   return undefined;
 }

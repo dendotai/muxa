@@ -6,14 +6,18 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { afterPause, editPause } from "@/sample-project/after-pause";
 import { buildTimeApp } from "@/sample-project/build-time-app.gen";
+import { editLines } from "@/sample-project/edit-lines";
 import { sampleProjectEdits } from "@/sample-project/edits";
 import { sampleFiles } from "@/sample-project/files";
 import { createLiveApp, type LiveApp } from "@/sample-project/live-app";
 import { createPreview, previewOrigin, runtimeOf } from "@/sample-project/preview";
 import {
   type AppError,
+  appErrorOf,
   appPath,
   firstDrawError,
   type LoadedApp,
@@ -22,6 +26,7 @@ import {
 import { running, simulatedScreen } from "@/simulated-screen";
 import shopStyles from "@/styles/shop.css?inline";
 import { Icon } from "./editor-window-icons";
+import { PreviewError, type ShownError } from "./preview-error";
 
 const preview = createPreview({
   running: () => running(simulatedScreen.get()),
@@ -30,44 +35,108 @@ const preview = createPreview({
 });
 const runtime = runtimeOf(preview);
 
-/**
- * Every error of the visitor's script comes here: a text the compiler cannot parse, with its line
- * and column, and an error the script throws as it runs. The page shows nothing for one yet, and
- * the last script that ran stays on screen.
- */
-function onAppError(_error: AppError) {}
+const webRuns = () => running(simulatedScreen.get()).web;
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+/** The error the preview shows over the shop, if any. */
+const shownError = (() => {
+  let error: ShownError | undefined;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => error,
+    set(next: ShownError | undefined) {
+      if (next === error) return;
+      error = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+})();
+
+const currentSource = () => sampleProjectEdits.text(appPath) ?? "";
+
+/** An error the script threw as it ran. The shop on screen is the last one that drew. */
+function onRuntimeError(error: AppError) {
+  shownError.set({ kind: "runtime", error, source: currentSource() });
+}
 
 const originalSource = sampleFiles.find(({ path }) => path === appPath)?.text;
 
+type Script = LoadedApp | { error: AppError; kind: ShownError["kind"] };
+
 /** The script of the text as the visitor left it. The compiler loads with the first edit. */
-async function scriptOf(source: string): Promise<LoadedApp | { error: AppError }> {
-  if (source === originalSource) return loadApp(buildTimeApp.code, runtime);
+async function scriptOf(source: string): Promise<Script> {
+  const run = (code: string): Script => {
+    const error = firstDrawError(code, runtime);
+    if (error) return { error, kind: "runtime" };
+    const loaded = loadApp(code, runtime);
+    return "error" in loaded ? { ...loaded, kind: "runtime" } : loaded;
+  };
+  if (source === originalSource) return run(buildTimeApp.code);
   const { compileApp } = await import("@/sample-project/compile-app");
   const compiled = compileApp(source);
-  if ("error" in compiled) return compiled;
-  const error = firstDrawError(compiled.code, runtime);
-  return error ? { error } : loadApp(compiled.code, runtime);
+  return "error" in compiled ? { ...compiled, kind: "compile" } : run(compiled.code);
 }
 
-/** Follows the edits of `web/src/App.tsx` until the returned function is called. */
+/**
+ * Follows the edits of `web/src/App.tsx` until the returned function is called. A text is compiled
+ * once the visitor pauses, and the web server prints one line for each text that differs from the
+ * last it printed for: the hot reload of one that compiles, the error of one that does not. With
+ * the web server stopped, the open page hears of no edit, as a page that lost its server.
+ */
 function followEdits(liveApp: LiveApp): () => void {
   let edit = 0;
-  return sampleProjectEdits.subscribe((path) => {
-    if (path !== appPath) return;
+  let printedFor: string | undefined = originalSource;
+  /** The error of the text as it is, which a page load shows again */
+  let compileError: ShownError | undefined;
+
+  const compile = afterPause(editPause, () => {
     const mine = ++edit;
-    scriptOf(sampleProjectEdits.text(appPath) ?? "").then(
+    const source = currentSource();
+    scriptOf(source).then(
       (script) => {
         // An older text that compiled later is no longer the file
         if (mine !== edit) return;
-        if ("error" in script) onAppError(script.error);
-        else liveApp.compiled(script);
+        const failed = "error" in script && script.kind === "compile";
+        compileError = failed ? { ...script, source } : undefined;
+        if (webRuns()) {
+          const printing = failed
+            ? `${script.error.line}:${script.error.column}:${script.error.message}`
+            : source;
+          if (printing !== printedFor) {
+            printedFor = printing;
+            const outcome = failed
+              ? { compiled: false as const, error: script.error }
+              : { compiled: true as const };
+            simulatedScreen.dispatch({
+              type: "print",
+              lines: editLines(appPath, running(simulatedScreen.get()), outcome),
+            });
+          }
+          shownError.set("error" in script ? { ...script, source } : undefined);
+        }
+        if (!("error" in script)) liveApp.compiled(script);
       },
       // The compiler did not load, so the page keeps the script it has
       () => {},
     );
   });
+  const unsubscribeEdits = sampleProjectEdits.subscribe((path) => {
+    if (path === appPath) compile();
+  });
+  const unsubscribePreview = preview.subscribe(() => {
+    if (!preview.get().served) shownError.set(undefined);
+    else if (compileError) shownError.set(compileError);
+  });
+  return () => {
+    compile.cancel();
+    unsubscribeEdits();
+    unsubscribePreview();
+  };
 }
 
 class Crashes extends Component<
@@ -150,15 +219,21 @@ function LivePage({ liveApp, onFirstDraw }: { liveApp: LiveApp; onFirstDraw: () 
     // biome-ignore lint/a11y/noStaticElementInteractions: the links inside take the click and the keys
     // biome-ignore lint/a11y/useKeyWithClickEvents: Enter on a link is a click
     <div className="app" onClick={followLink} onSubmit={(event) => event.preventDefault()}>
-      <Crashes key={load} onCrash={(error) => liveApp.crashed(app, { message: messageOf(error) })}>
+      <Crashes key={load} onCrash={(error) => liveApp.crashed(app, appErrorOf(error))}>
         <Script
           app={app}
           onDrawn={liveApp.drawn}
-          onThrown={(thrower, error) => liveApp.thrown(thrower, { message: error.message })}
+          onThrown={(thrower, error) => liveApp.thrown(thrower, appErrorOf(error))}
         />
       </Crashes>
     </div>
   );
+}
+
+function ShownPreviewError({ onOpen }: { onOpen: (line?: number, column?: number) => void }) {
+  const shown = useSyncExternalStore(shownError.subscribe, shownError.get, shownError.get);
+  if (!shown) return null;
+  return <PreviewError shown={shown} onOpen={onOpen} onClose={() => shownError.set(undefined)} />;
 }
 
 const firstPage = `<style>${shopStyles}</style><div class="page" inert>${buildTimeApp.firstPage}</div>`;
@@ -168,8 +243,15 @@ const firstPage = `<style>${shopStyles}</style><div class="page" inert>${buildTi
  * none of the shop's leaves it. The prerendered HTML holds the shop's first page, which the build
  * made; it takes no click, and the running shop takes its place once it has drawn the same page.
  */
-export function PreviewPage() {
+export function PreviewPage({
+  onOpenFile,
+}: {
+  /** A click on the place an error names: the file, with the line and column when they are known */
+  onOpenFile: (path: string, line?: number, column?: number) => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
+  const openFile = useRef(onOpenFile);
+  openFile.current = onOpenFile;
 
   useEffect(() => {
     const element = host.current;
@@ -182,13 +264,17 @@ export function PreviewPage() {
     const live = document.createElement("div");
     live.className = "page";
     live.hidden = true;
-    shadow.append(live);
+    const errorLayer = document.createElement("div");
+    errorLayer.className = "error-layer";
+    shadow.append(live, errorLayer);
+    // A shadow root of its own, so no style of the shop reaches the error
+    const errorRoot = errorLayer.attachShadow({ mode: "open" });
 
     const liveApp = createLiveApp({
       preview,
       first,
-      webRuns: () => running(simulatedScreen.get()).web,
-      onError: onAppError,
+      webRuns,
+      onError: onRuntimeError,
     });
     const unfollow = followEdits(liveApp);
 
@@ -198,12 +284,12 @@ export function PreviewPage() {
     const onError = (event: ErrorEvent) => {
       if (!ofScript(event.error)) return;
       event.preventDefault();
-      onAppError({ message: messageOf(event.error) });
+      onRuntimeError(appErrorOf(event.error));
     };
     const onRejection = (event: PromiseRejectionEvent) => {
       if (!ofScript(event.reason)) return;
       event.preventDefault();
-      onAppError({ message: messageOf(event.reason) });
+      onRuntimeError(appErrorOf(event.reason));
     };
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
@@ -217,17 +303,23 @@ export function PreviewPage() {
     // The error boundary reports each caught error to `liveApp`, so React prints none
     const root = createRoot(live, { onCaughtError: () => {} });
     root.render(
-      <LivePage
-        liveApp={liveApp}
-        onFirstDraw={() => {
-          // The answers come first, then React draws them in a task of its own, before the second frame
-          preview.idle().then(() => {
-            frame = requestAnimationFrame(() => {
-              frame = requestAnimationFrame(showLive);
+      <>
+        <LivePage
+          liveApp={liveApp}
+          onFirstDraw={() => {
+            // The answers come first, then React draws them in a task of its own, before the second frame
+            preview.idle().then(() => {
+              frame = requestAnimationFrame(() => {
+                frame = requestAnimationFrame(showLive);
+              });
             });
-          });
-        }}
-      />,
+          }}
+        />
+        {createPortal(
+          <ShownPreviewError onOpen={(line, column) => openFile.current(appPath, line, column)} />,
+          errorRoot,
+        )}
+      </>,
     );
 
     return () => {
@@ -239,6 +331,7 @@ export function PreviewPage() {
       setTimeout(() => {
         root.unmount();
         live.remove();
+        errorLayer.remove();
       });
     };
   }, []);

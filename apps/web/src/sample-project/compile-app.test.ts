@@ -40,6 +40,12 @@ describe("the compiler of web/src/App.tsx", () => {
     });
   });
 
+  it("gives the browser's error, with no place, for a text that only the compiler can parse", () => {
+    expect(compileApp("export const App = () => throw new Error();")).toEqual({
+      error: { message: "Unexpected token 'throw'" },
+    });
+  });
+
   it("names the hooks of the script in the order of its text", () => {
     const compiled = compileApp(greeting.replace("return", "useEffect(() => {}, []);\n  return"));
     if ("error" in compiled) throw new Error(compiled.error.message);
@@ -65,12 +71,15 @@ describe("the compiler of web/src/App.tsx", () => {
     expect(firstDraw(greeting)).toBeUndefined();
     expect(firstDraw(greeting.replace("{name}", "{nope.x}"))).toEqual({
       message: "nope is not defined",
+      line: 5,
     });
     expect(firstDraw(greeting.replace('useState<string>("visitor")', "useState"))).toEqual({
       message: expect.stringContaining("iterable"),
+      line: 4,
     });
     expect(firstDraw(greeting.replace("useState<string>", "useStat"))).toEqual({
       message: "useStat is not defined",
+      line: 4,
     });
     expect(
       firstDraw(
@@ -93,13 +102,13 @@ describe("the compiler of web/src/App.tsx", () => {
 
   it("gives an error for an import of another package than react", async () => {
     expect(await drawn('import { z } from "zod";\nexport const App = () => z.string();')).toEqual({
-      error: { message: "Cannot find module 'zod'" },
+      error: { message: "Cannot find module 'zod'", line: 1 },
     });
   });
 
-  it("gives the error a script throws as it starts or as it draws", async () => {
+  it("gives the error a script throws as it starts or as it draws, with its line", async () => {
     expect(await drawn(`shop.open();\n${greeting}`)).toEqual({
-      error: { message: "shop is not defined" },
+      error: { message: "shop is not defined", line: 1 },
     });
     expect(await drawn(greeting.replace("{name}", "{name.first.letter}"))).toMatchObject({
       error: { message: expect.stringContaining("letter") },

@@ -64,6 +64,49 @@ export function databaseLine(databaseUp: boolean): Row {
     : [{ text: "error  ", color: colors.failed }, { text: "connect ECONNREFUSED 127.0.0.1:5432" }];
 }
 
+/** The lines the api's own program prints each time it starts. */
+function apiReadyLines(databaseUp: boolean): Row[] {
+  return [
+    [
+      { text: "ready  ", color: colors.statusUp },
+      { text: "api listening on http://localhost:3000" },
+    ],
+    databaseLine(databaseUp),
+  ];
+}
+
+/** What `tsx watch` prints when a file of the api changes, and the api's lines as it starts again. */
+export function apiRestartLines(file: string, databaseUp: boolean): Row[] {
+  return [
+    [
+      { text: "[tsx]", color: colors.link },
+      { text: " change in " },
+      { text: `./${file}`, color: colors.statusUp },
+      { text: " Restarting...", color: colors.key },
+    ],
+    ...apiReadyLines(databaseUp),
+  ];
+}
+
+/** The line Vite prints when it sends a changed module to the open page. `file` is a path from the web package's directory. */
+export function hotReloadLine(file: string): Row {
+  return [
+    { text: "[vite]", color: colors.link, bold: true },
+    { text: " (client) ", color: colors.dim },
+    { text: "hmr update ", color: colors.statusUp },
+    { text: `/${file}`, color: colors.dim },
+  ];
+}
+
+/** The line Vite prints for a module it cannot compile. */
+export function compileErrorLine(
+  file: string,
+  { message, line, column }: { message: string; line?: number; column?: number },
+): Row {
+  const place = [file, line, column].filter((part) => part !== undefined).join(":");
+  return [{ text: `[vite] Internal server error: ${place}: ${message}`, color: colors.failed }];
+}
+
 export function startLines(process: SampleProcess, databaseUp: boolean): Row[] {
   switch (programOf(process)) {
     case "api":
@@ -72,11 +115,7 @@ export function startLines(process: SampleProcess, databaseUp: boolean): Row[] {
         plain("> dev"),
         plain("> tsx watch src/server.ts"),
         [],
-        [
-          { text: "ready  ", color: colors.statusUp },
-          { text: "api listening on http://localhost:3000" },
-        ],
-        databaseLine(databaseUp),
+        ...apiReadyLines(databaseUp),
       ];
     case "web":
       return [

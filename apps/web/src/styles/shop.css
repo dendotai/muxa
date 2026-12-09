@@ -23,11 +23,21 @@
 
 .page {
   box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
   padding: 16px;
+  scrollbar-width: thin;
 }
 
 .page[hidden] {
   display: none;
+}
+
+/* The error of the visitor's script lies over the page, and the page takes the clicks while there is none. */
+.error-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .app {
