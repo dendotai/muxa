@@ -2,9 +2,9 @@ import type { CSSProperties, ReactNode } from "react";
 
 type WordKind = "program" | "flag" | "package" | "run" | "tab-name";
 
-// Each word of the muxa command, in order, with what it does.
-const words: { text: string; kind: WordKind; does: ReactNode }[] = [
-  { text: "muxa", kind: "program", does: "Runs each command as its own process." },
+// Each word of the muxa command, in order, with what it does. A word with no text is not explained.
+const words: { text: string; kind: WordKind; does?: ReactNode }[] = [
+  { text: "muxa", kind: "program" },
   { text: "-s", kind: "flag", does: "Runs a script of a package." },
   { text: "api", kind: "package", does: "The package." },
   {
@@ -35,7 +35,7 @@ const words: { text: string; kind: WordKind; does: ReactNode }[] = [
 const prompt = "$ ";
 
 // The widest text beside the command, in characters of the command's size, on each side.
-const leftRoom = 40;
+const leftRoom = 24;
 const rightRoom = 18;
 const commandLength = prompt.length + words.reduce((sum, { text }) => sum + text.length + 1, -1);
 
@@ -47,16 +47,19 @@ const middles = words.map(({ text }, index) => {
 
 const at = (index: number) => ({ "--middle": middles[index] }) as CSSProperties;
 
-// The words of the first half take their texts on the left, the others on the right. A row holds one word of each half, the outer words first, so each line runs straight down between the two texts of every row it passes.
-const half = Math.ceil(words.length / 2);
-const rows = Array.from({ length: half }, (_, row) => ({
-  left: row,
-  right: words.length - 1 - row >= half ? words.length - 1 - row : undefined,
-}));
+// The explained words of the first half take their texts on the left, the others on the right. A row holds one word of each half, the outer words first, so each line runs straight down between the two texts of every row it passes.
+const explained = words.flatMap(({ does }, index) => (does ? [index] : []));
+const half = explained[Math.ceil(explained.length / 2)] ?? words.length;
+const rows = explained
+  .filter((index) => index < half)
+  .map((left, row) => {
+    const right = explained[explained.length - 1 - row];
+    return { left, right: right !== undefined && right >= half ? right : undefined };
+  });
 
 function Text({ index, side }: { index: number; side: "left" | "right" }) {
   const word = words[index];
-  if (!word) return null;
+  if (!word?.does) return null;
   return (
     <>
       <span className="word-line-end" data-side={side} data-kind={word.kind} style={at(index)} />
@@ -81,11 +84,11 @@ export function ExplainedCommand() {
       >
         <p className="command">
           <span className="prompt">{prompt}</span>
-          {words.map(({ text, kind }, index) => (
+          {words.map(({ text, kind, does }, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the list is fixed, and a word repeats
             <span key={index}>
               {index > 0 && " "}
-              <span className="word" data-kind={kind}>
+              <span className="word" data-kind={kind} data-explained={does ? "" : undefined}>
                 {text}
               </span>
             </span>
@@ -109,15 +112,17 @@ export function ExplainedCommand() {
       </div>
       {/* The same texts in the command's order, for a page too narrow for the figure. */}
       <ol className="word-list">
-        {words.map(({ text, kind, does }, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the list is fixed, and a word repeats
-          <li key={index}>
-            <span className="word" data-kind={kind}>
-              {text}
-            </span>
-            <span className="word-does">{does}</span>
-          </li>
-        ))}
+        {words.map(({ text, kind, does }, index) =>
+          does ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the list is fixed, and a word repeats
+            <li key={index}>
+              <span className="word" data-kind={kind}>
+                {text}
+              </span>
+              <span className="word-does">{does}</span>
+            </li>
+          ) : null,
+        )}
       </ol>
     </section>
   );
