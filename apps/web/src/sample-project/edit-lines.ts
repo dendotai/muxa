@@ -5,19 +5,19 @@ import {
   type Program,
   type ProgramLine,
 } from "../simulated-screen";
-import { type AppError, appPath } from "./run-app";
+import { type AppError, appDir } from "./run-app";
 
 export const serverPath = "api/src/server.ts";
 
-/** What the compiler made of an edited text. Only `web/src/App.tsx` is compiled. */
+/** What the compiler made of the shop after an edit. Only the files in `web/src` are compiled. */
 export type EditOutcome = { compiled: true } | { compiled: false; error: AppError };
 
 const inPackage = (path: string, dir: string) => path.slice(dir.length + 1);
 
 /**
  * The lines the programs print after an edit of a file of the sample project, as their real tools
- * do: Vite sends the shop's changed script to the open page or reports the text it cannot compile,
- * and `tsx watch` starts the api again. No program watches any other file, and a stopped program
+ * do: Vite sends the changed file of the shop to the open page or reports the file it cannot
+ * compile, which may be another than the edited one, and `tsx watch` starts the api again. No program watches any other file, and a stopped program
  * prints nothing.
  */
 export function editLines(
@@ -25,9 +25,10 @@ export function editLines(
   running: Record<Program, boolean>,
   outcome: EditOutcome = { compiled: true },
 ): ProgramLine[] {
-  if (path === appPath && running.web) {
-    const file = inPackage(path, "web");
-    const row = outcome.compiled ? hotReloadLine(file) : compileErrorLine(file, outcome.error);
+  if (path.startsWith(`${appDir}/`) && running.web) {
+    const row = outcome.compiled
+      ? hotReloadLine(inPackage(path, "web"))
+      : compileErrorLine(inPackage(outcome.error.file ?? path, "web"), outcome.error);
     return [{ program: "web", row }];
   }
   if (path === serverPath && running.api) {

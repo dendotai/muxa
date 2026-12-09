@@ -18,6 +18,8 @@ import { SimulatedScreen } from "./simulated-screen";
 import { useEditorWindowSizes } from "./use-editor-window-sizes";
 
 const firstOpenPath = "package.json";
+// Collapsed at first, so the tree with the shop's files fits the side bar at the window's first height.
+const firstCollapsedDirs: ReadonlySet<string> = new Set(["api"]);
 
 type TreeRow = { path: string; name: string; depth: number; kind: "dir" | "file" };
 
@@ -58,7 +60,7 @@ const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta"]);
 
 export function EditorWindow() {
   const [openPath, setOpenPath] = useState<string | undefined>(firstOpenPath);
-  const [collapsedDirs, setCollapsedDirs] = useState<ReadonlySet<string>>(new Set());
+  const [collapsedDirs, setCollapsedDirs] = useState(firstCollapsedDirs);
   // The one row of the tree that Tab reaches; the arrow keys move it.
   const [focusPath, setFocusPath] = useState(firstOpenPath);
   const rowElements = useRef(new Map<string, HTMLDivElement>());
@@ -89,6 +91,7 @@ export function EditorWindow() {
   const openFileAt = (path: string, line?: number, column?: number) => {
     setOpenPath(path);
     setFocusPath(path);
+    setCollapsedDirs(new Set([...collapsedDirs].filter((dir) => !path.startsWith(`${dir}/`))));
     if (line !== undefined) setCaretPlace({ line, column });
   };
 

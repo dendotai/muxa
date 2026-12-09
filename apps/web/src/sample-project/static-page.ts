@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Preview } from "./preview";
 import { runtimeOf } from "./preview";
-import { type AppError, loadApp } from "./run-app";
+import { type AppError, type AppScript, appErrorOf, loadApp } from "./run-app";
 
 // A page whose state still changes after this many renders never settles
 const mostRenders = 20;
@@ -16,7 +16,7 @@ const mostRenders = 20;
  * known by its place in the order of the hook calls, so the script must call its hooks in one order.
  */
 export async function staticPage(
-  code: string,
+  script: AppScript,
   preview: Preview,
 ): Promise<{ html: string } | { error: AppError }> {
   const states: unknown[] = [];
@@ -43,7 +43,7 @@ export async function staticPage(
     effects.push(effect);
   };
 
-  const loaded = loadApp(code, runtimeOf(preview), {
+  const loaded = loadApp(script, runtimeOf(preview), {
     ...React,
     useState: stateOf,
     useEffect: afterRender,
@@ -63,7 +63,7 @@ export async function staticPage(
       if (!changed) return { html };
     }
   } catch (error) {
-    return { error: { message: error instanceof Error ? error.message : String(error) } };
+    return { error: appErrorOf(error) };
   }
   return { error: { message: "The page changes its state at every render" } };
 }

@@ -28,7 +28,7 @@ function shop() {
       preview.fetch("/api/cart", { method: "POST", body: JSON.stringify({ id }) }),
     /** The text of the page the preview shows, as its script draws it once its requests are answered */
     async page() {
-      const page = await staticPage(buildTimeApp.code, preview);
+      const page = await staticPage(buildTimeApp.script, preview);
       if ("error" in page) throw new Error(page.error.message);
       return page.html
         .replace(/<[^>]+>/g, " ")

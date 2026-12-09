@@ -107,37 +107,63 @@ server.listen(3000, () => {
 }`,
   },
   {
-    path: "web/src/App.tsx",
-    text: `import { useEffect, useState } from "react";
+    path: "web/src/components/Header.tsx",
+    text: `import type { CartItem } from "../api";
 
-type Product = { id: string; name: string; price: string; stock: number };
-type CartItem = { id: string; name: string; price: string; quantity: number };
+export function Header({ cart }: { cart: CartItem[] }) {
+  let count = 0;
+  for (const item of cart) count += item.quantity;
+  return (
+    <header>
+      <strong>Corner shop</strong>
+      <a href="/cart">Cart ({count})</a>
+    </header>
+  );
+}`,
+  },
+  {
+    path: "web/src/components/ProductCard.tsx",
+    text: `import type { Product } from "../api";
 
-async function api<T>(path: string, method = "GET", body?: unknown) {
-  const response = await fetch(path, { method, body: JSON.stringify(body) });
-  if (!response.ok) throw new Error(\`\${method} \${path} answered \${response.status}\`);
-  return (response.status === 204 ? undefined : await response.json()) as T;
-}
+type Props = {
+  product: Product;
+  add: (product: Product) => void;
+};
 
-export function App() {
-  const path = window.location.pathname;
-  const [products, setProducts] = useState<Product[]>([]);
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState("");
+export function ProductCard({ product, add }: Props) {
+  return (
+    <li className="card">
+      <span className={\`picture \${product.id}\`} />
+      <a href={\`/products/\${product.id}\`}>{product.name}</a>
+      <span>\${product.price}</span>
+      <button
+        title="Add to cart"
+        disabled={!product.stock}
+        onClick={() => add(product)}
+      >
+        +
+      </button>
+    </li>
+  );
+}`,
+  },
+  {
+    path: "web/src/hooks/useCart.ts",
+    text: `import { useState } from "react";
+import type { CartItem, Order, Product } from "../api";
+import { api } from "../api";
+import type { Shop } from "./useShop";
+
+/** What the shop's buttons do, and the notice when one fails. */
+export function useCart(shop: Shop) {
+  const { products, setProducts, cart, setCart } = shop;
   const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    const requests: Promise<void>[] = [];
-    if (path === "/") requests.push(api<Product[]>("/api/products").then(setProducts));
-    if (path.startsWith("/products/"))
-      requests.push(api<Product>(\`/api\${path}\`).then((product) => setProducts([product])));
-    requests.push(api<CartItem[]>("/api/cart").then(setCart));
-    Promise.all(requests).then(() => setLoaded(true), (reason) => setError(reason.message));
-  }, []);
-
-  // Runs a change of the cart, and says so when the api did not make it.
-  const change = async (request: () => Promise<void>, failure: string) => {
+  // Says so when the api did not make a change of the cart.
+  const change = async (
+    request: () => Promise<void>,
+    failure: string,
+  ) => {
     try {
       await request();
       setNotice("");
@@ -148,81 +174,221 @@ export function App() {
 
   const add = (product: Product) =>
     change(async () => {
-      setCart(await api<CartItem[]>("/api/cart", "POST", { id: product.id }));
-      setProducts(products.map((p) => (p === product ? { ...p, stock: p.stock - 1 } : p)));
+      const body = { id: product.id };
+      setCart(await api<CartItem[]>("/api/cart", "POST", body));
+      const taken = { ...product, stock: product.stock - 1 };
+      const swap = (p: Product) => (p === product ? taken : p);
+      setProducts(products.map(swap));
     }, \`Could not add the \${product.name.toLowerCase()}\`);
 
   const remove = (item: CartItem) =>
     change(async () => {
       await api(\`/api/cart/\${item.id}\`, "DELETE");
       const left = { ...item, quantity: item.quantity - 1 };
-      setCart(cart.flatMap((i) => (i !== item ? [i] : left.quantity ? [left] : [])));
+      const kept = left.quantity ? [left] : [];
+      setCart(cart.flatMap((i) => (i === item ? kept : [i])));
     }, \`Could not remove the \${item.name.toLowerCase()}\`);
 
-  const placeOrder = () =>
+  const order = () =>
     change(async () => {
-      const order = await api<{ number: number }>("/api/orders", "POST");
-      window.location.assign(\`/orders/\${order.number}\`);
+      const { number } = await api<Order>("/api/orders", "POST");
+      window.location.assign(\`/orders/\${number}\`);
     }, "Could not place the order");
 
-  const count = cart.reduce((sum, item) => sum + item.quantity, 0);
+  return { notice, add, remove, order };
+}`,
+  },
+  {
+    path: "web/src/hooks/useShop.ts",
+    text: `import { useEffect, useState } from "react";
+import { api, type CartItem, type Product } from "../api";
+
+export type Shop = ReturnType<typeof useShop>;
+
+/** The products and the cart of a page, loaded once. */
+export function useShop(path: string) {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const requests: Promise<void>[] = [];
+    if (path === "/") {
+      const all = api<Product[]>("/api/products");
+      requests.push(all.then(setProducts));
+    }
+    if (path.startsWith("/products/")) {
+      const one = api<Product>(\`/api\${path}\`);
+      requests.push(one.then((shown) => setProducts([shown])));
+    }
+    requests.push(api<CartItem[]>("/api/cart").then(setCart));
+    Promise.all(requests).then(
+      () => setLoaded(true),
+      (reason) => setError(reason.message),
+    );
+  }, []);
+
+  return { products, setProducts, cart, setCart, loaded, error };
+}`,
+  },
+  {
+    path: "web/src/pages/CartPage.tsx",
+    text: `import type { CartItem } from "../api";
+
+type Props = {
+  cart: CartItem[];
+  remove: (item: CartItem) => void;
+  order: () => void;
+};
+
+export function CartPage({ cart, remove, order }: Props) {
+  return (
+    <>
+      <h1>Cart</h1>
+      {cart.map((item) => (
+        <p key={item.id} className="row">
+          {item.quantity} × {item.name}
+          <span>\${item.price}</span>
+          <button onClick={() => remove(item)}>Remove</button>
+        </p>
+      ))}
+      {cart.length ? (
+        <button onClick={order}>Place order</button>
+      ) : (
+        <p>Your cart is empty.</p>
+      )}
+    </>
+  );
+}`,
+  },
+  {
+    path: "web/src/pages/OrderPage.tsx",
+    text: `export function OrderPage({ number }: { number: string }) {
+  return (
+    <>
+      <h1>Thank you!</h1>
+      <p>Order {number} is placed.</p>
+    </>
+  );
+}`,
+  },
+  {
+    path: "web/src/pages/ProductList.tsx",
+    text: `import type { Product } from "../api";
+import { ProductCard } from "../components/ProductCard";
+
+type Props = {
+  products: Product[];
+  add: (product: Product) => void;
+};
+
+export function ProductList({ products, add }: Props) {
+  return (
+    <ul>
+      {products.map((product) => (
+        <ProductCard
+          key={product.id}
+          product={product}
+          add={add}
+        />
+      ))}
+    </ul>
+  );
+}`,
+  },
+  {
+    path: "web/src/pages/ProductPage.tsx",
+    text: `import type { Product } from "../api";
+
+type Props = {
+  product: Product;
+  add: (product: Product) => void;
+};
+
+export function ProductPage({ product, add }: Props) {
+  return (
+    <article>
+      <span className={\`picture \${product.id}\`} />
+      <h1>{product.name}</h1>
+      <p>\${product.price}</p>
+      <p>{product.stock} in stock</p>
+      <button
+        disabled={!product.stock}
+        onClick={() => add(product)}
+      >
+        Add to cart
+      </button>
+    </article>
+  );
+}`,
+  },
+  {
+    path: "web/src/api.ts",
+    text: `export type Product = {
+  id: string;
+  name: string;
+  price: string;
+  stock: number;
+};
+
+export type CartItem = {
+  id: string;
+  name: string;
+  price: string;
+  quantity: number;
+};
+
+export type Order = { number: number };
+
+/** Sends a request to the api and returns its answer. */
+export async function api<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+) {
+  const init = { method, body: JSON.stringify(body) };
+  const response = await fetch(path, init);
+  if (!response.ok) {
+    const { status } = response;
+    throw new Error(\`\${method} \${path} answered \${status}\`);
+  }
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}`,
+  },
+  {
+    path: "web/src/App.tsx",
+    text: `import { Header } from "./components/Header";
+import { useCart } from "./hooks/useCart";
+import { useShop } from "./hooks/useShop";
+import { CartPage } from "./pages/CartPage";
+import { OrderPage } from "./pages/OrderPage";
+import { ProductList } from "./pages/ProductList";
+import { ProductPage } from "./pages/ProductPage";
+
+export function App() {
+  const path = window.location.pathname;
+  const shop = useShop(path);
+  const { products, cart, loaded, error } = shop;
+  const { notice, add, remove, order } = useCart(shop);
   const shown = products[0];
+
   let page = <p>Page not found</p>;
   if (error) page = <p>Something went wrong: {error}</p>;
   else if (!loaded) page = <p>Loading…</p>;
   else if (path === "/")
-    page = (
-      <ul>
-        {products.map((product) => (
-          <li key={product.id} className="card">
-            <span className={\`picture \${product.id}\`} />
-            <a href={\`/products/\${product.id}\`}>{product.name}</a>
-            <span>\${product.price}</span>
-            <button title="Add to cart" disabled={!product.stock} onClick={() => add(product)}>
-              +
-            </button>
-          </li>
-        ))}
-      </ul>
-    );
+    page = <ProductList products={products} add={add} />;
   else if (path.startsWith("/products/") && shown)
-    page = (
-      <article>
-        <span className={\`picture \${shown.id}\`} />
-        <h1>{shown.name}</h1>
-        <p>\${shown.price}</p>
-        <p>{shown.stock} in stock</p>
-        <button disabled={!shown.stock} onClick={() => add(shown)}>Add to cart</button>
-      </article>
-    );
+    page = <ProductPage product={shown} add={add} />;
   else if (path === "/cart")
-    page = (
-      <>
-        <h1>Cart</h1>
-        {cart.map((item) => (
-          <p key={item.id} className="row">
-            {item.quantity} × {item.name}
-            <span>\${item.price}</span>
-            <button onClick={() => remove(item)}>Remove</button>
-          </p>
-        ))}
-        {count ? <button onClick={placeOrder}>Place order</button> : <p>Your cart is empty.</p>}
-      </>
-    );
+    page = <CartPage cart={cart} remove={remove} order={order} />;
   else if (path.startsWith("/orders/"))
-    page = (
-      <>
-        <h1>Thank you!</h1>
-        <p>Order {path.slice("/orders/".length)} is placed.</p>
-      </>
-    );
+    page = <OrderPage number={path.slice("/orders/".length)} />;
 
   return (
     <>
-      <header>
-        <strong>Corner shop</strong>
-        <a href="/cart">Cart ({count})</a>
-      </header>
+      <Header cart={cart} />
       {path !== "/" && <a href="/">Back to the shop</a>}
       {notice && <p role="alert">{notice}</p>}
       <main>{page}</main>

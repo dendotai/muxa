@@ -53,6 +53,17 @@ describe("the files of the sample project", () => {
     expect(printedCommand("web:dev")).toBe(`> ${devScript("web/package.json")}`);
   });
 
+  it("have a shop that reads at a glance: short files and no line that wraps", () => {
+    const shop = sampleFiles.filter(({ path }) => path.startsWith("web/src/"));
+    expect(shop.map(({ path }) => path)).toContain("web/src/App.tsx");
+    for (const { path, text } of shop) {
+      const lines = text.split("\n");
+      expect(lines.length, path).toBeLessThanOrEqual(50);
+      // The editor pane shows 66 characters of a line at the window's first size
+      for (const line of lines) expect(line.length, `${path}: ${line}`).toBeLessThanOrEqual(66);
+    }
+  });
+
   it("name the database the simulated screen connects to", () => {
     expect(fileText("compose.yaml")).toContain("POSTGRES_DB: shop");
     expect(fileText("api/src/server.ts")).toContain("localhost:5432/shop");

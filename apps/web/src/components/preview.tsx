@@ -17,6 +17,8 @@ import { createLiveApp, type LiveApp } from "@/sample-project/live-app";
 import { createPreview, previewOrigin, runtimeOf } from "@/sample-project/preview";
 import {
   type AppError,
+  type AppScript,
+  appDir,
   appErrorOf,
   appPath,
   firstDrawError,
@@ -57,76 +59,92 @@ const shownError = (() => {
   };
 })();
 
-const currentSource = () => sampleProjectEdits.text(appPath) ?? "";
+const shopPaths = sampleFiles
+  .map(({ path }) => path)
+  .filter((path) => path.startsWith(`${appDir}/`));
+
+/** The texts of the shop's files as they are, as one text that differs after any edit of one. */
+const shopTexts = () => shopPaths.map((path) => sampleProjectEdits.text(path)).join("\0");
+
+const shownOf = (kind: ShownError["kind"], error: AppError): ShownError => ({
+  kind,
+  error,
+  source: error.file === undefined ? undefined : sampleProjectEdits.text(error.file),
+});
 
 /** An error the script threw as it ran. The shop on screen is the last one that drew. */
 function onRuntimeError(error: AppError) {
-  shownError.set({ kind: "runtime", error, source: currentSource() });
+  shownError.set(shownOf("runtime", error));
 }
 
-const originalSource = sampleFiles.find(({ path }) => path === appPath)?.text;
+/** What the shop's files are as scripts: the files `web/src/App.tsx` reaches, and the `App` or the error. */
+type Compiled = { files: string[] } & (LoadedApp | { error: AppError; kind: ShownError["kind"] });
 
-type Script = LoadedApp | { error: AppError; kind: ShownError["kind"] };
-
-/** The script of the text as the visitor left it. The compiler loads with the first edit. */
-async function scriptOf(source: string): Promise<Script> {
-  const run = (code: string): Script => {
-    const error = firstDrawError(code, runtime);
-    if (error) return { error, kind: "runtime" };
-    const loaded = loadApp(code, runtime);
-    return "error" in loaded ? { ...loaded, kind: "runtime" } : loaded;
+/** The scripts of the texts as the visitor left them. The compiler loads with the first edit. */
+async function compiledShop(): Promise<Compiled> {
+  const run = (script: AppScript): Compiled => {
+    const files = Object.keys(script.modules);
+    const error = firstDrawError(script, runtime);
+    if (error) return { files, error, kind: "runtime" };
+    const loaded = loadApp(script, runtime);
+    return "error" in loaded ? { files, ...loaded, kind: "runtime" } : { files, ...loaded };
   };
-  if (source === originalSource) return run(buildTimeApp.code);
+  if (!shopPaths.some(sampleProjectEdits.isModified)) return run(buildTimeApp.script);
   const { compileApp } = await import("@/sample-project/compile-app");
-  const compiled = compileApp(source);
-  return "error" in compiled ? { ...compiled, kind: "compile" } : run(compiled.code);
+  const compiled = compileApp(sampleProjectEdits.text);
+  return "error" in compiled ? { files: [], ...compiled, kind: "compile" } : run(compiled.script);
 }
 
 /**
- * Follows the edits of `web/src/App.tsx` until the returned function is called. A text is compiled
- * once the visitor pauses, and the web server prints one line for each text that differs from the
- * last it printed for: the hot reload of one that compiles, the error of one that does not. With
- * the web server stopped, the open page hears of no edit, as a page that lost its server.
+ * Follows the edits of the files in `web/src` until the returned function is called. The shop is
+ * compiled once the visitor pauses, and the web server prints one line for each state of the texts
+ * that differs from the last it printed for: the hot reload of the edited file when the shop
+ * compiles and `web/src/App.tsx` reaches that file, the error when it does not compile. With the
+ * web server stopped, the open page hears of no edit, as a page that lost its server.
  */
 function followEdits(liveApp: LiveApp): () => void {
   let edit = 0;
-  let printedFor: string | undefined = originalSource;
-  /** The error of the text as it is, which a page load shows again */
+  let editedPath = appPath;
+  let printedFor = shopTexts();
+  /** The error of the texts as they are, which a page load shows again */
   let compileError: ShownError | undefined;
 
   const compile = afterPause(editPause, () => {
     const mine = ++edit;
-    const source = currentSource();
-    scriptOf(source).then(
-      (script) => {
-        // An older text that compiled later is no longer the file
+    const path = editedPath;
+    const texts = shopTexts();
+    compiledShop().then(
+      (compiled) => {
+        // Older texts that compiled later are no longer the files
         if (mine !== edit) return;
-        const failed = "error" in script && script.kind === "compile";
-        compileError = failed ? { ...script, source } : undefined;
+        const failed = "error" in compiled && compiled.kind === "compile";
+        compileError = failed ? shownOf("compile", compiled.error) : undefined;
         if (webRuns()) {
-          const printing = failed
-            ? `${script.error.line}:${script.error.column}:${script.error.message}`
-            : source;
+          const printing = failed ? JSON.stringify(compiled.error) : texts;
           if (printing !== printedFor) {
             printedFor = printing;
             const outcome = failed
-              ? { compiled: false as const, error: script.error }
+              ? { compiled: false as const, error: compiled.error }
               : { compiled: true as const };
-            simulatedScreen.dispatch({
-              type: "print",
-              lines: editLines(appPath, running(simulatedScreen.get()), outcome),
-            });
+            if (failed || compiled.files.includes(path)) {
+              simulatedScreen.dispatch({
+                type: "print",
+                lines: editLines(path, running(simulatedScreen.get()), outcome),
+              });
+            }
           }
-          shownError.set("error" in script ? { ...script, source } : undefined);
+          shownError.set("error" in compiled ? shownOf(compiled.kind, compiled.error) : undefined);
         }
-        if (!("error" in script)) liveApp.compiled(script);
+        if (!("error" in compiled)) liveApp.compiled(compiled);
       },
       // The compiler did not load, so the page keeps the script it has
       () => {},
     );
   });
   const unsubscribeEdits = sampleProjectEdits.subscribe((path) => {
-    if (path === appPath) compile();
+    if (!shopPaths.includes(path)) return;
+    editedPath = path;
+    compile();
   });
   const unsubscribePreview = preview.subscribe(() => {
     if (!preview.get().served) shownError.set(undefined);
@@ -230,7 +248,11 @@ function LivePage({ liveApp, onFirstDraw }: { liveApp: LiveApp; onFirstDraw: () 
   );
 }
 
-function ShownPreviewError({ onOpen }: { onOpen: (line?: number, column?: number) => void }) {
+function ShownPreviewError({
+  onOpen,
+}: {
+  onOpen: (file: string, line?: number, column?: number) => void;
+}) {
   const shown = useSyncExternalStore(shownError.subscribe, shownError.get, shownError.get);
   if (!shown) return null;
   return <PreviewError shown={shown} onOpen={onOpen} onClose={() => shownError.set(undefined)} />;
@@ -255,7 +277,7 @@ export function PreviewPage({
 
   useEffect(() => {
     const element = host.current;
-    const first = loadApp(buildTimeApp.code, runtime);
+    const first = loadApp(buildTimeApp.script, runtime);
     if (!element || "error" in first) return;
     // The parser made the shadow root of the prerendered page; React, drawing with no such page, made none
     const shadow = element.shadowRoot ?? element.attachShadow({ mode: "open" });
@@ -278,18 +300,18 @@ export function PreviewPage({
     });
     const unfollow = followEdits(liveApp);
 
-    // An error the script throws outside a draw, in a click or after an answer, has the file's name in its stack
-    const ofScript = (error: unknown) =>
-      error instanceof Error && (error.stack ?? "").includes(appPath);
+    // An error the script throws outside a draw, in a click or after an answer, has the name of one of its files in its stack
     const onError = (event: ErrorEvent) => {
-      if (!ofScript(event.error)) return;
+      const error = appErrorOf(event.error);
+      if (error.file === undefined) return;
       event.preventDefault();
-      onRuntimeError(appErrorOf(event.error));
+      onRuntimeError(error);
     };
     const onRejection = (event: PromiseRejectionEvent) => {
-      if (!ofScript(event.reason)) return;
+      const error = appErrorOf(event.reason);
+      if (error.file === undefined) return;
       event.preventDefault();
-      onRuntimeError(appErrorOf(event.reason));
+      onRuntimeError(error);
     };
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
@@ -316,7 +338,7 @@ export function PreviewPage({
           }}
         />
         {createPortal(
-          <ShownPreviewError onOpen={(line, column) => openFile.current(appPath, line, column)} />,
+          <ShownPreviewError onOpen={(...place) => openFile.current(...place)} />,
           errorRoot,
         )}
       </>,

@@ -44,9 +44,24 @@ describe("the lines the programs print after an edit", () => {
     expect(editLines(serverPath, { ...all, api: false })).toEqual([]);
   });
 
+  it("names the edited file of the shop in the hot reload", () => {
+    const path = "web/src/components/ProductCard.tsx";
+    expect(printed(editLines(path, all, { compiled: true }))).toEqual([
+      ["web", "[vite] (client) hmr update /src/components/ProductCard.tsx"],
+    ]);
+  });
+
+  it("names the file of the error, which may be another than the edited one", () => {
+    const error = { message: "Unexpected token", file: "web/src/pages/CartPage.tsx", line: 9 };
+    expect(printed(editLines(appPath, all, { compiled: false, error }))).toEqual([
+      ["web", "[vite] Internal server error: src/pages/CartPage.tsx:9: Unexpected token"],
+    ]);
+  });
+
   it("is nothing for a file that no program watches", () => {
-    const watched = [appPath, serverPath, "package.json"];
-    const others = sampleFiles.map(({ path }) => path).filter((path) => !watched.includes(path));
+    const watched = (path: string) =>
+      path.startsWith("web/src/") || path === serverPath || path === "package.json";
+    const others = sampleFiles.map(({ path }) => path).filter((path) => !watched(path));
     expect(others).toEqual(["api/package.json", "web/package.json", "compose.yaml"]);
     for (const path of [...others, "package.json"]) expect(editLines(path, all)).toEqual([]);
   });
