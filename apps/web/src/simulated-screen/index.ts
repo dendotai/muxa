@@ -1,6 +1,10 @@
 export {
   composeServiceCommand,
+  databaseLine,
   firstProcesses,
+  type Program,
+  pageLine,
+  requestLine,
   type SampleProcess,
   sampleComposeService,
   samplePackageDirs,
@@ -15,8 +19,11 @@ export {
   frame,
   initialScreen,
   keyAction,
+  type ProgramLine,
+  running,
   type ScreenAction,
   type ScreenSize,
   type ScreenState,
 } from "./screen";
+export { simulatedScreen } from "./store";
 export { type Row, rowText, type Span } from "./styled-text";

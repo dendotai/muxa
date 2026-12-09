@@ -4,6 +4,7 @@ import { sampleFiles } from "@/sample-project/files";
 import { highlight, loadHighlighter } from "@/sample-project/highlight";
 import { sampleProject } from "@/simulated-screen";
 import { Icon } from "./editor-window-icons";
+import { PreviewBar, PreviewPage } from "./preview";
 import { SimulatedScreen } from "./simulated-screen";
 import { useEditorWindowSizes } from "./use-editor-window-sizes";
 
@@ -164,240 +165,254 @@ export function EditorWindow() {
   };
 
   return (
-    <div className="editor-window-column" ref={sizes.columnElement}>
-      <div className="editor-window-frame" {...sizes.windowProps}>
-        <section className="editor-window" aria-label={`The sample project ${sampleProject.dir}`}>
-          <div className="window-bar">
-            <span className="window-buttons" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-            <span className="window-title">{sampleProject.dir}</span>
-          </div>
-          <div className="window-body">
-            <div className="side-bar">
-              <div className="side-bar-title">
-                <span className="side-bar-title-label">Explorer</span>
-                <Icon name="ellipsis" className="action" />
-              </div>
-              <div className="side-bar-section">
-                <Icon name="chevron-down" />
-                <span>{sampleProject.dir}</span>
-              </div>
-              <div className="file-tree" role="tree" aria-label="Files">
-                {shownRows.map((row) => {
-                  const { path, name, depth, kind } = row;
-                  return (
-                    <div
-                      key={path}
-                      ref={(element) => {
-                        if (element) rowElements.current.set(path, element);
-                        else rowElements.current.delete(path);
-                      }}
-                      className="tree-row"
-                      role="treeitem"
-                      aria-level={depth + 1}
-                      aria-expanded={kind === "dir" ? !collapsedDirs.has(path) : undefined}
-                      aria-selected={kind === "file" ? path === openPath : undefined}
-                      tabIndex={path === focusPath ? 0 : -1}
-                      style={{ "--depth": depth } as CSSProperties}
-                      onClick={() => activate(row)}
-                      onKeyDown={(event) => onRowKeyDown(event, row)}
-                    >
-                      <span className="tree-indent" aria-hidden="true" />
-                      <span className="tree-twistie">
-                        {kind === "dir" && (
-                          <Icon
-                            name="chevron-down"
-                            className={
-                              collapsedDirs.has(path) ? "collapsed-dir-twistie" : undefined
-                            }
-                          />
-                        )}
-                      </span>
-                      {kind === "file" && <FileIcon name={name} />}
-                      <span className="tree-label">{name}</span>
-                      {kind === "file" && edits.isModified(path) && (
-                        <>
-                          <span className="visually-hidden">, modified</span>
-                          <span className="modified-dot" aria-hidden="true" />
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+    <>
+      <div className="editor-window-column" ref={sizes.columnElement}>
+        <div className="editor-window-frame" {...sizes.windowProps}>
+          <section className="editor-window" aria-label={`The sample project ${sampleProject.dir}`}>
+            <div className="window-bar">
+              <span className="window-buttons" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              <span className="window-title">{sampleProject.dir}</span>
             </div>
-            <div
-              className="pane-divider"
-              data-divider="side-bar"
-              {...sizes.handle("side-bar", "Side bar width")}
-            />
-            <div className="window-main">
-              <div className="window-panes">
-                <div className="open-file">
-                  <div className="editor-tabs">
-                    {openFile && openFileName && (
-                      <div
-                        className="editor-tab"
-                        data-active={activePane === "file" || undefined}
-                        data-modified={openFileModified || undefined}
-                      >
-                        <button
-                          type="button"
-                          className="editor-tab-name"
-                          aria-pressed={activePane === "file"}
-                          onClick={() => setActivePane("file")}
-                        >
-                          <FileIcon name={openFileName} />
-                          <span>{openFileName}</span>
-                          {openFileModified && <span className="visually-hidden">, modified</span>}
-                        </button>
-                        <button
-                          type="button"
-                          className="editor-tab-close"
-                          aria-label={`Close ${openFile.path}`}
-                          onClick={closeFile}
-                        >
-                          <Icon name="close" className="close-mark" />
-                          {openFileModified && <span className="modified-dot" aria-hidden="true" />}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  <div className="breadcrumbs" aria-hidden="true">
-                    {openFile?.path.split("/").map((name, depth, names) =>
-                      depth < names.length - 1 ? (
-                        <span key={names.slice(0, depth + 1).join("/")} className="breadcrumb-dir">
-                          {name}
-                        </span>
-                      ) : (
-                        <span key={openFile.path} className="breadcrumb-file">
-                          <FileIcon name={name} />
-                          {name}
-                        </span>
-                      ),
-                    )}
-                  </div>
-                  <div
-                    // A newly opened file starts at its first line.
-                    key={openPath}
-                    className="file-text"
-                    style={
-                      {
-                        "--line-number-width": `${Math.max(2, String(lines.length).length)}ch`,
-                      } as CSSProperties
-                    }
-                  >
-                    {openFile && openText !== undefined && (
-                      <div className="file-layers">
-                        <textarea
-                          className="file-input"
-                          aria-label={`Text of ${openFile.path}`}
-                          aria-describedby={editorHintId}
-                          spellCheck={false}
-                          autoCapitalize="off"
-                          autoComplete="off"
-                          autoCorrect="off"
-                          value={openText}
-                          onChange={(event) => edits.setText(openFile.path, event.target.value)}
-                          onKeyDown={onEditorKeyDown}
-                          onFocus={onEditorFocus}
-                          onBlur={() => {
-                            tabLeavesEditor.current = false;
-                          }}
-                        />
-                        <ol className="file-lines" aria-hidden="true">
-                          {lines.map((tokens, lineIndex) => (
-                            // biome-ignore lint/suspicious/noArrayIndexKey: a file's lines have no identity but their place
-                            <li key={lineIndex}>
-                              <span>
-                                {tokens.map(({ text, color }, tokenIndex) => (
-                                  // biome-ignore lint/suspicious/noArrayIndexKey: a line's tokens have no identity but their place
-                                  <span key={tokenIndex} style={color ? { color } : undefined}>
-                                    {text}
-                                  </span>
-                                ))}
-                              </span>
-                            </li>
-                          ))}
-                        </ol>
-                        <span id={editorHintId} className="visually-hidden">
-                          Tab inserts two spaces. Escape, then Tab, moves to the next control.
-                        </span>
-                      </div>
-                    )}
-                  </div>
+            <div className="window-body">
+              <div className="side-bar">
+                <div className="side-bar-title">
+                  <span className="side-bar-title-label">Explorer</span>
+                  <Icon name="ellipsis" className="action" />
                 </div>
-                <div
-                  className="pane-divider"
-                  data-divider="split"
-                  {...sizes.handle("split", "Editor and preview split")}
-                />
-                <div className="preview">
-                  <div className="editor-tabs">
-                    <div className="editor-tab" data-active={activePane === "preview" || undefined}>
-                      <button
-                        type="button"
-                        className="editor-tab-name"
-                        aria-pressed={activePane === "preview"}
-                        onClick={() => setActivePane("preview")}
+                <div className="side-bar-section">
+                  <Icon name="chevron-down" />
+                  <span>{sampleProject.dir}</span>
+                </div>
+                <div className="file-tree" role="tree" aria-label="Files">
+                  {shownRows.map((row) => {
+                    const { path, name, depth, kind } = row;
+                    return (
+                      <div
+                        key={path}
+                        ref={(element) => {
+                          if (element) rowElements.current.set(path, element);
+                          else rowElements.current.delete(path);
+                        }}
+                        className="tree-row"
+                        role="treeitem"
+                        aria-level={depth + 1}
+                        aria-expanded={kind === "dir" ? !collapsedDirs.has(path) : undefined}
+                        aria-selected={kind === "file" ? path === openPath : undefined}
+                        tabIndex={path === focusPath ? 0 : -1}
+                        style={{ "--depth": depth } as CSSProperties}
+                        onClick={() => activate(row)}
+                        onKeyDown={(event) => onRowKeyDown(event, row)}
                       >
-                        Preview
-                      </button>
-                    </div>
-                  </div>
-                  <div className="preview-bar">
-                    <span className="preview-url">localhost:5173</span>
-                  </div>
-                  <div className="preview-page" />
+                        <span className="tree-indent" aria-hidden="true" />
+                        <span className="tree-twistie">
+                          {kind === "dir" && (
+                            <Icon
+                              name="chevron-down"
+                              className={
+                                collapsedDirs.has(path) ? "collapsed-dir-twistie" : undefined
+                              }
+                            />
+                          )}
+                        </span>
+                        {kind === "file" && <FileIcon name={name} />}
+                        <span className="tree-label">{name}</span>
+                        {kind === "file" && edits.isModified(path) && (
+                          <>
+                            <span className="visually-hidden">, modified</span>
+                            <span className="modified-dot" aria-hidden="true" />
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
               <div
                 className="pane-divider"
-                data-divider="panel"
-                {...sizes.handle("panel", "Panel height")}
+                data-divider="side-bar"
+                {...sizes.handle("side-bar", "Side bar width")}
               />
-              <div className="panel-header">
-                <div className="panel-tabs">
-                  <span className="panel-tab" data-active>
-                    Terminal
-                  </span>
+              <div className="window-main">
+                <div className="window-panes">
+                  <div className="open-file">
+                    <div className="editor-tabs">
+                      {openFile && openFileName && (
+                        <div
+                          className="editor-tab"
+                          data-active={activePane === "file" || undefined}
+                          data-modified={openFileModified || undefined}
+                        >
+                          <button
+                            type="button"
+                            className="editor-tab-name"
+                            aria-pressed={activePane === "file"}
+                            onClick={() => setActivePane("file")}
+                          >
+                            <FileIcon name={openFileName} />
+                            <span>{openFileName}</span>
+                            {openFileModified && (
+                              <span className="visually-hidden">, modified</span>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="editor-tab-close"
+                            aria-label={`Close ${openFile.path}`}
+                            onClick={closeFile}
+                          >
+                            <Icon name="close" className="close-mark" />
+                            {openFileModified && (
+                              <span className="modified-dot" aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="breadcrumbs" aria-hidden="true">
+                      {openFile?.path.split("/").map((name, depth, names) =>
+                        depth < names.length - 1 ? (
+                          <span
+                            key={names.slice(0, depth + 1).join("/")}
+                            className="breadcrumb-dir"
+                          >
+                            {name}
+                          </span>
+                        ) : (
+                          <span key={openFile.path} className="breadcrumb-file">
+                            <FileIcon name={name} />
+                            {name}
+                          </span>
+                        ),
+                      )}
+                    </div>
+                    <div
+                      // A newly opened file starts at its first line.
+                      key={openPath}
+                      className="file-text"
+                      style={
+                        {
+                          "--line-number-width": `${Math.max(2, String(lines.length).length)}ch`,
+                        } as CSSProperties
+                      }
+                    >
+                      {openFile && openText !== undefined && (
+                        <div className="file-layers">
+                          <textarea
+                            className="file-input"
+                            aria-label={`Text of ${openFile.path}`}
+                            aria-describedby={editorHintId}
+                            spellCheck={false}
+                            autoCapitalize="off"
+                            autoComplete="off"
+                            autoCorrect="off"
+                            value={openText}
+                            onChange={(event) => edits.setText(openFile.path, event.target.value)}
+                            onKeyDown={onEditorKeyDown}
+                            onFocus={onEditorFocus}
+                            onBlur={() => {
+                              tabLeavesEditor.current = false;
+                            }}
+                          />
+                          <ol className="file-lines" aria-hidden="true">
+                            {lines.map((tokens, lineIndex) => (
+                              // biome-ignore lint/suspicious/noArrayIndexKey: a file's lines have no identity but their place
+                              <li key={lineIndex}>
+                                <span>
+                                  {tokens.map(({ text, color }, tokenIndex) => (
+                                    // biome-ignore lint/suspicious/noArrayIndexKey: a line's tokens have no identity but their place
+                                    <span key={tokenIndex} style={color ? { color } : undefined}>
+                                      {text}
+                                    </span>
+                                  ))}
+                                </span>
+                              </li>
+                            ))}
+                          </ol>
+                          <span id={editorHintId} className="visually-hidden">
+                            Tab inserts two spaces. Escape, then Tab, moves to the next control.
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div
+                    className="pane-divider"
+                    data-divider="split"
+                    {...sizes.handle("split", "Editor and preview split")}
+                  />
+                  <div className="preview">
+                    <div className="editor-tabs">
+                      <div
+                        className="editor-tab"
+                        data-active={activePane === "preview" || undefined}
+                      >
+                        <button
+                          type="button"
+                          className="editor-tab-name"
+                          aria-pressed={activePane === "preview"}
+                          onClick={() => setActivePane("preview")}
+                        >
+                          Preview
+                        </button>
+                      </div>
+                    </div>
+                    <PreviewBar />
+                    <PreviewPage />
+                  </div>
                 </div>
+                <div
+                  className="pane-divider"
+                  data-divider="panel"
+                  {...sizes.handle("panel", "Panel height")}
+                />
+                <div className="panel-header">
+                  <div className="panel-tabs">
+                    <span className="panel-tab" data-active>
+                      Terminal
+                    </span>
+                  </div>
+                </div>
+                <SimulatedScreen />
               </div>
-              <SimulatedScreen />
             </div>
-          </div>
-        </section>
-        <div
-          className="window-edge"
-          data-edge="left"
-          {...sizes.handle("left", "Window width, left edge")}
-        />
-        <div
-          className="window-edge"
-          data-edge="right"
-          {...sizes.handle("right", "Window width, right edge")}
-        />
-        <div
-          className="window-edge"
-          data-edge="bottom"
-          {...sizes.handle("bottom", "Window height")}
-        />
-        <div
-          className="window-edge"
-          data-edge="bottom-left"
-          aria-hidden="true"
-          {...sizes.corner("bottom-left")}
-        />
-        <div
-          className="window-edge"
-          data-edge="bottom-right"
-          aria-hidden="true"
-          {...sizes.corner("bottom-right")}
-        />
+          </section>
+          <div
+            className="window-edge"
+            data-edge="left"
+            {...sizes.handle("left", "Window width, left edge")}
+          />
+          <div
+            className="window-edge"
+            data-edge="right"
+            {...sizes.handle("right", "Window width, right edge")}
+          />
+          <div
+            className="window-edge"
+            data-edge="bottom"
+            {...sizes.handle("bottom", "Window height")}
+          />
+          <div
+            className="window-edge"
+            data-edge="bottom-left"
+            aria-hidden="true"
+            {...sizes.corner("bottom-left")}
+          />
+          <div
+            className="window-edge"
+            data-edge="bottom-right"
+            aria-hidden="true"
+            {...sizes.corner("bottom-right")}
+          />
+        </div>
       </div>
-    </div>
+      <p className="editor-window-hint">
+        A simulation. Open a product, and web and api print each request. Select db, stop it with x,
+        press + on a product, then read api.
+      </p>
+    </>
   );
 }

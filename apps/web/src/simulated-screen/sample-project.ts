@@ -38,8 +38,11 @@ export const firstProcesses: SampleProcess[] = [
   { tabName: "db", command: composeServiceCommand(sampleComposeService) },
 ];
 
+/** A program of the sample project whose output the page knows */
+export type Program = "api" | "web" | "database";
+
 /** The program a process runs when the sample project knows what it prints, whatever its tab name */
-function programOf({ command, dir }: SampleProcess): "api" | "web" | "database" | undefined {
+export function programOf({ command, dir }: SampleProcess): Program | undefined {
   const words = command.trim().split(/\s+/).join(" ");
   if (words === scriptCommand("dev") && (dir === "api" || dir === "web")) return dir;
   if (words === composeServiceCommand(sampleComposeService) && !dir) return "database";
@@ -107,24 +110,39 @@ export function startLines(process: SampleProcess, databaseUp: boolean): Row[] {
   }
 }
 
-const request = (path: string, status: string, time: string): Row => [
-  { text: "GET    ", color: colors.dim },
-  { text: path.padEnd(24) },
-  { text: status, color: colors.statusUp },
-  { text: time.padStart(7), color: colors.dim },
+const statusColor = (status: number) => (status < 400 ? colors.statusUp : colors.failed);
+
+/** The line the api prints for a request it answered. */
+export function requestLine(method: string, path: string, status: number): Row {
+  return [
+    { text: `${method} `, color: colors.dim },
+    { text: `${path} ` },
+    { text: String(status), color: statusColor(status) },
+  ];
+}
+
+/** The line the web server prints for a page it served, with the milliseconds it took. */
+export function pageLine(path: string, status: number, milliseconds: number): Row {
+  return [
+    ...requestLine("GET", path, status),
+    { text: ` in ${milliseconds}ms`, color: colors.dim },
+  ];
+}
+
+/** The requests the api has answered by the first frame, so its output is longer than its pane. The last two are those of the page the preview starts with. */
+export const firstRequestLines: Row[] = [
+  requestLine("GET", "/api/products", 200),
+  requestLine("GET", "/api/cart", 200),
+  requestLine("GET", "/api/products/notebook", 200),
+  requestLine("GET", "/api/cart", 200),
+  requestLine("POST", "/api/cart", 201),
+  requestLine("DELETE", "/api/cart/notebook", 204),
+  requestLine("GET", "/api/products", 200),
+  requestLine("GET", "/api/cart", 200),
 ];
 
-/** The requests the api has answered by the first frame, so its output is longer than its pane. */
-export const firstRequestLines: Row[] = [
-  request("/health", "200", "1 ms"),
-  request("/products", "200", "12 ms"),
-  request("/products/41", "200", "4 ms"),
-  request("/products/41/reviews", "200", "9 ms"),
-  request("/cart", "200", "3 ms"),
-  request("/products?page=2", "200", "11 ms"),
-  request("/products/57", "200", "4 ms"),
-  request("/cart", "200", "2 ms"),
-];
+/** The page the web server has served by the first frame: the one the preview starts with. */
+export const firstPageLines: Row[] = [pageLine("/", 200, 12)];
 
 /** Only the database prints as it stops; the real muxa adds no line of its own to a stopped process. */
 export function stopLines(process: SampleProcess): Row[] {

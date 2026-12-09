@@ -1,7 +1,10 @@
 import {
   databaseLine,
+  firstPageLines,
   firstProcesses,
   firstRequestLines,
+  type Program,
+  programOf,
   runsApi,
   runsDatabase,
   type SampleProcess,
@@ -35,6 +38,8 @@ export type ScreenAction =
   | { type: "select"; index: number }
   /** The command line now starts these processes */
   | { type: "run"; processes: SampleProcess[] }
+  /** Each program prints a row, in this order; a program that no running process runs prints nothing */
+  | { type: "print"; lines: ProgramLine[] }
   /** The panel holds this many cells */
   | ({ type: "resize" } & ScreenSize)
   /** `rows` up, towards the start of the output, or down when negative */
@@ -63,6 +68,8 @@ export type ScreenAction =
         | "blur";
     };
 
+export type ProgramLine = { program: Program; row: Row };
+
 /** The grid of the screen, in character cells */
 export type ScreenSize = { columns: number; rows: number };
 /** The size of the first frame. The real muxa's tests draw it 120 cells wide, so its rows compare cell by cell. */
@@ -82,15 +89,20 @@ const keptLineCount = 100;
 const databaseUp = (processes: RunProcess[]) =>
   processes.some((process) => process.up && runsDatabase(process));
 
-/** Each process as a new start of muxa shows it; the api has answered its first requests by then. */
+const firstLines: Partial<Record<Program, Row[]>> = { api: firstRequestLines, web: firstPageLines };
+
+/** Each process as a new start of muxa shows it; the preview has loaded its first page by then. */
 function firstStart(list: SampleProcess[]): RunProcess[] {
   const withDatabase = list.some(runsDatabase);
-  return list.map((process) => ({
-    ...process,
-    up: true,
-    output: [...startLines(process, withDatabase), ...(runsApi(process) ? firstRequestLines : [])],
-    scrolledBack: 0,
-  }));
+  return list.map((process) => {
+    const program = programOf(process);
+    return {
+      ...process,
+      up: true,
+      output: [...startLines(process, withDatabase), ...((program && firstLines[program]) || [])],
+      scrolledBack: 0,
+    };
+  });
 }
 
 export const initialScreen: ScreenState = {
@@ -115,6 +127,28 @@ function changed(state: ScreenState, index: number, change: Partial<RunProcess>)
 function print(state: ScreenState, index: number, lines: Row[]): ScreenState {
   const output = [...(state.processes[index]?.output ?? []), ...lines].slice(-keptLineCount);
   return changed(state, index, { output, scrolledBack: 0 });
+}
+
+/** The place of the first running process that runs the program; a quit stopped every process. */
+function runningAt(state: ScreenState, program: Program): number {
+  if (state.closed && state.closed.leftRunning.length === 0) return -1;
+  return state.processes.findIndex((process) => process.up && programOf(process) === program);
+}
+
+/** Which programs of the sample project run. A program that no process runs is stopped. */
+export function running(state: ScreenState): Record<Program, boolean> {
+  return {
+    api: runningAt(state, "api") >= 0,
+    web: runningAt(state, "web") >= 0,
+    database: runningAt(state, "database") >= 0,
+  };
+}
+
+function printLines(state: ScreenState, lines: ProgramLine[]): ScreenState {
+  return lines.reduce((current, { program, row }) => {
+    const at = runningAt(current, program);
+    return at < 0 ? current : print(current, at, [row]);
+  }, state);
 }
 
 function stop(state: ScreenState, index: number): ScreenState {
@@ -235,6 +269,8 @@ export function act(state: ScreenState, action: ScreenAction): ScreenState {
       return action.index < state.processes.length ? { ...state, selected: action.index } : state;
     case "run":
       return run(state, action.processes);
+    case "print":
+      return printLines(state, action.lines);
     case "select-next":
       return { ...state, selected: neighbour(state, 1) };
     case "select-previous":

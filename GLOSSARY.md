@@ -79,6 +79,9 @@ The made-up monorepo that the product page shows in its editor window: a shop wi
 **Editor window**:
 The window on the product page that shows the sample project: a file tree, the open file, a preview, and a terminal panel with the simulated screen.
 
+**Preview**:
+The pane of the editor window that runs the shop of the sample project as a browser does: an address with back and reload, and the page that `web/src/App.tsx` draws.
+
 **Command line**:
 The muxa command that the product page shows below the editor window. A visitor edits it, and the process list of the simulated screen follows.
 

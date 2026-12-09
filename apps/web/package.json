@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "generate": "tsr generate && bun scripts/build-time-tokens.ts",
+    "generate": "tsr generate && bun scripts/build-time-tokens.ts && bun scripts/build-time-app.ts",
     "build": "bun run generate && vite build"
   },
   "dependencies": {
@@ -13,7 +13,8 @@
     "@tanstack/react-start": "1.170.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "shiki": "4.6.1"
+    "shiki": "4.6.1",
+    "sucrase": "3.35.1"
   },
   "devDependencies": {
     "@tanstack/router-cli": "1.168.2",

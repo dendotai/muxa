@@ -24,13 +24,13 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
 
 ## What the Page Holds
 
-- A header, one sentence, the editor window, the command line with what each word does, and the install command.
-- The editor window (`src/components/editor-window.tsx`) shows the sample project: its file tree, one open file, an empty preview, and a terminal panel with the simulated screen. `THIRD-PARTY-NOTICES.md` names the projects the window's measures and icons come from, with their licences.
+- A header, one sentence, the editor window with one line under it on what to try, the command line with what each word does, and the install command.
+- The editor window (`src/components/editor-window.tsx`) shows the sample project: its file tree, one open file, the preview with the shop, and a terminal panel with the simulated screen. `THIRD-PARTY-NOTICES.md` names the projects the window's measures and icons come from, with their licences.
   - A click on a file of the tree opens it: its row is the selected one, and the editor tab and the line above the text name it. A click on a directory collapses or expands it. With the keyboard, `Tab` reaches one row of the tree, the arrow keys move between rows and expand or collapse a directory, and `Enter` or `Space` does what a click does.
   - The editor holds one file at a time, with its line numbers, and a visitor edits its text: a text field lies under the coloured lines, with the same font, padding and wrapping, so the caret sits on the character it edits. `Tab` inserts two spaces, and `Escape` and then `Tab` moves the focus on, which a hint tells a screen reader. `Enter` keeps the indent of the line. Undo, redo, copy and paste are the browser's own.
   - An edit is live, with no save step. Each file keeps its edited text while another file is open or its tab is closed. A file whose text differs from the text it started with has a dot on its row of the tree and on its tab, where the close mark shows under the pointer.
   - The close mark of the editor's tab closes the file. A click on the editor tab or the preview tab marks that tab as the active one.
-  - The side bar's title, the section header, the panel header and the preview's address are decoration and react to nothing.
+  - The side bar's title, the section header and the panel header are decoration and react to nothing. The preview's address is text that follows the page the preview shows, and takes no typing.
   - A visitor resizes the window and its parts, for the visit only:
     - Three dividers: between the side bar and the editor area, between the editor pane and the preview pane, and between the editor area and the panel. A divider takes no room: its hit area is 7 pixels wide over the border between the two parts, and that border shows in the accent colour under the pointer, with the focus and during a drag.
     - The window's left and right edges change its width, the bottom edge its height, and a bottom corner both. The window stays centred in the page's column, so a side edge moves the other edge as far the other way. A window as wide as the column follows the column again.
@@ -61,6 +61,28 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
 - Left out: the top line of the real muxa, with the menu icon and the project name, so the boxes start at the first row.
 - Left out, and not in the help line: copy mode, the list of all commands, switch project, and typing into a process.
 
+## The Preview
+
+The preview pane runs the shop of the sample project: real React, drawn by the text of `web/src/App.tsx` as the visitor left it, with a simulation in place of the web server, the api and the database. The page is static, so nothing of the shop leaves the browser.
+
+- The shop has four products and four kinds of page: the list at `/`, a product at `/products/<id>`, the cart at `/cart`, and the confirmation at `/orders/<number>`. A link is a page load, and so are the bar's back and reload; `+`, "Add to cart", "Remove" and "Place order" each send one request. No timer sends any.
+- `src/sample-project/` holds the rules as plain TypeScript, with no DOM:
+  - `shop.ts`: what the database holds, and `answer`, which takes a request and which programs run, and returns the response, the shop after it, and the line each program prints. `servePage` does the same for a page load.
+  - `preview.ts`: `createPreview` is the preview as a browser: the history of paths, `open`, `back`, `reload`, and the `fetch` the shop's script calls. `runtimeOf` gives that script its `fetch`, `location` and `history`. The milliseconds in a line of the web server come from a fixed list.
+  - `run-app.ts`: `loadApp` runs a compiled script with those globals and the page's own React, and returns the `App` it exports. `firstDrawError` calls a script once outside any page and returns the error it throws.
+  - `compile-app.ts`: `compileApp` turns the text into a script with [Sucrase](https://github.com/alangpierce/sucrase), or into an error with its line and column. Sucrase checks no types. It is the one module that imports the compiler.
+  - `live-app.ts`: which script draws the page as the visitor edits. A new script takes the place of the last at once and keeps the page's state, with no request. One that calls other hooks gets a page load. One that throws gives way to the last script that drew a page.
+  - `static-page.ts`: `staticPage` gives the HTML of a page once its requests are answered, with no DOM, for the build and the tests.
+- What each stopped program does:
+  - The database: the api prints the connection error and the request with 500. A page load shows the shop's error page, and `+` shows "Could not add the mug".
+  - The api: a request gets no answer, so `fetch` rejects, and the shop shows the same two texts with "Failed to fetch".
+  - The web server: a page load shows "This site can't be reached", and a request of a page that is still open gets no answer, since it goes through the web server.
+  - A page keeps what it shows until the next page load. A program that the command line leaves out is a stopped one, and a program is known by what its process runs, whatever its tab name.
+- `src/components/preview.tsx` draws the bar and the page. The page is in a shadow root, so no style of the product page reaches the shop and none of the shop's (`src/styles/shop.css`) leaves it.
+- The script the page starts with holds no compiler. `bun run generate` runs `scripts/build-time-app.ts`, which compiles `web/src/App.tsx` and writes the script and the HTML of the shop's first page to `src/sample-project/build-time-app.gen.ts`, a file git ignores. The prerendered HTML holds that first page in a `<template shadowrootmode="open">`, which takes no click. The running shop takes its place once it has drawn the same page; its first requests print nothing, since the first frame of the simulated screen holds their lines.
+- The first edit of `web/src/App.tsx` imports `compile-app.ts` as a chunk of its own. The file with the text it was written with needs no compiler again.
+- An error of the visitor's script goes to `onAppError` in `preview.tsx`, with the line and column for a text the compiler cannot parse. The page shows nothing for it yet.
+
 ## The Command Line
 
 The command line below the editor window is a field (`src/components/explained-command.tsx`). The page reads what a visitor types with muxa's own parser, and the process list of the simulated screen follows it.
@@ -82,8 +104,9 @@ The command line below the editor window is a field (`src/components/explained-c
 `src/simulated-screen/` holds them as plain TypeScript, with no React and no DOM; the component only draws a frame's rows, and sends keys, the cell of a click and the rows of a wheel.
 
 - `styled-text.ts`: a row of text with its colours, the colours of the real muxa screen, and the cells of the grid: how a line is cut to its pane or goes on in the next row, how a box is drawn, and how a colour is dimmed behind a menu.
-- `sample-project.ts`: the sample project, the lines each process prints at a start and a stop, and the requests the api has answered by the first frame. What a process prints follows the command it runs, whatever its tab name; a command the sample project does not know prints only itself, as a shell echoes it.
-- `screen.ts`: the state with the processes and the size of the grid, what each key does (`keyAction`), what an action changes (`act`), and the frame the screen shows (`frame`): the rows of the grid, what a click on a cell does, and the cells where the wheel scrolls. An action that changes nothing returns the same state, so the component leaves that key or wheel to the browser. The help line is built from the list of keys, so it names only keys that work. The action `run` takes the processes of a new command line: a process that runs what one ran before stays as it is under its new tab name, any other starts, and one the command leaves out is gone with its output.
+- `sample-project.ts`: the sample project, the lines each process prints at a start and a stop, the line of a request (`GET /api/products 200`) and of a page load (`GET /products/mug 200 in 12ms`), and the requests the api and the web server have answered by the first frame. What a process prints follows the command it runs, whatever its tab name; a command the sample project does not know prints only itself, as a shell echoes it.
+- `screen.ts`: the state with the processes and the size of the grid, what each key does (`keyAction`), what an action changes (`act`), and the frame the screen shows (`frame`): the rows of the grid, what a click on a cell does, and the cells where the wheel scrolls. An action that changes nothing returns the same state, so the component leaves that key or wheel to the browser. The help line is built from the list of keys, so it names only keys that work. The action `run` takes the processes of a new command line: a process that runs what one ran before stays as it is under its new tab name, any other starts, and one the command leaves out is gone with its output. The action `print` adds a line to the output of the first running process that runs a program, and `running` tells which programs run.
+- `store.ts`: `simulatedScreen`, the one state of the screen (`get`, `dispatch`, `subscribe`). The component draws it, and the preview reads `running` from it and prints through it.
 
 The screen's styles are in `src/styles/simulated-screen.css`. Its line height is the font's own, so the vertical lines of two rows join.
 
@@ -95,5 +118,9 @@ The first frame is in the prerendered HTML, so the page shows the screen before 
 - `src/components/editor-window-sizes.test.ts`: unit tests of the limits of a resize, in the same `web` project.
 - `src/command-line/*.test.ts`: unit tests of the command line, a text in and the processes, the error text, the explained words or the figure's measures out.
 - `packages/muxa/tests/integration/e2e/product-page-screen.test.ts` starts the real muxa in a pseudo-terminal and compares its screen with the simulated screen's frame; its first comment lists the parts it compares. For it and for the test of the tab names, `packages/muxa/tsconfig.json` includes `src/simulated-screen/*.ts` and `src/command-line/*.ts`, which also fails the typecheck when a file there uses the DOM.
-- `src/sample-project/*.test.ts`: unit tests of the sample project's files, of the edits, of the `dev` script with its link to the command line, and of the highlighter, in the same `web` project. That project runs `scripts/build-time-tokens.ts` as its global setup, so the tests need no `generate` first.
+- `src/sample-project/*.test.ts`: unit tests of the sample project's files, of the edits, of the `dev` script with its link to the command line, and of the highlighter, in the same `web` project. That project runs `scripts/build-time-tokens.ts` and `scripts/build-time-app.ts` as its global setup, so the tests need no `generate` first.
+  - `shop.test.ts`: an action in, the lines the programs print and the text of the shop's page out, with each program stopped in turn.
+  - `compile-app.test.ts`: a source text in, the HTML it draws or its error out.
+  - `live-app.test.ts`: which script draws the page after an edit, a throw or a lost page.
+  - No test runs in a browser, so no test presses a button of the shop: a press is tested as the request it sends.
 - `apps/docs/e2e/site.test.ts` checks the built page over HTTP, with the docs.
