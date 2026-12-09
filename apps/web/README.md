@@ -26,15 +26,18 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
 
 - A header, one sentence, the editor window, the muxa command with what each word does, and the install command.
 - The editor window (`src/components/editor-window.tsx`) shows the sample project: its file tree, the root `package.json` as the open file, an empty preview, and a terminal panel with the simulated screen. The file tree, the editor tabs, the open file, the preview and the panel header are static. The window's files are one array of rows (path, depth, kind) and the open file's text is one constant. `THIRD-PARTY-NOTICES.md` names the projects the window's measures and icons come from, with their licences.
-- The simulated screen (`src/components/simulated-screen.tsx`) takes keys only while it has focus: `j`, `k` and the arrows select a process, `s` starts it, `x` stops it, `r` restarts it; a click on a process selects it.
+- The simulated screen (`src/components/simulated-screen.tsx`) is a grid of character cells, 120 columns by 16 rows, as a terminal draws it: the boxes are box-drawing characters, and each row is one line of monospace text. A panel narrower than the grid scrolls it sideways.
+- It takes keys only while it has focus: `j`, `k` and the arrows select a process, `s` starts it, `x` stops it, `r` restarts it; a click on a process selects it.
 
 ## The Rules of the Simulated Screen
 
-`src/simulated-screen/` holds them as plain TypeScript, with no React and no DOM; the component only draws a frame and sends keys and clicks.
+`src/simulated-screen/` holds them as plain TypeScript, with no React and no DOM; the component only draws a frame's rows, and sends keys and the cell of a click.
 
-- `styled-text.ts`: a row of text with its colours, and the colours of the real muxa screen.
+- `styled-text.ts`: a row of text with its colours, the colours of the real muxa screen, and the cells of the grid: how a line is cut to its pane and how a box is drawn.
 - `sample-project.ts`: the sample project, muxa's rule for the process list title, and the lines each process prints at a start and a stop.
-- `screen.ts`: the state, what each key does (`keyAction`), what an action changes (`act`), and the frame the screen shows (`frame`). The help line is built from the list of keys, so it names only keys that work.
+- `screen.ts`: the state, what each key does (`keyAction`), what an action changes (`act`), and the frame the screen shows (`frame`): the rows of the grid, and what a click on a cell does. The help line is built from the list of keys, so it names only keys that work.
+
+The screen's styles are in `src/styles/simulated-screen.css`. Its line height is the font's own, so the vertical lines of two rows join.
 
 The first frame is in the prerendered HTML, so the page shows the screen before its script loads.
 

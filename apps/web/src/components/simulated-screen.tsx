@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useReducer, useRef } from "react";
+import { type KeyboardEvent, type MouseEvent, useReducer, useRef } from "react";
 import {
   act,
   frame,
@@ -10,31 +10,25 @@ import {
   sampleProject,
 } from "@/simulated-screen";
 
+/**
+ * The spans of a row, grouped by ground. A cell is a fraction of a pixel wide, so a ground painted
+ * span by span shows a seam between two spans of one ground.
+ */
+function groundRuns(row: Row): { ground?: string; spans: Span[] }[] {
+  const runs: { ground?: string; spans: Span[] }[] = [];
+  for (const span of row) {
+    const last = runs.at(-1);
+    if (last && last.ground === span.ground) last.spans.push(span);
+    else runs.push({ ground: span.ground, spans: [span] });
+  }
+  return runs;
+}
+
 const title = processListTitle(sampleProject.dir, sampleProject.rootPackageJson);
-
-function Text({ span, className }: { span: Span; className?: string }) {
-  return (
-    <span
-      className={className}
-      style={{
-        color: span.color,
-        background: span.ground,
-        fontWeight: span.bold ? 700 : undefined,
-      }}
-    >
-      {span.text}
-    </span>
-  );
-}
-
-function RowText({ row }: { row: Row }) {
-  // biome-ignore lint/suspicious/noArrayIndexKey: a row's spans have no identity but their place
-  return row.map((span, index) => <Text key={index} span={span} />);
-}
 
 export function SimulatedScreen() {
   const [state, dispatch] = useReducer(act, initialScreen);
-  const screen = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const shown = frame(state, title);
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -45,68 +39,50 @@ export function SimulatedScreen() {
     dispatch(action);
   };
 
+  const onClick = (event: MouseEvent) => {
+    if (!grid.current) return;
+    const { left, top, width, height } = grid.current.getBoundingClientRect();
+    const column = Math.floor((event.clientX - left) / (width / shown.columns));
+    const row = Math.floor((event.clientY - top) / (height / shown.rows.length));
+    const click = shown.clicks.find(
+      (candidate) => candidate.row === row && candidate.from <= column && column < candidate.to,
+    );
+    if (click) dispatch(click.action);
+  };
+
   return (
     <div
       className="muxa-screen"
-      ref={screen}
       role="application"
       aria-label="The muxa screen, simulated"
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the screen takes keys as the real muxa does, so it must take focus
       tabIndex={0}
       style={{ background: shown.ground }}
       onKeyDown={onKeyDown}
+      onClick={onClick}
       onFocus={() => dispatch({ type: "focus" })}
       onBlur={() => dispatch({ type: "blur" })}
     >
-      <div className="screen-top-line" style={{ background: shown.topLine.ground }}>
-        <RowText row={shown.topLine.row} />
-      </div>
-      <div className="screen-panes">
-        <div
-          className="screen-box process-list"
-          style={{ borderColor: shown.processList.border, background: shown.ground }}
-        >
-          <Text className="screen-box-title" span={shown.processList.title} />
-          {shown.processList.rows.map(({ tabName, ground, label, status }) => (
-            <button
-              key={tabName}
-              type="button"
-              className="process-row"
-              // The screen itself is the one stop of the Tab key; a row is reached with j and k
-              tabIndex={-1}
-              style={{ background: ground }}
-              onClick={() => {
-                dispatch({ type: "select", tabName });
-                // Safari gives a clicked button no focus, and the keys go to the screen
-                screen.current?.focus();
-              }}
-            >
-              <Text span={label} />
-              <Text span={status} />
-            </button>
-          ))}
-        </div>
-        <div
-          className="screen-box process-output"
-          style={{ borderColor: shown.output.border, background: shown.ground }}
-        >
-          <Text className="screen-box-title" span={shown.output.title} />
-          {shown.output.rows.map((row, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the pane has a fixed count of rows
-            <div key={index} className="screen-row">
-              <RowText row={row} />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div
-        className="screen-box help-line"
-        style={{ borderColor: shown.help.border, background: shown.ground }}
-      >
-        <Text className="screen-box-title" span={shown.help.title} />
-        <div className="screen-row">
-          <RowText row={shown.help.row} />
-        </div>
+      <div className="screen-grid" ref={grid}>
+        {shown.rows.map((row, rowIndex) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the grid has a fixed count of rows
+          <div key={rowIndex} className="screen-row">
+            {groundRuns(row).map((run, runIndex) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a row's runs have no identity but their place
+              <span key={runIndex} style={{ background: run.ground }}>
+                {run.spans.map((span, index) => (
+                  <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a run's spans have no identity but their place
+                    key={index}
+                    style={{ color: span.color, fontWeight: span.bold ? 700 : undefined }}
+                  >
+                    {span.text}
+                  </span>
+                ))}
+              </span>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   );

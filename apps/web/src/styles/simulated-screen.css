@@ -1,0 +1,25 @@
+/* A grid of character cells, as a terminal draws it. Every colour comes from the frame, as inline styles. */
+.muxa-screen {
+  min-width: 0;
+  /* The grid keeps its width, so a narrow panel scrolls it sideways and the page never does. */
+  overflow-x: auto;
+  cursor: default;
+  /* The box-drawing characters of two rows join at this line height, the font's own. */
+  font:
+    12px / 14px ui-monospace,
+    Menlo,
+    monospace;
+  /* The focused screen shows it as the real muxa does: the border and the title of its process list. */
+  outline: none;
+  white-space: pre;
+}
+
+.screen-grid {
+  width: max-content;
+}
+
+/* A character from a fallback font is taller than the row, and must not push the next row down. */
+.screen-row {
+  height: 14px;
+  overflow: hidden;
+}

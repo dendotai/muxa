@@ -5,8 +5,8 @@ export {
   frame,
   initialScreen,
   keyAction,
-  rowText,
   type ScreenAction,
   type ScreenState,
+  screenSize,
 } from "./screen";
-export type { Row, Span } from "./styled-text";
+export { type Row, rowText, type Span } from "./styled-text";

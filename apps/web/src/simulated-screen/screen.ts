@@ -1,5 +1,5 @@
 import { databaseLine, startLines, stopLines, type TabName, tabNames } from "./sample-project";
-import { colors, type Row, type Span } from "./styled-text";
+import { box, type Cell, cellsOf, colors, fit, type Row, rowOf } from "./styled-text";
 
 export type ScreenState = {
   selected: TabName;
@@ -12,7 +12,12 @@ export type ScreenAction =
   | { type: "select"; tabName: TabName }
   | { type: "select-next" | "select-previous" | "start" | "stop" | "restart" | "focus" | "blur" };
 
-const outputRowCount = 10;
+/** The grid of the screen, in character cells. The real muxa's tests draw it 120 cells wide, so its rows compare cell by cell. */
+export const screenSize = { columns: 120, rows: 16 } as const;
+// As wide as the real process list on a screen of 120 columns
+const processListWidth = 30;
+// The top line, and the help line's box below the panes
+const outputRowCount = screenSize.rows - 1 - 3 - 2;
 // The output pane never scrolls back, so older lines are dropped.
 const keptLineCount = 100;
 
@@ -91,70 +96,88 @@ export function keyAction(key: string): ScreenAction | undefined {
   return keys.find((entry) => entry.key === key || entry.alsoKey === key)?.action;
 }
 
-type Pane = { title: Span; border: string };
-
 export type Frame = {
+  columns: number;
+  /** The ground around the grid, where the panel is wider than the grid */
   ground: string;
-  topLine: { ground: string; row: Row };
-  processList: Pane & { rows: { tabName: TabName; ground?: string; label: Span; status: Span }[] };
-  output: Pane & { rows: Row[] };
-  help: Pane & { row: Row };
+  /** Each row is exactly `columns` cells wide, and each span has every colour set */
+  rows: Row[];
+  /** What a click on the cells `from` up to `to` of a row does */
+  clicks: { row: number; from: number; to: number; action: ScreenAction }[];
 };
 
-function pane(title: string, focused: boolean): Pane {
-  return focused
-    ? {
-        title: { text: ` ${title} `, color: colors.focusedTitle, bold: true },
-        border: colors.focusedBorder,
-      }
-    : { title: { text: ` ${title} `, color: colors.title }, border: colors.border };
-}
-
-/** What the screen shows: every text with its colours, as the real muxa draws them. */
+/** What the screen shows: every cell with its colours, as the real muxa draws them. */
 export function frame(state: ScreenState, processListTitle: string): Frame {
-  const lines = state.processes[state.selected].output.slice(-outputRowCount);
-  const dim = (text: string): Span => ({ text, color: colors.dim });
-  return {
-    ground: colors.ground,
-    topLine: {
-      ground: colors.topLineGround,
-      row: [
+  const ground: string = colors.ground;
+  const { columns } = screenSize;
+  const cells = (row: Row, rowGround: string = ground) => cellsOf(row, rowGround);
+  const dim = (text: string) => ({ text, color: colors.dim });
+
+  const topLine = fit(
+    cells(
+      [
         { text: " ≡ ", color: colors.menuIcon, ground: colors.menuIconGround, bold: true },
         { text: ` ${processListTitle} `, color: colors.projectName, bold: true },
       ],
-    },
-    processList: {
-      ...pane("Tasks", state.focused),
-      rows: tabNames.map((tabName) => {
-        const { up } = state.processes[tabName];
-        return {
-          tabName,
-          ground: tabName === state.selected ? colors.selectedRow : undefined,
-          label: { text: ` ${tabName}`, color: colors.text },
-          status: up
-            ? { text: " UP ", color: colors.statusUp }
-            : { text: " DOWN ", color: colors.statusDown },
-        };
-      }),
-    },
-    output: {
-      ...pane("Terminal", false),
-      rows: [...lines, ...Array.from({ length: outputRowCount - lines.length }, (): Row => [])],
-    },
-    help: {
-      ...pane("Help", false),
-      row: keys.flatMap(({ key, does }, index) => [
-        dim(index === 0 ? " <" : "  <"),
-        { text: key, color: colors.key },
-        dim(": "),
-        { text: does, color: colors.text },
-        dim(">"),
-      ]),
-    },
-  };
-}
+      colors.topLineGround,
+    ),
+    columns,
+    colors.topLineGround,
+  );
 
-/** A row as plain text, for a reader of the screen and for tests. */
-export function rowText(row: Row): string {
-  return row.map((span) => span.text).join("");
+  const processRows = tabNames.map((tabName) => {
+    const rowGround = tabName === state.selected ? colors.selectedRow : ground;
+    const status = state.processes[tabName].up
+      ? cells([{ text: " UP ", color: colors.statusUp }], rowGround)
+      : cells([{ text: " DOWN ", color: colors.statusDown }], rowGround);
+    const label = cells([{ text: ` ${tabName}` }], rowGround);
+    return [...fit(label, processListWidth - 2 - status.length, rowGround), ...status];
+  });
+  const processList = box(
+    { title: "Tasks", focused: state.focused, width: processListWidth },
+    Array.from({ length: outputRowCount }, (_, index) => processRows[index] ?? []),
+    ground,
+  );
+
+  // The row below the last line is the one the process prints its next line on
+  const lines = [...state.processes[state.selected].output, []].slice(-outputRowCount);
+  const output = box(
+    { title: "Terminal", focused: false, width: columns - processListWidth },
+    Array.from({ length: outputRowCount }, (_, index) => cells(lines[index] ?? [])),
+    ground,
+  );
+
+  const help = box(
+    { title: "Help", focused: false, width: columns },
+    [
+      cells(
+        keys.flatMap(({ key, does }, index) => [
+          dim(index === 0 ? " <" : "  <"),
+          { text: key, color: colors.key },
+          dim(": "),
+          { text: does, color: colors.text },
+          dim(">"),
+        ]),
+      ),
+    ],
+    ground,
+  );
+
+  const grid: Cell[][] = [
+    topLine,
+    ...processList.map((row, index) => [...row, ...(output[index] ?? [])]),
+    ...help,
+  ];
+  return {
+    columns,
+    ground,
+    rows: grid.map(rowOf),
+    clicks: tabNames.map((tabName, index) => ({
+      // Below the top line and the top border of the process list
+      row: 2 + index,
+      from: 1,
+      to: processListWidth - 1,
+      action: { type: "select", tabName },
+    })),
+  };
 }

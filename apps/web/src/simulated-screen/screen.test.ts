@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { act, frame, initialScreen, keyAction, rowText, type ScreenState } from "./screen";
+import { act, frame, initialScreen, keyAction, type ScreenState, screenSize } from "./screen";
+import { colors, rowText } from "./styled-text";
 
 function press(state: ScreenState, ...keys: string[]): ScreenState {
   return keys.reduce((current, key) => {
@@ -10,16 +11,22 @@ function press(state: ScreenState, ...keys: string[]): ScreenState {
 }
 
 const shown = (state: ScreenState) => frame(state, "corner-shop");
+const text = (state: ScreenState) => shown(state).rows.map(rowText);
 
 /** The process list as a visitor reads it: one line per process, and which line is selected */
 const processList = (state: ScreenState) =>
-  shown(state).processList.rows.map(
-    ({ label, status, ground }) => `${ground ? ">" : " "}${label.text} ${status.text.trim()}`,
-  );
+  shown(state)
+    .rows.slice(2, 5)
+    .map((row) => {
+      const selected = row.some((span) => span.ground === colors.selectedRow);
+      return `${selected ? ">" : " "}${rowText(row).slice(1, 29).replace(/ +/g, " ").trimEnd()}`;
+    });
 
 /** The lines of the output pane, without the blank rows below them */
 function output(state: ScreenState): string[] {
-  const lines = shown(state).output.rows.map(rowText);
+  const lines = text(state)
+    .slice(2, 12)
+    .map((line) => line.slice(31, 119).trimEnd());
   while (lines.at(-1) === "") lines.pop();
   return lines;
 }
@@ -35,17 +42,34 @@ const dbShutdownLines = [
 ];
 
 describe("the first frame", () => {
-  it("shows the menu icon and the project name in the top line, with no word dekit and no version", () => {
-    expect(rowText(shown(initialScreen).topLine.row)).toBe(" ≡  corner-shop ");
+  it("is a grid of 16 rows, each 120 cells wide", () => {
+    expect(screenSize).toEqual({ columns: 120, rows: 16 });
+    expect(text(initialScreen).map((line) => line.length)).toEqual(Array(16).fill(120));
   });
 
-  it("titles the boxes Tasks, Terminal and Help", () => {
-    const { processList: list, output: pane, help } = shown(initialScreen);
-    expect([list.title.text, pane.title.text, help.title.text]).toEqual([
-      " Tasks ",
-      " Terminal ",
-      " Help ",
-    ]);
+  it("shows the menu icon and the project name in the top line, with no word dekit and no version", () => {
+    expect(text(initialScreen)[0]?.trimEnd()).toBe(" ≡  corner-shop");
+  });
+
+  it("draws the boxes Tasks, Terminal and Help with box-drawing characters, the title in the top border", () => {
+    const lines = text(initialScreen);
+    expect(lines[1]).toBe(`┌ Tasks ${"─".repeat(21)}┐┌ Terminal ${"─".repeat(78)}┐`);
+    expect(lines[5]).toBe(`│${" ".repeat(28)}││${" ".repeat(88)}│`);
+    expect(lines[12]).toBe(`└${"─".repeat(28)}┘└${"─".repeat(88)}┘`);
+    expect(lines[13]).toBe(`┌ Help ${"─".repeat(112)}┐`);
+    expect(lines[15]).toBe(`└${"─".repeat(118)}┘`);
+  });
+
+  it("puts a status word at the right edge of the process list, and fills the selected row with its ground", () => {
+    const stopped = shown(press(initialScreen, "x"));
+    expect(
+      stopped.rows
+        .slice(2, 4)
+        .map(rowText)
+        .map((line) => line.slice(0, 31)),
+    ).toEqual(["│ api:dev               DOWN ││", "│ web:dev                 UP ││"]);
+    const selected = stopped.rows[2]?.filter((span) => span.ground === colors.selectedRow) ?? [];
+    expect(rowText(selected)).toHaveLength(28);
   });
 
   it("lists the three processes as UP, with the first selected and its start lines shown", () => {
@@ -61,7 +85,7 @@ describe("the first frame", () => {
   });
 
   it("lists in the help line the keys that work, and each of them does something", () => {
-    const help = rowText(shown(initialScreen).help.row);
+    const help = text(initialScreen)[14]?.slice(1, 119).trimEnd() ?? "";
     expect(help).toBe(" <j: Next>  <k: Prev>  <s: Start>  <x: Stop>  <r: Restart>");
     for (const [, key] of help.matchAll(/<(.+?): /g)) expect(keyAction(key ?? "")).toBeDefined();
   });
@@ -81,7 +105,10 @@ describe("selecting", () => {
   });
 
   it("selects a clicked process and shows its output", () => {
-    const state = act(initialScreen, { type: "select", tabName: "db" });
+    const click = shown(initialScreen).clicks.find(({ row }) => row === 4);
+    expect(click).toMatchObject({ from: 1, to: 29 });
+    if (!click) return;
+    const state = act(initialScreen, click.action);
     expect(processList(state)[2]).toBe("> db UP");
     expect(output(state)).toEqual(dbStartLines);
   });
@@ -142,17 +169,19 @@ describe("stop, start and restart", () => {
 
   it("keeps the newest lines in the output pane when a process printed more than the pane holds", () => {
     const state = press(dbSelected, "r", "r", "r");
-    const lines = shown(state).output.rows.map(rowText);
-    expect(lines).toHaveLength(shown(initialScreen).output.rows.length);
-    expect(lines.slice(-3)).toEqual(dbStartLines);
+    const lines = text(state)
+      .slice(2, 12)
+      .map((line) => line.slice(31, 119).trimEnd());
+    expect(lines.slice(-4)).toEqual([...dbStartLines, ""]);
+    expect(lines[0]).toBe(dbShutdownLines[1]);
   });
 });
 
 describe("focus", () => {
   it("draws the process list as the focused box only while the screen has focus", () => {
     const style = (state: ScreenState) => {
-      const { title, border } = shown(state).processList;
-      return { border, title: title.color, bold: title.bold ?? false };
+      const [border, title] = shown(state).rows[1] ?? [];
+      return { border: border?.color, title: title?.color, bold: title?.bold };
     };
     const focused = act(initialScreen, { type: "focus" });
     expect(style(initialScreen)).toEqual({ border: "#3d444d", title: "#9198a1", bold: false });
