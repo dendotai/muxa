@@ -9,6 +9,10 @@
   --divider: #2b333d;
   --window-border: #3d444d;
   --accent: #6caeff;
+  --number: #bc8cff;
+  --icon-tint: #a3acb8;
+  --selected-row: #424a57;
+  --ui-font: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 body {

@@ -25,7 +25,7 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
 ## What the Page Holds
 
 - A header, one sentence, the editor window, the muxa command with what each word does, and the install command.
-- The editor window (`src/components/editor-window.tsx`) shows the sample project: its file tree, the root `package.json` as the open file, an empty preview, and a terminal panel with the simulated screen. The file tree, the open file and the preview are placeholders.
+- The editor window (`src/components/editor-window.tsx`) shows the sample project: its file tree, the root `package.json` as the open file, an empty preview, and a terminal panel with the simulated screen. The file tree, the editor tabs, the open file, the preview and the panel header are static. The window's files are one array of rows (path, depth, kind) and the open file's text is one constant. `THIRD-PARTY-NOTICES.md` names the projects the window's measures and icons come from, with their licences.
 - The simulated screen (`src/components/simulated-screen.tsx`) takes keys only while it has focus: `j`, `k` and the arrows select a process, `s` starts it, `x` stops it, `r` restarts it; a click on a process selects it.
 
 ## The Rules of the Simulated Screen

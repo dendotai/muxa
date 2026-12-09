@@ -7,12 +7,32 @@
   line-height: 20px;
 }
 
+.window-bar,
+.side-bar,
+.editor-tabs,
+.breadcrumbs,
+.preview-bar,
+.panel-header,
+.status-bar {
+  font-family: var(--ui-font);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.icon {
+  display: block;
+  flex: none;
+}
+
 .window-bar {
   display: flex;
   align-items: center;
-  padding: 7px 12px;
+  box-sizing: border-box;
+  height: 35px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--divider);
   background: var(--panel-ground);
+  font-size: 12px;
 }
 
 .window-buttons {
@@ -40,40 +60,127 @@
   display: flex;
 }
 
-.file-tree {
+.side-bar {
   flex: none;
-  width: 21ch;
-  padding: 8px 0;
+  width: 220px;
   border-right: 1px solid var(--divider);
   background: var(--panel-ground);
-  white-space: pre;
 }
 
-.panel-heading {
-  padding: 0 1ch 4px;
+.side-bar-title {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 35px;
+  padding: 0 8px;
   color: var(--dim-text);
-  font-size: 11px;
-  letter-spacing: 0.06em;
 }
 
-.file-tree ul {
+.side-bar-title-label {
+  flex: 1;
+  padding-left: 12px;
+  font-size: 11px;
+  line-height: 35px;
+  text-transform: uppercase;
+}
+
+.action {
+  margin-right: 4px;
+  padding: 3px;
+}
+
+.side-bar-section {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  color: var(--strong-text);
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 22px;
+  text-transform: uppercase;
+}
+
+.side-bar-section .icon {
+  margin: 0 2px;
+  transform: translateY(1px);
+}
+
+.file-tree {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.file-tree li {
+.tree-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 22px;
+  line-height: 22px;
+}
+
+.tree-row:hover {
+  background: var(--divider);
+}
+
+.tree-row[data-open] {
+  background: var(--selected-row);
+  color: var(--strong-text);
+}
+
+/* One line per level above the row, shown while the pointer is over the tree. */
+.tree-indent {
+  position: absolute;
+  top: 0;
+  left: 16px;
+  width: calc(var(--depth) * 8px);
+  height: 100%;
+  background: repeating-linear-gradient(to right, var(--window-border) 0 1px, transparent 1px 8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.1s linear;
+}
+
+.file-tree:hover .tree-indent {
+  opacity: 1;
+}
+
+.tree-twistie {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 100%;
+  padding-right: 6px;
+  padding-left: calc(8px + var(--depth) * 8px);
+  transform: translateX(3px);
+}
+
+.file-icon {
+  flex: none;
+  padding-right: 6px;
+  color: var(--icon-tint);
+}
+
+.file-icon[data-file-type="json"] {
+  color: var(--key);
+}
+
+.file-icon[data-file-type="ts"],
+.file-icon[data-file-type="tsx"] {
+  color: var(--accent);
+}
+
+.file-icon[data-file-type="yaml"] {
+  color: var(--number);
+}
+
+.tree-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.file-tree .dir {
-  color: var(--dim-text);
-}
-
-.file-tree [data-open] {
-  background: var(--divider);
-  color: var(--strong-text);
+  white-space: pre;
 }
 
 .window-main {
@@ -86,7 +193,6 @@
 .window-panes {
   display: flex;
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--divider);
 }
 
 .open-file {
@@ -100,76 +206,202 @@
   min-width: 0;
 }
 
-.pane-bar {
+.editor-tabs {
+  display: flex;
+  box-sizing: border-box;
+  height: 35px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--panel-ground);
+}
+
+/* A tab is as high as the strip with its border, so the selected tab covers the border under it. */
+.editor-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: fit-content;
+  height: 35px;
+  padding-left: 10px;
+  border-right: 1px solid var(--divider);
+  background: var(--ground);
+  color: var(--strong-text);
+  line-height: 35px;
+}
+
+.editor-tab::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--accent);
+  content: "";
+}
+
+.editor-tab-close {
+  display: flex;
+  justify-content: center;
+  width: 28px;
+}
+
+.editor-tab-close .icon {
+  padding: 2px;
+}
+
+.breadcrumbs {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 34px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--divider);
-}
-
-.open-file-name {
-  color: var(--strong-text);
-}
-
-.open-file-dir {
-  min-width: 0;
-  overflow: hidden;
+  height: 22px;
+  padding: 0 8px 0 16px;
   color: var(--dim-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 22px;
 }
 
 .file-text,
 .preview-page {
   box-sizing: border-box;
-  height: 236px;
   overflow: auto;
 }
 
 .file-text {
+  height: 203px;
   margin: 0;
-  padding: 10px 8px 12px 0;
+  padding: 0;
+  font-size: 12px;
+  line-height: 18px;
   list-style: none;
   counter-reset: line;
 }
 
 .file-text li {
   display: flex;
-  min-height: 20px;
+  min-height: 18px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
+/* The room for marks beside a line, the line number in five characters, then the room for the fold marks. */
 .file-text li::before {
   flex: none;
-  width: 3ch;
-  padding-right: 2ch;
+  width: 5ch;
+  padding: 0 26px 0 18px;
   color: var(--dim-text);
   content: counter(line);
   counter-increment: line;
   text-align: right;
 }
 
+[data-token="key"] {
+  color: var(--accent);
+}
+
+[data-token="string"] {
+  color: var(--string);
+}
+
+[data-token="number"],
+[data-token="literal"] {
+  color: var(--number);
+}
+
+.preview-bar {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--divider);
+}
+
 .preview-url {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  padding: 1px 10px;
+  padding: 0 10px;
   border: 1px solid var(--window-border);
   border-radius: 6px;
   color: var(--dim-text);
   font-size: 11px;
   line-height: 18px;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.terminal-heading {
-  padding: 3px 12px;
-  border-bottom: 1px solid var(--divider);
-  background: var(--panel-ground);
+.preview-page {
+  height: 195px;
+}
+
+.panel-header {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 35px;
+  padding: 0 8px;
+  border-top: 1px solid var(--divider);
+}
+
+.panel-tabs,
+.panel-actions {
+  display: flex;
+  align-items: center;
+}
+
+.panel-tab {
+  position: relative;
+  padding: 2px 10px;
+  color: var(--dim-text);
+  font-size: 11px;
+  line-height: 27px;
+  text-transform: uppercase;
+}
+
+.panel-tab[data-active] {
+  color: var(--strong-text);
+}
+
+.panel-tab[data-active]::after {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  left: 10px;
+  height: 1px;
+  background: var(--accent);
+  content: "";
+}
+
+.panel-actions {
+  color: var(--dim-text);
+}
+
+.terminal-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+}
+
+@container (max-width: 700px) {
+  .panel-tab[data-rank="2"],
+  .panel-actions [data-rank="2"] {
+    display: none;
+  }
+}
+
+@container (max-width: 400px) {
+  .panel-tab:not([data-active]),
+  .terminal-name {
+    display: none;
+  }
+}
+
+/* Too narrow for the side bar beside the editor. */
+@media (max-width: 640px) {
+  .side-bar {
+    display: none;
+  }
 }
 
 /* The colours of the screen come from its frame, as inline styles. */
