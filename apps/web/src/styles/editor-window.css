@@ -152,6 +152,8 @@
 
 /* As high as its rows, and it scrolls where the window is too low for them. */
 .file-tree {
+  /* How much deeper each level of the tree stands, and how wide the guide of a level is. */
+  --tree-indent: 16px;
   flex: 0 1 auto;
   min-height: 0;
   overflow: hidden auto;
@@ -187,7 +189,7 @@
 
 .indent-guide {
   box-sizing: border-box;
-  width: 8px;
+  width: var(--tree-indent);
   border-left: 1px solid transparent;
   transition: border-color 0.1s linear;
 }
@@ -208,7 +210,7 @@
   width: 16px;
   height: 100%;
   padding-right: 6px;
-  padding-left: calc(8px + var(--depth) * 8px);
+  padding-left: calc(8px + var(--depth) * var(--tree-indent));
   transform: translateX(3px);
 }
 
@@ -216,7 +218,9 @@
   transform: rotate(-90deg);
 }
 
-.file-icon {
+/* A directory's folder and a file's glyph take one box, so a file's glyph stands under the folder of a directory beside it. */
+.file-icon,
+.folder-icon {
   display: flex;
   flex: none;
   box-sizing: content-box;

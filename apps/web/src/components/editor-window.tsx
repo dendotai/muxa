@@ -306,7 +306,13 @@ export function EditorWindow() {
                             />
                           )}
                         </span>
-                        {kind === "file" && <FileIcon name={name} />}
+                        {kind === "file" ? (
+                          <FileIcon name={name} />
+                        ) : (
+                          <span className="folder-icon">
+                            <Icon name={collapsedDirs.has(path) ? "folder" : "folder-opened"} />
+                          </span>
+                        )}
                         <span className="tree-label">{name}</span>
                         {kind === "file" && edits.isUnsaved(path) && (
                           <>
