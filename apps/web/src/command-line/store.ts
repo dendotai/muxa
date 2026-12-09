@@ -16,22 +16,34 @@ function stateOf(text: string, before?: CommandLineState): CommandLineState {
   throw new Error("The first command line starts no process");
 }
 
-let state = stateOf(firstCommandLine);
-const listeners = new Set<() => void>();
+export function createCommandLine() {
+  const first = stateOf(firstCommandLine);
+  let state = first;
+  const listeners = new Set<() => void>();
+  const changeTo = (next: CommandLineState) => {
+    state = next;
+    for (const listener of listeners) listener();
+  };
+
+  return {
+    get: () => state,
+    set(text: string) {
+      if (text !== state.text) changeTo(stateOf(text, state));
+    },
+    /** The first command again, with the processes it starts */
+    reset() {
+      if (state !== first) changeTo(first);
+    },
+    isFirst: () => state === first,
+    /** Calls `listener` after each change, until the returned function is called */
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
 
 /** The command line of the page: every part that shows or edits it reads and writes it here. */
-export const commandLine = {
-  get: () => state,
-  set(text: string) {
-    if (text === state.text) return;
-    state = stateOf(text, state);
-    for (const listener of listeners) listener();
-  },
-  /** Calls `listener` after each change, until the returned function is called */
-  subscribe(listener: () => void) {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  },
-};
+export const commandLine = createCommandLine();

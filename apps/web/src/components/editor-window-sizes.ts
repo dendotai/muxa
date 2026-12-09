@@ -40,6 +40,7 @@ const sideBarBorder = 1;
 const editorBorder = 1;
 const titleBarHeight = 35;
 const panelHeaderHeight = 35;
+const statusBarHeight = 22;
 /** One row of the simulated screen. */
 const rowHeight = 14;
 
@@ -98,7 +99,12 @@ export function layout(sizes: Sizes, column: number): Layout {
   );
 
   const panelRoom =
-    height - 2 * windowBorder - titleBarHeight - panelHeaderHeight - minEditorAreaHeight;
+    height -
+    2 * windowBorder -
+    titleBarHeight -
+    panelHeaderHeight -
+    statusBarHeight -
+    minEditorAreaHeight;
   const maxPanel = Math.floor(panelRoom / rowHeight) * rowHeight;
   const panel = clamp(sizes.panel, minPanel, maxPanel);
 

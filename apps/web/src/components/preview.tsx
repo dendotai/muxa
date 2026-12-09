@@ -14,7 +14,7 @@ import { editLines } from "@/sample-project/edit-lines";
 import { sampleProjectEdits } from "@/sample-project/edits";
 import { sampleFiles } from "@/sample-project/files";
 import { createLiveApp, type LiveApp } from "@/sample-project/live-app";
-import { createPreview, previewOrigin, runtimeOf } from "@/sample-project/preview";
+import { previewOrigin, runtimeOf } from "@/sample-project/preview";
 import {
   type AppError,
   type AppScript,
@@ -25,22 +25,18 @@ import {
   type LoadedApp,
   loadApp,
 } from "@/sample-project/run-app";
+import { shopPreview } from "@/sample-project/shop-preview";
 import { running, simulatedScreen } from "@/simulated-screen";
 import shopStyles from "@/styles/shop.css?inline";
 import { Icon } from "./editor-window-icons";
 import { PreviewError, type ShownError } from "./preview-error";
 
-const preview = createPreview({
-  running: () => running(simulatedScreen.get()),
-  print: (lines) => simulatedScreen.dispatch({ type: "print", lines }),
-  firstPagePrinted: true,
-});
+const preview = shopPreview;
 const runtime = runtimeOf(preview);
 
 const webRuns = () => running(simulatedScreen.get()).web;
 
-/** The error the preview shows over the shop, if any. */
-const shownError = (() => {
+function errorStore() {
   let error: ShownError | undefined;
   const listeners = new Set<() => void>();
   return {
@@ -57,7 +53,17 @@ const shownError = (() => {
       };
     },
   };
-})();
+}
+
+/** The error the preview shows over the shop, if any. A visitor closes it, and a page that is not served shows none. */
+const shownError = errorStore();
+/** The error the shop's files have now, shown or not: one that keeps them from compiling, or the last one their script threw. */
+const shopError = errorStore();
+
+/** The error of the shop's files as they are, for a part of the page that draws again when it changes. */
+export function useShopError(): AppError | undefined {
+  return useSyncExternalStore(shopError.subscribe, shopError.get, shopError.get)?.error;
+}
 
 const shopPaths = sampleFiles
   .map(({ path }) => path)
@@ -74,7 +80,9 @@ const shownOf = (kind: ShownError["kind"], error: AppError): ShownError => ({
 
 /** An error the script threw as it ran. The shop on screen is the last one that drew. */
 function onRuntimeError(error: AppError) {
-  shownError.set(shownOf("runtime", error));
+  const shown = shownOf("runtime", error);
+  shopError.set(shown);
+  shownError.set(shown);
 }
 
 /** What the shop's files are as scripts: the files `web/src/App.tsx` reaches, and the `App` or the error. */
@@ -119,6 +127,8 @@ function followEdits(liveApp: LiveApp): () => void {
         if (mine !== edit) return;
         const failed = "error" in compiled && compiled.kind === "compile";
         compileError = failed ? shownOf("compile", compiled.error) : undefined;
+        const shown = "error" in compiled ? shownOf(compiled.kind, compiled.error) : undefined;
+        shopError.set(shown);
         if (webRuns()) {
           const printing = failed ? JSON.stringify(compiled.error) : texts;
           if (printing !== printedFor) {
@@ -133,7 +143,7 @@ function followEdits(liveApp: LiveApp): () => void {
               });
             }
           }
-          shownError.set("error" in compiled ? shownOf(compiled.kind, compiled.error) : undefined);
+          shownError.set(shown);
         }
         if (!("error" in compiled)) liveApp.compiled(compiled);
       },
@@ -146,7 +156,19 @@ function followEdits(liveApp: LiveApp): () => void {
     editedPath = path;
     compile();
   });
+  let { resets } = preview.get();
   const unsubscribePreview = preview.subscribe(() => {
+    // A reset: the files have the texts they started with, and no line follows for them
+    if (preview.get().resets !== resets) {
+      resets = preview.get().resets;
+      compile.cancel();
+      edit += 1;
+      printedFor = shopTexts();
+      compileError = undefined;
+      shopError.set(undefined);
+      shownError.set(undefined);
+      return;
+    }
     if (!preview.get().served) shownError.set(undefined);
     else if (compileError) shownError.set(compileError);
   });

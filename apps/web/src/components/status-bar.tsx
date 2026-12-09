@@ -1,0 +1,123 @@
+import { useSyncExternalStore } from "react";
+import { placeAt } from "@/sample-project/code-frame";
+import {
+  isFirstSampleProject,
+  resetSampleProject,
+  subscribeSampleProject,
+} from "@/sample-project/reset";
+import { processCounts, simulatedScreen } from "@/simulated-screen";
+import { Icon } from "./editor-window-icons";
+import { useShopError } from "./preview";
+
+/** The caret of the open file: where it stands in the text, and where its selection began. */
+export type Caret = { at: number; anchor: number };
+
+const languages: Partial<Record<string, string>> = {
+  json: "JSON",
+  yaml: "YAML",
+  ts: "TypeScript",
+  tsx: "TypeScript JSX",
+};
+
+function processesText({ running, stopped }: { running: number; stopped: number }): string {
+  if (running + stopped === 0) return "no processes";
+  if (stopped === 0) return `${running} running`;
+  return running === 0 ? `${stopped} stopped` : `${running} running, ${stopped} stopped`;
+}
+
+function caretText(text: string, { at, anchor }: Caret): string {
+  const { line, column } = placeAt(text, at);
+  const selected = Math.abs(at - anchor);
+  return `Ln ${line}, Col ${column}${selected ? ` (${selected} selected)` : ""}`;
+}
+
+/**
+ * The bar under the window's panes, as a desktop editor has it: the errors of the shop's files and
+ * the processes on its left, the caret, the indent and the language of the open file and the reset
+ * of the sample project on its right. An item that reacts is a button, and any other is text.
+ */
+export function StatusBar({
+  openFile,
+  caret,
+  onOpenFile,
+  onFocusScreen,
+}: {
+  openFile: { path: string; text: string } | undefined;
+  caret: Caret;
+  onOpenFile: (path: string, line?: number, column?: number) => void;
+  onFocusScreen: () => void;
+}) {
+  const error = useShopError();
+  const screen = useSyncExternalStore(
+    simulatedScreen.subscribe,
+    simulatedScreen.get,
+    simulatedScreen.get,
+  );
+  const first = useSyncExternalStore(
+    subscribeSampleProject,
+    isFirstSampleProject,
+    isFirstSampleProject,
+  );
+  const processes = processesText(processCounts(screen));
+  const errorFile = error?.file;
+  const errors = (
+    <>
+      <Icon name="error" />
+      {error ? 1 : 0}
+    </>
+  );
+
+  return (
+    <div className="status-bar">
+      {errorFile === undefined ? (
+        <span className="status-item" data-failed={error ? true : undefined}>
+          {errors}
+          <span className="visually-hidden">{error ? " error" : " errors"}</span>
+        </span>
+      ) : (
+        <button
+          type="button"
+          className="status-item"
+          data-failed
+          aria-label="1 error, go to it"
+          onClick={() => onOpenFile(errorFile, error?.line, error?.column)}
+        >
+          {errors}
+        </button>
+      )}
+      <button
+        type="button"
+        className="status-item"
+        data-item="processes"
+        aria-label={`${processes}, go to the terminal`}
+        onClick={onFocusScreen}
+      >
+        {processes}
+      </button>
+      <span className="status-gap" />
+      {openFile && (
+        <>
+          <span className="status-item" data-item="caret">
+            {caretText(openFile.text, caret)}
+          </span>
+          <span className="status-item" data-item="indent">
+            Spaces: 2
+          </span>
+          <span className="status-item" data-item="language">
+            {languages[openFile.path.slice(openFile.path.lastIndexOf(".") + 1)]}
+          </span>
+        </>
+      )}
+      <button
+        type="button"
+        className="status-item"
+        aria-label="Reset the sample project"
+        aria-disabled={first}
+        onClick={first ? undefined : () => resetSampleProject()}
+      >
+        <Icon name="discard" />
+        Reset
+      </button>
+    </div>
+  );
+}

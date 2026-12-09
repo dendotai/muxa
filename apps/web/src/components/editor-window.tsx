@@ -15,6 +15,7 @@ import { sampleProject } from "@/simulated-screen";
 import { Icon } from "./editor-window-icons";
 import { PreviewBar, PreviewPage } from "./preview";
 import { SimulatedScreen } from "./simulated-screen";
+import { type Caret, StatusBar } from "./status-bar";
 import { useEditorWindowSizes } from "./use-editor-window-sizes";
 
 const firstOpenPath = "package.json";
@@ -74,6 +75,21 @@ export function EditorWindow() {
   const fileLines = useRef<HTMLOListElement>(null);
   // The place the caret goes to once its file is drawn; a new object for each request.
   const [caretPlace, setCaretPlace] = useState<{ line: number; column?: number }>();
+  const windowElement = useRef<HTMLElement>(null);
+  // The caret of the file it was read in; another file starts at its first character.
+  const [caretOf, setCaretOf] = useState<Caret & { path?: string }>({ at: 0, anchor: 0 });
+  const caret: Caret = caretOf.path === openPath ? caretOf : { at: 0, anchor: 0 };
+
+  const readCaret = () => {
+    const area = fileInput.current;
+    if (!area) return;
+    const { selectionStart: start, selectionEnd: end } = area;
+    const backward = area.selectionDirection === "backward";
+    const next = { path: openPath, at: backward ? start : end, anchor: backward ? end : start };
+    if (next.path !== caretOf.path || next.at !== caretOf.at || next.anchor !== caretOf.anchor) {
+      setCaretOf(next);
+    }
+  };
 
   useEffect(() => {
     const area = fileInput.current;
@@ -99,6 +115,9 @@ export function EditorWindow() {
   const openFileName = openFile?.path.slice(openFile.path.lastIndexOf("/") + 1);
   const openText = openFile ? (edits.text(openFile.path) ?? openFile.text) : undefined;
   const openFileModified = openFile ? edits.isModified(openFile.path) : false;
+  // The browser tells of no caret that a new text or a script moved
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the caret is read again after each of these changed
+  useEffect(readCaret, [openPath, openText, caretPlace]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the loaded highlighter gives the same text other tokens
   const lines = useMemo(
     () => (openFile && openText !== undefined ? highlight(openFile.path, openText) : []),
@@ -199,7 +218,11 @@ export function EditorWindow() {
     <>
       <div className="editor-window-column" ref={sizes.columnElement}>
         <div className="editor-window-frame" {...sizes.windowProps}>
-          <section className="editor-window" aria-label={`The sample project ${sampleProject.dir}`}>
+          <section
+            ref={windowElement}
+            className="editor-window"
+            aria-label={`The sample project ${sampleProject.dir}`}
+          >
             <div className="window-bar">
               <span className="window-buttons" aria-hidden="true">
                 <span />
@@ -334,6 +357,7 @@ export function EditorWindow() {
                             value={openText}
                             onChange={(event) => edits.setText(openFile.path, event.target.value)}
                             onKeyDown={onEditorKeyDown}
+                            onSelect={readCaret}
                             onFocus={onEditorFocus}
                             onBlur={() => {
                               tabLeavesEditor.current = false;
@@ -386,6 +410,18 @@ export function EditorWindow() {
                 <SimulatedScreen />
               </div>
             </div>
+            <StatusBar
+              openFile={
+                openFile && openText !== undefined
+                  ? { path: openFile.path, text: openText }
+                  : undefined
+              }
+              caret={caret}
+              onOpenFile={openFileAt}
+              onFocusScreen={() =>
+                windowElement.current?.querySelector<HTMLElement>(".muxa-screen")?.focus()
+              }
+            />
           </section>
           <div
             className="window-edge"

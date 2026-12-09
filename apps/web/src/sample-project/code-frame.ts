@@ -33,3 +33,9 @@ export function offsetAt(source: string, line: number, column = 1): number {
   const inLine = Math.min(Math.max(column - 1, 0), lines[line - 1]?.length ?? 0);
   return Math.min(before + inLine, source.length);
 }
+
+/** The line and the column of a place in a text, both from 1, by the characters before it. */
+export function placeAt(source: string, offset: number): { line: number; column: number } {
+  const before = source.slice(0, offset).split("\n");
+  return { line: before.length, column: (before.at(-1)?.length ?? 0) + 1 };
+}
