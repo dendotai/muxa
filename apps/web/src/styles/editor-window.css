@@ -1,0 +1,235 @@
+.editor-window {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--window-border);
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.window-bar {
+  display: flex;
+  align-items: center;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--panel-ground);
+}
+
+.window-buttons {
+  display: flex;
+  gap: 6px;
+  width: 48px;
+}
+
+.window-buttons span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--window-border);
+}
+
+/* As wide a margin on its right as the buttons take on its left, so the title sits in the middle. */
+.window-title {
+  flex: 1;
+  margin-right: 48px;
+  color: var(--dim-text);
+  text-align: center;
+}
+
+.window-body {
+  display: flex;
+}
+
+.file-tree {
+  flex: none;
+  width: 21ch;
+  padding: 8px 0;
+  border-right: 1px solid var(--divider);
+  background: var(--panel-ground);
+  white-space: pre;
+}
+
+.panel-heading {
+  padding: 0 1ch 4px;
+  color: var(--dim-text);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.file-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-tree li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-tree .dir {
+  color: var(--dim-text);
+}
+
+.file-tree [data-open] {
+  background: var(--divider);
+  color: var(--strong-text);
+}
+
+.window-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.window-panes {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--divider);
+}
+
+.open-file {
+  flex: 1.15 1 300px;
+  min-width: 0;
+  border-right: 1px solid var(--divider);
+}
+
+.preview {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.pane-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.open-file-name {
+  color: var(--strong-text);
+}
+
+.open-file-dir {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dim-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-text,
+.preview-page {
+  box-sizing: border-box;
+  height: 236px;
+  overflow: auto;
+}
+
+.file-text {
+  margin: 0;
+  padding: 10px 8px 12px 0;
+  list-style: none;
+  counter-reset: line;
+}
+
+.file-text li {
+  display: flex;
+  min-height: 20px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.file-text li::before {
+  flex: none;
+  width: 3ch;
+  padding-right: 2ch;
+  color: var(--dim-text);
+  content: counter(line);
+  counter-increment: line;
+  text-align: right;
+}
+
+.preview-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 1px 10px;
+  border: 1px solid var(--window-border);
+  border-radius: 6px;
+  color: var(--dim-text);
+  font-size: 11px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.terminal-heading {
+  padding: 3px 12px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--panel-ground);
+}
+
+/* The colours of the screen come from its frame, as inline styles. */
+.muxa-screen {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--text);
+  cursor: default;
+  line-height: 18px;
+  /* The focused screen shows it as the real muxa does: the border and the title of its process list. */
+  outline: none;
+  white-space: pre;
+}
+
+.screen-top-line,
+.screen-row {
+  height: 18px;
+  overflow: hidden;
+}
+
+.screen-panes {
+  display: flex;
+  padding-top: 9px;
+}
+
+/* A box with its title on its top border, as the real screen draws it. */
+.screen-box {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 9px 0 6px;
+  border: 1px solid;
+}
+
+.screen-box-title {
+  position: absolute;
+  top: -10px;
+  left: 1ch;
+  background: inherit;
+}
+
+.process-list {
+  flex: none;
+  width: 22ch;
+}
+
+.process-output {
+  flex: 1;
+}
+
+.help-line {
+  margin-top: 9px;
+}
+
+.process-row {
+  all: unset;
+  display: flex;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  cursor: pointer;
+}

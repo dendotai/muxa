@@ -76,5 +76,8 @@ _Avoid_: landing page, home page
 **Sample project**:
 The made-up monorepo that the product page shows in its editor window: a shop with an `api` package, a `web` package and a database.
 
+**Editor window**:
+The window on the product page that shows the sample project: a file tree, the open file, a preview, and a terminal panel with the simulated screen.
+
 **Simulated screen**:
 The muxa screen that the product page draws as text, from a capture of the real muxa.

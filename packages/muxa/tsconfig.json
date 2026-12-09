@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
-    "rootDir": ".",
+    "rootDir": "../..",
     "types": ["node"],
     "composite": true,
     "module": "ESNext",
@@ -14,6 +14,6 @@
       "@tests/*": ["./tests/*"]
     }
   },
-  "include": ["src/**/*", "tests/**/*", "package.json"],
+  "include": ["src/**/*", "tests/**/*", "package.json", "../../apps/web/src/simulated-screen/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

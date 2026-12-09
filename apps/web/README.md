@@ -22,6 +22,24 @@ The page is served at `/muxa`, set once in `base-path.ts`. `vite.config.ts` sets
 
 The app has no Worker of its own. The build of `apps/docs` builds this app too and stages both in `apps/docs/dist/site`, which one deploy of the `muxa-prod` Worker serves (`apps/docs/README.md`).
 
+## What the Page Holds
+
+- A header, one sentence, the editor window, the muxa command with what each word does, and the install command.
+- The editor window (`src/components/editor-window.tsx`) shows the sample project: its file tree, the root `package.json` as the open file, an empty preview, and a terminal panel with the simulated screen. The file tree, the open file and the preview are placeholders.
+- The simulated screen (`src/components/simulated-screen.tsx`) takes keys only while it has focus: `j`, `k` and the arrows select a process, `s` starts it, `x` stops it, `r` restarts it; a click on a process selects it.
+
+## The Rules of the Simulated Screen
+
+`src/simulated-screen/` holds them as plain TypeScript, with no React and no DOM; the component only draws a frame and sends keys and clicks.
+
+- `styled-text.ts`: a row of text with its colours, and the colours of the real muxa screen.
+- `sample-project.ts`: the sample project, muxa's rule for the process list title, and the lines each process prints at a start and a stop.
+- `screen.ts`: the state, what each key does (`keyAction`), what an action changes (`act`), and the frame the screen shows (`frame`). The help line is built from the list of keys, so it names only keys that work.
+
+The first frame is in the prerendered HTML, so the page shows the screen before its script loads.
+
 ## Tests
 
-`apps/docs/e2e/site.test.ts` checks the built page over HTTP, with the docs.
+- `src/simulated-screen/*.test.ts`: unit tests of the rules, an action in and the screen's text out. The root `bun run test` runs them as the `web` project.
+- `packages/muxa/tests/integration/e2e/product-page-screen.test.ts` starts the real muxa in a pseudo-terminal and compares its screen with the simulated screen's frame; its first comment lists the parts it compares. For it, `packages/muxa/tsconfig.json` includes `src/simulated-screen/*.ts`, which also fails the typecheck when a file there uses the DOM.
+- `apps/docs/e2e/site.test.ts` checks the built page over HTTP, with the docs.

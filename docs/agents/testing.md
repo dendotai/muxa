@@ -5,13 +5,14 @@ How muxa's tests are built, and the fixture monorepos they need.
 ## Running the tests
 
 - The integration tests start the built `packages/muxa/dist/index.js`, not the source, so `packages/muxa/tests/global-setup.ts` runs `bun run build` in `packages/muxa` once before each test run.
-- The tests run with Vitest on Node, not `bun test`. `bun run test` at the repo root runs every test of `packages/muxa`, `checks/`, `maintenance/` and `release/` (the projects in `vitest.config.ts`) and writes branch coverage to `coverage/`; `bun run test` in `packages/muxa` runs muxa's tests alone, with `MUXA_TEST_MODE=true`.
+- The tests run with Vitest on Node, not `bun test`. `bun run test` at the repo root runs every test of `packages/muxa`, `apps/web/src/`, `checks/`, `maintenance/` and `release/` (the projects in `vitest.config.ts`) and writes branch coverage to `coverage/`; `bun run test` in `packages/muxa` runs muxa's tests alone, with `MUXA_TEST_MODE=true`.
 - The tests use Node's APIs, never Bun's (`Bun.spawn`, `Bun.sleep`), because Vitest runs them on Node.
 - The integration tests start muxa with the Node that runs the tests (`muxaRuntime` in `packages/muxa/tests/helpers/constants.ts`). Coverage counts those muxa processes too: the build writes a source map, and `coverage.autoAttachSubprocess` reads it, so the report shows `src/` files.
   - Each such process writes its coverage file as it exits, and Vitest parses every file once a worker's test files end, so `packages/muxa/tests/wait-for-coverage-files.ts` waits after each integration test file, up to 5 s, until each file there parses. A process that starts its file after that wait can still fail the run.
 - `runInTerminal` opens its pseudo-terminal with `node-pty`.
 - Imports use `@/` for `packages/muxa/src/` and `@tests/` for `packages/muxa/tests/`.
 - A test of a file inside a directory module that `index.ts` does not export sits beside that file (`packages/muxa/src/migrate/convert.test.ts`), because the lint fails an import past `index.ts` from `packages/muxa/tests`. A test that only needs such a function to build its input passes plain values, and a test through the CLI checks the modules together.
+- The product page's rules (`apps/web/src/simulated-screen/`) have their unit tests beside them, in the `web` project. `packages/muxa/tests/integration/e2e/product-page-screen.test.ts` compares the simulated screen with the real muxa screen, which it reads as `runInTerminal` draws it: it imports the rules through `apps/web/src/simulated-screen/index.ts`, and `packages/muxa/tsconfig.json` includes that directory.
 - `bun run e2e` in `apps/docs` runs Vitest with `apps/docs/vitest.config.ts`: it builds the docs and the product page, serves them with `wrangler dev`, and checks it over HTTP; the root `bun run test` does not run it, and the `e2e` workflow runs it on each pull request that changes `apps/docs/` or `apps/web/`.
 
 ## Test mode
