@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { act, frame, initialScreen, keyAction, type ScreenState, screenSize } from "./screen";
-import { colors, rowText } from "./styled-text";
+import { colors, dimmed, rowText } from "./styled-text";
 
 function press(state: ScreenState, ...keys: string[]): ScreenState {
   return keys.reduce((current, key) => {
-    const action = keyAction(key);
+    const action = keyAction(current, key);
     if (!action) throw new Error(`The screen takes no key "${key}"`);
     return act(current, action);
   }, state);
@@ -22,14 +22,41 @@ const processList = (state: ScreenState) =>
       return `${selected ? ">" : " "}${rowText(row).slice(1, 29).replace(/ +/g, " ").trimEnd()}`;
     });
 
+/** The rows of the output pane, in the panes or in zoom */
+const outputRows = (state: ScreenState) =>
+  state.zoomed
+    ? text(state)
+        .slice(2, 15)
+        .map((line) => line.slice(1, 119).trimEnd())
+    : text(state)
+        .slice(2, 12)
+        .map((line) => line.slice(31, 119).trimEnd());
+
 /** The lines of the output pane, without the blank rows below them */
 function output(state: ScreenState): string[] {
-  const lines = text(state)
-    .slice(2, 12)
-    .map((line) => line.slice(31, 119).trimEnd());
+  const lines = outputRows(state);
   while (lines.at(-1) === "") lines.pop();
   return lines;
 }
+
+const apiStartLines = [
+  "",
+  "> dev",
+  "> tsx watch src/server.ts",
+  "",
+  "ready  api listening on http://localhost:3000",
+  "db     connected to postgres://localhost:5432/shop",
+];
+const apiRequestLines = [
+  "GET    /health                 200   1 ms",
+  "GET    /products               200  12 ms",
+  "GET    /products/41            200   4 ms",
+  "GET    /products/41/reviews    200   9 ms",
+  "GET    /cart                   200   3 ms",
+  "GET    /products?page=2        200  11 ms",
+  "GET    /products/57            200   4 ms",
+  "GET    /cart                   200   2 ms",
+];
 
 const dbStartLines = [
   "LOG:  starting PostgreSQL 18.1",
@@ -54,7 +81,7 @@ describe("the first frame", () => {
   it("draws the boxes Tasks, Terminal and Help with box-drawing characters, the title in the top border", () => {
     const lines = text(initialScreen);
     expect(lines[1]).toBe(`┌ Tasks ${"─".repeat(21)}┐┌ Terminal ${"─".repeat(78)}┐`);
-    expect(lines[5]).toBe(`│${" ".repeat(28)}││${" ".repeat(88)}│`);
+    expect(lines[11]).toBe(`│${" ".repeat(28)}││${" ".repeat(88)}│`);
     expect(lines[12]).toBe(`└${"─".repeat(28)}┘└${"─".repeat(88)}┘`);
     expect(lines[13]).toBe(`┌ Help ${"─".repeat(112)}┐`);
     expect(lines[15]).toBe(`└${"─".repeat(118)}┘`);
@@ -72,22 +99,19 @@ describe("the first frame", () => {
     expect(rowText(selected)).toHaveLength(28);
   });
 
-  it("lists the three processes as UP, with the first selected and its start lines shown", () => {
+  it("lists the three processes as UP, with the first selected and the end of its output shown", () => {
     expect(processList(initialScreen)).toEqual(["> api:dev UP", "  web:dev UP", "  db UP"]);
-    expect(output(initialScreen)).toEqual([
-      "",
-      "> dev",
-      "> tsx watch src/server.ts",
-      "",
-      "ready  api listening on http://localhost:3000",
-      "db     connected to postgres://localhost:5432/shop",
-    ]);
+    expect(outputRows(initialScreen)).toEqual([apiStartLines[5], ...apiRequestLines, ""]);
   });
 
   it("lists in the help line the keys that work, and each of them does something", () => {
     const help = text(initialScreen)[14]?.slice(1, 119).trimEnd() ?? "";
-    expect(help).toBe(" <j: Next>  <k: Prev>  <s: Start>  <x: Stop>  <r: Restart>");
-    for (const [, key] of help.matchAll(/<(.+?): /g)) expect(keyAction(key ?? "")).toBeDefined();
+    expect(help).toBe(
+      " <q: Quit>  <j: Next>  <k: Prev>  <s: Start>  <x: Stop>  <r: Restart>  <z: Zoom>",
+    );
+    for (const [, key] of help.matchAll(/<(.+?): /g)) {
+      expect(keyAction(initialScreen, key ?? ""), key).toBeDefined();
+    }
   });
 });
 
@@ -114,7 +138,12 @@ describe("selecting", () => {
   });
 
   it("leaves any other key to the browser", () => {
-    for (const key of ["q", "z", "Tab", "Enter", " ", "J"]) expect(keyAction(key)).toBeUndefined();
+    for (const key of ["v", "p", "Q", "Tab", "Enter", "Escape", " ", "J"]) {
+      expect(keyAction(initialScreen, key), key).toBeUndefined();
+    }
+    for (const key of ["a", "q", "z", "j"]) {
+      expect(keyAction(initialScreen, key, true), `Ctrl+${key}`).toBeUndefined();
+    }
   });
 });
 
@@ -153,7 +182,7 @@ describe("stop, start and restart", () => {
   it("prints no line of its own for a stopped process that prints none", () => {
     const stopped = press(initialScreen, "x");
     expect(processList(stopped)[0]).toBe("> api:dev DOWN");
-    expect(output(stopped)).toEqual(output(initialScreen));
+    expect(outputRows(stopped)).toEqual(outputRows(initialScreen));
   });
 
   it("prints in api:dev that the database refused, when api:dev starts while db is DOWN", () => {
@@ -187,5 +216,270 @@ describe("focus", () => {
     expect(style(initialScreen)).toEqual({ border: "#3d444d", title: "#9198a1", bold: false });
     expect(style(focused)).toEqual({ border: "#6caeff", title: "#f0f6fc", bold: true });
     expect(style(act(focused, { type: "blur" }))).toEqual(style(initialScreen));
+  });
+});
+
+describe("scrolling", () => {
+  const scrolled = (state: ScreenState, rows: number) => act(state, { type: "scroll", rows });
+
+  it("shows the page before with Page Up, less one row, and stops at the first line", () => {
+    const up = press(initialScreen, "PageUp");
+    expect(outputRows(up)).toEqual([...apiStartLines, ...apiRequestLines.slice(0, 4)]);
+    expect(press(up, "PageUp")).toBe(up);
+  });
+
+  it("goes back to the end with Page Down, and changes nothing there", () => {
+    const up = press(initialScreen, "PageUp");
+    expect(outputRows(press(up, "PageDown"))).toEqual(outputRows(initialScreen));
+    expect(press(initialScreen, "PageDown")).toBe(initialScreen);
+  });
+
+  it("moves by the rows of the wheel, up to each end of the output", () => {
+    expect(outputRows(scrolled(initialScreen, 2))[0]).toBe(apiStartLines[3]);
+    expect(outputRows(scrolled(initialScreen, 50))[0]).toBe(apiStartLines[0]);
+    expect(outputRows(scrolled(scrolled(initialScreen, 2), -50))).toEqual(
+      outputRows(initialScreen),
+    );
+  });
+
+  it("changes nothing when the output is at that end, so the page scrolls", () => {
+    expect(scrolled(initialScreen, -1)).toBe(initialScreen);
+    const top = scrolled(initialScreen, 50);
+    expect(scrolled(top, 1)).toBe(top);
+  });
+
+  it("changes nothing for an output that fits its pane", () => {
+    const db = press(initialScreen, "k");
+    expect(scrolled(db, 1)).toBe(db);
+    expect(press(db, "PageUp")).toBe(db);
+  });
+
+  it("keeps the place of each process while another is selected", () => {
+    const state = press(initialScreen, "PageUp", "j", "k");
+    expect(outputRows(state)).toEqual(outputRows(press(initialScreen, "PageUp")));
+  });
+
+  it("shows the end of the output again when the process prints", () => {
+    const state = press(initialScreen, "PageUp", "r");
+    expect(outputRows(state).slice(-3)).toEqual([apiStartLines[4], apiStartLines[5], ""]);
+  });
+
+  it("gives the cells of the output pane, where the wheel scrolls", () => {
+    expect(shown(initialScreen).outputPane).toEqual({ top: 2, bottom: 12, left: 31, right: 119 });
+    expect(shown(press(initialScreen, "z")).outputPane).toEqual({
+      top: 2,
+      bottom: 15,
+      left: 1,
+      right: 119,
+    });
+  });
+});
+
+describe("zoom", () => {
+  const zoomed = press(act(initialScreen, { type: "focus" }), "z");
+  const ctrlA = (state: ScreenState) => {
+    const action = keyAction(state, "a", true);
+    if (!action) throw new Error("The screen takes no Ctrl+A");
+    return act(state, action);
+  };
+
+  it("shows the tip line and only the output, in a focused box as wide as the screen", () => {
+    const lines = text(zoomed);
+    expect(lines[0]?.trimEnd()).toBe(" To exit zoom mode press C-a Tab");
+    expect(lines[1]).toBe(`┌ Terminal ${"─".repeat(108)}┐`);
+    expect(lines[15]).toBe(`└${"─".repeat(118)}┘`);
+    expect(lines.join("\n")).not.toMatch(/Tasks|Help/);
+    const [border, title] = shown(zoomed).rows[1] ?? [];
+    expect([border?.color, title?.color, title?.bold]).toEqual(["#6caeff", "#f0f6fc", true]);
+    expect(shown(zoomed).rows[0]?.map((span) => span.ground)).toEqual([
+      "#424a57",
+      "#424a57",
+      "#424a57",
+    ]);
+  });
+
+  it("shows more rows of the output than the panes do", () => {
+    expect(outputRows(zoomed)).toEqual([...apiStartLines.slice(2), ...apiRequestLines, ""]);
+  });
+
+  it("draws the cursor of the process on the row of its next line, while the screen has focus", () => {
+    const cursor = (state: ScreenState) =>
+      shown(state).rows.flatMap((row, index) =>
+        row.some((span) => span.ground === colors.text) ? [index] : [],
+      );
+    expect(cursor(zoomed)).toEqual([14]);
+    expect(cursor(act(zoomed, { type: "blur" }))).toEqual([]);
+    expect(cursor(act(zoomed, { type: "scroll", rows: 1 }))).toEqual([]);
+    expect(cursor(act(initialScreen, { type: "focus" }))).toEqual([]);
+  });
+
+  it("goes back to the panes with Ctrl+A and then Tab, as the tip line says", () => {
+    const back = press(ctrlA(zoomed), "Tab");
+    expect(text(back)).toEqual(text(act(initialScreen, { type: "focus" })));
+  });
+
+  it("leaves a Tab without Ctrl+A to the browser, and forgets Ctrl+A after another key", () => {
+    expect(keyAction(zoomed, "Tab")).toBeUndefined();
+    expect(keyAction(press(ctrlA(zoomed), "b"), "Tab")).toBeUndefined();
+    expect(keyAction(act(ctrlA(zoomed), { type: "blur" }), "Tab")).toBeUndefined();
+  });
+
+  it("goes back to the panes with Escape too", () => {
+    expect(press(zoomed, "Escape").zoomed).toBe(false);
+  });
+
+  it("takes no other key, since every key of the real zoom goes to the process", () => {
+    for (const key of ["j", "k", "s", "x", "r", "q", "z", "PageUp", "Enter"]) {
+      expect(keyAction(zoomed, key), key).toBeUndefined();
+    }
+  });
+});
+
+describe("the quit menu", () => {
+  const menu = press(initialScreen, "q");
+  const entries = (state: ScreenState) =>
+    shown(state)
+      .rows.slice(6, 10)
+      .map((row) => {
+        const selected = row.some((span) => span.ground === colors.selectedRow);
+        return `${selected ? ">" : " "}${rowText(row).slice(28, 92).trimEnd()}`;
+      });
+
+  it("opens in the middle of the screen with its four entries, the first selected", () => {
+    const lines = text(menu).map((line) => line.slice(27, 93));
+    expect(lines[5]).toBe(`┌ Quit ${"─".repeat(58)}┐`);
+    expect(lines[10]).toBe(`└${"─".repeat(64)}┘`);
+    expect(entries(menu)).toEqual([
+      ">  x  Quit              stop everything, don't save",
+      "   s  Save and quit     stop everything, back on the next start",
+      "   d  Detach            leave everything running",
+      "   r  Switch project    go to another runner",
+    ]);
+  });
+
+  it("dims the screen behind it", () => {
+    const behind = shown(menu).rows[1] ?? [];
+    const before = shown(initialScreen).rows[1] ?? [];
+    expect(behind.map((span) => span.text)).toEqual(before.map((span) => span.text));
+    expect(behind.map((span) => span.color)).toEqual(
+      before.map((span) => dimmed(span.color ?? "")),
+    );
+    expect(shown(menu).ground).toBe("#0a0d10");
+  });
+
+  it("dims a colour as the real screen does", () => {
+    expect(["#161b22", "#d1d7e0", "#6caeff", "#3d444d", "#56d364", "#ffffff"].map(dimmed)).toEqual([
+      "#0a0d10",
+      "#686b6f",
+      "#35567f",
+      "#1e2126",
+      "#2a6931",
+      "#7f7f7f",
+    ]);
+  });
+
+  it("moves the selection with j, k and the arrows, round from the last entry to the first", () => {
+    expect(entries(press(menu, "j"))[1]).toMatch(/^> {2}s/);
+    expect(entries(press(menu, "ArrowDown", "ArrowDown"))[2]).toMatch(/^> {2}d/);
+    expect(entries(press(menu, "k"))[3]).toMatch(/^> {2}r/);
+    expect(entries(press(menu, "k", "j"))[0]).toMatch(/^> {2}x/);
+    expect(entries(press(menu, "j", "ArrowUp"))[0]).toMatch(/^> {2}x/);
+  });
+
+  it("closes with q and with Escape, and the screen is as before", () => {
+    expect(text(press(menu, "q"))).toEqual(text(initialScreen));
+    expect(text(press(menu, "Escape"))).toEqual(text(initialScreen));
+  });
+
+  it("takes no key of the screen below it, and no scroll", () => {
+    for (const key of ["z", "a", "PageUp"]) expect(keyAction(menu, key), key).toBeUndefined();
+    expect(act(menu, { type: "scroll", rows: 1 })).toBe(menu);
+    expect(shown(menu).clicks).toEqual([]);
+    expect(shown(menu).outputPane).toBeUndefined();
+  });
+
+  it("draws Switch project as a locked entry, and does nothing for it", () => {
+    expect(keyAction(menu, "r")).toBeUndefined();
+    expect(keyAction(press(menu, "k"), "Enter")).toBeUndefined();
+    const row = shown(menu).rows[9] ?? [];
+    expect(row.find((span) => span.text.includes("Switch project"))?.color).toBe(colors.dim);
+    expect(row.find((span) => span.text.includes("Detach"))?.color).not.toBe(colors.dim);
+  });
+
+  describe.each([
+    ["x", "Quit"],
+    ["s", "Save and quit"],
+  ])("%s, %s", (key) => {
+    const closed = press(press(initialScreen, "j", "x"), "q", key);
+
+    it("closes the screen and says how to start again", () => {
+      expect(output(closed)).toEqual([]);
+      expect(text(closed).map((line) => line.trimEnd())).toEqual([
+        "Press Enter or click here to run muxa again.",
+        ...Array(15).fill(""),
+      ]);
+    });
+
+    it("starts muxa again with Enter or a click, with every process UP as at the first start", () => {
+      expect(text(press(closed, "Enter"))).toEqual(text(initialScreen));
+      const click = shown(closed).clicks.find(({ row }) => row === 7);
+      expect(click).toMatchObject({ from: 0, to: 120 });
+      if (click) expect(text(act(closed, click.action))).toEqual(text(initialScreen));
+    });
+
+    it("takes no other key while closed", () => {
+      for (const other of ["q", "j", "s", "z", "PageUp"]) {
+        expect(keyAction(closed, other), other).toBeUndefined();
+      }
+    });
+  });
+
+  describe("d, Detach", () => {
+    const webStopped = press(initialScreen, "j", "x");
+    const detached = press(webStopped, "PageUp", "q", "d");
+
+    it("closes the screen with muxa's line on the processes that keep running", () => {
+      expect(
+        text(detached)
+          .map((line) => line.trimEnd())
+          .slice(0, 3),
+      ).toEqual([
+        "api:dev and db keep running. Run muxa here to open them again.",
+        "Press Enter or click here to run muxa again.",
+        "",
+      ]);
+      const one = press(webStopped, "j", "x", "q", "d");
+      expect(text(one)[0]?.trimEnd()).toBe(
+        "api:dev keeps running. Run muxa here to open them again.",
+      );
+    });
+
+    it("opens the screen again on the same processes, with a stopped one still DOWN", () => {
+      const reopened = press(detached, "Enter");
+      expect(processList(reopened)).toEqual(["  api:dev UP", "> web:dev DOWN", "  db UP"]);
+      expect(text(reopened)).toEqual(text(webStopped));
+    });
+
+    it("runs with Enter on the selected entry", () => {
+      expect(text(press(webStopped, "q", "j", "j", "Enter"))).toEqual(text(detached));
+    });
+
+    it("is a new start when no process was left running", () => {
+      const allStopped = press(initialScreen, "x", "j", "x", "j", "x", "q", "d");
+      expect(text(allStopped)[0]?.trimEnd()).toBe("Press Enter or click here to run muxa again.");
+      expect(text(press(allStopped, "Enter"))).toEqual(text(initialScreen));
+    });
+  });
+});
+
+describe("a line longer than its pane", () => {
+  it("goes on in the next row, and fits one row in zoom when the wider pane holds it", () => {
+    const long = { ...initialScreen.processes.db, output: [[{ text: "L".repeat(100) }]] };
+    const state = press(
+      { ...initialScreen, processes: { ...initialScreen.processes, db: long } },
+      "k",
+    );
+    expect(output(state)).toEqual(["L".repeat(88), "L".repeat(12)]);
+    expect(output(press(state, "z"))).toEqual(["L".repeat(100)]);
   });
 });

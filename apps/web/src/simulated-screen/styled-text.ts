@@ -22,6 +22,7 @@ export const colors = {
   projectName: "#bc8cff",
   key: "#e3b341",
   link: "#6caeff",
+  menuGround: "#212830",
 } as const;
 
 /** One character of the screen's grid, with every colour set. */
@@ -94,4 +95,36 @@ export function box(
 /** A row as plain text, for a reader of the screen and for tests. */
 export function rowText(row: Row): string {
   return row.map((span) => span.text).join("");
+}
+
+/** The row as the lines a pane `width` cells wide shows: a longer line goes on in the next row, as in a terminal. */
+export function wrap(row: Row, width: number): Row[] {
+  let line: Row = [];
+  let used = 0;
+  const lines = [line];
+  for (const span of row) {
+    let { text } = span;
+    while (text.length > width - used) {
+      line.push({ ...span, text: text.slice(0, width - used) });
+      text = text.slice(width - used);
+      line = [];
+      used = 0;
+      lines.push(line);
+    }
+    if (text) line.push({ ...span, text });
+    used += text.length;
+  }
+  return lines;
+}
+
+/** A colour as the real screen draws it behind an open menu: each channel at 127/255, rounded down. */
+export function dimmed(color: string): string {
+  const channels = [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
+  return `#${channels
+    .map((channel) =>
+      Math.floor((channel * 127) / 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 }

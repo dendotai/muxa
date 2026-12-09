@@ -11,16 +11,27 @@
 // row below them; the side borders of the help line; and each key of the page's help line, cell
 // by cell. After a stop: the process list's rows again, with the status word DOWN.
 //
+// In zoom: every cell of the tip line, of the row with the title "Terminal" and of the bottom
+// border, and the side borders of the first output row.
+//
+// With the quit menu open: every cell of the menu's box, so its place in the row, its title, the
+// key, name and text of each entry and the selected entry's ground, first with the first entry
+// selected and then with the second, except the colours of Switch project's key and name, which
+// the page draws dim since it has no other runner; and behind the menu, in their dimmed colours,
+// the menu icon, the row with the titles, the process list's rows and the keys of the help line.
+//
 // Not compared: the count of rows, since the page's screen is lower than the real one; the word
 // "dekit" and the version in the top line, which the page leaves out on purpose; the output
 // pane's lines, which are the sample project's own; the real help line's other keys, which the
-// page does not take; and the colour of a failed status, since no process of the page fails.
+// page does not take; the colour of a failed status, since no process of the page fails; the
+// cursor in zoom, which the terminal draws and no cell holds; scrolling, since the outputs differ;
+// and what a quit menu entry does, since the page has no runner to stop or to leave running.
 import {
   cleanupFixture,
   createPackageJson,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
-import { quit, runInTerminal, type TerminalRun } from "@tests/helpers/terminal-runner";
+import { runInTerminal, type TerminalRun } from "@tests/helpers/terminal-runner";
 import { Terminal } from "@xterm/headless";
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -103,7 +114,7 @@ async function startSampleProject(): Promise<TerminalRun> {
   return run;
 }
 
-it("draws the first frame and a stopped process with the real muxa screen's cells", async () => {
+it("draws the first frame, a stopped process, zoom and the quit menu with the real muxa screen's cells", async () => {
   const run = await startSampleProject();
   const real = await realScreen(run.rawOutput());
   // The real muxa takes keys from its start, as the page's screen does once it has focus
@@ -141,7 +152,8 @@ it("draws the first frame and a stopped process with the real muxa screen's cell
 
   run.type("x");
   await run.waitFor(/api:dev\s+DOWN/);
-  const stopped = simulatedScreen(act(focused, { type: "stop" }));
+  const stoppedState = act(focused, { type: "stop" });
+  const stopped = simulatedScreen(stoppedState);
   const realStopped = await realScreen(run.rawOutput());
   for (const index of [2, 3, 4]) {
     expect(row(stopped, index).slice(0, processListEnd)).toEqual(
@@ -149,5 +161,67 @@ it("draws the first frame and a stopped process with the real muxa screen's cell
     );
   }
 
-  expect(await quit(run)).toBe(0);
+  run.type("z");
+  await run.waitFor(/To exit zoom mode/);
+  const zoomed = simulatedScreen(act(stoppedState, { type: "zoom" }));
+  // dekit draws the tip line first and the box below it a moment later
+  await vi.waitFor(async () => {
+    const realZoomed = await realScreen(run.rawOutput());
+    expect(textOf(row(zoomed, 0)).trimEnd()).toBe(" To exit zoom mode press C-a Tab");
+    expect(row(zoomed, 0)).toEqual(row(realZoomed, 0));
+    expect(textOf(row(zoomed, 1))).toMatch(/^┌ Terminal ─+┐$/);
+    expect(row(zoomed, 1)).toEqual(row(realZoomed, 1));
+    expect(row(zoomed, -1)).toEqual(row(realZoomed, -1));
+    expect([row(zoomed, 2).at(0), row(zoomed, 2).at(-1)]).toEqual([
+      row(realZoomed, 2).at(0),
+      row(realZoomed, 2).at(-1),
+    ]);
+  });
+
+  // Ctrl+A and Tab leave zoom, as the tip line says
+  run.type("\x01\tq");
+  await run.waitFor(/Save and quit/);
+  const menuState = act(stoppedState, { type: "open-quit-menu" });
+  for (const state of [menuState, act(menuState, { type: "quit-menu-next" })]) {
+    const menu = simulatedScreen(state);
+    await vi.waitFor(async () => {
+      const realMenu = await realScreen(run.rawOutput());
+      const top = menu.findIndex((cells) => textOf(cells).includes("┌ Quit "));
+      const realTop = realMenu.findIndex((cells) => textOf(cells).includes("┌ Quit "));
+      const [left, right] = [
+        textOf(row(menu, top)).indexOf("┌ Quit "),
+        textOf(row(menu, top)).indexOf("┐") + 1,
+      ];
+      expect(right - left).toBeGreaterThan(0);
+      const names = ["Quit", "Save and quit", "Detach", "Switch project"];
+      for (const [index, name] of ["Quit", ...names, ""].entries()) {
+        const [cells, realCells] = [
+          row(menu, top + index).slice(left, right),
+          row(realMenu, realTop + index).slice(left, right),
+        ];
+        expect(textOf(cells), name).toContain(name);
+        if (name === "Switch project") {
+          expect(textOf(cells)).toBe(textOf(realCells));
+          const text = "go to another runner";
+          expect(cellsOf(cells, text)).toEqual(cellsOf(realCells, text));
+          expect([cells.at(0), cells.at(-1)]).toEqual([realCells.at(0), realCells.at(-1)]);
+        } else {
+          expect(cells, name).toEqual(realCells);
+        }
+      }
+
+      expect(cellsOf(row(menu, 0), " ≡ ")).toEqual(cellsOf(row(realMenu, 0), " ≡ "));
+      expect(row(menu, 1)).toEqual(row(realMenu, 1));
+      for (const index of [2, 3, 4]) {
+        expect(row(menu, index).slice(0, left)).toEqual(row(realMenu, index).slice(0, left));
+      }
+      for (const key of textOf(row(menu, -2)).match(/<[^<>]+>/g) ?? []) {
+        expect(cellsOf(row(menu, -2), key), key).toEqual(cellsOf(row(realMenu, -2), key));
+      }
+    });
+    run.type("j");
+  }
+
+  run.type("x");
+  expect(await run.exited()).toBe(0);
 });

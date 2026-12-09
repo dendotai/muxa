@@ -81,3 +81,9 @@ The window on the product page that shows the sample project: a file tree, the o
 
 **Simulated screen**:
 The muxa screen that the product page draws as text, from a capture of the real muxa.
+
+**Zoom**:
+The screen with only the output of the selected process, which `z` shows.
+
+**Quit menu**:
+The menu that `q` opens on the screen, with four entries: Quit, Save and quit, Detach, Switch project.

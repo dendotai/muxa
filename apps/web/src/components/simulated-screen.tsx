@@ -1,4 +1,11 @@
-import { type KeyboardEvent, type MouseEvent, useReducer, useRef } from "react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useEffectEvent,
+  useReducer,
+  useRef,
+} from "react";
 import {
   act,
   frame,
@@ -24,35 +31,78 @@ function groundRuns(row: Row): { ground?: string; spans: Span[] }[] {
   return runs;
 }
 
+// One notch of a mouse wheel is 100 pixels in most browsers, and scrolls the real muxa 5 rows
+const wheelPixelsPerRow = 20;
+
 const title = processListTitle(sampleProject.dir, sampleProject.rootPackageJson);
 
 export function SimulatedScreen() {
   const [state, dispatch] = useReducer(act, initialScreen);
+  const screen = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
+  /** The wheel's pixels not yet turned into rows */
+  const wheelRest = useRef(0);
   const shown = frame(state, title);
 
+  const cellAt = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
+    if (!grid.current) return undefined;
+    const { left, top, width, height } = grid.current.getBoundingClientRect();
+    return {
+      column: Math.floor((clientX - left) / (width / shown.columns)),
+      row: Math.floor((clientY - top) / (height / shown.rows.length)),
+    };
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-    const action = keyAction(event.key);
+    if (event.metaKey || event.altKey) return;
+    const action = keyAction(state, event.key, event.ctrlKey);
     if (!action) return;
+    // A key that changes nothing, as Page Down at the end of the output, stays the browser's
+    if (act(state, action) === state) return;
     event.preventDefault();
     dispatch(action);
   };
 
   const onClick = (event: MouseEvent) => {
-    if (!grid.current) return;
-    const { left, top, width, height } = grid.current.getBoundingClientRect();
-    const column = Math.floor((event.clientX - left) / (width / shown.columns));
-    const row = Math.floor((event.clientY - top) / (height / shown.rows.length));
-    const click = shown.clicks.find(
-      (candidate) => candidate.row === row && candidate.from <= column && column < candidate.to,
-    );
+    const cell = cellAt(event);
+    const click =
+      cell &&
+      shown.clicks.find(
+        ({ row, from, to }) => row === cell.row && from <= cell.column && cell.column < to,
+      );
     if (click) dispatch(click.action);
   };
+
+  // React listens to the wheel passively, and such a listener cannot keep the page from scrolling
+  const onWheel = useEffectEvent((event: WheelEvent) => {
+    const cell = cellAt(event);
+    const pane = shown.outputPane;
+    if (!cell || !pane || event.ctrlKey || event.deltaY === 0) return;
+    if (cell.row < pane.top || cell.row >= pane.bottom) return;
+    if (cell.column < pane.left || cell.column >= pane.right) return;
+    const up = event.deltaY < 0;
+    // At the end of the output in that direction the wheel scrolls the page
+    if (act(state, { type: "scroll", rows: up ? 1 : -1 }) === state) {
+      wheelRest.current = 0;
+      return;
+    }
+    event.preventDefault();
+    wheelRest.current += event.deltaY;
+    const rows = Math.trunc(wheelRest.current / wheelPixelsPerRow);
+    if (rows === 0) return;
+    wheelRest.current -= rows * wheelPixelsPerRow;
+    dispatch({ type: "scroll", rows: -rows });
+  });
+  useEffect(() => {
+    const element = screen.current;
+    element?.addEventListener("wheel", onWheel, { passive: false });
+    return () => element?.removeEventListener("wheel", onWheel);
+  }, []);
 
   return (
     <div
       className="muxa-screen"
+      ref={screen}
       role="application"
       aria-label="The muxa screen, simulated"
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the screen takes keys as the real muxa does, so it must take focus
