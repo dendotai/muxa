@@ -34,6 +34,9 @@ function groundRuns(row: Row): { ground?: string; spans: Span[] }[] {
 // One notch of a mouse wheel is 100 pixels in most browsers, and scrolls the real muxa 5 rows
 const wheelPixelsPerRow = 20;
 
+// A cell is a fraction of a pixel wide, so its width is read from a run of them
+const measuredCellCount = 100;
+
 const title = processListTitle(sampleProject.dir, sampleProject.rootPackageJson);
 
 export function SimulatedScreen() {
@@ -42,7 +45,30 @@ export function SimulatedScreen() {
   const grid = useRef<HTMLDivElement>(null);
   /** The wheel's pixels not yet turned into rows */
   const wheelRest = useRef(0);
+  const cellMeasure = useRef<HTMLSpanElement>(null);
   const shown = frame(state, title);
+
+  // The grid fills the panel, as a program redraws to the size of its terminal
+  useEffect(() => {
+    const element = screen.current;
+    if (!element) return;
+    const fill = () => {
+      const cellWidth =
+        (cellMeasure.current?.getBoundingClientRect().width ?? 0) / measuredCellCount;
+      const rowHeight = grid.current?.firstElementChild?.getBoundingClientRect().height ?? 0;
+      if (cellWidth === 0 || rowHeight === 0) return;
+      dispatch({
+        type: "resize",
+        columns: Math.floor(element.clientWidth / cellWidth),
+        rows: Math.floor(element.clientHeight / rowHeight),
+      });
+    };
+    // An observer first reports with the next frame, and a page in a background tab draws none
+    fill();
+    const observer = new ResizeObserver(fill);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   const cellAt = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
     if (!grid.current) return undefined;
@@ -113,9 +139,12 @@ export function SimulatedScreen() {
       onFocus={() => dispatch({ type: "focus" })}
       onBlur={() => dispatch({ type: "blur" })}
     >
+      <span className="screen-cell-measure" aria-hidden="true">
+        <span ref={cellMeasure}>{"0".repeat(measuredCellCount)}</span>
+      </span>
       <div className="screen-grid" ref={grid}>
         {shown.rows.map((row, rowIndex) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the grid has a fixed count of rows
+          // biome-ignore lint/suspicious/noArrayIndexKey: a row of the grid has no identity but its place
           <div key={rowIndex} className="screen-row">
             {groundRuns(row).map((run, runIndex) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a row's runs have no identity but their place

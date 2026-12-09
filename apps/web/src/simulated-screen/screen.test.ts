@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { act, frame, initialScreen, keyAction, type ScreenState, screenSize } from "./screen";
+import { act, defaultSize, frame, initialScreen, keyAction, type ScreenState } from "./screen";
 import { colors, dimmed, rowText } from "./styled-text";
 
 function press(state: ScreenState, ...keys: string[]): ScreenState {
@@ -70,7 +70,7 @@ const dbShutdownLines = [
 
 describe("the first frame", () => {
   it("is a grid of 16 rows, each 120 cells wide", () => {
-    expect(screenSize).toEqual({ columns: 120, rows: 16 });
+    expect(defaultSize).toEqual({ columns: 120, rows: 16 });
     expect(text(initialScreen).map((line) => line.length)).toEqual(Array(16).fill(120));
   });
 
@@ -481,5 +481,73 @@ describe("a line longer than its pane", () => {
     );
     expect(output(state)).toEqual(["L".repeat(88), "L".repeat(12)]);
     expect(output(press(state, "z"))).toEqual(["L".repeat(100)]);
+  });
+});
+
+describe("the size of the grid", () => {
+  const resized = (state: ScreenState, columns: number, rows: number) =>
+    act(state, { type: "resize", columns, rows });
+  const sizes = [
+    [100, 16],
+    [140, 20],
+  ] as const;
+
+  it.each(sizes)("draws every frame %i cells wide and %i rows high", (columns, rows) => {
+    const state = resized(initialScreen, columns, rows);
+    const frames = [
+      state,
+      press(state, "z"),
+      press(state, "q"),
+      press(state, "q", "x"),
+      press(state, "q", "d"),
+    ];
+    for (const shownState of frames) {
+      expect(shown(shownState).columns).toBe(columns);
+      expect(text(shownState).map((line) => line.length)).toEqual(Array(rows).fill(columns));
+    }
+  });
+
+  it("gives the extra columns to the output pane, and keeps the width of the process list", () => {
+    const [narrow, wide] = sizes.map(([columns, rows]) => resized(initialScreen, columns, rows));
+    if (!narrow || !wide) throw new Error("No sizes");
+    expect(text(narrow)[1]).toBe(`┌ Tasks ${"─".repeat(21)}┐┌ Terminal ${"─".repeat(58)}┐`);
+    expect(text(wide)[1]).toBe(`┌ Tasks ${"─".repeat(21)}┐┌ Terminal ${"─".repeat(98)}┐`);
+    expect(shown(narrow).outputPane).toEqual({ top: 2, bottom: 12, left: 31, right: 99 });
+    expect(shown(wide).outputPane).toEqual({ top: 2, bottom: 16, left: 31, right: 139 });
+    expect(text(wide)[0]).toHaveLength(140);
+    expect(text(wide)[17]).toBe(`┌ Help ${"─".repeat(132)}┐`);
+  });
+
+  it("puts the quit menu in the middle of the grid, as the real muxa does at these sizes", () => {
+    const menuAt = (columns: number, rows: number) => {
+      const lines = text(press(resized(initialScreen, columns, rows), "q"));
+      const top = lines.findIndex((line) => line.includes("┌ Quit "));
+      return { top, left: lines[top]?.indexOf("┌ Quit ") };
+    };
+    expect(menuAt(100, 30)).toEqual({ top: 12, left: 17 });
+    expect(menuAt(140, 30)).toEqual({ top: 12, left: 37 });
+    expect(menuAt(121, 16)).toEqual({ top: 5, left: 27 });
+  });
+
+  it("scrolls a page of the pane's height at that size", () => {
+    const state = resized(initialScreen, 120, 9);
+    expect(outputRows(state).slice(0, 3)).toEqual([...apiRequestLines.slice(6), ""]);
+    expect(outputRows(press(state, "PageUp")).slice(0, 3)).toEqual(apiRequestLines.slice(4, 7));
+    expect(outputRows(press(state, "PageUp", "PageUp")).slice(0, 3)).toEqual(
+      apiRequestLines.slice(2, 5),
+    );
+  });
+
+  it("is never smaller than the size that draws the three boxes and the whole quit menu", () => {
+    const small = resized(initialScreen, 20, 3);
+    expect(small.size).toEqual({ columns: 66, rows: 9 });
+    expect(text(small)).toHaveLength(9);
+    expect(text(press(small, "q"))[1]).toBe(`┌ Quit ${"─".repeat(58)}┐`);
+  });
+
+  it("keeps its size when muxa starts again, and is the same state at the same size", () => {
+    const state = resized(initialScreen, 100, 16);
+    expect(press(state, "q", "x", "Enter").size).toEqual({ columns: 100, rows: 16 });
+    expect(resized(state, 100, 16)).toBe(state);
   });
 });

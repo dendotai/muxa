@@ -19,12 +19,15 @@ export type ScreenState = {
   prefixed: boolean;
   /** The selected entry of the quit menu, while it is open */
   quitMenuEntry?: number;
+  size: ScreenSize;
   /** Set once a quit menu entry closed the screen, with the processes that Detach left running */
   closed?: { leftRunning: TabName[] };
 };
 
 export type ScreenAction =
   | { type: "select"; tabName: TabName }
+  /** The panel holds this many cells */
+  | ({ type: "resize" } & ScreenSize)
   /** `rows` up, towards the start of the output, or down when negative */
   | { type: "scroll"; rows: number }
   | {
@@ -51,12 +54,19 @@ export type ScreenAction =
         | "blur";
     };
 
-/** The grid of the screen, in character cells. The real muxa's tests draw it 120 cells wide, so its rows compare cell by cell. */
-export const screenSize = { columns: 120, rows: 16 } as const;
-// As wide as the real process list on a screen of 120 columns
+/** The grid of the screen, in character cells */
+export type ScreenSize = { columns: number; rows: number };
+/** The size of the first frame. The real muxa's tests draw it 120 cells wide, so its rows compare cell by cell. */
+export const defaultSize: ScreenSize = { columns: 120, rows: 16 };
+/**
+ * The real muxa draws at any size and cuts what does not fit. This is the smallest size that cuts
+ * nothing but the help line: the quit menu's width, and the three boxes with a row per process.
+ */
+export const minimumSize: ScreenSize = { columns: 66, rows: 9 };
+// The real process list is this wide on a screen of any width
 const processListWidth = 30;
-// The top line, and the help line's box below the panes
-const outputRowCount = screenSize.rows - 1 - 3 - 2;
+// The top line, the help line's box below the panes, and the borders of the pane
+const outputHeight = ({ rows }: ScreenSize) => rows - 1 - 3 - 2;
 // Older lines are dropped, so the state stays small however long a visitor plays.
 const keptLineCount = 100;
 
@@ -65,6 +75,7 @@ export const initialScreen: ScreenState = {
   focused: false,
   zoomed: false,
   prefixed: false,
+  size: defaultSize,
   processes: {
     "api:dev": {
       up: true,
@@ -112,8 +123,9 @@ function neighbour(selected: TabName, step: 1 | -1): TabName {
 
 /** The output of the selected process as its pane shows it, a longer line on several rows, and where it stands */
 function shownOutput(state: ScreenState) {
-  const width = state.zoomed ? screenSize.columns - 2 : screenSize.columns - processListWidth - 2;
-  const height = state.zoomed ? screenSize.rows - 1 - 2 : outputRowCount;
+  const { columns, rows: rowCount } = state.size;
+  const width = state.zoomed ? columns - 2 : columns - processListWidth - 2;
+  const height = state.zoomed ? rowCount - 1 - 2 : outputHeight(state.size);
   const { output, scrolledBack } = state.processes[state.selected];
   // The row below the last line is the one the process prints its next line on
   const rows = [...output.flatMap((line) => wrap(line, width)), []];
@@ -151,7 +163,9 @@ const quitEntries: { key: string; name: string; does: string; action?: ScreenAct
 
 function reopen(state: ScreenState): ScreenState {
   // The runner of a detached screen runs on, so its processes are as they were; any other start is a new one
-  if (!state.closed?.leftRunning.length) return { ...initialScreen, focused: state.focused };
+  if (!state.closed?.leftRunning.length) {
+    return { ...initialScreen, focused: state.focused, size: state.size };
+  }
   const processes = { ...state.processes };
   for (const tabName of tabNames) processes[tabName] = { ...processes[tabName], scrolledBack: 0 };
   return { ...state, closed: undefined, processes };
@@ -207,6 +221,12 @@ export function act(state: ScreenState, action: ScreenAction): ScreenState {
       };
     case "reopen":
       return state.closed ? reopen(state) : state;
+    case "resize": {
+      const columns = Math.max(minimumSize.columns, action.columns);
+      const rows = Math.max(minimumSize.rows, action.rows);
+      if (columns === state.size.columns && rows === state.size.rows) return state;
+      return { ...state, size: { columns, rows } };
+    }
     case "focus":
       return { ...state, focused: true };
     case "blur":
@@ -274,7 +294,6 @@ export type Frame = {
   outputPane?: { top: number; bottom: number; left: number; right: number };
 };
 
-const { columns } = screenSize;
 const ground: string = colors.ground;
 const cells = (row: Row, rowGround: string = ground) => cellsOf(row, rowGround);
 
@@ -283,7 +302,7 @@ function listText(items: string[]): string {
 }
 
 /** The terminal after muxa left it: muxa's own line after Detach, and the page's line on how to start again. */
-function closedFrame(leftRunning: TabName[]): Frame {
+function closedFrame(leftRunning: TabName[], { columns, rows }: ScreenSize): Frame {
   const lines: Row[] = [
     ...(leftRunning.length
       ? [
@@ -299,10 +318,10 @@ function closedFrame(leftRunning: TabName[]): Frame {
   return {
     columns,
     ground,
-    rows: Array.from({ length: screenSize.rows }, (_, index) =>
+    rows: Array.from({ length: rows }, (_, index) =>
       rowOf(fit(cells(lines[index] ?? []), columns, ground)),
     ),
-    clicks: Array.from({ length: screenSize.rows }, (_, row) => ({
+    clicks: Array.from({ length: rows }, (_, row) => ({
       row,
       from: 0,
       to: columns,
@@ -325,7 +344,10 @@ function zoomGrid(state: ScreenState): Cell[][] {
     [{ text: " To exit zoom mode press " }, { text: "C-a Tab", color: colors.key }],
     colors.selectedRow,
   );
-  const grid = [fit(tip, columns, colors.selectedRow), ...outputBox(state, state.focused)];
+  const grid = [
+    fit(tip, state.size.columns, colors.selectedRow),
+    ...outputBox(state, state.focused),
+  ];
   const { rows, back } = shownOutput(state);
   // The process has the keyboard in zoom, so its cursor shows: a block on the row of its next line
   const cursorRow = grid[1 + rows.length];
@@ -336,6 +358,7 @@ function zoomGrid(state: ScreenState): Cell[][] {
 }
 
 function panesGrid(state: ScreenState, processListTitle: string): Cell[][] {
+  const { columns } = state.size;
   const dim = (text: string) => ({ text, color: colors.dim });
 
   const topLine = fit(
@@ -360,7 +383,7 @@ function panesGrid(state: ScreenState, processListTitle: string): Cell[][] {
   });
   const processList = box(
     { title: "Tasks", focused: state.focused, width: processListWidth },
-    Array.from({ length: outputRowCount }, (_, index) => processRows[index] ?? []),
+    Array.from({ length: outputHeight(state.size) }, (_, index) => processRows[index] ?? []),
     ground,
   );
   const output = outputBox(state, false);
@@ -411,7 +434,7 @@ function underQuitMenu(grid: Cell[][], selectedEntry: number): Cell[][] {
     colors.menuGround,
   );
   const top = Math.floor((grid.length - menu.length) / 2);
-  const left = Math.floor((columns - (menu[0]?.length ?? 0)) / 2);
+  const left = Math.floor(((grid[0]?.length ?? 0) - (menu[0]?.length ?? 0)) / 2);
   return grid.map((row, rowIndex) =>
     row.map(
       (cell, column) =>
@@ -426,7 +449,8 @@ function underQuitMenu(grid: Cell[][], selectedEntry: number): Cell[][] {
 
 /** What the screen shows: every cell with its colours, as the real muxa draws them. */
 export function frame(state: ScreenState, processListTitle: string): Frame {
-  if (state.closed) return closedFrame(state.closed.leftRunning);
+  const { columns } = state.size;
+  if (state.closed) return closedFrame(state.closed.leftRunning, state.size);
   const grid = state.zoomed ? zoomGrid(state) : panesGrid(state, processListTitle);
   if (state.quitMenuEntry !== undefined) {
     return {
