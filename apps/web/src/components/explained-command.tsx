@@ -4,7 +4,7 @@ type WordKind = "program" | "flag" | "package" | "run" | "tab-name";
 
 // Each word of the muxa command, in order, with what it does.
 const words: { text: string; kind: WordKind; does: ReactNode }[] = [
-  { text: "muxa", kind: "program", does: "Runs each command as its own process, side by side." },
+  { text: "muxa", kind: "program", does: "Runs each command as its own process." },
   { text: "-s", kind: "flag", does: "Runs a script of a package." },
   { text: "api", kind: "package", does: "The package." },
   {
@@ -34,49 +34,88 @@ const words: { text: string; kind: WordKind; does: ReactNode }[] = [
 
 const prompt = "$ ";
 
-// Where each word's middle is on the command line, counted in characters: every character of a monospace typeface is as wide as the next, so the styles place each line from this number alone.
-const middles = words.reduce<number[]>((found, { text }, index) => {
+// The widest text beside the command, in characters of the command's size, on each side.
+const leftRoom = 40;
+const rightRoom = 18;
+const commandLength = prompt.length + words.reduce((sum, { text }) => sum + text.length + 1, -1);
+
+// Where each word's middle is in the figure, counted in characters: every character of a monospace typeface is as wide as the next, so the styles place each line from this number alone.
+const middles = words.map(({ text }, index) => {
   const before = words.slice(0, index).reduce((sum, word) => sum + word.text.length + 1, 0);
-  found.push(prompt.length + before + text.length / 2);
-  return found;
-}, []);
+  return leftRoom + prompt.length + before + text.length / 2;
+});
 
 const at = (index: number) => ({ "--middle": middles[index] }) as CSSProperties;
+
+// The words of the first half take their texts on the left, the others on the right. A row holds one word of each half, the outer words first, so each line runs straight down between the two texts of every row it passes.
+const half = Math.ceil(words.length / 2);
+const rows = Array.from({ length: half }, (_, row) => ({
+  left: row,
+  right: words.length - 1 - row >= half ? words.length - 1 - row : undefined,
+}));
+
+function Text({ index, side }: { index: number; side: "left" | "right" }) {
+  const word = words[index];
+  if (!word) return null;
+  return (
+    <>
+      <span className="word-line-end" data-side={side} data-kind={word.kind} style={at(index)} />
+      <span className="word-text" data-side={side} style={at(index)}>
+        <span className="word-does">{word.does}</span>
+      </span>
+    </>
+  );
+}
 
 export function ExplainedCommand() {
   return (
     <section className="explained">
-      <p className="command">
-        <span className="prompt">{prompt}</span>
-        {words.map(({ text, kind }, index) => (
+      <div
+        className="explained-figure"
+        style={
+          {
+            "--width": leftRoom + commandLength + rightRoom,
+            "--left-room": leftRoom,
+          } as CSSProperties
+        }
+      >
+        <p className="command">
+          <span className="prompt">{prompt}</span>
+          {words.map(({ text, kind }, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the list is fixed, and a word repeats
+            <span key={index}>
+              {index > 0 && " "}
+              <span className="word" data-kind={kind}>
+                {text}
+              </span>
+            </span>
+          ))}
+        </p>
+        <div className="word-rows">
+          {rows.map(({ left, right }) => (
+            <div key={left} className="word-row">
+              {words.map(({ kind }, index) =>
+                (index > left && index < half) ||
+                (right !== undefined && index >= half && index < right) ? (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the list is fixed, and a word repeats
+                  <span key={index} className="word-line" data-kind={kind} style={at(index)} />
+                ) : null,
+              )}
+              <Text index={left} side="left" />
+              {right !== undefined && <Text index={right} side="right" />}
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* The same texts in the command's order, for a page too narrow for the figure. */}
+      <ol className="word-list">
+        {words.map(({ text, kind, does }, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the list is fixed, and a word repeats
-          <span key={index}>
-            {index > 0 && " "}
+          <li key={index}>
             <span className="word" data-kind={kind}>
               {text}
             </span>
-          </span>
-        ))}
-      </p>
-      {/* The last word's row is the top one, so each line runs straight down and meets no text. */}
-      <ol className="word-rows">
-        {words.map(({ text, kind, does }, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the list is fixed, and a word repeats
-          <li key={index} className="word-row" data-kind={kind} style={at(index)}>
-            {words.slice(0, index).map((earlier, earlierIndex) => (
-              <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: the list is fixed, and a word repeats
-                key={earlierIndex}
-                className="word-line"
-                data-kind={earlier.kind}
-                style={at(earlierIndex)}
-              />
-            ))}
-            <span className="word-line-end" />
-            <span className="word-does">
-              <span className="word-again">{text}</span>
-              {does}
-            </span>
+            <span className="word-does">{does}</span>
           </li>
         ))}
       </ol>

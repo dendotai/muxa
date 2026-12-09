@@ -135,27 +135,9 @@ h1 {
   color: var(--kind);
 }
 
-.word-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.word-row {
-  color: var(--dim-text);
-  line-height: 24px;
-}
-
 .word-does {
+  color: var(--dim-text);
   font-size: 14px;
-}
-
-.word-again {
-  margin-right: 2ch;
-  color: var(--kind);
 }
 
 .word-does code {
@@ -163,8 +145,37 @@ h1 {
   font: inherit;
 }
 
-/* Wide enough for the command on one line: each word gets a line straight down to its row, and the rows need no copy of the word. */
-@container (min-width: 760px) {
+.word-rows {
+  display: none;
+}
+
+.word-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 2ch;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.word-list li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+/* Wide enough for the figure: the command with a text on each side of it, and one line from each word straight down to its text. */
+@container (min-width: 1080px) {
+  .explained-figure {
+    width: calc(var(--width) * 1ch);
+    margin: 0 auto;
+  }
+
+  .command {
+    padding-left: calc(var(--left-room) * 1ch);
+    white-space: pre;
+  }
+
   .word {
     position: relative;
   }
@@ -179,49 +190,68 @@ h1 {
   }
 
   .word-rows {
-    flex-direction: column-reverse;
-    gap: 0;
-    margin-top: 0;
-    padding-top: 10px;
+    display: block;
+    padding-top: 8px;
   }
 
   .word-row {
     position: relative;
-    padding-left: calc(var(--middle) * 1ch + 3ch);
+    height: 22px;
   }
 
   .word-line,
   .word-line-end {
     position: absolute;
+    top: 0;
     left: calc(var(--middle) * 1ch);
     border-left: 1px solid var(--kind);
     opacity: 0.6;
   }
 
   .word-line {
-    top: 0;
     bottom: 0;
   }
 
   .word-line-end {
-    top: 0;
     width: 2ch;
     height: 50%;
     border-bottom: 1px solid var(--kind);
     border-bottom-left-radius: 4px;
   }
 
-  /* The top row is the last word's: the lines of every word start in the room above it. */
-  .word-row:last-child .word-line,
-  .word-row:last-child .word-line-end {
-    top: -10px;
+  .word-line-end[data-side="left"] {
+    left: calc(var(--middle) * 1ch - 2ch);
+    border-right: 1px solid var(--kind);
+    border-left: 0;
+    border-bottom-right-radius: 4px;
+    border-bottom-left-radius: 0;
   }
 
-  .word-row:last-child .word-line-end {
-    height: calc(50% + 10px);
+  /* The lines of every word start in the room above the top row. */
+  .word-row:first-child .word-line,
+  .word-row:first-child .word-line-end {
+    top: -8px;
   }
 
-  .word-again {
+  .word-row:first-child .word-line-end {
+    height: calc(50% + 8px);
+  }
+
+  .word-text {
+    position: absolute;
+    line-height: 22px;
+    white-space: nowrap;
+  }
+
+  .word-text[data-side="left"] {
+    right: calc(100% - var(--middle) * 1ch + 3ch);
+  }
+
+  .word-text[data-side="right"] {
+    left: calc(var(--middle) * 1ch + 3ch);
+  }
+
+  .word-list {
     display: none;
   }
 }
