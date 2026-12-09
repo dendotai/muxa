@@ -27,6 +27,7 @@ This is a monorepo with workspaces:
 
 - `packages/muxa` - The main `muxa` package
 - `apps/docs` - Documentation app
+- `apps/web` - Product page app
 
 ## Development Workflow
 
