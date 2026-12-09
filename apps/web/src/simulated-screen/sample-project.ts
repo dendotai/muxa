@@ -37,12 +37,39 @@ export function processListTitle(dir: string, rootPackageJson: string | undefine
   return dir;
 }
 
-export const tabNames = ["api:dev", "web:dev", "db"] as const;
-export type TabName = (typeof tabNames)[number];
+/** What a process of the sample project runs: a command, in a package's directory when `dir` names one. */
+export type SampleProcess = { tabName: string; command: string; dir?: string };
+
+export const samplePackageDirs = ["api", "web"] as const;
+/** The one script of the root `package.json` and of each package */
+export const sampleScript = "dev";
+/** The service of the sample project's Compose file */
+export const sampleComposeService = "postgres";
+/** The command a package manager runs a script with; the sample project has no lockfile, so it is npm's. */
+export const scriptCommand = (script: string) => `npm run ${script}`;
+export const composeServiceCommand = (service: string) => `docker compose up ${service}`;
+
+/** The processes of the `dev` script in the sample project's root `package.json` */
+export const firstProcesses: SampleProcess[] = [
+  { tabName: "api:dev", command: scriptCommand("dev"), dir: "api" },
+  { tabName: "web:dev", command: scriptCommand("dev"), dir: "web" },
+  { tabName: "db", command: composeServiceCommand(sampleComposeService) },
+];
+
+/** The program a process runs when the sample project knows what it prints, whatever its tab name */
+function programOf({ command, dir }: SampleProcess): "api" | "web" | "database" | undefined {
+  const words = command.trim().split(/\s+/).join(" ");
+  if (words === scriptCommand("dev") && (dir === "api" || dir === "web")) return dir;
+  if (words === composeServiceCommand(sampleComposeService) && !dir) return "database";
+  return undefined;
+}
+
+export const runsDatabase = (process: SampleProcess) => programOf(process) === "database";
+export const runsApi = (process: SampleProcess) => programOf(process) === "api";
 
 const plain = (text: string): Row => [{ text }];
 
-/** The line `api:dev` prints when it connects to the database, or fails to. */
+/** The line the api prints when it connects to the database, or fails to. */
 export function databaseLine(databaseUp: boolean): Row {
   return databaseUp
     ? [
@@ -52,9 +79,9 @@ export function databaseLine(databaseUp: boolean): Row {
     : [{ text: "error  ", color: colors.failed }, { text: "connect ECONNREFUSED 127.0.0.1:5432" }];
 }
 
-export function startLines(tabName: TabName, databaseUp: boolean): Row[] {
-  switch (tabName) {
-    case "api:dev":
+export function startLines(process: SampleProcess, databaseUp: boolean): Row[] {
+  switch (programOf(process)) {
+    case "api":
       return [
         [],
         plain("> dev"),
@@ -66,7 +93,7 @@ export function startLines(tabName: TabName, databaseUp: boolean): Row[] {
         ],
         databaseLine(databaseUp),
       ];
-    case "web:dev":
+    case "web":
       return [
         [],
         plain("> dev"),
@@ -86,12 +113,15 @@ export function startLines(tabName: TabName, databaseUp: boolean): Row[] {
           { text: "http://localhost:5173/", color: colors.link },
         ],
       ];
-    case "db":
+    case "database":
       return [
         plain("LOG:  starting PostgreSQL 18.1"),
         plain('LOG:  listening on IPv4 address "0.0.0.0", port 5432'),
         plain("LOG:  database system is ready to accept connections"),
       ];
+    // The page knows no output of any other program, so it shows only the command, as a shell echoes it
+    case undefined:
+      return [[{ text: `$ ${process.command}`, color: colors.dim }]];
   }
 }
 
@@ -102,7 +132,7 @@ const request = (path: string, status: string, time: string): Row => [
   { text: time.padStart(7), color: colors.dim },
 ];
 
-/** The requests `api:dev` has answered by the first frame, so its output is longer than its pane. */
+/** The requests the api has answered by the first frame, so its output is longer than its pane. */
 export const firstRequestLines: Row[] = [
   request("/health", "200", "1 ms"),
   request("/products", "200", "12 ms"),
@@ -115,8 +145,8 @@ export const firstRequestLines: Row[] = [
 ];
 
 /** Only the database prints as it stops; the real muxa adds no line of its own to a stopped process. */
-export function stopLines(tabName: TabName): Row[] {
-  return tabName === "db"
+export function stopLines(process: SampleProcess): Row[] {
+  return runsDatabase(process)
     ? [plain("LOG:  received fast shutdown request"), plain("LOG:  database system is shut down")]
     : [];
 }

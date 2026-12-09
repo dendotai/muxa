@@ -14,6 +14,12 @@
       "@tests/*": ["./tests/*"]
     }
   },
-  "include": ["src/**/*", "tests/**/*", "package.json", "../../apps/web/src/simulated-screen/*.ts"],
+  "include": [
+    "src/**/*",
+    "tests/**/*",
+    "package.json",
+    "../../apps/web/src/simulated-screen/*.ts",
+    "../../apps/web/src/command-line/*.ts"
+  ],
   "exclude": ["node_modules", "dist"]
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { firstProcesses, type SampleProcess } from "./sample-project";
 import { act, defaultSize, frame, initialScreen, keyAction, type ScreenState } from "./screen";
 import { colors, dimmed, rowText } from "./styled-text";
 
@@ -474,11 +475,10 @@ describe("the quit menu", () => {
 
 describe("a line longer than its pane", () => {
   it("goes on in the next row, and fits one row in zoom when the wider pane holds it", () => {
-    const long = { ...initialScreen.processes.db, output: [[{ text: "L".repeat(100) }]] };
-    const state = press(
-      { ...initialScreen, processes: { ...initialScreen.processes, db: long } },
-      "k",
+    const processes = initialScreen.processes.map((process) =>
+      process.tabName === "db" ? { ...process, output: [[{ text: "L".repeat(100) }]] } : process,
     );
+    const state = press({ ...initialScreen, processes }, "k");
     expect(output(state)).toEqual(["L".repeat(88), "L".repeat(12)]);
     expect(output(press(state, "z"))).toEqual(["L".repeat(100)]);
   });
@@ -549,5 +549,86 @@ describe("the size of the grid", () => {
     const state = resized(initialScreen, 100, 16);
     expect(press(state, "q", "x", "Enter").size).toEqual({ columns: 100, rows: 16 });
     expect(resized(state, 100, 16)).toBe(state);
+  });
+});
+
+describe("a new command line", () => {
+  const [api, web, db] = firstProcesses;
+  if (!api || !web || !db) throw new Error("The sample project starts three processes");
+  const run = (state: ScreenState, ...processes: SampleProcess[]) =>
+    act(state, { type: "run", processes });
+
+  it("changes nothing when it starts the same processes", () => {
+    expect(run(initialScreen, api, web, db)).toBe(initialScreen);
+  });
+
+  it("removes a process it leaves out, with its output, and keeps the selected one selected", () => {
+    const dbSelected = press(initialScreen, "j", "j");
+    const state = run(dbSelected, api, db);
+    expect(processList(state).slice(0, 2)).toEqual(["  api:dev UP", "> db UP"]);
+    expect(output(state)).toEqual(dbStartLines);
+  });
+
+  it("selects the process at the same place when the selected one is gone", () => {
+    expect(processList(run(press(initialScreen, "j", "j"), api, web)).slice(0, 2)).toEqual([
+      "  api:dev UP",
+      "> web:dev UP",
+    ]);
+    expect(processList(run(press(initialScreen, "j"), api, db))[1]).toBe("> db UP");
+  });
+
+  it("renames a process that runs the same command, as it is: stopped, with its output", () => {
+    const stopped = press(initialScreen, "x");
+    const state = run(stopped, { ...api, tabName: "backend" }, web, db);
+    expect(processList(state)).toEqual(["> backend DOWN", "  web:dev UP", "  db UP"]);
+    expect(output(state)).toEqual(output(stopped));
+  });
+
+  it("follows the order of the command", () => {
+    expect(processList(run(press(initialScreen, "x"), db, web, api))).toEqual([
+      "  db UP",
+      "  web:dev UP",
+      "> api:dev DOWN",
+    ]);
+  });
+
+  it("starts a new process, whose output is its command as a shell echoes it", () => {
+    const state = press(run(initialScreen, api, { tabName: "top", command: "htop" }), "j");
+    expect(processList(state).slice(0, 2)).toEqual(["  api:dev UP", "> top UP"]);
+    expect(output(state)).toEqual(["$ htop"]);
+    expect(output(press(state, "r"))).toEqual(["$ htop", "$ htop"]);
+  });
+
+  it("prints what the api, the web app and the database print by what they run, whatever their tab names", () => {
+    const state = run(
+      initialScreen,
+      { ...db, tabName: "a" },
+      { ...web, tabName: "b" },
+      { ...api, tabName: "c" },
+    );
+    const restarted = press(state, "j", "x", "s");
+    expect(output(restarted).slice(-3)).toEqual(dbStartLines);
+    expect(output(press(restarted, "k")).at(-1)).toBe(apiStartLines[5]);
+  });
+
+  it("starts an api with no database with its error line", () => {
+    const state = run(run(initialScreen, web), web, api);
+    expect(output(press(state, "j")).at(-1)).toBe("error  connect ECONNREFUSED 127.0.0.1:5432");
+  });
+
+  it("lists two processes with one tab name, each selected by its place", () => {
+    const state = press(run(initialScreen, api, { ...api }), "j", "x");
+    expect(processList(state).slice(0, 2)).toEqual(["  api:dev UP", "> api:dev DOWN"]);
+    const click = shown(state).clicks.find(({ row }) => row === 2);
+    expect(click && processList(act(state, click.action))[0]).toBe("> api:dev UP");
+  });
+
+  it("is what a new start shows after Quit, and what Detach left running", () => {
+    const quit = run(press(initialScreen, "q", "x"), api);
+    expect(processList(press(quit, "Enter"))).toEqual(["> api:dev UP", " ", " "]);
+    const detached = run(press(initialScreen, "x", "q", "d"), web, db);
+    expect(text(detached)[0]?.trimEnd()).toBe(
+      "web:dev and db keep running. Run muxa here to open them again.",
+    );
   });
 });

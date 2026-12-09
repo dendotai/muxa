@@ -26,6 +26,7 @@
 // page does not take; the colour of a failed status, since no process of the page fails; the
 // cursor in zoom, which the terminal draws and no cell holds; scrolling, since the outputs differ;
 // and what a quit menu entry does, since the page has no runner to stop or to leave running.
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   cleanupFixture,
   createPackageJson,
@@ -102,6 +103,37 @@ function cellsOf(cells: Cell[], text: string): Cell[] {
 // The process list's box and the left border of the output pane
 const processListEnd = 31;
 
+/**
+ * Runs `compare` on the real screen until it passes. dekit draws a frame in several writes, so
+ * the text `waitFor` waits for is on screen before the rows below it, and a screen read then
+ * holds half a frame.
+ */
+async function onRealScreen(
+  run: TerminalRun,
+  step: string,
+  compare: (real: Cell[][]) => void,
+): Promise<void> {
+  const timeout = 5000;
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const real = await realScreen(run.rawOutput());
+    try {
+      compare(real);
+      return;
+    } catch (error) {
+      if (Date.now() > deadline) {
+        const rows = real.map((cells) => textOf(cells).trimEnd()).join("\n");
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(
+          `${step}: the real muxa screen differs after ${timeout}ms: ${reason}\nIts rows:\n${rows}`,
+          { cause: error },
+        );
+      }
+    }
+    await sleep(25);
+  }
+}
+
 async function startSampleProject(): Promise<TerminalRun> {
   cwd = createTempWorkspace(sampleProject.dir);
   createPackageJson(cwd, ".", sampleProject.dir, { workspaces: ["api", "web"] });
@@ -116,57 +148,57 @@ async function startSampleProject(): Promise<TerminalRun> {
 
 it("draws the first frame, a stopped process, zoom and the quit menu with the real muxa screen's cells", async () => {
   const run = await startSampleProject();
-  const real = await realScreen(run.rawOutput());
   // The real muxa takes keys from its start, as the page's screen does once it has focus
   const focused = act(initialScreen, { type: "focus" });
   const simulated = simulatedScreen(focused);
 
   const projectName = ` ${sampleProject.dir} `;
-  expect(cellsOf(row(simulated, 0), " ≡ ")).toEqual(cellsOf(row(real, 0), " ≡ "));
-  expect(cellsOf(row(simulated, 0), projectName)).toEqual(cellsOf(row(real, 0), projectName));
-  expect(row(simulated, 0).at(60)).toEqual(row(real, 0).at(60));
+  await onRealScreen(run, "The first frame", (real) => {
+    expect(cellsOf(row(simulated, 0), " ≡ ")).toEqual(cellsOf(row(real, 0), " ≡ "));
+    expect(cellsOf(row(simulated, 0), projectName)).toEqual(cellsOf(row(real, 0), projectName));
+    expect(row(simulated, 0).at(60)).toEqual(row(real, 0).at(60));
 
-  expect(textOf(row(simulated, 1))).toMatch(/^┌ Tasks ─+┐┌ Terminal ─+┐$/);
-  expect(row(simulated, 1)).toEqual(row(real, 1));
-  for (const index of [2, 3, 4, 5]) {
-    expect(row(simulated, index).slice(0, processListEnd)).toEqual(
-      row(real, index).slice(0, processListEnd),
+    expect(textOf(row(simulated, 1))).toMatch(/^┌ Tasks ─+┐┌ Terminal ─+┐$/);
+    expect(row(simulated, 1)).toEqual(row(real, 1));
+    for (const index of [2, 3, 4, 5]) {
+      expect(row(simulated, index).slice(0, processListEnd)).toEqual(
+        row(real, index).slice(0, processListEnd),
+      );
+      expect(row(simulated, index).at(-1)).toEqual(row(real, index).at(-1));
+    }
+
+    // From the last row up: the help line's box, and the bottom border of the two panes above it
+    expect(row(simulated, -4)).toEqual(row(real, -4));
+    expect(textOf(row(simulated, -3))).toMatch(/^┌ Help ─+┐$/);
+    expect(row(simulated, -3)).toEqual(row(real, -3));
+    expect(row(simulated, -1)).toEqual(row(real, -1));
+    const [help, realHelp] = [row(simulated, -2), row(real, -2)];
+    expect([help.at(0), help.at(-1)]).toEqual([realHelp.at(0), realHelp.at(-1)]);
+    const keys = textOf(help).match(/<[^<>]+>/g) ?? [];
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) expect(cellsOf(help, key), key).toEqual(cellsOf(realHelp, key));
+    // In the real line's order
+    expect(keys.map((key) => textOf(realHelp).indexOf(key))).toEqual(
+      keys.map((key) => textOf(realHelp).indexOf(key)).sort((a, b) => a - b),
     );
-    expect(row(simulated, index).at(-1)).toEqual(row(real, index).at(-1));
-  }
-
-  // From the last row up: the help line's box, and the bottom border of the two panes above it
-  expect(row(simulated, -4)).toEqual(row(real, -4));
-  expect(textOf(row(simulated, -3))).toMatch(/^┌ Help ─+┐$/);
-  expect(row(simulated, -3)).toEqual(row(real, -3));
-  expect(row(simulated, -1)).toEqual(row(real, -1));
-  const [help, realHelp] = [row(simulated, -2), row(real, -2)];
-  expect([help.at(0), help.at(-1)]).toEqual([realHelp.at(0), realHelp.at(-1)]);
-  const keys = textOf(help).match(/<[^<>]+>/g) ?? [];
-  expect(keys.length).toBeGreaterThan(0);
-  for (const key of keys) expect(cellsOf(help, key), key).toEqual(cellsOf(realHelp, key));
-  // In the real line's order
-  expect(keys.map((key) => textOf(realHelp).indexOf(key))).toEqual(
-    keys.map((key) => textOf(realHelp).indexOf(key)).sort((a, b) => a - b),
-  );
+  });
 
   run.type("x");
   await run.waitFor(/api:dev\s+DOWN/);
   const stoppedState = act(focused, { type: "stop" });
   const stopped = simulatedScreen(stoppedState);
-  const realStopped = await realScreen(run.rawOutput());
-  for (const index of [2, 3, 4]) {
-    expect(row(stopped, index).slice(0, processListEnd)).toEqual(
-      row(realStopped, index).slice(0, processListEnd),
-    );
-  }
+  await onRealScreen(run, "After a stop", (realStopped) => {
+    for (const index of [2, 3, 4]) {
+      expect(row(stopped, index).slice(0, processListEnd)).toEqual(
+        row(realStopped, index).slice(0, processListEnd),
+      );
+    }
+  });
 
   run.type("z");
   await run.waitFor(/To exit zoom mode/);
   const zoomed = simulatedScreen(act(stoppedState, { type: "zoom" }));
-  // dekit draws the tip line first and the box below it a moment later
-  await vi.waitFor(async () => {
-    const realZoomed = await realScreen(run.rawOutput());
+  await onRealScreen(run, "In zoom", (realZoomed) => {
     expect(textOf(row(zoomed, 0)).trimEnd()).toBe(" To exit zoom mode press C-a Tab");
     expect(row(zoomed, 0)).toEqual(row(realZoomed, 0));
     expect(textOf(row(zoomed, 1))).toMatch(/^┌ Terminal ─+┐$/);
@@ -182,10 +214,9 @@ it("draws the first frame, a stopped process, zoom and the quit menu with the re
   run.type("\x01\tq");
   await run.waitFor(/Save and quit/);
   const menuState = act(stoppedState, { type: "open-quit-menu" });
-  for (const state of [menuState, act(menuState, { type: "quit-menu-next" })]) {
+  for (const [entry, state] of [menuState, act(menuState, { type: "quit-menu-next" })].entries()) {
     const menu = simulatedScreen(state);
-    await vi.waitFor(async () => {
-      const realMenu = await realScreen(run.rawOutput());
+    await onRealScreen(run, `The quit menu with entry ${entry + 1} selected`, (realMenu) => {
       const top = menu.findIndex((cells) => textOf(cells).includes("┌ Quit "));
       const realTop = realMenu.findIndex((cells) => textOf(cells).includes("┌ Quit "));
       const [left, right] = [

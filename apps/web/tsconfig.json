@@ -3,7 +3,7 @@
   "compilerOptions": {
     "composite": true,
     "noEmit": true,
-    "rootDir": ".",
+    "rootDir": "../..",
     "target": "ES2022",
     "module": "preserve",
     "moduleResolution": "bundler",
@@ -16,6 +16,13 @@
     "skipLibCheck": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts", "*.ts"],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "scripts/**/*.ts",
+    "*.ts",
+    "../../packages/muxa/src/parser.ts",
+    "../../packages/muxa/src/shell.ts"
+  ],
   "exclude": ["node_modules", "dist"]
 }
