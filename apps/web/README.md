@@ -29,7 +29,8 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
   - A click on a file of the tree opens it: its row is the selected one, and the editor tab and the line above the text name it. A click on a directory collapses or expands it. With the keyboard, `Tab` reaches one row of the tree, the arrow keys move between rows and expand or collapse a directory, and `Enter` or `Space` does what a click does.
   - The editor holds one file at a time, with its line numbers, and a visitor edits its text: a text field lies under the coloured lines, with the same font, padding and wrapping, so the caret sits on the character it edits. `Tab` inserts two spaces, and `Escape` and then `Tab` moves the focus on, which a hint tells a screen reader. `Enter` keeps the indent of the line. Undo, redo, copy and paste are the browser's own.
   - An edit is live, with no save step. Each file keeps its edited text while another file is open or its tab is closed. A file whose text differs from the text it started with has a dot on its row of the tree and on its tab, where the close mark shows under the pointer.
-  - The close mark of the editor's tab closes the file. A click on the editor tab or the preview tab marks that tab as the active one.
+  - The close mark of the editor's tab closes the file.
+  - The preview pane has no tab: its top row, as high as the editor's tab strip and on the same ground, holds back, reload and the address, and the shop's page starts under it.
   - The side bar's title, the section header and the panel header are decoration and react to nothing. The preview's address is text that follows the page the preview shows, and takes no typing.
   - A visitor resizes the window and its parts, for the visit only:
     - Three dividers: between the side bar and the editor area, between the editor pane and the preview pane, and between the editor area and the panel. A divider takes no room: its hit area is 7 pixels wide over the border between the two parts, and that border shows in the accent colour under the pointer, with the focus and during a drag.
@@ -69,9 +70,11 @@ The preview pane runs the shop of the sample project: real React, drawn by the t
 - `src/sample-project/` holds the rules as plain TypeScript, with no DOM:
   - `shop.ts`: what the database holds, and `answer`, which takes a request and which programs run, and returns the response, the shop after it, and the line each program prints. `servePage` does the same for a page load.
   - `preview.ts`: `createPreview` is the preview as a browser: the history of paths, `open`, `back`, `reload`, and the `fetch` the shop's script calls. `runtimeOf` gives that script its `fetch`, `location` and `history`. The milliseconds in a line of the web server come from a fixed list.
-  - `run-app.ts`: `loadApp` runs a compiled script with those globals and the page's own React, and returns the `App` it exports. `firstDrawError` calls a script once outside any page and returns the error it throws.
-  - `compile-app.ts`: `compileApp` turns the text into a script with [Sucrase](https://github.com/alangpierce/sucrase), or into an error with its line and column. Sucrase checks no types. It is the one module that imports the compiler.
+  - `run-app.ts`: `loadApp` runs a compiled script with those globals and the page's own React, and returns the `App` it exports. `firstDrawError` calls a script once outside any page and returns the error it throws. `appErrorOf` gives an error the script threw the line of the file that its stack names; the compiler keeps each line in its place and no column, so such an error has no column.
+  - `compile-app.ts`: `compileApp` turns the text into a script with [Sucrase](https://github.com/alangpierce/sucrase), or into an error with its line and column. Sucrase checks no types, and lets some texts through that are no script; for one of these the error is the browser's, with no place. It is the one module that imports the compiler.
   - `live-app.ts`: which script draws the page as the visitor edits. A new script takes the place of the last at once and keeps the page's state, with no request. One that calls other hooks gets a page load. One that throws gives way to the last script that drew a page.
+  - `edit-lines.ts`: `editLines` takes the path of an edited file, which programs run, and whether the text compiled, and returns the lines the programs print (see "What an Edit Does").
+  - `code-frame.ts`: `codeFrame` gives the line an error names with the two lines above and below it and the place of the caret, and `offsetAt` the place of a line and column in a text.
   - `static-page.ts`: `staticPage` gives the HTML of a page once its requests are answered, with no DOM, for the build and the tests.
 - What each stopped program does:
   - The database: the api prints the connection error and the request with 500. A page load shows the shop's error page, and `+` shows "Could not add the mug".
@@ -81,7 +84,26 @@ The preview pane runs the shop of the sample project: real React, drawn by the t
 - `src/components/preview.tsx` draws the bar and the page. The page is in a shadow root, so no style of the product page reaches the shop and none of the shop's (`src/styles/shop.css`) leaves it.
 - The script the page starts with holds no compiler. `bun run generate` runs `scripts/build-time-app.ts`, which compiles `web/src/App.tsx` and writes the script and the HTML of the shop's first page to `src/sample-project/build-time-app.gen.ts`, a file git ignores. The prerendered HTML holds that first page in a `<template shadowrootmode="open">`, which takes no click. The running shop takes its place once it has drawn the same page; its first requests print nothing, since the first frame of the simulated screen holds their lines.
 - The first edit of `web/src/App.tsx` imports `compile-app.ts` as a chunk of its own. The file with the text it was written with needs no compiler again.
-- An error of the visitor's script goes to `onAppError` in `preview.tsx`, with the line and column for a text the compiler cannot parse. The page shows nothing for it yet.
+
+## What an Edit Does
+
+Every file takes edits, and an edit does what it does in a real project. A burst of typing is one edit: it takes effect 200 milliseconds after the last key (`src/sample-project/after-pause.ts`).
+
+- `web/src/App.tsx`, with the web server running:
+  - A text that compiles draws the shop, and the web server prints Vite's line, `[vite] (client) hmr update /src/App.tsx`, once for each text that differs from the last it printed for.
+  - A text that does not compile leaves the last shop that drew, and the web server prints one line, `[vite] Internal server error: src/App.tsx:4:44: <message>`, once for each error that differs from the last.
+  - With the web server stopped, nothing prints and the open page hears of no edit; the next page load takes the new script, or shows the error of a text that does not compile.
+- `api/src/server.ts`: the api prints what `tsx watch` prints, `[tsx] change in ./src/server.ts Restarting...`, and the lines of its start again, with the connection error while the database is stopped. `linkServerEdits()` in `src/sample-project/server-edits-link.ts` does it, and an effect of the page starts it. The text is not compiled, and the api answers as before.
+- `web/package.json`, `api/package.json` and `compose.yaml`: no program of the sample project watches them, so nothing prints. The root `package.json` is the command line (above).
+- Left out: the time of day that Vite and tsx print before a line, and the clearing of the screen that `tsx watch` does before a restart.
+
+An error of the shop's script shows over the shop, as a dev server shows it (`src/components/preview-error.tsx`, `src/styles/preview-error.css`):
+
+- "Failed to compile" for a text that does not compile, and "Runtime error" for an error the script throws as it draws, in an effect, in a click, or after an answer. Under the heading are the message, the file with the line and column where they are known, and the lines of the file around that line, with a caret under the column.
+- A click on the place opens `web/src/App.tsx` in the editor and puts the caret there.
+- The error goes away with the next text that compiles and draws, and with its close button. It covers the page only, so the address, back and reload stay in reach. The shop's page scrolls inside the preview, under the error.
+- It lies in a shadow root of its own inside the preview's, so the shop's styles do not reach it, and it takes the product page's colours.
+- An error that the script throws outside a draw is known by the file's name in its stack. A value thrown that is no `Error` has no stack, so it is not caught, and neither is a loop that never ends.
 
 ## The Command Line
 
@@ -120,7 +142,9 @@ The first frame is in the prerendered HTML, so the page shows the screen before 
 - `packages/muxa/tests/integration/e2e/product-page-screen.test.ts` starts the real muxa in a pseudo-terminal and compares its screen with the simulated screen's frame; its first comment lists the parts it compares. For it and for the test of the tab names, `packages/muxa/tsconfig.json` includes `src/simulated-screen/*.ts` and `src/command-line/*.ts`, which also fails the typecheck when a file there uses the DOM.
 - `src/sample-project/*.test.ts`: unit tests of the sample project's files, of the edits, of the `dev` script with its link to the command line, and of the highlighter, in the same `web` project. That project runs `scripts/build-time-tokens.ts` and `scripts/build-time-app.ts` as its global setup, so the tests need no `generate` first.
   - `shop.test.ts`: an action in, the lines the programs print and the text of the shop's page out, with each program stopped in turn.
-  - `compile-app.test.ts`: a source text in, the HTML it draws or its error out.
+  - `compile-app.test.ts`: a source text in, the HTML it draws or its error out, with the line and column of a wrong text.
+  - `edit-lines.test.ts`: an edited file in, the lines each program prints out. `server-edits-link.test.ts`: a burst of typing in `api/src/server.ts` restarts the api once.
+  - `code-frame.test.ts`: the lines around an error and the place of a caret.
   - `live-app.test.ts`: which script draws the page after an edit, a throw or a lost page.
   - No test runs in a browser, so no test presses a button of the shop: a press is tested as the request it sends.
 - `apps/docs/e2e/site.test.ts` checks the built page over HTTP, with the docs.

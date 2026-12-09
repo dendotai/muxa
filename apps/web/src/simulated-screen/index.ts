@@ -1,7 +1,10 @@
 export {
+  apiRestartLines,
+  compileErrorLine,
   composeServiceCommand,
   databaseLine,
   firstProcesses,
+  hotReloadLine,
   type Program,
   pageLine,
   requestLine,

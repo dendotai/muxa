@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { EditorWindow } from "@/components/editor-window";
 import { ExplainedCommand } from "@/components/explained-command";
 import { linkDevScript } from "@/sample-project/dev-script-link";
+import { linkServerEdits } from "@/sample-project/server-edits-link";
 
 export const Route = createFileRoute("/")({ component: ProductPage });
 
@@ -10,6 +11,7 @@ const docsUrl = `${import.meta.env.BASE_URL}docs`;
 
 function ProductPage() {
   useEffect(() => linkDevScript(), []);
+  useEffect(() => linkServerEdits(), []);
   return (
     <div className="page">
       <header className="top">

@@ -1,4 +1,13 @@
-import { type CSSProperties, type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { offsetAt } from "@/sample-project/code-frame";
 import { useSampleProjectEdits } from "@/sample-project/edits";
 import { sampleFiles } from "@/sample-project/files";
 import { highlight, loadHighlighter } from "@/sample-project/highlight";
@@ -47,14 +56,11 @@ function insertText(area: HTMLTextAreaElement, text: string) {
 
 const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta"]);
 
-type Pane = "file" | "preview";
-
 export function EditorWindow() {
   const [openPath, setOpenPath] = useState<string | undefined>(firstOpenPath);
   const [collapsedDirs, setCollapsedDirs] = useState<ReadonlySet<string>>(new Set());
   // The one row of the tree that Tab reaches; the arrow keys move it.
   const [focusPath, setFocusPath] = useState(firstOpenPath);
-  const [activePane, setActivePane] = useState<Pane>("file");
   const rowElements = useRef(new Map<string, HTMLDivElement>());
   const edits = useSampleProjectEdits();
   const [highlighterLoaded, setHighlighterLoaded] = useState(false);
@@ -62,6 +68,29 @@ export function EditorWindow() {
   const tabLeavesEditor = useRef(false);
   const editorHintId = useId();
   const sizes = useEditorWindowSizes();
+  const fileInput = useRef<HTMLTextAreaElement>(null);
+  const fileLines = useRef<HTMLOListElement>(null);
+  // The place the caret goes to once its file is drawn; a new object for each request.
+  const [caretPlace, setCaretPlace] = useState<{ line: number; column?: number }>();
+
+  useEffect(() => {
+    const area = fileInput.current;
+    if (!caretPlace || !area) return;
+    const offset = offsetAt(area.value, caretPlace.line, caretPlace.column);
+    area.focus({ preventScroll: true });
+    area.setSelectionRange(offset, offset);
+    const line = fileLines.current?.children[caretPlace.line - 1];
+    const scroller = area.closest(".file-text");
+    if (line instanceof HTMLElement && scroller) {
+      scroller.scrollTop = line.offsetTop - (scroller.clientHeight - line.offsetHeight) / 2;
+    }
+  }, [caretPlace]);
+
+  const openFileAt = (path: string, line?: number, column?: number) => {
+    setOpenPath(path);
+    setFocusPath(path);
+    if (line !== undefined) setCaretPlace({ line, column });
+  };
 
   const openFile = sampleFiles.find(({ path }) => path === openPath);
   const openFileName = openFile?.path.slice(openFile.path.lastIndexOf("/") + 1);
@@ -96,7 +125,6 @@ export function EditorWindow() {
       return;
     }
     setOpenPath(path);
-    setActivePane("file");
   };
 
   const onRowKeyDown = (event: KeyboardEvent, row: TreeRow) => {
@@ -241,23 +269,14 @@ export function EditorWindow() {
                   <div className="open-file">
                     <div className="editor-tabs">
                       {openFile && openFileName && (
-                        <div
-                          className="editor-tab"
-                          data-active={activePane === "file" || undefined}
-                          data-modified={openFileModified || undefined}
-                        >
-                          <button
-                            type="button"
-                            className="editor-tab-name"
-                            aria-pressed={activePane === "file"}
-                            onClick={() => setActivePane("file")}
-                          >
+                        <div className="editor-tab" data-modified={openFileModified || undefined}>
+                          <span className="editor-tab-name">
                             <FileIcon name={openFileName} />
                             <span>{openFileName}</span>
                             {openFileModified && (
                               <span className="visually-hidden">, modified</span>
                             )}
-                          </button>
+                          </span>
                           <button
                             type="button"
                             className="editor-tab-close"
@@ -302,6 +321,7 @@ export function EditorWindow() {
                       {openFile && openText !== undefined && (
                         <div className="file-layers">
                           <textarea
+                            ref={fileInput}
                             className="file-input"
                             aria-label={`Text of ${openFile.path}`}
                             aria-describedby={editorHintId}
@@ -317,7 +337,7 @@ export function EditorWindow() {
                               tabLeavesEditor.current = false;
                             }}
                           />
-                          <ol className="file-lines" aria-hidden="true">
+                          <ol className="file-lines" ref={fileLines} aria-hidden="true">
                             {lines.map((tokens, lineIndex) => (
                               // biome-ignore lint/suspicious/noArrayIndexKey: a file's lines have no identity but their place
                               <li key={lineIndex}>
@@ -345,23 +365,8 @@ export function EditorWindow() {
                     {...sizes.handle("split", "Editor and preview split")}
                   />
                   <div className="preview">
-                    <div className="editor-tabs">
-                      <div
-                        className="editor-tab"
-                        data-active={activePane === "preview" || undefined}
-                      >
-                        <button
-                          type="button"
-                          className="editor-tab-name"
-                          aria-pressed={activePane === "preview"}
-                          onClick={() => setActivePane("preview")}
-                        >
-                          Preview
-                        </button>
-                      </div>
-                    </div>
                     <PreviewBar />
-                    <PreviewPage />
+                    <PreviewPage onOpenFile={openFileAt} />
                   </div>
                 </div>
                 <div

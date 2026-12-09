@@ -1,0 +1,40 @@
+import {
+  apiRestartLines,
+  compileErrorLine,
+  hotReloadLine,
+  type Program,
+  type ProgramLine,
+} from "../simulated-screen";
+import { type AppError, appPath } from "./run-app";
+
+export const serverPath = "api/src/server.ts";
+
+/** What the compiler made of an edited text. Only `web/src/App.tsx` is compiled. */
+export type EditOutcome = { compiled: true } | { compiled: false; error: AppError };
+
+const inPackage = (path: string, dir: string) => path.slice(dir.length + 1);
+
+/**
+ * The lines the programs print after an edit of a file of the sample project, as their real tools
+ * do: Vite sends the shop's changed script to the open page or reports the text it cannot compile,
+ * and `tsx watch` starts the api again. No program watches any other file, and a stopped program
+ * prints nothing.
+ */
+export function editLines(
+  path: string,
+  running: Record<Program, boolean>,
+  outcome: EditOutcome = { compiled: true },
+): ProgramLine[] {
+  if (path === appPath && running.web) {
+    const file = inPackage(path, "web");
+    const row = outcome.compiled ? hotReloadLine(file) : compileErrorLine(file, outcome.error);
+    return [{ program: "web", row }];
+  }
+  if (path === serverPath && running.api) {
+    return apiRestartLines(inPackage(path, "api"), running.database).map((row) => ({
+      program: "api",
+      row,
+    }));
+  }
+  return [];
+}
