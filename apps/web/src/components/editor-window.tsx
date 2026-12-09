@@ -56,14 +56,11 @@ function insertText(area: HTMLTextAreaElement, text: string) {
 
 const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta"]);
 
-type Pane = "file" | "preview";
-
 export function EditorWindow() {
   const [openPath, setOpenPath] = useState<string | undefined>(firstOpenPath);
   const [collapsedDirs, setCollapsedDirs] = useState<ReadonlySet<string>>(new Set());
   // The one row of the tree that Tab reaches; the arrow keys move it.
   const [focusPath, setFocusPath] = useState(firstOpenPath);
-  const [activePane, setActivePane] = useState<Pane>("file");
   const rowElements = useRef(new Map<string, HTMLDivElement>());
   const edits = useSampleProjectEdits();
   const [highlighterLoaded, setHighlighterLoaded] = useState(false);
@@ -92,7 +89,6 @@ export function EditorWindow() {
   const openFileAt = (path: string, line?: number, column?: number) => {
     setOpenPath(path);
     setFocusPath(path);
-    setActivePane("file");
     if (line !== undefined) setCaretPlace({ line, column });
   };
 
@@ -129,7 +125,6 @@ export function EditorWindow() {
       return;
     }
     setOpenPath(path);
-    setActivePane("file");
   };
 
   const onRowKeyDown = (event: KeyboardEvent, row: TreeRow) => {
@@ -274,23 +269,14 @@ export function EditorWindow() {
                   <div className="open-file">
                     <div className="editor-tabs">
                       {openFile && openFileName && (
-                        <div
-                          className="editor-tab"
-                          data-active={activePane === "file" || undefined}
-                          data-modified={openFileModified || undefined}
-                        >
-                          <button
-                            type="button"
-                            className="editor-tab-name"
-                            aria-pressed={activePane === "file"}
-                            onClick={() => setActivePane("file")}
-                          >
+                        <div className="editor-tab" data-modified={openFileModified || undefined}>
+                          <span className="editor-tab-name">
                             <FileIcon name={openFileName} />
                             <span>{openFileName}</span>
                             {openFileModified && (
                               <span className="visually-hidden">, modified</span>
                             )}
-                          </button>
+                          </span>
                           <button
                             type="button"
                             className="editor-tab-close"
@@ -379,21 +365,6 @@ export function EditorWindow() {
                     {...sizes.handle("split", "Editor and preview split")}
                   />
                   <div className="preview">
-                    <div className="editor-tabs">
-                      <div
-                        className="editor-tab"
-                        data-active={activePane === "preview" || undefined}
-                      >
-                        <button
-                          type="button"
-                          className="editor-tab-name"
-                          aria-pressed={activePane === "preview"}
-                          onClick={() => setActivePane("preview")}
-                        >
-                          Preview
-                        </button>
-                      </div>
-                    </div>
                     <PreviewBar />
                     <PreviewPage onOpenFile={openFileAt} />
                   </div>

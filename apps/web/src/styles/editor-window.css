@@ -300,15 +300,10 @@
   height: 35px;
   border-right: 1px solid var(--divider);
   background: var(--ground);
-  color: var(--dim-text);
+  color: var(--strong-text);
   line-height: 35px;
 }
 
-.editor-tab[data-active] {
-  color: var(--strong-text);
-}
-
-.editor-tab-name,
 .editor-tab-close {
   all: unset;
   cursor: pointer;
@@ -325,7 +320,7 @@
   padding-right: 0;
 }
 
-.editor-tab[data-active]::before {
+.editor-tab::before {
   position: absolute;
   top: 0;
   left: 0;
@@ -487,15 +482,17 @@
   white-space: nowrap;
 }
 
+/* As high as the editor's tab strip and on its ground, so the line under both is one line. */
 .preview-bar {
   display: flex;
   flex: none;
   align-items: center;
   box-sizing: border-box;
   gap: 2px;
-  height: 30px;
+  height: 35px;
   padding: 0 8px;
   border-bottom: 1px solid var(--divider);
+  background: var(--panel-ground);
 }
 
 .preview-button {
@@ -530,8 +527,8 @@
   border: 1px solid var(--window-border);
   border-radius: 6px;
   color: var(--dim-text);
-  font-size: 11px;
-  line-height: 18px;
+  font-size: 12px;
+  line-height: 20px;
   text-overflow: ellipsis;
 }
 
@@ -709,7 +706,6 @@ body.resizing-editor-window {
 
 /* The focus mark of every part of the window that takes the keyboard. */
 .tree-row:focus-visible,
-.editor-tab-name:focus-visible,
 .editor-tab-close:focus-visible,
 .preview-button:focus-visible {
   outline: 1px solid var(--accent);
