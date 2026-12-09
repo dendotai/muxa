@@ -133,11 +133,6 @@
   text-transform: uppercase;
 }
 
-.action {
-  margin-right: 4px;
-  padding: 3px;
-}
-
 .side-bar-section {
   display: flex;
   flex: none;
@@ -713,7 +708,6 @@ body.resizing-editor-window {
 }
 
 /* A part that is drawn for the look of the window and does nothing. */
-.side-bar-title .action,
 .side-bar-section .icon {
   opacity: 0.55;
 }

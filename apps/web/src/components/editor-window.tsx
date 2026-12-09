@@ -212,7 +212,6 @@ export function EditorWindow() {
               <div className="side-bar">
                 <div className="side-bar-title">
                   <span className="side-bar-title-label">Explorer</span>
-                  <Icon name="ellipsis" className="action" />
                 </div>
                 <div className="side-bar-section">
                   <Icon name="chevron-down" />
