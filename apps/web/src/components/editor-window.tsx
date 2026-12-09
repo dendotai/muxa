@@ -9,10 +9,11 @@ import {
 } from "react";
 import { offsetAt } from "@/sample-project/code-frame";
 import { useSampleProjectEdits } from "@/sample-project/edits";
+import { fileKind } from "@/sample-project/file-kind";
 import { sampleFiles } from "@/sample-project/files";
 import { highlight, loadHighlighter } from "@/sample-project/highlight";
 import { sampleProject } from "@/simulated-screen";
-import { FileTypeIcon, Icon, isFileType } from "./editor-window-icons";
+import { FileTypeIcon, hasFileGlyph, Icon } from "./editor-window-icons";
 import { PreviewBar, PreviewPage } from "./preview";
 import { SimulatedScreen } from "./simulated-screen";
 import { type Caret, StatusBar } from "./status-bar";
@@ -42,10 +43,10 @@ const treeRows = sampleFiles.reduce<{ rows: TreeRow[]; dirs: Set<string> }>(
 const parentPath = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"), 0));
 
 function FileIcon({ name }: { name: string }) {
-  const type = name.slice(name.lastIndexOf(".") + 1);
+  const kind = fileKind(name);
   return (
-    <span className="file-icon" data-file-type={type}>
-      {isFileType(type) ? <FileTypeIcon type={type} /> : <Icon name="file" />}
+    <span className="file-icon" data-file-type={kind}>
+      {hasFileGlyph(kind) ? <FileTypeIcon type={kind} /> : <Icon name="file" />}
     </span>
   );
 }

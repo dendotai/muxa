@@ -247,6 +247,7 @@
   color: var(--accent);
 }
 
+.file-icon[data-file-type="compose"],
 .file-icon[data-file-type="yaml"] {
   color: var(--number);
 }

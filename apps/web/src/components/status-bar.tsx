@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { placeAt } from "@/sample-project/code-frame";
+import { fileKind, languageNames } from "@/sample-project/file-kind";
 import {
   isFirstSampleProject,
   resetSampleProject,
@@ -12,13 +13,6 @@ import { saveItem } from "./status-bar-items";
 
 /** The caret of the open file: where it stands in the text, and where its selection began. */
 export type Caret = { at: number; anchor: number };
-
-const languages: Partial<Record<string, string>> = {
-  json: "JSON",
-  yaml: "YAML",
-  ts: "TypeScript",
-  tsx: "TypeScript JSX",
-};
 
 function processesText({ running, stopped }: { running: number; stopped: number }): string {
   if (running + stopped === 0) return "no processes";
@@ -64,6 +58,8 @@ export function StatusBar({
   const processes = processesText(processCounts(screen));
   const errorFile = error?.file;
   const save = saveItem(openFile);
+  const kind = openFile && fileKind(openFile.path);
+  const language = kind && languageNames[kind];
   const errors = (
     <>
       <Icon name="error" />
@@ -108,7 +104,7 @@ export function StatusBar({
             Spaces: 2
           </span>
           <span className="status-item" data-item="language">
-            {languages[openFile.path.slice(openFile.path.lastIndexOf(".") + 1)]}
+            {language}
           </span>
         </>
       )}
