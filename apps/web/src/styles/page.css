@@ -65,14 +65,86 @@ h1 {
   line-height: 40px;
 }
 
+.explained {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
 .command {
   margin: 0;
   font-size: 15px;
-  line-height: 24px;
+  line-height: 36px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
+[data-part="muxa"] {
+  --part: #bc8cff;
+}
+
+[data-part="api"] {
+  --part: #6caeff;
+}
+
+[data-part="web"] {
+  --part: #39c5cf;
+}
+
+[data-part="db"] {
+  --part: #ff9bce;
+}
+
+/* A bracket under each part of the command, in the colour of the box that explains it. */
+.part {
+  padding: 0 2px 5px;
+  border: solid var(--part);
+  border-width: 0 1px 1px;
+  border-radius: 0 0 3px 3px;
+}
+
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part-does {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--divider);
+  border-left: 2px solid var(--part);
+  border-radius: 6px;
+  color: var(--dim-text);
+}
+
+.part-text,
+.part-does code {
+  color: var(--text);
+  font: inherit;
+}
+
+/* The pointer on a part of the command, or on its box, marks both. */
+.explained:has(.part[data-part="muxa"]:hover) .part-does[data-part="muxa"],
+.explained:has(.part[data-part="api"]:hover) .part-does[data-part="api"],
+.explained:has(.part[data-part="web"]:hover) .part-does[data-part="web"],
+.explained:has(.part[data-part="db"]:hover) .part-does[data-part="db"],
+.part-does:hover {
+  border-color: var(--part);
+}
+
+.explained:has(.part-does[data-part="muxa"]:hover) .part[data-part="muxa"],
+.explained:has(.part-does[data-part="api"]:hover) .part[data-part="api"],
+.explained:has(.part-does[data-part="web"]:hover) .part[data-part="web"],
+.explained:has(.part-does[data-part="db"]:hover) .part[data-part="db"],
+.part:hover {
+  background: color-mix(in srgb, var(--part) 18%, transparent);
+}
 .prompt {
   color: var(--dim-text);
 }
