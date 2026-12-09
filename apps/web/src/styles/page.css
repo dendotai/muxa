@@ -1,0 +1,257 @@
+:root {
+  --ground: #0d1117;
+  --text: #d1d7e0;
+  --strong-text: #f0f6fc;
+  --dim-text: #9198a1;
+  --key: #e3b341;
+  --string: #56d364;
+  --divider: #2b333d;
+  --window-border: #3d444d;
+  --accent: #6caeff;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font:
+    14px / 22px ui-monospace,
+    Menlo,
+    monospace;
+}
+
+a {
+  color: var(--text);
+}
+
+a:hover {
+  color: #ffffff;
+}
+
+.page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1280px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 24px 40px 40px;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.name {
+  color: var(--strong-text);
+  font-weight: 700;
+}
+
+.top-links {
+  display: flex;
+  gap: 24px;
+}
+
+h1 {
+  margin: 20px 0 0;
+  color: var(--strong-text);
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 40px;
+}
+
+/* The height of the editor window on the design, so the page keeps its shape while the window is empty. */
+.editor-window {
+  min-height: 560px;
+  border: 1px solid var(--window-border);
+  border-radius: 10px;
+}
+
+.install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--divider);
+}
+
+.install-command {
+  white-space: pre-wrap;
+}
+
+.docs-link {
+  padding: 10px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: var(--strong-text);
+  text-decoration: none;
+}
+.explained {
+  container-type: inline-size;
+  /* The command's size, so that one `ch` is one character of the command in every row under it. */
+  font-size: 15px;
+}
+
+.command {
+  margin: 0;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.prompt {
+  color: var(--dim-text);
+}
+
+/* One colour per kind of word, from the colours of the muxa screen. */
+[data-kind="program"] {
+  --kind: #bc8cff;
+}
+
+[data-kind="flag"] {
+  --kind: var(--key);
+}
+
+[data-kind="package"] {
+  --kind: var(--accent);
+}
+
+[data-kind="run"] {
+  --kind: var(--string);
+}
+
+[data-kind="tab-name"] {
+  --kind: var(--strong-text);
+}
+
+.word {
+  color: var(--kind);
+}
+
+.word-does {
+  color: var(--dim-text);
+  font-size: 14px;
+}
+
+.word-does code {
+  color: var(--text);
+  font: inherit;
+}
+
+.word-rows {
+  display: none;
+}
+
+.word-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 2ch;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.word-list li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+/* Wide enough for the figure: the command with a text on each side of it, and one line from each word straight down to its text. */
+@container (min-width: 1080px) {
+  .explained-figure {
+    width: calc(var(--width) * 1ch);
+    margin: 0 auto;
+  }
+
+  .command {
+    padding-left: calc(var(--left-room) * 1ch);
+    white-space: pre;
+  }
+
+  .word {
+    position: relative;
+  }
+
+  .word[data-explained]::after {
+    position: absolute;
+    right: 0;
+    bottom: -2px;
+    left: 0;
+    border-bottom: 1px solid var(--kind);
+    content: "";
+  }
+
+  .word-rows {
+    display: block;
+    padding-top: 8px;
+  }
+
+  .word-row {
+    position: relative;
+    height: 22px;
+  }
+
+  .word-line,
+  .word-line-end {
+    position: absolute;
+    top: 0;
+    left: calc(var(--middle) * 1ch);
+    border-left: 1px solid var(--kind);
+    opacity: 0.6;
+  }
+
+  .word-line {
+    bottom: 0;
+  }
+
+  .word-line-end {
+    width: 2ch;
+    height: 50%;
+    border-bottom: 1px solid var(--kind);
+    border-bottom-left-radius: 4px;
+  }
+
+  .word-line-end[data-side="left"] {
+    left: calc(var(--middle) * 1ch - 2ch);
+    border-right: 1px solid var(--kind);
+    border-left: 0;
+    border-bottom-right-radius: 4px;
+    border-bottom-left-radius: 0;
+  }
+
+  /* The lines of every word start in the room above the top row. */
+  .word-row:first-child .word-line,
+  .word-row:first-child .word-line-end {
+    top: -8px;
+  }
+
+  .word-row:first-child .word-line-end {
+    height: calc(50% + 8px);
+  }
+
+  .word-text {
+    position: absolute;
+    line-height: 22px;
+    white-space: nowrap;
+  }
+
+  .word-text[data-side="left"] {
+    right: calc(100% - var(--middle) * 1ch + 3ch);
+  }
+
+  .word-text[data-side="right"] {
+    left: calc(var(--middle) * 1ch + 3ch);
+  }
+
+  .word-list {
+    display: none;
+  }
+}

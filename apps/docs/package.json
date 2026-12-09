@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite dev",
     "generate": "tsr generate",
-    "build": "bun run generate && vite build && bun scripts/stage-wrangler-assets.ts",
+    "build": "bun run generate && vite build && bun run --cwd ../web build && bun scripts/stage-wrangler-assets.ts",
     "preview": "bun run build && wrangler dev",
     "e2e": "vitest run"
   },

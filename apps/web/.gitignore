@@ -1,0 +1,15 @@
+# Dependencies
+/node_modules
+
+# Build
+/dist
+/.tanstack
+/.source
+src/routeTree.gen.ts
+
+# Cloudflare
+/.wrangler/
+
+# Local files
+.env*.local
+*.log

@@ -11,19 +11,19 @@ The documentation site for muxa, built with [Fumadocs](https://fumadocs.dev/) on
 
 ```bash
 bun run dev      # Vite dev server
-bun run build    # prerender the site and stage it in dist/site
+bun run build    # prerender the docs and the product page, and stage both in dist/site
 bun run preview  # build, then serve dist/site with wrangler dev
 bun run e2e      # build, serve with wrangler dev, and check the site over HTTP
 ```
 
 ## Base Path
 
-The docs are served under `/muxa/docs`, set once in `base-path.ts`. The product page takes `/muxa` later, in its own app ([issue #102](https://github.com/dendotai/muxa/issues/102)), so Fumadocs styles and layouts never reach it.
+The docs are served under `/muxa/docs`, set once in `base-path.ts`. The product page at `/muxa` is its own app, `apps/web`, so Fumadocs styles and layouts never reach it.
 
 - `vite.config.ts` sets Vite's `base` from it, so every asset link carries the prefix.
 - The router and the search dialog read it as `import.meta.env.BASE_URL`.
 - Links inside the content are written from the docs root without the prefix (`/usage`); the router adds it.
-- The prerender writes files without the prefix, so `scripts/stage-wrangler-assets.ts` copies `dist/client` to `dist/site/muxa/docs/`. Until the product page exists, it also writes `dist/site/_redirects`, which sends `/muxa` to `/muxa/docs` with a 302.
+- The prerender writes files without the prefix, so `scripts/stage-wrangler-assets.ts` copies `dist/client` to `dist/site/muxa/docs/`. It also copies the product page from `apps/web/dist/client` to `dist/site/muxa/`, so one deploy of `muxa-prod` serves both apps; `bun run build` builds both.
 
 ## Prerendering
 
@@ -55,12 +55,12 @@ Search uses Orama over a static index.
 
 `e2e/site.test.ts` builds the site, serves `dist/site` with `wrangler dev`, and checks:
 
-- `/muxa` and `/muxa/` redirect to `/muxa/docs`.
+- `/muxa` answers 200 with the product page, a link to `/muxa/docs`, and each stylesheet and script the page names.
 - Each page in `content/docs` answers 200 under `/muxa/docs`.
 - The search index answers and holds every page.
 - An unknown path answers 404.
 
-The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes `apps/docs/`.
+The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes `apps/docs/` or `apps/web/`.
 
 ## Hosting
 
@@ -69,7 +69,7 @@ The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request th
   - These routes win over the den.ai main site's Worker, which holds the Custom Domain `den.ai` and the route `den.ai/*`: Cloudflare runs a route before a Custom Domain on the same hostname, and the more specific route first.
   - The workers.dev URL and preview URLs are off, so no second public copy exists.
 - Decision: the site deploys only from `main`, and pull requests get no preview deploy.
-  - The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) builds the site on each pull request and deploys on a push to `main` or a manual run on `main`.
+  - The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) builds the site on each pull request that changes `apps/docs/` or `apps/web/` and deploys on a push to `main` or a manual run on `main`.
   - Its Cloudflare API token needs permission to claim routes on the `den.ai` zone.
 - Rejected: Next.js, `docs.den.ai`, PR previews.
 

@@ -7,7 +7,7 @@
     "apps/*"
   ],
   "scripts": {
-    "typecheck": "bun run --filter=@muxa/docs generate && tsc --build --noEmit",
+    "typecheck": "bun run --filter='@muxa/*' generate && tsc --build --noEmit",
     "lint": "biome check --error-on-warnings . && bun run lint:md && bun run --filter='*' --if-present lint",
     "lint:fix": "biome check --write . && bun run lint:md:fix && bun run --filter='*' --if-present lint:fix",
     "lint:md": "markdownlint '**/*.md' --ignore-path .gitignore",

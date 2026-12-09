@@ -11,7 +11,7 @@
   "preview_urls": false,
   "assets": {
     "directory": "./dist/site",
-    // Serves `docs/index.html` at `/muxa/docs` with no trailing-slash redirect, so page addresses keep the shape crawled links use.
+    // Serves `muxa/index.html` at `/muxa` and `muxa/docs/index.html` at `/muxa/docs` with no trailing-slash redirect, so page addresses keep the shape crawled links use.
     "html_handling": "drop-trailing-slash"
   }
 }

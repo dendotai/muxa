@@ -6,7 +6,8 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { basePath, siteRoot } from "../base-path";
+import { basePath as productPagePath } from "../../web/base-path";
+import { basePath } from "../base-path";
 
 const appDir = join(import.meta.dirname, "..");
 const docsDir = join(appDir, "content/docs");
@@ -109,10 +110,23 @@ afterAll(async () => {
 const get = (path: string) => fetch(`${origin}${path}`, { redirect: "manual" });
 
 describe("the built site", () => {
-  test.each([siteRoot, `${siteRoot}/`])("%s redirects to the docs with a 302", async (path) => {
-    const response = await get(path);
-    expect(response.status).toBe(302);
-    expect(new URL(response.headers.get("location") ?? "", origin).pathname).toBe(basePath);
+  test(`${productPagePath} answers 200 with the product page and a link to the docs`, async () => {
+    const response = await get(productPagePath);
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain("<title>muxa</title>");
+    expect(html).toContain(`href="${basePath}"`);
+    const assets = [...html.matchAll(/(?:href|src)="(\/[^"]+\.(?:css|js))"/g)].map(
+      ([, url]) => url ?? "",
+    );
+    expect(assets).not.toEqual([]);
+    for (const url of assets) expect((await get(url)).status, url).toBe(200);
+  });
+
+  test(`${productPagePath}/ ends at the product page`, async () => {
+    const response = await fetch(`${origin}${productPagePath}/`);
+    expect(response.status).toBe(200);
+    expect(new URL(response.url).pathname).toBe(productPagePath);
   });
 
   test.each(pages)(`${basePath}$url answers 200 with its page`, async ({ url, title }) => {

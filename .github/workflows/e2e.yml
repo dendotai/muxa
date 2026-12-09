@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "apps/docs/**"
+      - "apps/web/**"
       - "bun.lock"
       - ".github/workflows/e2e.yml"
 

@@ -68,3 +68,13 @@ dekit's program that runs every process of one directory. A directory has one ru
 
 **muxad**:
 The hidden task in the runner that rotates the log files and takes later background jobs.
+
+**Product page**:
+The page at `den.ai/muxa` that presents muxa. It is its own app, beside the docs.
+_Avoid_: landing page, home page
+
+**Sample project**:
+The made-up monorepo that the product page shows in its editor window: a shop with an `api` package, a `web` package and a database.
+
+**Simulated screen**:
+The muxa screen that the product page draws as text, from a capture of the real muxa.

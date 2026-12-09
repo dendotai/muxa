@@ -12,7 +12,7 @@ How muxa's tests are built, and the fixture monorepos they need.
 - `runInTerminal` opens its pseudo-terminal with `node-pty`.
 - Imports use `@/` for `packages/muxa/src/` and `@tests/` for `packages/muxa/tests/`.
 - A test of a file inside a directory module that `index.ts` does not export sits beside that file (`packages/muxa/src/migrate/convert.test.ts`), because the lint fails an import past `index.ts` from `packages/muxa/tests`. A test that only needs such a function to build its input passes plain values, and a test through the CLI checks the modules together.
-- `bun run e2e` in `apps/docs` runs Vitest with `apps/docs/vitest.config.ts`: it builds the docs site, serves it with `wrangler dev`, and checks it over HTTP; the root `bun run test` does not run it, and the `e2e` workflow runs it on each pull request that changes `apps/docs/`.
+- `bun run e2e` in `apps/docs` runs Vitest with `apps/docs/vitest.config.ts`: it builds the docs and the product page, serves them with `wrangler dev`, and checks it over HTTP; the root `bun run test` does not run it, and the `e2e` workflow runs it on each pull request that changes `apps/docs/` or `apps/web/`.
 
 ## Test mode
 
