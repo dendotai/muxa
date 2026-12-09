@@ -2,7 +2,7 @@ import { type CSSProperties, type KeyboardEvent, useRef, useState } from "react"
 import { sampleFiles } from "@/sample-project/files";
 import { highlight } from "@/sample-project/highlight";
 import { sampleProject } from "@/simulated-screen";
-import { Icon, type IconName } from "./editor-window-icons";
+import { Icon } from "./editor-window-icons";
 import { SimulatedScreen } from "./simulated-screen";
 
 const firstOpenPath = "package.json";
@@ -25,21 +25,6 @@ const treeRows = sampleFiles.reduce<{ rows: TreeRow[]; dirs: Set<string> }>(
 ).rows;
 
 const parentPath = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"), 0));
-
-const panelTabs = ["Problems", "Output", "Debug Console", "Terminal", "Ports"];
-const activePanelTab = "Terminal";
-// The panel header drops these first when it gets narrow.
-const lowRankPanelTabs = new Set(["Debug Console", "Ports"]);
-const lowRankPanelActions = new Set<IconName>(["add", "chevron-down", "split-horizontal", "trash"]);
-const panelActions: IconName[] = [
-  "add",
-  "chevron-down",
-  "split-horizontal",
-  "trash",
-  "ellipsis",
-  "chevron-up",
-  "close",
-];
 
 function FileIcon({ name }: { name: string }) {
   const type = name.slice(name.lastIndexOf(".") + 1);
@@ -272,28 +257,9 @@ export function EditorWindow() {
           </div>
           <div className="panel-header">
             <div className="panel-tabs">
-              {panelTabs.map((tab) => (
-                <span
-                  key={tab}
-                  className="panel-tab"
-                  data-active={tab === activePanelTab || undefined}
-                  data-rank={lowRankPanelTabs.has(tab) ? 2 : undefined}
-                  aria-hidden={tab !== activePanelTab || undefined}
-                >
-                  {tab}
-                </span>
-              ))}
-            </div>
-            <div className="panel-actions" aria-hidden="true">
-              <span className="terminal-name">
-                <Icon name="terminal" />
-                muxa
+              <span className="panel-tab" data-active>
+                Terminal
               </span>
-              {panelActions.map((name) => (
-                <span key={name} data-rank={lowRankPanelActions.has(name) ? 2 : undefined}>
-                  <Icon name={name} className="action" />
-                </span>
-              ))}
             </div>
           </div>
           <SimulatedScreen />

@@ -394,18 +394,15 @@
 }
 
 .panel-header {
-  container-type: inline-size;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   box-sizing: border-box;
   height: 35px;
   padding: 0 8px;
   border-top: 1px solid var(--divider);
 }
 
-.panel-tabs,
-.panel-actions {
+.panel-tabs {
   display: flex;
   align-items: center;
 }
@@ -433,17 +430,6 @@
   content: "";
 }
 
-.panel-actions {
-  color: var(--dim-text);
-}
-
-.terminal-name {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-right: 8px;
-}
-
 /* The focus mark of every part of the window that takes the keyboard. */
 .tree-row:focus-visible,
 .editor-tab-name:focus-visible,
@@ -454,24 +440,8 @@
 
 /* A part that is drawn for the look of the window and does nothing. */
 .side-bar-title .action,
-.side-bar-section .icon,
-.panel-tab:not([data-active]),
-.panel-actions {
+.side-bar-section .icon {
   opacity: 0.55;
-}
-
-@container (max-width: 700px) {
-  .panel-tab[data-rank="2"],
-  .panel-actions [data-rank="2"] {
-    display: none;
-  }
-}
-
-@container (max-width: 400px) {
-  .panel-tab:not([data-active]),
-  .terminal-name {
-    display: none;
-  }
 }
 
 /* Too narrow for the side bar beside the editor. */
