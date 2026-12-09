@@ -12,7 +12,7 @@ import { useSampleProjectEdits } from "@/sample-project/edits";
 import { sampleFiles } from "@/sample-project/files";
 import { highlight, loadHighlighter } from "@/sample-project/highlight";
 import { sampleProject } from "@/simulated-screen";
-import { Icon } from "./editor-window-icons";
+import { FileTypeIcon, Icon, isFileType } from "./editor-window-icons";
 import { PreviewBar, PreviewPage } from "./preview";
 import { SimulatedScreen } from "./simulated-screen";
 import { type Caret, StatusBar } from "./status-bar";
@@ -45,7 +45,7 @@ function FileIcon({ name }: { name: string }) {
   const type = name.slice(name.lastIndexOf(".") + 1);
   return (
     <span className="file-icon" data-file-type={type}>
-      <Icon name={type === "json" ? "json" : "file"} />
+      {isFileType(type) && <FileTypeIcon type={type} />}
     </span>
   );
 }
@@ -125,6 +125,17 @@ export function EditorWindow() {
   );
   const shownRows = treeRows.filter(
     ({ path }) => ![...collapsedDirs].some((dir) => path.startsWith(`${dir}/`)),
+  );
+
+  // As a desktop editor's tree has it: the guide of an expanded directory is the active one while
+  // the focused row or the open file is that directory or lies right in it.
+  const activeGuideDirs = new Set(
+    [focusPath, openPath].flatMap((path) => {
+      if (path === undefined) return [];
+      const isOpenDir =
+        treeRows.some((row) => row.path === path && row.kind === "dir") && !collapsedDirs.has(path);
+      return isOpenDir ? [path] : [parentPath(path)].filter(Boolean);
+    }),
   );
 
   const focusRow = (path: string | undefined) => {
@@ -260,7 +271,21 @@ export function EditorWindow() {
                         onClick={() => activate(row)}
                         onKeyDown={(event) => onRowKeyDown(event, row)}
                       >
-                        <span className="tree-indent" aria-hidden="true" />
+                        <span className="tree-indent" aria-hidden="true">
+                          {path
+                            .split("/")
+                            .slice(0, depth)
+                            .map((_, level, names) => {
+                              const dir = names.slice(0, level + 1).join("/");
+                              return (
+                                <span
+                                  key={dir}
+                                  className="indent-guide"
+                                  data-active={activeGuideDirs.has(dir) || undefined}
+                                />
+                              );
+                            })}
+                        </span>
                         <span className="tree-twistie">
                           {kind === "dir" && (
                             <Icon

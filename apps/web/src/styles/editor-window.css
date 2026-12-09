@@ -167,7 +167,7 @@
 }
 
 .tree-row:hover {
-  background: var(--divider);
+  background: var(--hover-ground);
 }
 
 .tree-row[aria-selected="true"] {
@@ -175,21 +175,29 @@
   color: var(--strong-text);
 }
 
-/* One line per level above the row, shown while the pointer is over the tree. */
+/* One guide per directory above the row. The active one shows always, and the others, fainter, while the pointer is over the tree. */
 .tree-indent {
   position: absolute;
   top: 0;
   left: 16px;
-  width: calc(var(--depth) * 8px);
+  display: flex;
   height: 100%;
-  background: repeating-linear-gradient(to right, var(--window-border) 0 1px, transparent 1px 8px);
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 0.1s linear;
 }
 
-.file-tree:hover .tree-indent {
-  opacity: 1;
+.indent-guide {
+  box-sizing: border-box;
+  width: 8px;
+  border-left: 1px solid transparent;
+  transition: border-color 0.1s linear;
+}
+
+.file-tree:hover .indent-guide {
+  border-left-color: color-mix(in srgb, var(--window-border) 40%, transparent);
+}
+
+.file-tree .indent-guide[data-active] {
+  border-left-color: var(--window-border);
 }
 
 .tree-twistie {
@@ -209,9 +217,21 @@
 }
 
 .file-icon {
+  display: flex;
   flex: none;
+  box-sizing: content-box;
+  width: 16px;
   padding-right: 6px;
   color: var(--icon-tint);
+}
+
+/* A glyph is drawn larger than its box, as the icon font of a desktop editor draws it. */
+.file-icon .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: -2px;
+  overflow: visible;
 }
 
 .file-icon[data-file-type="json"] {
@@ -504,7 +524,7 @@
 }
 
 .preview-button:hover:where(:enabled) {
-  background: var(--divider);
+  background: var(--hover-ground);
   color: var(--strong-text);
 }
 
@@ -609,7 +629,7 @@ button.status-item {
 }
 
 button.status-item:hover {
-  background: var(--divider);
+  background: var(--hover-ground);
   color: var(--strong-text);
 }
 
