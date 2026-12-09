@@ -74,7 +74,7 @@ describe("the dev script of a package.json text", () => {
     ]) {
       const written = writeDevScript(rootPackageJson, command) ?? "";
       const script = readDevScript(written) ?? "";
-      expect(JSON.parse(written), command).toMatchObject({ name: "corner-shop" });
+      expect(JSON.parse(written), command).toMatchObject({ name: "shop" });
       expect(writeDevScript(written, script), command).toBe(written);
       if (/['\\]/.test(command)) expect(script).toBe(command);
     }
@@ -117,10 +117,10 @@ describe("the link of the command line and the dev script", () => {
 
   it("writes the script into the unsaved text of the file, and saves the file", () => {
     const edits = link();
-    edits.setText("package.json", rootPackageJson.replace("corner-shop", "shop"));
+    edits.setText("package.json", rootPackageJson.replace('"name": "shop"', '"name": "store"'));
     commandLine.set("muxa -s api dev");
     const text = rootPackageJson
-      .replace("corner-shop", "shop")
+      .replace('"name": "shop"', '"name": "store"')
       .replace(/"dev": ".*"/, '"dev": "muxa -s api dev"');
     expect(edits.text("package.json")).toBe(text);
     expect(edits.savedText("package.json")).toBe(text);
@@ -129,7 +129,7 @@ describe("the link of the command line and the dev script", () => {
 
   it("keeps the quotes of the command line at an edit elsewhere in the file", () => {
     const edits = link();
-    edits.writeFile("package.json", rootPackageJson.replace("corner-shop", "shop"));
+    edits.writeFile("package.json", rootPackageJson.replace('"name": "shop"', '"name": "store"'));
     expect(commandLine.get().text).toBe(firstCommandLine);
   });
 

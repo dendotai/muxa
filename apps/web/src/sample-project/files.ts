@@ -115,7 +115,7 @@ export function Header({ cart }: { cart: CartItem[] }) {
   for (const item of cart) count += item.quantity;
   return (
     <header>
-      <strong>Corner shop</strong>
+      <strong>Shop</strong>
       <a href="/cart">Cart ({count})</a>
     </header>
   );
@@ -429,7 +429,7 @@ services:
   {
     path: "package.json",
     text: `{
-  "name": "corner-shop",
+  "name": "shop",
   "workspaces": ["api", "web"],
   "scripts": {
     "dev": "muxa -s api dev -s web dev -c 'docker compose up postgres' db"

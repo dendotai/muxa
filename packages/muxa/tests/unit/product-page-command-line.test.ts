@@ -17,7 +17,7 @@ import { readCommandLine } from "../../../../apps/web/src/command-line";
 
 let dir: string;
 beforeEach(() => {
-  dir = createTempWorkspace("corner-shop");
+  dir = createTempWorkspace("shop");
   createNpmWorkspace(dir, ["api", "web"]);
   for (const name of ["api", "web"]) {
     createPackageJson(dir, name, name, { scripts: { dev: "serve" } });
