@@ -230,7 +230,7 @@
 }
 
 /* A glyph is drawn larger than its box, as the icon font of a desktop editor draws it. */
-.file-icon .icon {
+.file-icon .file-type-glyph {
   flex: none;
   width: 20px;
   height: 20px;

@@ -45,7 +45,7 @@ function FileIcon({ name }: { name: string }) {
   const type = name.slice(name.lastIndexOf(".") + 1);
   return (
     <span className="file-icon" data-file-type={type}>
-      {isFileType(type) && <FileTypeIcon type={type} />}
+      {isFileType(type) ? <FileTypeIcon type={type} /> : <Icon name="file" />}
     </span>
   );
 }
