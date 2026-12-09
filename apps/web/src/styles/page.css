@@ -12,6 +12,7 @@
   --number: #bc8cff;
   --icon-tint: #a3acb8;
   --selected-row: #424a57;
+  --failed: #ffa198;
   --ui-font: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -97,15 +98,72 @@ h1 {
   font-size: 15px;
 }
 
+/* The figure's rule in the component sets the `--figure` properties where the page is wide enough for it; without them the command goes on in the next line, and its words are a list. */
+.explained-figure {
+  width: var(--figure-width, auto);
+  margin: 0 auto;
+}
+
 .command {
-  margin: 0;
+  display: flex;
+  padding-left: var(--figure-left-room, 0);
   line-height: 28px;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 .prompt {
   color: var(--dim-text);
+}
+
+.command .prompt {
+  white-space: pre;
+}
+
+/* The field is half a character wider than its text on each side, so the focus mark stands off the text and off the prompt. */
+.command-field {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 28px;
+  margin: 0 -0.5ch;
+  padding: 0 0.5ch;
+  border-radius: 4px;
+}
+
+.command-field:focus-within {
+  outline: 1px solid var(--accent);
+}
+
+/* The words and the field hold the same text in the same place, character for character. */
+.command-words,
+.command-input {
+  grid-area: 1 / 1;
+  overflow-wrap: anywhere;
+  white-space: var(--figure-space, pre-wrap);
+}
+
+.command-input {
+  /* Above the words, whose underlines are positioned, so a click on a word reaches the field. */
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  outline: none;
+  background: none;
+  color: transparent;
+  caret-color: var(--strong-text);
+  font: inherit;
+  letter-spacing: inherit;
+  resize: none;
+}
+
+/* Clear enough to show the words under the selection. */
+.command-input::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: transparent;
 }
 
 /* One colour per kind of word, from the colours of the muxa screen. */
@@ -130,10 +188,22 @@ h1 {
 }
 
 .word {
-  color: var(--kind);
+  position: relative;
+  color: var(--kind, var(--text));
 }
 
-.word-does {
+.word[data-explained]::after {
+  display: var(--figure-display, none);
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  left: 0;
+  border-bottom: 1px solid var(--kind);
+  content: "";
+}
+
+.word-does,
+.command-note span {
   color: var(--dim-text);
   font-size: 14px;
 }
@@ -143,12 +213,19 @@ h1 {
   font: inherit;
 }
 
-.word-rows {
-  display: none;
+/* Under the command's first character. */
+.command-note {
+  margin: 0;
+  padding-left: calc(var(--figure-left-room, 0ch) + 2ch);
+  line-height: 22px;
+}
+
+.command-note[data-kind="error"] span {
+  color: var(--failed);
 }
 
 .word-list {
-  display: grid;
+  display: var(--list-display, grid);
   grid-template-columns: auto 1fr;
   gap: 4px 2ch;
   margin: 12px 0 0;
@@ -162,94 +239,65 @@ h1 {
   grid-template-columns: subgrid;
 }
 
-/* Wide enough for the figure: the command with a text on each side of it, and one line from each word straight down to its text. */
-@container (min-width: 1080px) {
-  .explained-figure {
-    width: calc(var(--width) * 1ch);
-    margin: 0 auto;
-  }
+/* The figure: the command with a text on each side of it, and one line from each word straight down to its text. */
+.word-rows {
+  display: var(--figure-display, none);
+  padding-top: 8px;
+}
 
-  .command {
-    padding-left: calc(var(--left-room) * 1ch);
-    white-space: pre;
-  }
+.word-row {
+  position: relative;
+  height: 22px;
+}
 
-  .word {
-    position: relative;
-  }
+.word-line,
+.word-line-end {
+  position: absolute;
+  top: 0;
+  left: calc(var(--middle) * 1ch);
+  border-left: 1px solid var(--kind);
+  opacity: 0.6;
+}
 
-  .word[data-explained]::after {
-    position: absolute;
-    right: 0;
-    bottom: -2px;
-    left: 0;
-    border-bottom: 1px solid var(--kind);
-    content: "";
-  }
+.word-line {
+  bottom: 0;
+}
 
-  .word-rows {
-    display: block;
-    padding-top: 8px;
-  }
+.word-line-end {
+  width: 2ch;
+  height: 50%;
+  border-bottom: 1px solid var(--kind);
+  border-bottom-left-radius: 4px;
+}
 
-  .word-row {
-    position: relative;
-    height: 22px;
-  }
+.word-line-end[data-side="left"] {
+  left: calc(var(--middle) * 1ch - 2ch);
+  border-right: 1px solid var(--kind);
+  border-left: 0;
+  border-bottom-right-radius: 4px;
+  border-bottom-left-radius: 0;
+}
 
-  .word-line,
-  .word-line-end {
-    position: absolute;
-    top: 0;
-    left: calc(var(--middle) * 1ch);
-    border-left: 1px solid var(--kind);
-    opacity: 0.6;
-  }
+/* The lines of every word start in the room above the top row. */
+.word-row:first-child .word-line,
+.word-row:first-child .word-line-end {
+  top: -8px;
+}
 
-  .word-line {
-    bottom: 0;
-  }
+.word-row:first-child .word-line-end {
+  height: calc(50% + 8px);
+}
 
-  .word-line-end {
-    width: 2ch;
-    height: 50%;
-    border-bottom: 1px solid var(--kind);
-    border-bottom-left-radius: 4px;
-  }
+.word-text {
+  position: absolute;
+  line-height: 22px;
+  white-space: nowrap;
+}
 
-  .word-line-end[data-side="left"] {
-    left: calc(var(--middle) * 1ch - 2ch);
-    border-right: 1px solid var(--kind);
-    border-left: 0;
-    border-bottom-right-radius: 4px;
-    border-bottom-left-radius: 0;
-  }
+.word-text[data-side="left"] {
+  right: calc(100% - var(--middle) * 1ch + 3ch);
+}
 
-  /* The lines of every word start in the room above the top row. */
-  .word-row:first-child .word-line,
-  .word-row:first-child .word-line-end {
-    top: -8px;
-  }
-
-  .word-row:first-child .word-line-end {
-    height: calc(50% + 8px);
-  }
-
-  .word-text {
-    position: absolute;
-    line-height: 22px;
-    white-space: nowrap;
-  }
-
-  .word-text[data-side="left"] {
-    right: calc(100% - var(--middle) * 1ch + 3ch);
-  }
-
-  .word-text[data-side="right"] {
-    left: calc(var(--middle) * 1ch + 3ch);
-  }
-
-  .word-list {
-    display: none;
-  }
+.word-text[data-side="right"] {
+  left: calc(var(--middle) * 1ch + 3ch);
 }

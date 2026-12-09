@@ -1,19 +1,25 @@
 import {
   databaseLine,
+  firstProcesses,
   firstRequestLines,
+  runsApi,
+  runsDatabase,
+  type SampleProcess,
   startLines,
   stopLines,
-  type TabName,
-  tabNames,
 } from "./sample-project";
 import { box, type Cell, cellsOf, colors, dimmed, fit, type Row, rowOf, wrap } from "./styled-text";
 
+/** `scrolledBack` counts the rows between the end of the output and the last row shown */
+type RunProcess = SampleProcess & { up: boolean; output: Row[]; scrolledBack: number };
+
 export type ScreenState = {
-  selected: TabName;
+  /** The place of the selected process in `processes` */
+  selected: number;
   /** Whether keys reach the screen. The real muxa has the keyboard from its start; the page gets it with a click or a Tab. */
   focused: boolean;
-  /** `scrolledBack` counts the rows between the end of the output and the last row shown */
-  processes: Record<TabName, { up: boolean; output: Row[]; scrolledBack: number }>;
+  /** In the order of the command; two can have one tab name, so a process is known by its place */
+  processes: RunProcess[];
   zoomed: boolean;
   /** Ctrl+A was pressed in zoom, so the next key is a command of the screen */
   prefixed: boolean;
@@ -21,11 +27,14 @@ export type ScreenState = {
   quitMenuEntry?: number;
   size: ScreenSize;
   /** Set once a quit menu entry closed the screen, with the processes that Detach left running */
-  closed?: { leftRunning: TabName[] };
+  closed?: { leftRunning: string[] };
 };
 
 export type ScreenAction =
-  | { type: "select"; tabName: TabName }
+  /** The process at this place in the process list */
+  | { type: "select"; index: number }
+  /** The command line now starts these processes */
+  | { type: "run"; processes: SampleProcess[] }
   /** The panel holds this many cells */
   | ({ type: "resize" } & ScreenSize)
   /** `rows` up, towards the start of the output, or down when negative */
@@ -70,55 +79,102 @@ const outputHeight = ({ rows }: ScreenSize) => rows - 1 - 3 - 2;
 // Older lines are dropped, so the state stays small however long a visitor plays.
 const keptLineCount = 100;
 
+const databaseUp = (processes: RunProcess[]) =>
+  processes.some((process) => process.up && runsDatabase(process));
+
+/** Each process as a new start of muxa shows it; the api has answered its first requests by then. */
+function firstStart(list: SampleProcess[]): RunProcess[] {
+  const withDatabase = list.some(runsDatabase);
+  return list.map((process) => ({
+    ...process,
+    up: true,
+    output: [...startLines(process, withDatabase), ...(runsApi(process) ? firstRequestLines : [])],
+    scrolledBack: 0,
+  }));
+}
+
 export const initialScreen: ScreenState = {
-  selected: "api:dev",
+  selected: 0,
   focused: false,
   zoomed: false,
   prefixed: false,
   size: defaultSize,
-  processes: {
-    "api:dev": {
-      up: true,
-      output: [...startLines("api:dev", true), ...firstRequestLines],
-      scrolledBack: 0,
-    },
-    "web:dev": { up: true, output: startLines("web:dev", true), scrolledBack: 0 },
-    db: { up: true, output: startLines("db", true), scrolledBack: 0 },
-  },
+  processes: firstStart(firstProcesses),
 };
 
-/** New output shows the end of the output again, as the real muxa does after a start. */
-function print(state: ScreenState, tabName: TabName, lines: Row[]): ScreenState {
-  const process = state.processes[tabName];
-  const output = [...process.output, ...lines].slice(-keptLineCount);
+function changed(state: ScreenState, index: number, change: Partial<RunProcess>): ScreenState {
   return {
     ...state,
-    processes: { ...state.processes, [tabName]: { ...process, output, scrolledBack: 0 } },
+    processes: state.processes.map((process, at) =>
+      at === index ? { ...process, ...change } : process,
+    ),
   };
 }
 
-function setUp(state: ScreenState, tabName: TabName, up: boolean): ScreenState {
-  const process = state.processes[tabName];
-  return { ...state, processes: { ...state.processes, [tabName]: { ...process, up } } };
+/** New output shows the end of the output again, as the real muxa does after a start. */
+function print(state: ScreenState, index: number, lines: Row[]): ScreenState {
+  const output = [...(state.processes[index]?.output ?? []), ...lines].slice(-keptLineCount);
+  return changed(state, index, { output, scrolledBack: 0 });
 }
 
-function stop(state: ScreenState, tabName: TabName): ScreenState {
-  if (!state.processes[tabName].up) return state;
-  return print(setUp(state, tabName, false), tabName, stopLines(tabName));
+function stop(state: ScreenState, index: number): ScreenState {
+  const process = state.processes[index];
+  if (!process?.up) return state;
+  return print(changed(state, index, { up: false }), index, stopLines(process));
 }
 
-function start(state: ScreenState, tabName: TabName): ScreenState {
-  if (state.processes[tabName].up) return state;
-  const started = setUp(state, tabName, true);
-  const printed = print(started, tabName, startLines(tabName, started.processes.db.up));
-  return tabName === "db" && printed.processes["api:dev"].up
-    ? print(printed, "api:dev", [databaseLine(true)])
-    : printed;
+function start(state: ScreenState, index: number): ScreenState {
+  const process = state.processes[index];
+  if (!process || process.up) return state;
+  const started = changed(state, index, { up: true });
+  const printed = print(started, index, startLines(process, databaseUp(started.processes)));
+  if (!runsDatabase(process)) return printed;
+  return printed.processes.reduce(
+    (current, other, at) =>
+      other.up && runsApi(other) ? print(current, at, [databaseLine(true)]) : current,
+    printed,
+  );
 }
 
-function neighbour(selected: TabName, step: 1 | -1): TabName {
-  const index = tabNames.indexOf(selected) + step;
-  return tabNames[(index + tabNames.length) % tabNames.length] ?? selected;
+const sameRun = (a: SampleProcess, b: SampleProcess) => a.command === b.command && a.dir === b.dir;
+
+/**
+ * The screen once the command line starts `list`: a process that runs what one ran before is that
+ * one, under its new tab name; any other is new and starts; one that `list` leaves out is gone.
+ */
+function run(state: ScreenState, list: SampleProcess[]): ScreenState {
+  const left = [...state.processes];
+  const kept = list.map((process) => {
+    const at = left.findIndex((old) => sameRun(old, process));
+    return at < 0 ? undefined : left.splice(at, 1)[0];
+  });
+  const same =
+    left.length === 0 &&
+    kept.every((old, at) => old === state.processes[at] && old?.tabName === list[at]?.tabName);
+  if (same) return state;
+  // A database that stays is as it was, and a new one starts
+  const withDatabase = list.some((process, at) => runsDatabase(process) && (kept[at]?.up ?? true));
+  const processes = list.map(
+    (process, at): RunProcess =>
+      kept[at]
+        ? { ...kept[at], tabName: process.tabName }
+        : { ...process, up: true, output: startLines(process, withDatabase), scrolledBack: 0 },
+  );
+  const selectedBefore = state.processes[state.selected];
+  const selected = kept.findIndex((old) => old !== undefined && old === selectedBefore);
+  return {
+    ...state,
+    processes,
+    selected: selected < 0 ? Math.min(state.selected, processes.length - 1) : selected,
+    closed: state.closed?.leftRunning.length
+      ? { leftRunning: processes.filter(({ up }) => up).map(({ tabName }) => tabName) }
+      : state.closed,
+  };
+}
+
+function neighbour(state: ScreenState, step: 1 | -1): number {
+  const count = state.processes.length;
+  return (state.selected + step + count) % count;
 }
 
 /** The output of the selected process as its pane shows it, a longer line on several rows, and where it stands */
@@ -126,7 +182,7 @@ function shownOutput(state: ScreenState) {
   const { columns, rows: rowCount } = state.size;
   const width = state.zoomed ? columns - 2 : columns - processListWidth - 2;
   const height = state.zoomed ? rowCount - 1 - 2 : outputHeight(state.size);
-  const { output, scrolledBack } = state.processes[state.selected];
+  const { output = [], scrolledBack = 0 } = state.processes[state.selected] ?? {};
   // The row below the last line is the one the process prints its next line on
   const rows = [...output.flatMap((line) => wrap(line, width)), []];
   const furthestBack = Math.max(0, rows.length - height);
@@ -141,11 +197,7 @@ function scroll(state: ScreenState, rows: number): ScreenState {
   const { back, furthestBack } = shownOutput(state);
   const scrolledBack = Math.min(furthestBack, Math.max(0, back + rows));
   if (scrolledBack === back) return state;
-  const process = state.processes[state.selected];
-  return {
-    ...state,
-    processes: { ...state.processes, [state.selected]: { ...process, scrolledBack } },
-  };
+  return changed(state, state.selected, { scrolledBack });
 }
 
 // The texts are the real muxa's. The page has no other runner, so Switch project has no action.
@@ -164,21 +216,29 @@ const quitEntries: { key: string; name: string; does: string; action?: ScreenAct
 function reopen(state: ScreenState): ScreenState {
   // The runner of a detached screen runs on, so its processes are as they were; any other start is a new one
   if (!state.closed?.leftRunning.length) {
-    return { ...initialScreen, focused: state.focused, size: state.size };
+    return {
+      ...initialScreen,
+      focused: state.focused,
+      size: state.size,
+      processes: firstStart(
+        state.processes.map(({ tabName, command, dir }) => ({ tabName, command, dir })),
+      ),
+    };
   }
-  const processes = { ...state.processes };
-  for (const tabName of tabNames) processes[tabName] = { ...processes[tabName], scrolledBack: 0 };
+  const processes = state.processes.map((process) => ({ ...process, scrolledBack: 0 }));
   return { ...state, closed: undefined, processes };
 }
 
 export function act(state: ScreenState, action: ScreenAction): ScreenState {
   switch (action.type) {
     case "select":
-      return { ...state, selected: action.tabName };
+      return action.index < state.processes.length ? { ...state, selected: action.index } : state;
+    case "run":
+      return run(state, action.processes);
     case "select-next":
-      return { ...state, selected: neighbour(state.selected, 1) };
+      return { ...state, selected: neighbour(state, 1) };
     case "select-previous":
-      return { ...state, selected: neighbour(state.selected, -1) };
+      return { ...state, selected: neighbour(state, -1) };
     case "start":
       return start(state, state.selected);
     case "stop":
@@ -217,7 +277,9 @@ export function act(state: ScreenState, action: ScreenAction): ScreenState {
       return {
         ...state,
         quitMenuEntry: undefined,
-        closed: { leftRunning: tabNames.filter((tabName) => state.processes[tabName].up) },
+        closed: {
+          leftRunning: state.processes.filter(({ up }) => up).map(({ tabName }) => tabName),
+        },
       };
     case "reopen":
       return state.closed ? reopen(state) : state;
@@ -302,7 +364,7 @@ function listText(items: string[]): string {
 }
 
 /** The terminal after muxa left it: muxa's own line after Detach, and the page's line on how to start again. */
-function closedFrame(leftRunning: TabName[], { columns, rows }: ScreenSize): Frame {
+function closedFrame(leftRunning: string[], { columns, rows }: ScreenSize): Frame {
   const lines: Row[] = [
     ...(leftRunning.length
       ? [
@@ -351,7 +413,7 @@ function zoomGrid(state: ScreenState): Cell[][] {
   const { rows, back } = shownOutput(state);
   // The process has the keyboard in zoom, so its cursor shows: a block on the row of its next line
   const cursorRow = grid[1 + rows.length];
-  if (cursorRow && state.focused && back === 0 && state.processes[state.selected].up) {
+  if (cursorRow && state.focused && back === 0 && state.processes[state.selected]?.up) {
     cursorRow[1] = { char: " ", color: ground, ground: colors.text, bold: false };
   }
   return grid;
@@ -373,9 +435,9 @@ function panesGrid(state: ScreenState, processListTitle: string): Cell[][] {
     colors.topLineGround,
   );
 
-  const processRows = tabNames.map((tabName) => {
-    const rowGround = tabName === state.selected ? colors.selectedRow : ground;
-    const status = state.processes[tabName].up
+  const processRows = state.processes.map(({ tabName, up }, index) => {
+    const rowGround = index === state.selected ? colors.selectedRow : ground;
+    const status = up
       ? cells([{ text: " UP ", color: colors.statusUp }], rowGround)
       : cells([{ text: " DOWN ", color: colors.statusDown }], rowGround);
     const label = cells([{ text: ` ${tabName}` }], rowGround);
@@ -470,11 +532,11 @@ export function frame(state: ScreenState, processListTitle: string): Frame {
     rows: grid.map(rowOf),
     clicks: state.zoomed
       ? []
-      : tabNames.map((tabName, index) => ({
+      : state.processes.slice(0, height).map((_, index) => ({
           row: top + index,
           from: 1,
           to: processListWidth - 1,
-          action: { type: "select", tabName },
+          action: { type: "select", index },
         })),
     outputPane: { top, bottom: top + height, left, right: left + width },
   };
