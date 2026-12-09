@@ -65,10 +65,17 @@ h1 {
   line-height: 40px;
 }
 
+/* The height of the editor window on the design, so the page keeps its shape while the window is empty. */
+.editor-window {
+  min-height: 560px;
+  border: 1px solid var(--window-border);
+  border-radius: 10px;
+}
+
 .explained {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  position: relative;
+  /* The room the lines take on their way down, beside the boxes. */
+  padding-right: var(--lines-room);
 }
 
 .command {
@@ -79,89 +86,96 @@ h1 {
   white-space: pre-wrap;
 }
 
-[data-part="muxa"] {
-  --part: #bc8cff;
-}
-
-[data-part="api"] {
-  --part: #6caeff;
-}
-
-[data-part="web"] {
-  --part: #39c5cf;
-}
-
-[data-part="db"] {
-  --part: #ff9bce;
-}
-
-/* A bracket under each part of the command, in the colour of the box that explains it. */
-.part {
-  padding: 0 2px 5px;
-  border: solid var(--part);
-  border-width: 0 1px 1px;
-  border-radius: 0 0 3px 3px;
-}
-
-.parts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.part-does {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 16px;
-  border: 1px solid var(--divider);
-  border-left: 2px solid var(--part);
-  border-radius: 6px;
-  color: var(--dim-text);
-}
-
-.part-text,
-.part-does code {
-  color: var(--text);
-  font: inherit;
-}
-
-/* The pointer on a part of the command, or on its box, marks both. */
-.explained:has(.part[data-part="muxa"]:hover) .part-does[data-part="muxa"],
-.explained:has(.part[data-part="api"]:hover) .part-does[data-part="api"],
-.explained:has(.part[data-part="web"]:hover) .part-does[data-part="web"],
-.explained:has(.part[data-part="db"]:hover) .part-does[data-part="db"],
-.part-does:hover {
-  border-color: var(--part);
-}
-
-.explained:has(.part-does[data-part="muxa"]:hover) .part[data-part="muxa"],
-.explained:has(.part-does[data-part="api"]:hover) .part[data-part="api"],
-.explained:has(.part-does[data-part="web"]:hover) .part[data-part="web"],
-.explained:has(.part-does[data-part="db"]:hover) .part[data-part="db"],
-.part:hover {
-  background: color-mix(in srgb, var(--part) 18%, transparent);
-}
 .prompt {
   color: var(--dim-text);
 }
 
-.flag {
-  color: var(--key);
+/* One colour per kind of word, from the colours of the muxa screen. */
+[data-kind="program"] {
+  --kind: #bc8cff;
 }
 
-.string {
-  color: var(--string);
+[data-kind="flag"] {
+  --kind: var(--key);
 }
 
-/* The height of the editor window on the design, so the page keeps its shape while the window is empty. */
-.editor-window {
-  min-height: 560px;
+[data-kind="package"] {
+  --kind: var(--accent);
+}
+
+[data-kind="run"] {
+  --kind: var(--string);
+}
+
+[data-kind="tab-name"] {
+  --kind: var(--strong-text);
+}
+
+/* A bracket under each word of the command, where the word's line starts. */
+.word {
+  padding: 0 2px 5px;
+  border: solid var(--kind);
+  border-width: 0 1px 1px;
+  border-radius: 0 0 3px 3px;
+  color: var(--kind);
+}
+
+.word[data-marked] {
+  background: color-mix(in srgb, var(--kind) 18%, transparent);
+}
+
+.word-boxes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: var(--lines-room) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.word-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding: 8px 16px;
   border: 1px solid var(--window-border);
-  border-radius: 10px;
+  border-radius: 6px;
+  color: var(--dim-text);
+}
+
+.word-box[data-marked] {
+  border-color: var(--kind);
+}
+
+.word-box-text {
+  color: var(--kind);
+}
+
+.word-box code {
+  color: var(--text);
+  font: inherit;
+}
+
+.word-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.word-lines path {
+  fill: none;
+  stroke: var(--kind);
+  stroke-width: 1;
+}
+
+.word-lines circle {
+  fill: var(--kind);
+}
+
+.word-lines [data-marked] path {
+  stroke-width: 2;
 }
 
 .install {
