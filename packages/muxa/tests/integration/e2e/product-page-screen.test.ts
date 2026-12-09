@@ -1,33 +1,46 @@
 // Compares the product page's simulated screen with the screen the real muxa draws, so a change
-// of the real screen's texts or colours fails here until the page follows it.
+// of the real screen's texts or colours fails here until the page follows it. Both are grids of
+// cells 120 columns wide, and a cell is compared by its character, colour, ground and weight.
 //
 // Compared, in the first frame: the menu icon and the project name of the top line, with the top
-// line's ground; the titles "Tasks", "Terminal" and "Help", with the colours of a focused and an
-// unfocused title and border; each process list row (tab name, status word, their colours, the
-// selected row's ground); the screen's ground; and, for each key in the page's help line, its
-// text and the colours of the help line's parts. After a stop: the status word DOWN and its colour.
+// line's ground; every cell of the row with the titles "Tasks" and "Terminal", of the bottom
+// border of the two panes, and of the top and bottom border of the help line's box, so the
+// box-drawing characters, the place of each title and the colours of a focused and an unfocused
+// box; every cell of the process list's rows, borders included, with the left border of the
+// output pane (tab name, status word and its column, the selected row's ground) and of the first
+// row below them; the side borders of the help line; and each key of the page's help line, cell
+// by cell. After a stop: the process list's rows again, with the status word DOWN.
 //
-// Not compared: the sizes, since the real screen is a grid of cells and the page lays out boxes
-// with CSS, which also draws the borders that the real screen draws as characters; the word
+// In zoom: every cell of the tip line, of the row with the title "Terminal" and of the bottom
+// border, and the side borders of the first output row.
+//
+// With the quit menu open: every cell of the menu's box, so its place in the row, its title, the
+// key, name and text of each entry and the selected entry's ground, first with the first entry
+// selected and then with the second, except the colours of Switch project's key and name, which
+// the page draws dim since it has no other runner; and behind the menu, in their dimmed colours,
+// the menu icon, the row with the titles, the process list's rows and the keys of the help line.
+//
+// Not compared: the count of rows, since the page's screen is lower than the real one; the word
 // "dekit" and the version in the top line, which the page leaves out on purpose; the output
 // pane's lines, which are the sample project's own; the real help line's other keys, which the
-// page does not take; and the colour of a failed status, since no process of the page fails.
+// page does not take; the colour of a failed status, since no process of the page fails; the
+// cursor in zoom, which the terminal draws and no cell holds; scrolling, since the outputs differ;
+// and what a quit menu entry does, since the page has no runner to stop or to leave running.
 import {
   cleanupFixture,
   createPackageJson,
   createTempWorkspace,
 } from "@tests/helpers/fixture-helpers";
-import { quit, runInTerminal, type TerminalRun } from "@tests/helpers/terminal-runner";
+import { runInTerminal, type TerminalRun } from "@tests/helpers/terminal-runner";
 import { Terminal } from "@xterm/headless";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   act,
-  type Frame,
   frame,
   initialScreen,
   processListTitle,
+  type ScreenState,
   sampleProject,
-  tabNames,
   // biome-ignore lint/style/noRestrictedImports: the rules of the page are a module of another app, reached through its index.ts
 } from "../../../../../apps/web/src/simulated-screen";
 
@@ -39,94 +52,55 @@ afterEach(() => {
   cwd = undefined;
 });
 
-/** A stretch of one screen line that is drawn in one style */
-type Run = { text: string; color: string; ground: string; bold: boolean };
+type Cell = { char: string; color: string; ground: string; bold: boolean };
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
 
-/** The screen after `raw`, as the runs of each line. dekit sets every colour as RGB */
-async function screenRuns(raw: string): Promise<Run[][]> {
+/** The screen after `raw`, as the cells of each line. dekit sets every colour as RGB */
+async function realScreen(raw: string): Promise<Cell[][]> {
   const screen = new Terminal({ cols: 120, rows: 30, allowProposedApi: true });
   await new Promise<void>((resolve) => screen.write(raw, resolve));
-  const lines: Run[][] = [];
-  for (let y = 0; y < screen.rows; y++) {
+  return Array.from({ length: screen.rows }, (_, y) => {
     const line = screen.buffer.active.getLine(y);
-    const runs: Run[] = [];
-    for (let x = 0; line && x < screen.cols; x++) {
-      const cell = line.getCell(x);
-      if (!cell) continue;
-      const style = {
-        color: hex(cell.getFgColor()),
-        ground: hex(cell.getBgColor()),
-        bold: cell.isBold() !== 0,
+    return Array.from({ length: screen.cols }, (_, x) => {
+      const cell = line?.getCell(x);
+      return {
+        char: cell?.getChars() || " ",
+        color: hex(cell?.getFgColor() ?? 0),
+        ground: hex(cell?.getBgColor() ?? 0),
+        bold: Boolean(cell?.isBold()),
       };
-      const last = runs.at(-1);
-      if (
-        last &&
-        last.color === style.color &&
-        last.ground === style.ground &&
-        last.bold === style.bold
-      ) {
-        last.text += cell.getChars() || " ";
-      } else {
-        runs.push({ text: cell.getChars() || " ", ...style });
-      }
-    }
-    lines.push(runs);
-  }
-  return lines;
-}
-
-function runWith(lines: Run[][], text: string): Run {
-  const run = lines.flat().find((candidate) => candidate.text === text);
-  if (!run) throw new Error(`The real screen has no "${text}" drawn in one style`);
-  return run;
-}
-
-/** The run that draws the left edge of the box titled `title` */
-function borderBefore(lines: Run[][], title: string): Run {
-  const line = lines.find((runs) => runs.some((run) => run.text === title)) ?? [];
-  const border = line[line.findIndex((run) => run.text === title) - 1];
-  if (!border) throw new Error(`The real screen has no border before "${title}"`);
-  return border;
-}
-
-/** The process list rows of the real screen, in the shape of the simulated frame's rows */
-function realProcessRows(lines: Run[][]) {
-  return tabNames.map((tabName) => {
-    const line = lines.find((runs) => runs.some((run) => run.text.trim() === tabName)) ?? [];
-    const at = line.findIndex((run) => run.text.trim() === tabName);
-    const [label, status] = [line[at], line[at + 1]];
-    return {
-      tabName: label?.text.trim(),
-      labelColor: label?.color,
-      status: status?.text,
-      statusColor: status?.color,
-      ground: label?.ground,
-    };
+    });
   });
 }
 
-function simulatedProcessRows(simulated: Frame) {
-  return simulated.processList.rows.map((row) => ({
-    tabName: row.label.text.trim(),
-    labelColor: row.label.color,
-    status: row.status.text,
-    statusColor: row.status.color,
-    ground: row.ground ?? simulated.ground,
-  }));
+function simulatedScreen(state: ScreenState): Cell[][] {
+  const title = processListTitle(sampleProject.dir, sampleProject.rootPackageJson);
+  return frame(state, title).rows.map((row) =>
+    row.flatMap(({ text, color = "", ground = "", bold = false }) =>
+      [...text].map((char) => ({ char, color, ground, bold })),
+    ),
+  );
 }
 
-/** Each `<key: text>` of a help line */
-function helpKeys(row: { text: string }[]) {
-  const line = row.map((part) => part.text).join("");
-  return [...line.matchAll(/<([^:<>]+): ([^<>]+)>/g)].map(([, key, does]) => ({ key, does }));
+const textOf = (cells: Cell[]) => cells.map((cell) => cell.char).join("");
+
+/** The row at `index`; a negative index counts from the last row */
+function row(screen: Cell[][], index: number): Cell[] {
+  const cells = screen.at(index);
+  if (!cells) throw new Error(`The screen has no row ${index}`);
+  return cells;
 }
 
-const styleOf = ({ color, bold }: { color?: string; bold?: boolean }) => ({
-  color,
-  bold: bold ?? false,
-});
+/** The cells that draw `text` in a row */
+function cellsOf(cells: Cell[], text: string): Cell[] {
+  const at = textOf(cells).indexOf(text);
+  if (at < 0) throw new Error(`"${text}" is not in "${textOf(cells).trimEnd()}"`);
+  return cells.slice(at, at + text.length);
+}
+
+// The process list's box and the left border of the output pane
+const processListEnd = 31;
 
 async function startSampleProject(): Promise<TerminalRun> {
   cwd = createTempWorkspace(sampleProject.dir);
@@ -140,50 +114,114 @@ async function startSampleProject(): Promise<TerminalRun> {
   return run;
 }
 
-it("draws the first frame and a stopped process with the real muxa screen's texts and colours", async () => {
+it("draws the first frame, a stopped process, zoom and the quit menu with the real muxa screen's cells", async () => {
   const run = await startSampleProject();
-  const real = await screenRuns(run.rawOutput());
-  const title = processListTitle(sampleProject.dir, sampleProject.rootPackageJson);
+  const real = await realScreen(run.rawOutput());
   // The real muxa takes keys from its start, as the page's screen does once it has focus
   const focused = act(initialScreen, { type: "focus" });
-  const simulated = frame(focused, title);
+  const simulated = simulatedScreen(focused);
 
-  const [menuIcon, projectName] = simulated.topLine.row;
-  const realMenuIcon = runWith(real, " ≡ dekit ");
-  expect({ ...menuIcon, text: " ≡ dekit " }).toEqual(realMenuIcon);
-  expect({ ...projectName, ground: simulated.topLine.ground }).toEqual(
-    runWith(real, ` ${sampleProject.dir} `),
-  );
+  const projectName = ` ${sampleProject.dir} `;
+  expect(cellsOf(row(simulated, 0), " ≡ ")).toEqual(cellsOf(row(real, 0), " ≡ "));
+  expect(cellsOf(row(simulated, 0), projectName)).toEqual(cellsOf(row(real, 0), projectName));
+  expect(row(simulated, 0).at(60)).toEqual(row(real, 0).at(60));
 
-  for (const pane of [simulated.processList, simulated.output, simulated.help]) {
-    const realTitle = runWith(real, pane.title.text);
-    expect(styleOf(pane.title), pane.title.text).toEqual(styleOf(realTitle));
-    expect(pane.border, pane.title.text).toBe(borderBefore(real, pane.title.text).color);
-    expect(simulated.ground).toBe(realTitle.ground);
+  expect(textOf(row(simulated, 1))).toMatch(/^┌ Tasks ─+┐┌ Terminal ─+┐$/);
+  expect(row(simulated, 1)).toEqual(row(real, 1));
+  for (const index of [2, 3, 4, 5]) {
+    expect(row(simulated, index).slice(0, processListEnd)).toEqual(
+      row(real, index).slice(0, processListEnd),
+    );
+    expect(row(simulated, index).at(-1)).toEqual(row(real, index).at(-1));
   }
-  expect(simulated.processList.title.text).toBe(" Tasks ");
-  expect(simulated.output.title.text).toBe(" Terminal ");
-  expect(simulated.help.title.text).toBe(" Help ");
 
-  expect(simulatedProcessRows(simulated)).toEqual(realProcessRows(real));
-
-  const realHelp =
-    real.find((runs) => runs.some((candidate) => candidate.text === "Restart")) ?? [];
-  const keys = helpKeys(simulated.help.row);
+  // From the last row up: the help line's box, and the bottom border of the two panes above it
+  expect(row(simulated, -4)).toEqual(row(real, -4));
+  expect(textOf(row(simulated, -3))).toMatch(/^┌ Help ─+┐$/);
+  expect(row(simulated, -3)).toEqual(row(real, -3));
+  expect(row(simulated, -1)).toEqual(row(real, -1));
+  const [help, realHelp] = [row(simulated, -2), row(real, -2)];
+  expect([help.at(0), help.at(-1)]).toEqual([realHelp.at(0), realHelp.at(-1)]);
+  const keys = textOf(help).match(/<[^<>]+>/g) ?? [];
   expect(keys.length).toBeGreaterThan(0);
-  expect(helpKeys(realHelp).filter(({ key }) => keys.some((item) => item.key === key))).toEqual(
-    keys,
+  for (const key of keys) expect(cellsOf(help, key), key).toEqual(cellsOf(realHelp, key));
+  // In the real line's order
+  expect(keys.map((key) => textOf(realHelp).indexOf(key))).toEqual(
+    keys.map((key) => textOf(realHelp).indexOf(key)).sort((a, b) => a - b),
   );
-  for (const span of simulated.help.row) {
-    // The real line draws every "<", ":" and ">" in one colour, and joins the ">" and "<" of two keys
-    const realText = /^[ <>:]+$/.test(span.text) ? ": " : span.text;
-    expect(span.color, span.text).toBe(runWith([realHelp], realText).color);
-  }
 
   run.type("x");
   await run.waitFor(/api:dev\s+DOWN/);
-  const stopped = frame(act(focused, { type: "stop" }), title);
-  expect(simulatedProcessRows(stopped)).toEqual(realProcessRows(await screenRuns(run.rawOutput())));
+  const stoppedState = act(focused, { type: "stop" });
+  const stopped = simulatedScreen(stoppedState);
+  const realStopped = await realScreen(run.rawOutput());
+  for (const index of [2, 3, 4]) {
+    expect(row(stopped, index).slice(0, processListEnd)).toEqual(
+      row(realStopped, index).slice(0, processListEnd),
+    );
+  }
 
-  expect(await quit(run)).toBe(0);
+  run.type("z");
+  await run.waitFor(/To exit zoom mode/);
+  const zoomed = simulatedScreen(act(stoppedState, { type: "zoom" }));
+  // dekit draws the tip line first and the box below it a moment later
+  await vi.waitFor(async () => {
+    const realZoomed = await realScreen(run.rawOutput());
+    expect(textOf(row(zoomed, 0)).trimEnd()).toBe(" To exit zoom mode press C-a Tab");
+    expect(row(zoomed, 0)).toEqual(row(realZoomed, 0));
+    expect(textOf(row(zoomed, 1))).toMatch(/^┌ Terminal ─+┐$/);
+    expect(row(zoomed, 1)).toEqual(row(realZoomed, 1));
+    expect(row(zoomed, -1)).toEqual(row(realZoomed, -1));
+    expect([row(zoomed, 2).at(0), row(zoomed, 2).at(-1)]).toEqual([
+      row(realZoomed, 2).at(0),
+      row(realZoomed, 2).at(-1),
+    ]);
+  });
+
+  // Ctrl+A and Tab leave zoom, as the tip line says
+  run.type("\x01\tq");
+  await run.waitFor(/Save and quit/);
+  const menuState = act(stoppedState, { type: "open-quit-menu" });
+  for (const state of [menuState, act(menuState, { type: "quit-menu-next" })]) {
+    const menu = simulatedScreen(state);
+    await vi.waitFor(async () => {
+      const realMenu = await realScreen(run.rawOutput());
+      const top = menu.findIndex((cells) => textOf(cells).includes("┌ Quit "));
+      const realTop = realMenu.findIndex((cells) => textOf(cells).includes("┌ Quit "));
+      const [left, right] = [
+        textOf(row(menu, top)).indexOf("┌ Quit "),
+        textOf(row(menu, top)).indexOf("┐") + 1,
+      ];
+      expect(right - left).toBeGreaterThan(0);
+      const names = ["Quit", "Save and quit", "Detach", "Switch project"];
+      for (const [index, name] of ["Quit", ...names, ""].entries()) {
+        const [cells, realCells] = [
+          row(menu, top + index).slice(left, right),
+          row(realMenu, realTop + index).slice(left, right),
+        ];
+        expect(textOf(cells), name).toContain(name);
+        if (name === "Switch project") {
+          expect(textOf(cells)).toBe(textOf(realCells));
+          const text = "go to another runner";
+          expect(cellsOf(cells, text)).toEqual(cellsOf(realCells, text));
+          expect([cells.at(0), cells.at(-1)]).toEqual([realCells.at(0), realCells.at(-1)]);
+        } else {
+          expect(cells, name).toEqual(realCells);
+        }
+      }
+
+      expect(cellsOf(row(menu, 0), " ≡ ")).toEqual(cellsOf(row(realMenu, 0), " ≡ "));
+      expect(row(menu, 1)).toEqual(row(realMenu, 1));
+      for (const index of [2, 3, 4]) {
+        expect(row(menu, index).slice(0, left)).toEqual(row(realMenu, index).slice(0, left));
+      }
+      for (const key of textOf(row(menu, -2)).match(/<[^<>]+>/g) ?? []) {
+        expect(cellsOf(row(menu, -2), key), key).toEqual(cellsOf(row(realMenu, -2), key));
+      }
+    });
+    run.type("j");
+  }
+
+  run.type("x");
+  expect(await run.exited()).toBe(0);
 });
