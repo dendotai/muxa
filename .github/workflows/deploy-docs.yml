@@ -11,6 +11,7 @@ on:
     branches:
       - dev
       - main
+      - feature/product-page
     paths:
       - "apps/docs/**"
       - ".github/workflows/deploy-docs.yml"

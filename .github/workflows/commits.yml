@@ -11,7 +11,7 @@ concurrency:
 jobs:
   # Commit prefixes set the release version (RELEASING.md), so each commit is checked on its way into dev. A dev → main release PR is not checked again: its commits passed here.
   commitlint:
-    if: github.base_ref == 'dev'
+    if: github.base_ref == 'dev' || github.base_ref == 'feature/product-page'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
