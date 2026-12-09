@@ -8,16 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { commandLine } from "@/command-line";
-import {
-  act,
-  frame,
-  initialScreen,
-  keyAction,
-  processListTitle,
-  type Row,
-  type Span,
-  sampleProject,
-} from "@/simulated-screen";
+import { act, frame, initialScreen, keyAction, type Row, type Span } from "@/simulated-screen";
 
 /**
  * The spans of a row, grouped by ground. A cell is a fraction of a pixel wide, so a ground painted
@@ -39,8 +30,6 @@ const wheelPixelsPerRow = 20;
 // A cell is a fraction of a pixel wide, so its width is read from a run of them
 const measuredCellCount = 100;
 
-const title = processListTitle(sampleProject.dir, sampleProject.rootPackageJson);
-
 export function SimulatedScreen() {
   const [state, dispatch] = useReducer(act, initialScreen);
   const screen = useRef<HTMLDivElement>(null);
@@ -48,7 +37,7 @@ export function SimulatedScreen() {
   /** The wheel's pixels not yet turned into rows */
   const wheelRest = useRef(0);
   const cellMeasure = useRef<HTMLSpanElement>(null);
-  const shown = frame(state, title);
+  const shown = frame(state);
 
   // The process list follows the command line
   const { processes } = useSyncExternalStore(

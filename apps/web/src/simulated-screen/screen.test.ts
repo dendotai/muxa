@@ -11,13 +11,13 @@ function press(state: ScreenState, ...keys: string[]): ScreenState {
   }, state);
 }
 
-const shown = (state: ScreenState) => frame(state, "corner-shop");
+const shown = (state: ScreenState) => frame(state);
 const text = (state: ScreenState) => shown(state).rows.map(rowText);
 
 /** The process list as a visitor reads it: one line per process, and which line is selected */
 const processList = (state: ScreenState) =>
   shown(state)
-    .rows.slice(2, 5)
+    .rows.slice(1, 4)
     .map((row) => {
       const selected = row.some((span) => span.ground === colors.selectedRow);
       return `${selected ? ">" : " "}${rowText(row).slice(1, 29).replace(/ +/g, " ").trimEnd()}`;
@@ -30,7 +30,7 @@ const outputRows = (state: ScreenState) =>
         .slice(2, 15)
         .map((line) => line.slice(1, 119).trimEnd())
     : text(state)
-        .slice(2, 12)
+        .slice(1, 12)
         .map((line) => line.slice(31, 119).trimEnd());
 
 /** The lines of the output pane, without the blank rows below them */
@@ -75,13 +75,15 @@ describe("the first frame", () => {
     expect(text(initialScreen).map((line) => line.length)).toEqual(Array(16).fill(120));
   });
 
-  it("shows the menu icon and the project name in the top line, with no word dekit and no version", () => {
-    expect(text(initialScreen)[0]?.trimEnd()).toBe(" ≡  corner-shop");
+  it("starts at the top border of the boxes, with no top line above it, behind the quit menu too", () => {
+    for (const state of [initialScreen, press(initialScreen, "q")]) {
+      expect(text(state)[0]).toMatch(/^┌ Tasks ─+┐┌ Terminal ─+┐$/);
+    }
   });
 
   it("draws the boxes Tasks, Terminal and Help with box-drawing characters, the title in the top border", () => {
     const lines = text(initialScreen);
-    expect(lines[1]).toBe(`┌ Tasks ${"─".repeat(21)}┐┌ Terminal ${"─".repeat(78)}┐`);
+    expect(lines[0]).toBe(`┌ Tasks ${"─".repeat(21)}┐┌ Terminal ${"─".repeat(78)}┐`);
     expect(lines[11]).toBe(`│${" ".repeat(28)}││${" ".repeat(88)}│`);
     expect(lines[12]).toBe(`└${"─".repeat(28)}┘└${"─".repeat(88)}┘`);
     expect(lines[13]).toBe(`┌ Help ${"─".repeat(112)}┐`);
@@ -92,17 +94,17 @@ describe("the first frame", () => {
     const stopped = shown(press(initialScreen, "x"));
     expect(
       stopped.rows
-        .slice(2, 4)
+        .slice(1, 3)
         .map(rowText)
         .map((line) => line.slice(0, 31)),
     ).toEqual(["│ api:dev               DOWN ││", "│ web:dev                 UP ││"]);
-    const selected = stopped.rows[2]?.filter((span) => span.ground === colors.selectedRow) ?? [];
+    const selected = stopped.rows[1]?.filter((span) => span.ground === colors.selectedRow) ?? [];
     expect(rowText(selected)).toHaveLength(28);
   });
 
   it("lists the three processes as UP, with the first selected and the end of its output shown", () => {
     expect(processList(initialScreen)).toEqual(["> api:dev UP", "  web:dev UP", "  db UP"]);
-    expect(outputRows(initialScreen)).toEqual([apiStartLines[5], ...apiRequestLines, ""]);
+    expect(outputRows(initialScreen)).toEqual([...apiStartLines.slice(4), ...apiRequestLines, ""]);
   });
 
   it("lists in the help line the keys that work, and each of them does something", () => {
@@ -130,7 +132,7 @@ describe("selecting", () => {
   });
 
   it("selects a clicked process and shows its output", () => {
-    const click = shown(initialScreen).clicks.find(({ row }) => row === 4);
+    const click = shown(initialScreen).clicks.find(({ row }) => row === 3);
     expect(click).toMatchObject({ from: 1, to: 29 });
     if (!click) return;
     const state = act(initialScreen, click.action);
@@ -199,18 +201,16 @@ describe("stop, start and restart", () => {
 
   it("keeps the newest lines in the output pane when a process printed more than the pane holds", () => {
     const state = press(dbSelected, "r", "r", "r");
-    const lines = text(state)
-      .slice(2, 12)
-      .map((line) => line.slice(31, 119).trimEnd());
+    const lines = outputRows(state);
     expect(lines.slice(-4)).toEqual([...dbStartLines, ""]);
-    expect(lines[0]).toBe(dbShutdownLines[1]);
+    expect(lines[0]).toBe(dbShutdownLines[0]);
   });
 });
 
 describe("focus", () => {
   it("draws the process list as the focused box only while the screen has focus", () => {
     const style = (state: ScreenState) => {
-      const [border, title] = shown(state).rows[1] ?? [];
+      const [border, title] = shown(state).rows[0] ?? [];
       return { border: border?.color, title: title?.color, bold: title?.bold };
     };
     const focused = act(initialScreen, { type: "focus" });
@@ -225,7 +225,7 @@ describe("scrolling", () => {
 
   it("shows the page before with Page Up, less one row, and stops at the first line", () => {
     const up = press(initialScreen, "PageUp");
-    expect(outputRows(up)).toEqual([...apiStartLines, ...apiRequestLines.slice(0, 4)]);
+    expect(outputRows(up)).toEqual([...apiStartLines, ...apiRequestLines.slice(0, 5)]);
     expect(press(up, "PageUp")).toBe(up);
   });
 
@@ -236,7 +236,7 @@ describe("scrolling", () => {
   });
 
   it("moves by the rows of the wheel, up to each end of the output", () => {
-    expect(outputRows(scrolled(initialScreen, 2))[0]).toBe(apiStartLines[3]);
+    expect(outputRows(scrolled(initialScreen, 2))[0]).toBe(apiStartLines[2]);
     expect(outputRows(scrolled(initialScreen, 50))[0]).toBe(apiStartLines[0]);
     expect(outputRows(scrolled(scrolled(initialScreen, 2), -50))).toEqual(
       outputRows(initialScreen),
@@ -266,7 +266,7 @@ describe("scrolling", () => {
   });
 
   it("gives the cells of the output pane, where the wheel scrolls", () => {
-    expect(shown(initialScreen).outputPane).toEqual({ top: 2, bottom: 12, left: 31, right: 119 });
+    expect(shown(initialScreen).outputPane).toEqual({ top: 1, bottom: 12, left: 31, right: 119 });
     expect(shown(press(initialScreen, "z")).outputPane).toEqual({
       top: 2,
       bottom: 15,
@@ -359,8 +359,8 @@ describe("the quit menu", () => {
   });
 
   it("dims the screen behind it", () => {
-    const behind = shown(menu).rows[1] ?? [];
-    const before = shown(initialScreen).rows[1] ?? [];
+    const behind = shown(menu).rows[0] ?? [];
+    const before = shown(initialScreen).rows[0] ?? [];
     expect(behind.map((span) => span.text)).toEqual(before.map((span) => span.text));
     expect(behind.map((span) => span.color)).toEqual(
       before.map((span) => dimmed(span.color ?? "")),
@@ -510,11 +510,10 @@ describe("the size of the grid", () => {
   it("gives the extra columns to the output pane, and keeps the width of the process list", () => {
     const [narrow, wide] = sizes.map(([columns, rows]) => resized(initialScreen, columns, rows));
     if (!narrow || !wide) throw new Error("No sizes");
-    expect(text(narrow)[1]).toBe(`┌ Tasks ${"─".repeat(21)}┐┌ Terminal ${"─".repeat(58)}┐`);
-    expect(text(wide)[1]).toBe(`┌ Tasks ${"─".repeat(21)}┐┌ Terminal ${"─".repeat(98)}┐`);
-    expect(shown(narrow).outputPane).toEqual({ top: 2, bottom: 12, left: 31, right: 99 });
-    expect(shown(wide).outputPane).toEqual({ top: 2, bottom: 16, left: 31, right: 139 });
-    expect(text(wide)[0]).toHaveLength(140);
+    expect(text(narrow)[0]).toBe(`┌ Tasks ${"─".repeat(21)}┐┌ Terminal ${"─".repeat(58)}┐`);
+    expect(text(wide)[0]).toBe(`┌ Tasks ${"─".repeat(21)}┐┌ Terminal ${"─".repeat(98)}┐`);
+    expect(shown(narrow).outputPane).toEqual({ top: 1, bottom: 12, left: 31, right: 99 });
+    expect(shown(wide).outputPane).toEqual({ top: 1, bottom: 16, left: 31, right: 139 });
     expect(text(wide)[17]).toBe(`┌ Help ${"─".repeat(132)}┐`);
   });
 
@@ -530,7 +529,7 @@ describe("the size of the grid", () => {
   });
 
   it("scrolls a page of the pane's height at that size", () => {
-    const state = resized(initialScreen, 120, 9);
+    const state = resized(initialScreen, 120, 8);
     expect(outputRows(state).slice(0, 3)).toEqual([...apiRequestLines.slice(6), ""]);
     expect(outputRows(press(state, "PageUp")).slice(0, 3)).toEqual(apiRequestLines.slice(4, 7));
     expect(outputRows(press(state, "PageUp", "PageUp")).slice(0, 3)).toEqual(
@@ -540,8 +539,8 @@ describe("the size of the grid", () => {
 
   it("is never smaller than the size that draws the three boxes and the whole quit menu", () => {
     const small = resized(initialScreen, 20, 3);
-    expect(small.size).toEqual({ columns: 66, rows: 9 });
-    expect(text(small)).toHaveLength(9);
+    expect(small.size).toEqual({ columns: 66, rows: 8 });
+    expect(text(small)).toHaveLength(8);
     expect(text(press(small, "q"))[1]).toBe(`┌ Quit ${"─".repeat(58)}┐`);
   });
 
@@ -619,7 +618,7 @@ describe("a new command line", () => {
   it("lists two processes with one tab name, each selected by its place", () => {
     const state = press(run(initialScreen, api, { ...api }), "j", "x");
     expect(processList(state).slice(0, 2)).toEqual(["  api:dev UP", "> api:dev DOWN"]);
-    const click = shown(state).clicks.find(({ row }) => row === 2);
+    const click = shown(state).clicks.find(({ row }) => row === 1);
     expect(click && processList(act(state, click.action))[0]).toBe("> api:dev UP");
   });
 
