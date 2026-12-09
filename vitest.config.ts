@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     projects: [
       "packages/muxa",
+      { test: { name: "web", include: ["apps/web/src/**/*.test.ts"] } },
       {
         test: {
           name: "repo",

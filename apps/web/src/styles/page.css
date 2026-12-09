@@ -1,5 +1,6 @@
 :root {
   --ground: #0d1117;
+  --panel-ground: #161b22;
   --text: #d1d7e0;
   --strong-text: #f0f6fc;
   --dim-text: #9198a1;
@@ -8,6 +9,10 @@
   --divider: #2b333d;
   --window-border: #3d444d;
   --accent: #6caeff;
+  --number: #bc8cff;
+  --icon-tint: #a3acb8;
+  --selected-row: #424a57;
+  --ui-font: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 body {
@@ -63,13 +68,6 @@ h1 {
   font-size: 30px;
   font-weight: 500;
   line-height: 40px;
-}
-
-/* The height of the editor window on the design, so the page keeps its shape while the window is empty. */
-.editor-window {
-  min-height: 560px;
-  border: 1px solid var(--window-border);
-  border-radius: 10px;
 }
 
 .install {

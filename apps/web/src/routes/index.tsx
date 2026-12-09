@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { EditorWindow } from "@/components/editor-window";
 import { ExplainedCommand } from "@/components/explained-command";
 
 export const Route = createFileRoute("/")({ component: ProductPage });
@@ -16,7 +17,7 @@ function ProductPage() {
         </nav>
       </header>
       <h1>Run your entire dev stack with one concise command.</h1>
-      <div className="editor-window" />
+      <EditorWindow />
       <ExplainedCommand />
       <footer className="install">
         <span className="install-command">
