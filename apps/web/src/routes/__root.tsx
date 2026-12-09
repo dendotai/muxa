@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 // A side-effect import, not `page.css?url`: the `?url` link in the prerendered HTML names a file the client build never writes.
 import "@/styles/page.css";
 import "@/styles/editor-window.css";
+import "@/styles/simulated-screen.css";
 
 export const Route = createRootRoute({
   head: () => ({

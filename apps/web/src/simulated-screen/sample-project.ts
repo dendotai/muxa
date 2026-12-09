@@ -95,6 +95,25 @@ export function startLines(tabName: TabName, databaseUp: boolean): Row[] {
   }
 }
 
+const request = (path: string, status: string, time: string): Row => [
+  { text: "GET    ", color: colors.dim },
+  { text: path.padEnd(24) },
+  { text: status, color: colors.statusUp },
+  { text: time.padStart(7), color: colors.dim },
+];
+
+/** The requests `api:dev` has answered by the first frame, so its output is longer than its pane. */
+export const firstRequestLines: Row[] = [
+  request("/health", "200", "1 ms"),
+  request("/products", "200", "12 ms"),
+  request("/products/41", "200", "4 ms"),
+  request("/products/41/reviews", "200", "9 ms"),
+  request("/cart", "200", "3 ms"),
+  request("/products?page=2", "200", "11 ms"),
+  request("/products/57", "200", "4 ms"),
+  request("/cart", "200", "2 ms"),
+];
+
 /** Only the database prints as it stops; the real muxa adds no line of its own to a stopped process. */
 export function stopLines(tabName: TabName): Row[] {
   return tabName === "db"
