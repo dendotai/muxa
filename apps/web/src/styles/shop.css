@@ -1,0 +1,318 @@
+/* The styles of the sample project's shop. They live in the shadow root of the preview, so they name plain elements, and the shop has its own colours. */
+:host {
+  all: initial;
+  display: block;
+  --shop-ground: #f6f7f9;
+  --shop-card: #ffffff;
+  --shop-text: #1f2328;
+  --shop-dim: #59636e;
+  --shop-line: #d1d9e0;
+  --shop-accent: #0b62c4;
+  --shop-failed: #b42318;
+  --shop-failed-ground: #fdecea;
+  background: var(--shop-ground);
+  color: var(--shop-text);
+  color-scheme: light;
+  container-type: inline-size;
+  font:
+    14px / 1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+.page {
+  box-sizing: border-box;
+  padding: 16px;
+}
+
+.page[hidden] {
+  display: none;
+}
+
+.app {
+  display: contents;
+}
+
+a {
+  color: var(--shop-accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+header + a {
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+p {
+  margin: 0 0 8px;
+}
+
+ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid var(--shop-line);
+  border-radius: 6px;
+  background: var(--shop-card);
+  color: var(--shop-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover:where(:enabled) {
+  border-color: var(--shop-accent);
+  color: var(--shop-accent);
+}
+
+button:disabled {
+  color: var(--shop-dim);
+  cursor: default;
+  opacity: 0.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--shop-accent);
+  outline-offset: 1px;
+}
+
+[role="alert"] {
+  padding: 8px 12px;
+  border: 1px solid var(--shop-failed);
+  border-radius: 6px;
+  background: var(--shop-failed-ground);
+  color: var(--shop-failed);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--shop-line);
+}
+
+header strong {
+  font-size: 16px;
+}
+
+/* Each picture is one or two shapes on the card's ground. */
+.picture {
+  display: block;
+  position: relative;
+  background: var(--shop-card);
+}
+
+.picture::before,
+.picture::after {
+  position: absolute;
+  box-sizing: border-box;
+  content: "";
+}
+
+.mug::before {
+  top: 28%;
+  left: 22%;
+  width: 40%;
+  height: 46%;
+  border-radius: 0 0 18% 18%;
+  background: #c2552d;
+}
+
+.mug::after {
+  top: 36%;
+  left: 60%;
+  width: 17%;
+  height: 26%;
+  border: 3px solid #c2552d;
+  border-left: 0;
+  border-radius: 0 50% 50% 0;
+}
+
+.notebook::before {
+  top: 20%;
+  left: 28%;
+  width: 44%;
+  height: 60%;
+  border-radius: 3px;
+  background: #2f6f4f;
+}
+
+.notebook::after {
+  top: 20%;
+  left: 35%;
+  width: 4%;
+  height: 60%;
+  background: rgb(255 255 255 / 0.5);
+}
+
+.sticker-pack::before {
+  top: 22%;
+  left: 20%;
+  width: 38%;
+  height: 38%;
+  border-radius: 50%;
+  background: #d9a400;
+}
+
+.sticker-pack::after {
+  top: 40%;
+  left: 42%;
+  width: 38%;
+  height: 38%;
+  border-radius: 22%;
+  background: #7b5cd6;
+}
+
+.t-shirt::before {
+  inset: 20%;
+  background: #2c6fbb;
+  clip-path: polygon(
+    30% 0,
+    40% 10%,
+    60% 10%,
+    70% 0,
+    100% 22%,
+    86% 40%,
+    76% 32%,
+    76% 100%,
+    24% 100%,
+    24% 32%,
+    14% 40%,
+    0 22%
+  );
+}
+
+article {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  column-gap: 16px;
+}
+
+article .picture {
+  grid-row: 1 / 5;
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--shop-line);
+  border-radius: 8px;
+}
+
+article > :not(.picture) {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--shop-line);
+}
+
+.row span {
+  margin-left: auto;
+  color: var(--shop-dim);
+}
+
+.row ~ button {
+  margin-top: 12px;
+}
+
+/* A card: the picture, a line, the name over the price, and the button at the right end. */
+.card {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  overflow: hidden;
+  padding-right: 10px;
+  border: 1px solid var(--shop-line);
+  border-radius: 8px;
+  background: var(--shop-card);
+}
+
+.card .picture {
+  grid-row: 1 / 3;
+  width: 64px;
+  height: 64px;
+  border-right: 1px solid var(--shop-line);
+}
+
+.card a {
+  grid-column: 2;
+  align-self: end;
+  overflow: hidden;
+  color: var(--shop-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card span:where(:not(.picture)) {
+  grid-row: 2;
+  grid-column: 2;
+  align-self: start;
+  color: var(--shop-dim);
+}
+
+.card button {
+  grid-row: 1 / 3;
+  grid-column: 3;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.unreachable {
+  padding-top: 24px;
+  color: var(--shop-dim);
+}
+
+/* A preview pane at its narrowest still shows the whole card. */
+@container (max-width: 240px) {
+  .page {
+    padding: 10px;
+  }
+
+  .card {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    column-gap: 8px;
+    padding-right: 6px;
+  }
+
+  .card .picture {
+    width: 40px;
+    height: 56px;
+  }
+
+  .card button {
+    width: 28px;
+    height: 28px;
+  }
+}

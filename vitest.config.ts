@@ -8,8 +8,11 @@ export default defineConfig({
         test: {
           name: "web",
           include: ["apps/web/src/**/*.test.ts"],
-          // Writes the generated module that the highlighter reads.
-          globalSetup: ["apps/web/scripts/build-time-tokens.ts"],
+          // Write the generated modules that the highlighter and the preview read.
+          globalSetup: [
+            "apps/web/scripts/build-time-tokens.ts",
+            "apps/web/scripts/build-time-app.ts",
+          ],
         },
       },
       {

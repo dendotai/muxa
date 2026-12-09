@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { firstProcesses, type SampleProcess } from "./sample-project";
-import { act, defaultSize, frame, initialScreen, keyAction, type ScreenState } from "./screen";
+import {
+  act,
+  defaultSize,
+  frame,
+  initialScreen,
+  keyAction,
+  type ProgramLine,
+  running,
+  type ScreenState,
+} from "./screen";
 import { colors, dimmed, rowText } from "./styled-text";
 
 function press(state: ScreenState, ...keys: string[]): ScreenState {
@@ -49,14 +58,14 @@ const apiStartLines = [
   "db     connected to postgres://localhost:5432/shop",
 ];
 const apiRequestLines = [
-  "GET    /health                 200   1 ms",
-  "GET    /products               200  12 ms",
-  "GET    /products/41            200   4 ms",
-  "GET    /products/41/reviews    200   9 ms",
-  "GET    /cart                   200   3 ms",
-  "GET    /products?page=2        200  11 ms",
-  "GET    /products/57            200   4 ms",
-  "GET    /cart                   200   2 ms",
+  "GET /api/products 200",
+  "GET /api/cart 200",
+  "GET /api/products/notebook 200",
+  "GET /api/cart 200",
+  "POST /api/cart 201",
+  "DELETE /api/cart/notebook 204",
+  "GET /api/products 200",
+  "GET /api/cart 200",
 ];
 
 const dbStartLines = [
@@ -629,5 +638,68 @@ describe("a new command line", () => {
     expect(text(detached)[0]?.trimEnd()).toBe(
       "web:dev and db keep running. Run muxa here to open them again.",
     );
+  });
+});
+
+describe("the lines the programs of the sample project print", () => {
+  const request: ProgramLine = { program: "api", row: [{ text: "POST /api/cart 201" }] };
+  const pageLoad: ProgramLine = { program: "web", row: [{ text: "GET /cart 200 in 4ms" }] };
+
+  it("go to the end of the output of the process that runs the program", () => {
+    const printed = act(initialScreen, { type: "print", lines: [pageLoad, request] });
+    expect(output(printed).at(-1)).toBe("POST /api/cart 201");
+    expect(output(press(printed, "j")).slice(-2)).toEqual([
+      "GET / 200 in 12ms",
+      "GET /cart 200 in 4ms",
+    ]);
+  });
+
+  it("go to the process whatever its tab name", () => {
+    const renamed = act(initialScreen, {
+      type: "run",
+      processes: [{ tabName: "shop-api", command: "npm run dev", dir: "api" }],
+    });
+    expect(output(act(renamed, { type: "print", lines: [request] })).at(-1)).toBe(
+      "POST /api/cart 201",
+    );
+  });
+
+  it("are dropped for a program that is stopped or that no process runs", () => {
+    const stopped = press(initialScreen, "x");
+    expect(act(stopped, { type: "print", lines: [request] })).toBe(stopped);
+    const withoutWeb = act(initialScreen, {
+      type: "run",
+      processes: firstProcesses.filter(({ dir }) => dir !== "web"),
+    });
+    expect(act(withoutWeb, { type: "print", lines: [pageLoad] })).toBe(withoutWeb);
+  });
+});
+
+describe("the programs that run", () => {
+  it("are all three at the first frame", () => {
+    expect(running(initialScreen)).toEqual({ api: true, web: true, database: true });
+  });
+
+  it("are without one whose process is stopped, and with it again after a start", () => {
+    const stopped = press(initialScreen, "j", "j", "x");
+    expect(running(stopped)).toEqual({ api: true, web: true, database: false });
+    expect(running(press(stopped, "s")).database).toBe(true);
+  });
+
+  it("are without one that the command line leaves out", () => {
+    const withoutWeb = act(initialScreen, {
+      type: "run",
+      processes: firstProcesses.filter(({ dir }) => dir !== "web"),
+    });
+    expect(running(withoutWeb)).toEqual({ api: true, web: false, database: true });
+  });
+
+  it("are none after a quit, and the same after a detach", () => {
+    expect(running(press(initialScreen, "q", "x"))).toEqual({
+      api: false,
+      web: false,
+      database: false,
+    });
+    expect(running(press(initialScreen, "q", "d")).web).toBe(true);
   });
 });

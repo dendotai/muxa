@@ -3,12 +3,11 @@ import {
   type MouseEvent,
   useEffect,
   useEffectEvent,
-  useReducer,
   useRef,
   useSyncExternalStore,
 } from "react";
 import { commandLine } from "@/command-line";
-import { act, frame, initialScreen, keyAction, type Row, type Span } from "@/simulated-screen";
+import { act, frame, keyAction, type Row, type Span, simulatedScreen } from "@/simulated-screen";
 
 /**
  * The spans of a row, grouped by ground. A cell is a fraction of a pixel wide, so a ground painted
@@ -31,7 +30,12 @@ const wheelPixelsPerRow = 20;
 const measuredCellCount = 100;
 
 export function SimulatedScreen() {
-  const [state, dispatch] = useReducer(act, initialScreen);
+  const state = useSyncExternalStore(
+    simulatedScreen.subscribe,
+    simulatedScreen.get,
+    simulatedScreen.get,
+  );
+  const { dispatch } = simulatedScreen;
   const screen = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   /** The wheel's pixels not yet turned into rows */
