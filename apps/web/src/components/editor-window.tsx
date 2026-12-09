@@ -1,6 +1,7 @@
-import { type CSSProperties, type KeyboardEvent, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
+import { useSampleProjectEdits } from "@/sample-project/edits";
 import { sampleFiles } from "@/sample-project/files";
-import { highlight } from "@/sample-project/highlight";
+import { highlight, loadHighlighter } from "@/sample-project/highlight";
 import { sampleProject } from "@/simulated-screen";
 import { Icon } from "./editor-window-icons";
 import { SimulatedScreen } from "./simulated-screen";
@@ -35,6 +36,15 @@ function FileIcon({ name }: { name: string }) {
   );
 }
 
+/** Puts text in place of the selection as typing does, so the browser's undo takes it back. */
+function insertText(area: HTMLTextAreaElement, text: string) {
+  if (document.execCommand("insertText", false, text)) return;
+  area.setRangeText(text, area.selectionStart, area.selectionEnd, "end");
+  area.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta"]);
+
 type Pane = "file" | "preview";
 
 export function EditorWindow() {
@@ -44,10 +54,21 @@ export function EditorWindow() {
   const [focusPath, setFocusPath] = useState(firstOpenPath);
   const [activePane, setActivePane] = useState<Pane>("file");
   const rowElements = useRef(new Map<string, HTMLDivElement>());
+  const edits = useSampleProjectEdits();
+  const [highlighterLoaded, setHighlighterLoaded] = useState(false);
+  // Set by Escape: the next Tab moves the focus, as it does outside the editor.
+  const tabLeavesEditor = useRef(false);
+  const editorHintId = useId();
 
   const openFile = sampleFiles.find(({ path }) => path === openPath);
   const openFileName = openFile?.path.slice(openFile.path.lastIndexOf("/") + 1);
-  const lines = openFile ? highlight(openFile.path, openFile.text) : [];
+  const openText = openFile ? (edits.text(openFile.path) ?? openFile.text) : undefined;
+  const openFileModified = openFile ? edits.isModified(openFile.path) : false;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the loaded highlighter gives the same text other tokens
+  const lines = useMemo(
+    () => (openFile && openText !== undefined ? highlight(openFile.path, openText) : []),
+    [openFile, openText, highlighterLoaded],
+  );
   const shownRows = treeRows.filter(
     ({ path }) => ![...collapsedDirs].some((dir) => path.startsWith(`${dir}/`)),
   );
@@ -109,6 +130,31 @@ export function EditorWindow() {
     event.preventDefault();
   };
 
+  const onEditorKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (modifierKeys.has(event.key)) return;
+    const tabLeaves = tabLeavesEditor.current;
+    tabLeavesEditor.current = event.key === "Escape";
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    const area = event.currentTarget;
+    if (event.key === "Tab" && !event.shiftKey && !tabLeaves) {
+      event.preventDefault();
+      insertText(area, "  ");
+    } else if (event.key === "Enter") {
+      const lineStart = area.value.lastIndexOf("\n", area.selectionStart - 1) + 1;
+      const indent = /^[ \t]*/.exec(area.value.slice(lineStart, area.selectionStart))?.[0];
+      event.preventDefault();
+      insertText(area, `\n${indent ?? ""}`);
+    }
+  };
+
+  const onEditorFocus = () => {
+    // With no highlighter, an edited text stays in the plain text colour.
+    loadHighlighter().then(
+      () => setHighlighterLoaded(true),
+      () => {},
+    );
+  };
+
   const closeFile = () => {
     setOpenPath(undefined);
     // The close mark leaves the page with its tab, so the focus goes to the tree.
@@ -166,6 +212,12 @@ export function EditorWindow() {
                   </span>
                   {kind === "file" && <FileIcon name={name} />}
                   <span className="tree-label">{name}</span>
+                  {kind === "file" && edits.isModified(path) && (
+                    <>
+                      <span className="visually-hidden">, modified</span>
+                      <span className="modified-dot" aria-hidden="true" />
+                    </>
+                  )}
                 </div>
               );
             })}
@@ -176,7 +228,11 @@ export function EditorWindow() {
             <div className="open-file">
               <div className="editor-tabs">
                 {openFile && openFileName && (
-                  <div className="editor-tab" data-active={activePane === "file" || undefined}>
+                  <div
+                    className="editor-tab"
+                    data-active={activePane === "file" || undefined}
+                    data-modified={openFileModified || undefined}
+                  >
                     <button
                       type="button"
                       className="editor-tab-name"
@@ -185,6 +241,7 @@ export function EditorWindow() {
                     >
                       <FileIcon name={openFileName} />
                       <span>{openFileName}</span>
+                      {openFileModified && <span className="visually-hidden">, modified</span>}
                     </button>
                     <button
                       type="button"
@@ -192,7 +249,8 @@ export function EditorWindow() {
                       aria-label={`Close ${openFile.path}`}
                       onClick={closeFile}
                     >
-                      <Icon name="close" />
+                      <Icon name="close" className="close-mark" />
+                      {openFileModified && <span className="modified-dot" aria-hidden="true" />}
                     </button>
                   </div>
                 )}
@@ -211,7 +269,7 @@ export function EditorWindow() {
                   ),
                 )}
               </div>
-              <ol
+              <div
                 // A newly opened file starts at its first line.
                 key={openPath}
                 className="file-text"
@@ -221,20 +279,45 @@ export function EditorWindow() {
                   } as CSSProperties
                 }
               >
-                {lines.map((tokens, lineIndex) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: a file's lines have no identity but their place
-                  <li key={lineIndex}>
-                    <span>
-                      {tokens.map(({ text, kind }, tokenIndex) => (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: a line's tokens have no identity but their place
-                        <span key={tokenIndex} data-token={kind}>
-                          {text}
-                        </span>
+                {openFile && openText !== undefined && (
+                  <div className="file-layers">
+                    <textarea
+                      className="file-input"
+                      aria-label={`Text of ${openFile.path}`}
+                      aria-describedby={editorHintId}
+                      spellCheck={false}
+                      autoCapitalize="off"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      value={openText}
+                      onChange={(event) => edits.setText(openFile.path, event.target.value)}
+                      onKeyDown={onEditorKeyDown}
+                      onFocus={onEditorFocus}
+                      onBlur={() => {
+                        tabLeavesEditor.current = false;
+                      }}
+                    />
+                    <ol className="file-lines" aria-hidden="true">
+                      {lines.map((tokens, lineIndex) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: a file's lines have no identity but their place
+                        <li key={lineIndex}>
+                          <span>
+                            {tokens.map(({ text, color }, tokenIndex) => (
+                              // biome-ignore lint/suspicious/noArrayIndexKey: a line's tokens have no identity but their place
+                              <span key={tokenIndex} style={color ? { color } : undefined}>
+                                {text}
+                              </span>
+                            ))}
+                          </span>
+                        </li>
                       ))}
+                    </ol>
+                    <span id={editorHintId} className="visually-hidden">
+                      Tab inserts two spaces. Escape, then Tab, moves to the next control.
                     </span>
-                  </li>
-                ))}
-              </ol>
+                  </div>
+                )}
+              </div>
             </div>
             <div className="preview">
               <div className="editor-tabs">

@@ -304,67 +304,105 @@
 
 .file-text {
   height: 203px;
-  margin: 0;
-  padding: 0;
+  overflow-x: hidden;
   font-size: 12px;
   line-height: 18px;
-  list-style: none;
-  counter-reset: line;
   cursor: text;
 }
 
-.file-text li {
-  display: flex;
-  min-height: 18px;
+/* The text field lies under the coloured lines, so its selection is drawn behind their text. */
+.file-layers {
+  position: relative;
+  min-height: 100%;
+}
+
+.file-lines {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: line;
+  pointer-events: none;
+}
+
+/* Each line wraps as the text field wraps it: both leave the same padding for the line numbers. */
+.file-lines li,
+.file-input {
+  box-sizing: border-box;
+  padding: 0 0 0 calc(var(--line-number-width) + 28px);
   overflow-wrap: anywhere;
+  tab-size: 2;
   white-space: pre-wrap;
 }
 
+.file-lines li {
+  position: relative;
+  min-height: 18px;
+}
+
 /* The line number, in a column as wide as the last line number of the file. */
-.file-text li::before {
-  flex: none;
+.file-lines li::before {
+  position: absolute;
+  left: 0;
   width: var(--line-number-width);
   padding: 0 16px 0 12px;
   color: var(--dim-text);
   content: counter(line);
   counter-increment: line;
-  cursor: default;
   text-align: right;
-  user-select: none;
 }
 
-.file-text li > span {
-  flex: 1;
-  min-width: 0;
+.file-lines li > span {
+  display: block;
 }
 
-[data-token="key"] {
-  color: var(--accent);
+.file-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: transparent;
+  caret-color: var(--strong-text);
+  font: inherit;
+  resize: none;
 }
 
-[data-token="string"] {
-  color: var(--string);
+.file-input::selection {
+  background: var(--selected-row);
+  color: transparent;
 }
 
-[data-token="number"],
-[data-token="literal"] {
-  color: var(--number);
+.modified-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
-[data-token="keyword"] {
-  color: var(--key);
+.tree-row .modified-dot {
+  margin: 0 12px 0 auto;
 }
 
-[data-token="tag"] {
-  color: var(--accent);
+/* A modified file's tab shows the dot where its close mark is, and the close mark under the pointer or the focus. */
+.editor-tab[data-modified] .editor-tab-close:not(:hover, :focus-visible) .close-mark,
+.editor-tab[data-modified] .editor-tab-close:is(:hover, :focus-visible) .modified-dot {
+  display: none;
 }
 
-[data-token="comment"] {
-  color: var(--dim-text);
-}
-
-[data-token="punctuation"] {
-  color: var(--icon-tint);
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .preview-bar {

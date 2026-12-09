@@ -6,6 +6,7 @@
 /.tanstack
 /.source
 src/routeTree.gen.ts
+src/sample-project/build-time-tokens.gen.ts
 
 # Cloudflare
 /.wrangler/
