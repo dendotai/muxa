@@ -12,7 +12,9 @@ test("the npm package holds only what a user of the CLI needs", { timeout: 30_00
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
   });
-  const [{ files }] = JSON.parse(output) as [{ files: { path: string }[] }];
+  // npm 12 prints an object with the package's name as its one key; older npm prints an array
+  const packed = JSON.parse(output) as Record<string, { files: { path: string }[] }>;
+  const files = Object.values(packed)[0]?.files ?? [];
 
   expect(files.map((file) => file.path).sort()).toEqual([
     "LICENSE.md",
