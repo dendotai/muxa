@@ -5,6 +5,7 @@
   border-radius: 10px;
   font-size: 12px;
   line-height: 20px;
+  cursor: default;
 }
 
 .window-bar,
@@ -17,6 +18,7 @@
   font-family: var(--ui-font);
   font-size: 13px;
   white-space: nowrap;
+  user-select: none;
 }
 
 .icon {
@@ -105,25 +107,20 @@
   transform: translateY(1px);
 }
 
-.file-tree {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .tree-row {
   position: relative;
   display: flex;
   align-items: center;
   height: 22px;
   line-height: 22px;
+  cursor: pointer;
 }
 
 .tree-row:hover {
   background: var(--divider);
 }
 
-.tree-row[data-open] {
+.tree-row[aria-selected="true"] {
   background: var(--selected-row);
   color: var(--strong-text);
 }
@@ -155,6 +152,10 @@
   padding-right: 6px;
   padding-left: calc(8px + var(--depth) * 8px);
   transform: translateX(3px);
+}
+
+.collapsed-dir-twistie {
+  transform: rotate(-90deg);
 }
 
 .file-icon {
@@ -223,14 +224,34 @@
   box-sizing: border-box;
   min-width: fit-content;
   height: 35px;
-  padding-left: 10px;
   border-right: 1px solid var(--divider);
   background: var(--ground);
-  color: var(--strong-text);
+  color: var(--dim-text);
   line-height: 35px;
 }
 
-.editor-tab::before {
+.editor-tab[data-active] {
+  color: var(--strong-text);
+}
+
+.editor-tab-name,
+.editor-tab-close {
+  all: unset;
+  cursor: pointer;
+}
+
+.editor-tab-name {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 10px;
+}
+
+.editor-tab-name:not(:last-child) {
+  padding-right: 0;
+}
+
+.editor-tab[data-active]::before {
   position: absolute;
   top: 0;
   left: 0;
@@ -242,8 +263,14 @@
 
 .editor-tab-close {
   display: flex;
+  align-items: center;
   justify-content: center;
   width: 28px;
+  height: 100%;
+}
+
+.editor-tab-close:hover {
+  color: var(--strong-text);
 }
 
 .editor-tab-close .icon {
@@ -257,6 +284,16 @@
   padding: 0 8px 0 16px;
   color: var(--dim-text);
   line-height: 22px;
+}
+
+.breadcrumb-file {
+  display: flex;
+  align-items: center;
+}
+
+.breadcrumb-dir::after {
+  padding: 0 6px;
+  content: "›";
 }
 
 .file-text,
@@ -273,6 +310,7 @@
   line-height: 18px;
   list-style: none;
   counter-reset: line;
+  cursor: text;
 }
 
 .file-text li {
@@ -282,15 +320,22 @@
   white-space: pre-wrap;
 }
 
-/* The room for marks beside a line, the line number in five characters, then the room for the fold marks. */
+/* The line number, in a column as wide as the last line number of the file. */
 .file-text li::before {
   flex: none;
-  width: 5ch;
-  padding: 0 26px 0 18px;
+  width: var(--line-number-width);
+  padding: 0 16px 0 12px;
   color: var(--dim-text);
   content: counter(line);
   counter-increment: line;
+  cursor: default;
   text-align: right;
+  user-select: none;
+}
+
+.file-text li > span {
+  flex: 1;
+  min-width: 0;
 }
 
 [data-token="key"] {
@@ -304,6 +349,22 @@
 [data-token="number"],
 [data-token="literal"] {
   color: var(--number);
+}
+
+[data-token="keyword"] {
+  color: var(--key);
+}
+
+[data-token="tag"] {
+  color: var(--accent);
+}
+
+[data-token="comment"] {
+  color: var(--dim-text);
+}
+
+[data-token="punctuation"] {
+  color: var(--icon-tint);
 }
 
 .preview-bar {
@@ -333,18 +394,15 @@
 }
 
 .panel-header {
-  container-type: inline-size;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   box-sizing: border-box;
   height: 35px;
   padding: 0 8px;
   border-top: 1px solid var(--divider);
 }
 
-.panel-tabs,
-.panel-actions {
+.panel-tabs {
   display: flex;
   align-items: center;
 }
@@ -372,29 +430,18 @@
   content: "";
 }
 
-.panel-actions {
-  color: var(--dim-text);
+/* The focus mark of every part of the window that takes the keyboard. */
+.tree-row:focus-visible,
+.editor-tab-name:focus-visible,
+.editor-tab-close:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
-.terminal-name {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-right: 8px;
-}
-
-@container (max-width: 700px) {
-  .panel-tab[data-rank="2"],
-  .panel-actions [data-rank="2"] {
-    display: none;
-  }
-}
-
-@container (max-width: 400px) {
-  .panel-tab:not([data-active]),
-  .terminal-name {
-    display: none;
-  }
+/* A part that is drawn for the look of the window and does nothing. */
+.side-bar-title .action,
+.side-bar-section .icon {
+  opacity: 0.55;
 }
 
 /* Too narrow for the side bar beside the editor. */
