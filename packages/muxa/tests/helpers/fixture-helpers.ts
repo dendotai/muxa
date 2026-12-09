@@ -13,9 +13,10 @@ interface PackageExtras {
   [key: string]: unknown;
 }
 
-// Create a temporary workspace directory
+// Create a temporary workspace directory, deleted when its test file ends at the latest
 export function createTempWorkspace(prefix = "muxa-test"): string {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), `${prefix}-`));
+  leftover.add(tempDir);
   return tempDir;
 }
 
@@ -89,10 +90,26 @@ export function createNpmWorkspace(rootDir: string, packages: string[]): void {
 
 // Safely clean up a fixture directory
 export function cleanupFixture(dir: string): void {
+  deleteFixture(dir, runningRunnerRoots());
+}
+
+function deleteFixture(dir: string, runnerRoots: string[]): void {
   if (fs.existsSync(dir)) {
-    stopRunnersIn(fs.realpathSync(dir));
+    stopRunnersIn(fs.realpathSync(dir), runnerRoots);
     fs.rmSync(dir, { recursive: true, force: true });
   }
+  leftover.delete(dir);
+}
+
+// Every temporary directory a test made and has not deleted. tests/delete-temp-dirs.ts runs
+// `deleteLeftoverDirs` when a test file ends, so a test that fails, or that deletes nothing,
+// leaves none behind
+const leftover = new Set<string>();
+
+export function deleteLeftoverDirs(): void {
+  if (leftover.size === 0) return;
+  const runnerRoots = runningRunnerRoots();
+  for (const dir of [...leftover]) deleteFixture(dir, runnerRoots);
 }
 
 // Directories made for one test; a test file that calls `deleteAfterTest` runs `deleteCreatedDirs`
@@ -105,7 +122,9 @@ export function deleteAfterTest(dir: string): string {
 }
 
 export function deleteCreatedDirs(): void {
-  created.forEach(cleanupFixture);
+  if (created.length === 0) return;
+  const runnerRoots = runningRunnerRoots();
+  for (const dir of created) deleteFixture(dir, runnerRoots);
   created = [];
 }
 
@@ -129,14 +148,17 @@ export function homeLogDir(cwd: string, stateHome: string): string {
   }
 }
 
+function runningRunnerRoots(): string[] {
+  const list = spawnSync(dekitBinaryPath(), ["runner", "list"], { encoding: "utf8" }).stdout ?? "";
+  return [...list.matchAll(/^\[running\] .*? root=(\S+)/gm)].flatMap(([, root]) => root ?? []);
+}
+
 /** A runner outlives a muxa that a test killed, and the deletion of its root */
-function stopRunnersIn(dir: string): void {
-  const dekit = dekitBinaryPath();
-  const list = spawnSync(dekit, ["runner", "list"], { encoding: "utf8" }).stdout ?? "";
-  for (const [, root] of list.matchAll(/^\[running\] .*? root=(\S+)/gm)) {
-    if (root !== undefined && (root === dir || root.startsWith(`${dir}${path.sep}`))) {
+function stopRunnersIn(dir: string, runnerRoots: string[]): void {
+  for (const root of runnerRoots) {
+    if (root === dir || root.startsWith(`${dir}${path.sep}`)) {
       fs.mkdirSync(root, { recursive: true });
-      spawnSync(dekit, ["-C", root, "runner", "stop"]);
+      spawnSync(dekitBinaryPath(), ["-C", root, "runner", "stop"]);
     }
   }
 }
