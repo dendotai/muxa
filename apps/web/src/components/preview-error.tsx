@@ -1,10 +1,10 @@
 import { codeFrame } from "@/sample-project/code-frame";
-import { type AppError, appPath } from "@/sample-project/run-app";
+import type { AppError } from "@/sample-project/run-app";
 import styles from "@/styles/preview-error.css?inline";
 import { Icon } from "./editor-window-icons";
 
-/** An error of `web/src/App.tsx`, with the text of the file that it is an error of. */
-export type ShownError = { kind: "compile" | "runtime"; error: AppError; source: string };
+/** An error of the shop's script, with the text of the file that it names, if it names one. */
+export type ShownError = { kind: "compile" | "runtime"; error: AppError; source?: string };
 
 const headings = { compile: "Failed to compile", runtime: "Runtime error" };
 
@@ -15,12 +15,12 @@ export function PreviewError({
   onClose,
 }: {
   shown: ShownError;
-  onOpen: (line?: number, column?: number) => void;
+  onOpen: (file: string, line?: number, column?: number) => void;
   onClose: () => void;
 }) {
-  const { message, line, column } = error;
-  const place = [appPath, line, column].filter((part) => part !== undefined).join(":");
-  const frame = line === undefined ? [] : codeFrame(source, line, column);
+  const { message, file, line, column } = error;
+  const place = [file, line, column].filter((part) => part !== undefined).join(":");
+  const frame = source === undefined || line === undefined ? [] : codeFrame(source, line, column);
   const numberWidth = String(frame.at(-1)?.number ?? "").length;
   return (
     <>
@@ -34,9 +34,11 @@ export function PreviewError({
             </button>
           </div>
           <div className="message">{message}</div>
-          <button type="button" className="place" onClick={() => onOpen(line, column)}>
-            {place}
-          </button>
+          {file !== undefined && (
+            <button type="button" className="place" onClick={() => onOpen(file, line, column)}>
+              {place}
+            </button>
+          )}
           {frame.length > 0 && (
             <pre className="frame">
               {frame.map(({ number, text, caretAt }) => (

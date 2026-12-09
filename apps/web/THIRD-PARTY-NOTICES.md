@@ -5,7 +5,7 @@ The editor window of the product page (`src/components/editor-window.tsx`, `src/
 ## Visual Studio Code
 
 - **Source**: <https://github.com/microsoft/vscode>
-- **Used**: layout measures and a few CSS declarations of the workbench: the side bar, the tree, the editor tabs, the breadcrumbs, the panel header.
+- **Used**: layout measures and a few CSS declarations of the workbench: the side bar, the tree, the editor tabs, the breadcrumbs, the panel header, and the status bar (`src/vs/workbench/browser/parts/statusbar/media/statusbarpart.css`: its height of 22 pixels, its font size of 12 pixels, the 8 pixels of padding at the sides of an item, and the numbers of one width).
 - **Licence**: MIT
 - **Copyright**: Copyright (c) 2015 - present Microsoft Corporation
 
@@ -19,9 +19,16 @@ The editor window of the product page (`src/components/editor-window.tsx`, `src/
 ## Codicons
 
 - **Source**: <https://github.com/microsoft/vscode-codicons>
-- **Used**: the SVG paths of the icons `add`, `arrow-left`, `chevron-down`, `chevron-up`, `close`, `ellipsis`, `file`, `json`, `refresh`, `split-horizontal`, `terminal` and `trash`, unchanged, drawn in the page's colours.
+- **Used**: the SVG paths of the icons `add`, `arrow-left`, `chevron-down`, `chevron-up`, `close`, `discard`, `error`, `refresh`, `split-horizontal`, `terminal` and `trash`, unchanged, drawn in the page's colours.
 - **Licence**: the icons under Creative Commons Attribution 4.0 International (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>; the code under MIT.
 - **Copyright**: Copyright (c) Microsoft Corporation
+
+## Seti UI
+
+- **Source**: <https://github.com/jesseweed/seti-ui>
+- **Used**: the SVG paths of the file icons `json`, `react`, `typescript` and `yml`, unchanged, drawn in the page's colours.
+- **Licence**: MIT
+- **Copyright**: Copyright (c) 2014 Jesse Weed
 
 ## The MIT Licence
 

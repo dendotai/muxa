@@ -14,6 +14,7 @@
   --icon-tint: #a3acb8;
   --selected-row: #424a57;
   --failed: #ffa198;
+  --hover-ground: color-mix(in srgb, var(--text) 7%, transparent);
   --ui-font: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 

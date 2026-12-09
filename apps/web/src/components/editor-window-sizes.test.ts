@@ -55,8 +55,8 @@ describe("a drag past a limit", () => {
 
   it("keeps the panel between 8 rows and the room the editor area leaves", () => {
     expect(now(resized(defaultSizes, column, "panel", 10)).panel).toBe(112);
-    // 556 - 2 - 35 - 35 - 120 = 364, and 26 whole rows fit in it
-    expect(now(resized(defaultSizes, column, "panel", 5000)).panel).toBe(364);
+    // 556 - 2 - 35 - 35 - 22 - 120 = 342, and 24 whole rows fit in it
+    expect(now(resized(defaultSizes, column, "panel", 5000)).panel).toBe(336);
   });
 
   it("gives the panel whole rows", () => {
@@ -100,11 +100,11 @@ describe("a resize of the window", () => {
 
   it("lowers the panel only where the editor area would fall under its minimum", () => {
     const tall = resized(resized(defaultSizes, column, "height", 900), column, "panel", 5000);
-    expect(now(tall).panel).toBe(700);
+    expect(now(tall).panel).toBe(686);
     const short = resized(tall, column, "height", 360);
-    // 360 - 2 - 35 - 35 - 120 = 168, and 12 whole rows fit in it
-    expect(now(short).panel).toBe(168);
-    expect(now(resized(short, column, "height", 900)).panel).toBe(700);
+    // 360 - 2 - 35 - 35 - 22 - 120 = 146, and 10 whole rows fit in it
+    expect(now(short).panel).toBe(140);
+    expect(now(resized(short, column, "height", 900)).panel).toBe(686);
   });
 
   it("leaves an even gap, so the centred window sits on whole pixels", () => {

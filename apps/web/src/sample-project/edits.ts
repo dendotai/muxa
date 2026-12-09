@@ -11,8 +11,11 @@ export type SampleProjectEdits = {
   isModified(path: string): boolean;
   /** Gives every file the text it started with. */
   reset(): void;
-  /** Calls the listener with the path of each file whose text changes, until the returned function runs. */
-  subscribe(listener: (path: string) => void): () => void;
+  /**
+   * Calls the listener with the path of each file whose text changes, and whether a reset changed
+   * it, until the returned function runs.
+   */
+  subscribe(listener: (path: string, reset: boolean) => void): () => void;
 };
 
 export function createSampleProjectEdits(
@@ -21,21 +24,21 @@ export function createSampleProjectEdits(
   const originalTexts = new Map(files.map(({ path, text }) => [path, text]));
   // Replaced at each change, so a reader can tell a change by comparing two of them.
   let texts: ReadonlyMap<string, string> = originalTexts;
-  const listeners = new Set<(path: string) => void>();
+  const listeners = new Set<(path: string, reset: boolean) => void>();
 
-  const setText = (path: string, text: string) => {
+  const setText = (path: string, text: string, reset = false) => {
     if (!texts.has(path) || texts.get(path) === text) return;
     texts = new Map(texts).set(path, text);
-    for (const listener of listeners) listener(path);
+    for (const listener of listeners) listener(path, reset);
   };
 
   return {
     texts: () => texts,
     text: (path) => texts.get(path),
-    setText,
+    setText: (path, text) => setText(path, text),
     isModified: (path) => texts.get(path) !== originalTexts.get(path),
     reset: () => {
-      for (const [path, text] of originalTexts) setText(path, text);
+      for (const [path, text] of originalTexts) setText(path, text, true);
     },
     subscribe: (listener) => {
       listeners.add(listener);

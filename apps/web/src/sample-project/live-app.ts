@@ -56,7 +56,14 @@ export function createLiveApp({
     for (const listener of listeners) listener();
   };
 
+  let { resets } = preview.get();
   preview.subscribe(() => {
+    // A reset of the preview is the first script again, whatever the visitor's texts made
+    if (preview.get().resets !== resets) {
+      resets = preview.get().resets;
+      newest = first;
+      lastDrawn = first;
+    }
     loadedWith = newest;
     show(newest);
   });

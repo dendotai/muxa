@@ -54,7 +54,7 @@ button:focus-visible {
 }
 
 .close:hover {
-  background: var(--divider);
+  background: var(--hover-ground);
   color: var(--strong-text);
 }
 

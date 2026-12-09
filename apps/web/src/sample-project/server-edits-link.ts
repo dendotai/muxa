@@ -7,7 +7,8 @@ type Screen = Pick<typeof simulatedScreen, "get" | "dispatch">;
 
 /**
  * Links the text of `api/src/server.ts` and the process that runs the api: once a visitor pauses
- * after an edit, the api starts again and prints so. Returns the function that ends the link.
+ * after an edit, the api starts again and prints so. A reset of the text is no edit: the api is the
+ * one that started with that text. Returns the function that ends the link.
  */
 export function linkServerEdits(
   edits: SampleProjectEdits = sampleProjectEdits,
@@ -21,8 +22,14 @@ export function linkServerEdits(
     startedWith = text;
     screen.dispatch({ type: "print", lines: editLines(serverPath, running(screen.get())) });
   });
-  const unsubscribe = edits.subscribe((path) => {
-    if (path === serverPath) restart();
+  const unsubscribe = edits.subscribe((path, reset) => {
+    if (path !== serverPath) return;
+    if (reset) {
+      restart.cancel();
+      startedWith = edits.text(serverPath);
+    } else {
+      restart();
+    }
   });
   return () => {
     unsubscribe();

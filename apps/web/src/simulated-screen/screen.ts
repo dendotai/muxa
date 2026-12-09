@@ -38,6 +38,8 @@ export type ScreenAction =
   | { type: "select"; index: number }
   /** The command line now starts these processes */
   | { type: "run"; processes: SampleProcess[] }
+  /** A new start of muxa with the first command, at the size the screen has and with the focus where it is */
+  | { type: "reset" }
   /** Each program prints a row, in this order; a program that no running process runs prints nothing */
   | { type: "print"; lines: ProgramLine[] }
   /** The panel holds this many cells */
@@ -113,6 +115,20 @@ export const initialScreen: ScreenState = {
   size: defaultSize,
   processes: firstStart(firstProcesses),
 };
+
+/** Whether the screen is as a new start of muxa with the first command shows it, at any size and with or without the focus. */
+export function isFirstScreen(state: ScreenState): boolean {
+  const first: ScreenState = { ...initialScreen, size: state.size, focused: state.focused };
+  const keys = new Set([...Object.keys(first), ...Object.keys(state)]) as Set<keyof ScreenState>;
+  return [...keys].every((key) => state[key] === first[key]);
+}
+
+/** How many processes run and how many are stopped; a quit stopped every process. */
+export function processCounts(state: ScreenState): { running: number; stopped: number } {
+  const quit = state.closed !== undefined && state.closed.leftRunning.length === 0;
+  const running = quit ? 0 : state.processes.filter(({ up }) => up).length;
+  return { running, stopped: state.processes.length - running };
+}
 
 function changed(state: ScreenState, index: number, change: Partial<RunProcess>): ScreenState {
   return {
@@ -269,6 +285,10 @@ export function act(state: ScreenState, action: ScreenAction): ScreenState {
       return action.index < state.processes.length ? { ...state, selected: action.index } : state;
     case "run":
       return run(state, action.processes);
+    case "reset":
+      return isFirstScreen(state)
+        ? state
+        : { ...initialScreen, size: state.size, focused: state.focused };
     case "print":
       return printLines(state, action.lines);
     case "select-next":

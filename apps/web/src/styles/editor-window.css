@@ -133,11 +133,6 @@
   text-transform: uppercase;
 }
 
-.action {
-  margin-right: 4px;
-  padding: 3px;
-}
-
 .side-bar-section {
   display: flex;
   flex: none;
@@ -172,7 +167,7 @@
 }
 
 .tree-row:hover {
-  background: var(--divider);
+  background: var(--hover-ground);
 }
 
 .tree-row[aria-selected="true"] {
@@ -180,21 +175,29 @@
   color: var(--strong-text);
 }
 
-/* One line per level above the row, shown while the pointer is over the tree. */
+/* One guide per directory above the row. The active one shows always, and the others, fainter, while the pointer is over the tree. */
 .tree-indent {
   position: absolute;
   top: 0;
   left: 16px;
-  width: calc(var(--depth) * 8px);
+  display: flex;
   height: 100%;
-  background: repeating-linear-gradient(to right, var(--window-border) 0 1px, transparent 1px 8px);
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 0.1s linear;
 }
 
-.file-tree:hover .tree-indent {
-  opacity: 1;
+.indent-guide {
+  box-sizing: border-box;
+  width: 8px;
+  border-left: 1px solid transparent;
+  transition: border-color 0.1s linear;
+}
+
+.file-tree:hover .indent-guide {
+  border-left-color: color-mix(in srgb, var(--window-border) 40%, transparent);
+}
+
+.file-tree .indent-guide[data-active] {
+  border-left-color: var(--window-border);
 }
 
 .tree-twistie {
@@ -214,9 +217,21 @@
 }
 
 .file-icon {
+  display: flex;
   flex: none;
+  box-sizing: content-box;
+  width: 16px;
   padding-right: 6px;
   color: var(--icon-tint);
+}
+
+/* A glyph is drawn larger than its box, as the icon font of a desktop editor draws it. */
+.file-icon .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: -2px;
+  overflow: visible;
 }
 
 .file-icon[data-file-type="json"] {
@@ -509,7 +524,7 @@
 }
 
 .preview-button:hover:where(:enabled) {
-  background: var(--divider);
+  background: var(--hover-ground);
   color: var(--strong-text);
 }
 
@@ -573,6 +588,89 @@
 .window-main .muxa-screen {
   flex: none;
   height: var(--panel-height);
+}
+
+/* The measures of a desktop editor's status bar. An item that reacts is a button, with the hover ground of a row of the tree. */
+.status-bar {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  height: 22px;
+  overflow: hidden;
+  border-top: 1px solid var(--divider);
+  background: var(--panel-ground);
+  color: var(--dim-text);
+  container-type: inline-size;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 21px;
+}
+
+.status-item {
+  all: unset;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.status-item .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.status-item[data-failed] {
+  color: var(--failed);
+}
+
+button.status-item {
+  cursor: pointer;
+}
+
+button.status-item:hover {
+  background: var(--hover-ground);
+  color: var(--strong-text);
+}
+
+button.status-item[data-failed]:hover {
+  color: var(--failed);
+}
+
+button.status-item[aria-disabled="true"] {
+  background: none;
+  color: var(--dim-text);
+  cursor: default;
+  opacity: 0.5;
+}
+
+.status-gap {
+  flex: 1;
+}
+
+/* In a narrow window the items go in this order, each before the widest texts of the rest would meet. */
+@container (max-width: 620px) {
+  .status-item[data-item="indent"] {
+    display: none;
+  }
+}
+
+@container (max-width: 550px) {
+  .status-item[data-item="language"] {
+    display: none;
+  }
+}
+
+@container (max-width: 450px) {
+  .status-item[data-item="caret"] {
+    display: none;
+  }
+}
+
+@container (max-width: 260px) {
+  .status-item[data-item="processes"] {
+    display: none;
+  }
 }
 
 /* A divider takes no room: its hit area lies over the border between two panes, and its line over that border. */
@@ -707,13 +805,13 @@ body.resizing-editor-window {
 /* The focus mark of every part of the window that takes the keyboard. */
 .tree-row:focus-visible,
 .editor-tab-close:focus-visible,
+.status-item:focus-visible,
 .preview-button:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: -1px;
 }
 
 /* A part that is drawn for the look of the window and does nothing. */
-.side-bar-title .action,
 .side-bar-section .icon {
   opacity: 0.55;
 }

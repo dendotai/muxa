@@ -11,6 +11,8 @@ export type PreviewState = {
   load: number;
   /** Whether the web server answered the last page load */
   served: boolean;
+  /** Counts the resets, so a page load that starts the shop anew is told from any other */
+  resets: number;
 };
 
 /** What the shop's page gets from `fetch`: the part of a `Response` it reads. */
@@ -31,6 +33,13 @@ export type Preview = {
   idle(): Promise<void>;
   /** From now on a request prints its line. Until then the first page loads without one. */
   firstPageLoaded(): void;
+  /**
+   * The first page again, with the history and the database as they were at first. The requests of
+   * that page print nothing, since the first frame of the screen holds their lines.
+   */
+  reset(): void;
+  /** Whether the history and the database are as they were at first */
+  isFirst(): boolean;
 };
 
 // A web server answers in a few milliseconds, each time another few; this list repeats.
@@ -51,9 +60,11 @@ export function createPreview({
   print: (lines: ProgramLine[]) => void;
   firstPagePrinted?: boolean;
 }): Preview {
-  let state: PreviewState = { history: ["/"], load: 0, served: true };
+  let state: PreviewState = { history: ["/"], load: 0, served: true, resets: 0 };
   let shop: Shop = firstShop;
   let silent = firstPagePrinted;
+  /** Set by a reset: the silence ends once the requests of the first page are answered */
+  let silentUntilIdle = false;
   let pending = 0;
   let whenIdle: (() => void)[] = [];
   const listeners = new Set<() => void>();
@@ -64,10 +75,11 @@ export function createPreview({
 
   const load = (history: string[]) => {
     silent = false;
+    silentUntilIdle = false;
     const path = history.at(-1) ?? "/";
     const milliseconds = pageMilliseconds[(state.load + 1) % pageMilliseconds.length] ?? 0;
     const { served, lines } = servePage(running(), path, milliseconds);
-    state = { history, load: state.load + 1, served };
+    state = { ...state, history, load: state.load + 1, served };
     printed(lines);
     for (const listener of listeners) listener();
   };
@@ -101,6 +113,8 @@ export function createPreview({
       if (pending === 0) {
         for (const resolve of whenIdle) resolve();
         whenIdle = [];
+        if (silentUntilIdle) silent = false;
+        silentUntilIdle = false;
       }
       if (!response) throw new TypeError("Failed to fetch");
       const { status } = response;
@@ -115,6 +129,14 @@ export function createPreview({
     firstPageLoaded() {
       silent = false;
     },
+    reset() {
+      shop = firstShop;
+      silent = true;
+      silentUntilIdle = true;
+      state = { history: ["/"], load: state.load + 1, served: true, resets: state.resets + 1 };
+      for (const listener of listeners) listener();
+    },
+    isFirst: () => shop === firstShop && state.history.length === 1 && state.history[0] === "/",
   };
 }
 
