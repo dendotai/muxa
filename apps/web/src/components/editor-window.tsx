@@ -66,6 +66,7 @@ export function EditorWindow() {
   // The one row of the tree that Tab reaches; the arrow keys move it.
   const [focusPath, setFocusPath] = useState(firstOpenPath);
   const rowElements = useRef(new Map<string, HTMLDivElement>());
+  const fileTree = useRef<HTMLDivElement>(null);
   const edits = useSampleProjectEdits();
   const [highlighterLoaded, setHighlighterLoaded] = useState(false);
   // Set by Escape: the next Tab moves the focus, as it does outside the editor.
@@ -111,6 +112,17 @@ export function EditorWindow() {
     setCollapsedDirs(new Set([...collapsedDirs].filter((dir) => !path.startsWith(`${dir}/`))));
     if (line !== undefined) setCaretPlace({ line, column });
   };
+
+  // A tree lower than its rows shows the row of the open file, and scrolls nothing else.
+  useEffect(() => {
+    const tree = fileTree.current;
+    const row = openPath === undefined ? undefined : rowElements.current.get(openPath);
+    if (!tree || !row) return;
+    const { top, bottom } = tree.getBoundingClientRect();
+    const rowBox = row.getBoundingClientRect();
+    if (rowBox.top < top) tree.scrollTop -= top - rowBox.top;
+    else if (rowBox.bottom > bottom) tree.scrollTop += rowBox.bottom - bottom;
+  }, [openPath]);
 
   const openFile = sampleFiles.find(({ path }) => path === openPath);
   const openFileName = openFile?.path.slice(openFile.path.lastIndexOf("/") + 1);
@@ -262,7 +274,7 @@ export function EditorWindow() {
                   <Icon name="chevron-down" />
                   <span>{sampleProject.dir}</span>
                 </div>
-                <div className="file-tree" role="tree" aria-label="Files">
+                <div className="file-tree" ref={fileTree} role="tree" aria-label="Files">
                   {shownRows.map((row) => {
                     const { path, name, depth, kind } = row;
                     return (
@@ -274,7 +286,6 @@ export function EditorWindow() {
                         }}
                         className="tree-row"
                         role="treeitem"
-                        title={path}
                         aria-level={depth + 1}
                         aria-expanded={kind === "dir" ? !collapsedDirs.has(path) : undefined}
                         aria-selected={kind === "file" ? path === openPath : undefined}

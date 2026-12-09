@@ -131,10 +131,11 @@ The page works on a phone, at 375 pixels wide and narrower. What changes, and wh
 
 - At a page width of 640 pixels or less (`src/styles/page.css`, `src/styles/editor-window.css`):
   - The page has 12 pixels at its sides, and the sentence is 22 pixels high.
-  - The editor window is as wide as the page and as high as its parts, with no divider and no edge to drag.
-  - The files are a column of 108 pixels beside the editor: the tree with no title row, no folders and no guides, an indent of 4 pixels a level, and each name cut where the column ends. A row's `title` is the file's path.
-  - The preview lies under the editor, and both are as wide as the window less the files. Three columns side by side would leave the editor 23 characters a line at 375 pixels, and the shop a `+` of 14 pixels. As built the editor holds 29 characters a line, in 11 lines, and the shop has its own size.
-  - The panel and the status bar are as wide as the window. The panel is 13 rows high.
+  - The editor window is as wide as the page and as high as its parts, which lie one under the other, each as wide as the window: the files, the editor, the preview, the panel, and the status bar. No divider and no edge is dragged: a drag between two parts would take the finger that scrolls the page.
+  - The files are the tree as it is on a wide page, under the row with the project's name alone, in a height of 180 pixels, which is six rows for a finger. The tree scrolls in that height, and shows the row of the open file at the load of the page and when another file opens.
+  - The editor is 11 lines high and holds 44 characters a line at 375 pixels, with a narrower room for the line numbers.
+  - The preview's page is 280 pixels high, with the shop at its own size.
+  - The panel is 13 rows high.
 - With a coarse pointer, at any width: a row of the tree is 30 pixels high, and the preview's buttons are 32 pixels. At 640 pixels or less the status bar is 32 pixels high too, so Save and Reset are.
 - The simulated screen under 90 columns (`narrowColumns` in `src/simulated-screen/screen.ts`) leaves the real muxa's layout, which has no room there. From 90 columns on every cell is the real one's.
   - The process list is as wide as its longest row: a space, the longest tab name, and the room of `DOWN`, inside its border. That is 16 cells for `api:dev`, against the real 30, and the output has the rest.
