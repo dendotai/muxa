@@ -8,7 +8,6 @@ import {
   rowText,
   running,
 } from "../simulated-screen";
-import { autoSaveDelay, linkAutoSave } from "./auto-save";
 import { linkDevScript } from "./dev-script-link";
 import { serverPath } from "./edit-lines";
 import { createSampleProjectEdits } from "./edits";
@@ -32,7 +31,6 @@ function page() {
   );
   linkDevScript(commandLine, edits);
   linkServerEdits(edits, screen);
-  linkAutoSave(edits);
   const stores = { edits, commandLine, preview, screen };
   const output = () =>
     screen.get().processes.map((process) => process.output.map(rowText).join("\n"));
@@ -157,9 +155,8 @@ describe("the reset of the sample project", () => {
     expect(preview.get().history).toEqual(["/"]);
     expect(screen.get().processes).toBe(initialScreen.processes);
 
-    // Nothing follows the reset: no save of a file, no restart of the api, no line of the first page
+    // Nothing follows the reset: no restart of the api, and no line of the first page
     await Promise.all([preview.fetch("/api/products"), preview.fetch("/api/cart")]);
-    vi.advanceTimersByTime(autoSaveDelay);
     expect(output()).toEqual(firstOutput);
     expect(isFirstSampleProject(stores)).toBe(true);
   });

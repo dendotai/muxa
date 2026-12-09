@@ -38,7 +38,7 @@ function page() {
 describe("the shop of the saved files", () => {
   it("is drawn again at a save, with the hot reload of the saved file, and not as the visitor types", async () => {
     const { edits, liveApp, first, type, webLines } = page();
-    type(headerPath, "Corner shop", "Corner store");
+    type(headerPath, "<strong>Shop", "<strong>Store");
     await new Promise((resolve) => setTimeout(resolve));
     expect(webLines()).toEqual([]);
     expect(liveApp.get().app).toBe(first);
@@ -75,7 +75,7 @@ describe("the shop of the saved files", () => {
     const { edits, screen, type, webLines } = page();
     screen.dispatch({ type: "select-next" });
     screen.dispatch({ type: "stop" });
-    type(headerPath, "Corner shop", "Corner store");
+    type(headerPath, "<strong>Shop", "<strong>Store");
     edits.save(headerPath);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(webLines()).toEqual([]);

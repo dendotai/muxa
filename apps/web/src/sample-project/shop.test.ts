@@ -44,16 +44,14 @@ describe("the shop", () => {
   it("lists four products on the main page, under its name and the cart link", async () => {
     const { page } = shop();
     expect(await page()).toBe(
-      "Corner shop Cart (0) Mug $12.00 + Notebook $6.50 + Sticker pack $4.00 + T-shirt $24.00 +",
+      "Shop Cart (0) Mug $12.00 + Notebook $6.50 + Sticker pack $4.00 + T-shirt $24.00 +",
     );
   });
 
   it("shows a product with its price, its stock and Add to cart", async () => {
     const { preview, page, printed } = shop();
     preview.open("/products/mug");
-    expect(await page()).toBe(
-      "Corner shop Cart (0) Back to the shop Mug $12.00 8 in stock Add to cart",
-    );
+    expect(await page()).toBe("Shop Cart (0) Back to the shop Mug $12.00 8 in stock Add to cart");
     expect(printed()).toEqual([
       "web: GET /products/mug 200 in 4ms",
       "api: GET /api/products/mug 200",
@@ -88,7 +86,7 @@ describe("the shop", () => {
     await add("mug");
     preview.open("/cart");
     expect(await page()).toBe(
-      "Corner shop Cart (2) Back to the shop Cart 2 × Mug $12.00 Remove Place order",
+      "Shop Cart (2) Back to the shop Cart 2 × Mug $12.00 Remove Place order",
     );
     printed();
     await preview.fetch("/api/cart/mug", { method: "DELETE" });
@@ -107,9 +105,7 @@ describe("the shop", () => {
     expect(printed()).toEqual(["api: POST /api/orders 201"]);
     expect(order).toEqual({ number: 1001 });
     preview.open("/orders/1001");
-    expect(await page()).toBe(
-      "Corner shop Cart (0) Back to the shop Thank you! Order 1001 is placed.",
-    );
+    expect(await page()).toBe("Shop Cart (0) Back to the shop Thank you! Order 1001 is placed.");
     expect(printed()).toEqual(["web: GET /orders/1001 200 in 4ms", "api: GET /api/cart 200"]);
   });
 
@@ -141,7 +137,7 @@ describe("the shop with the database stopped", () => {
     stop("database");
     preview.open("/products/mug");
     expect(await page()).toBe(
-      "Corner shop Cart (0) Back to the shop Something went wrong: GET /api/products/mug answered 500",
+      "Shop Cart (0) Back to the shop Something went wrong: GET /api/products/mug answered 500",
     );
     expect(printed()).toEqual([
       "web: GET /products/mug 200 in 4ms",
@@ -160,7 +156,7 @@ describe("the shop with the api or the web server stopped", () => {
     await expect(add("mug")).rejects.toThrow("Failed to fetch");
     preview.open("/cart");
     expect(await page()).toBe(
-      "Corner shop Cart (0) Back to the shop Something went wrong: Failed to fetch",
+      "Shop Cart (0) Back to the shop Something went wrong: Failed to fetch",
     );
     expect(printed()).toEqual(["web: GET /cart 200 in 4ms"]);
   });

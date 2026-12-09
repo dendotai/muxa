@@ -88,6 +88,18 @@ export function box(
   ];
 }
 
+/** The cells `from` up to `to` of a row, as a row. */
+export function rowSlice(row: Row, from: number, to: number): Row {
+  const slice: Row = [];
+  let at = 0;
+  for (const span of row) {
+    const text = span.text.slice(Math.max(0, from - at), Math.max(0, to - at));
+    if (text) slice.push({ ...span, text });
+    at += span.text.length;
+  }
+  return slice;
+}
+
 /** A row as plain text, for a reader of the screen and for tests. */
 export function rowText(row: Row): string {
   return row.map((span) => span.text).join("");

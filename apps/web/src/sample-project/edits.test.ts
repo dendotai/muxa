@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createSampleProjectEdits } from "./edits";
 
 const files = [
@@ -40,6 +40,32 @@ describe("the edits of the sample project", () => {
     expect(edits.isUnsaved("src/b.ts")).toBe(false);
     expect(typed).toEqual(["a.json"]);
     expect(saved).toEqual([]);
+  });
+
+  it("never saves a typed text by itself, however long the visitor waits", () => {
+    vi.useFakeTimers();
+    try {
+      const { edits, saved } = edited();
+      edits.setText("a.json", "[]");
+      vi.advanceTimersByTime(10_000);
+      expect(edits.savedText("a.json")).toBe("{}");
+      expect(edits.isUnsaved("a.json")).toBe(true);
+      expect(saved).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the unsaved text of a file while the visitor edits and saves another", () => {
+    const { edits, saved } = edited();
+    edits.setText("a.json", "[]");
+    edits.setText("src/b.ts", "const b = 2;");
+    edits.save("src/b.ts");
+    expect(edits.text("a.json")).toBe("[]");
+    expect(edits.savedText("a.json")).toBe("{}");
+    expect(edits.isUnsaved("a.json")).toBe(true);
+    expect(edits.isUnsaved("src/b.ts")).toBe(false);
+    expect(saved).toEqual([["src/b.ts", false]]);
   });
 
   it("makes the text in the editor the saved text at a save, and tells a listener of the saves", () => {

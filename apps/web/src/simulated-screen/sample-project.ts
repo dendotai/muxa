@@ -1,7 +1,7 @@
 import { colors, type Row } from "./styled-text";
 
 export const sampleProject = {
-  dir: "corner-shop",
+  dir: "shop",
   filePaths: [
     "api/src/server.ts",
     "api/package.json",
@@ -20,7 +20,7 @@ export const sampleProject = {
     "package.json",
   ],
   rootPackageJson: `{
-  "name": "corner-shop",
+  "name": "shop",
   "workspaces": ["api", "web"],
   "scripts": {
     "dev": "muxa -s api dev -s web dev -c 'docker compose up postgres' db"

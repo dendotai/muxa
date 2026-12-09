@@ -6,15 +6,14 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { offsetAt } from "@/sample-project/code-frame";
 import { useSampleProjectEdits } from "@/sample-project/edits";
+import { fileKind } from "@/sample-project/file-kind";
 import { sampleFiles } from "@/sample-project/files";
 import { highlight, loadHighlighter } from "@/sample-project/highlight";
-import { createOpenFile } from "@/sample-project/open-file";
 import { sampleProject } from "@/simulated-screen";
-import { FileTypeIcon, Icon, isFileType } from "./editor-window-icons";
+import { FileTypeIcon, hasFileGlyph, Icon } from "./editor-window-icons";
 import { PreviewBar, PreviewPage } from "./preview";
 import { SimulatedScreen } from "./simulated-screen";
 import { type Caret, StatusBar } from "./status-bar";
@@ -44,10 +43,10 @@ const treeRows = sampleFiles.reduce<{ rows: TreeRow[]; dirs: Set<string> }>(
 const parentPath = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"), 0));
 
 function FileIcon({ name }: { name: string }) {
-  const type = name.slice(name.lastIndexOf(".") + 1);
+  const kind = fileKind(name);
   return (
-    <span className="file-icon" data-file-type={type}>
-      {isFileType(type) && <FileTypeIcon type={type} />}
+    <span className="file-icon" data-file-type={kind}>
+      {hasFileGlyph(kind) ? <FileTypeIcon type={kind} /> : <Icon name="file" />}
     </span>
   );
 }
@@ -61,15 +60,8 @@ function insertText(area: HTMLTextAreaElement, text: string) {
 
 const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta"]);
 
-const openFileStore = createOpenFile(firstOpenPath);
-const setOpenPath = openFileStore.open;
-
 export function EditorWindow() {
-  const openPath = useSyncExternalStore(
-    openFileStore.subscribe,
-    openFileStore.get,
-    openFileStore.get,
-  );
+  const [openPath, setOpenPath] = useState<string | undefined>(firstOpenPath);
   const [collapsedDirs, setCollapsedDirs] = useState(firstCollapsedDirs);
   // The one row of the tree that Tab reaches; the arrow keys move it.
   const [focusPath, setFocusPath] = useState(firstOpenPath);
@@ -282,6 +274,7 @@ export function EditorWindow() {
                         }}
                         className="tree-row"
                         role="treeitem"
+                        title={path}
                         aria-level={depth + 1}
                         aria-expanded={kind === "dir" ? !collapsedDirs.has(path) : undefined}
                         aria-selected={kind === "file" ? path === openPath : undefined}
@@ -315,7 +308,13 @@ export function EditorWindow() {
                             />
                           )}
                         </span>
-                        {kind === "file" && <FileIcon name={name} />}
+                        {kind === "file" ? (
+                          <FileIcon name={name} />
+                        ) : (
+                          <span className="folder-icon">
+                            <Icon name={collapsedDirs.has(path) ? "folder" : "folder-opened"} />
+                          </span>
+                        )}
                         <span className="tree-label">{name}</span>
                         {kind === "file" && edits.isUnsaved(path) && (
                           <>
@@ -453,11 +452,12 @@ export function EditorWindow() {
             <StatusBar
               openFile={
                 openFile && openText !== undefined
-                  ? { path: openFile.path, text: openText }
+                  ? { path: openFile.path, text: openText, unsaved: openFileUnsaved }
                   : undefined
               }
               caret={caret}
               onOpenFile={openFileAt}
+              onSave={edits.save}
               onFocusScreen={() =>
                 windowElement.current?.querySelector<HTMLElement>(".muxa-screen")?.focus()
               }
@@ -493,9 +493,8 @@ export function EditorWindow() {
         </div>
       </div>
       <p className="editor-window-hint">
-        A simulation. Edit a file and save it with ⌘S or Ctrl+S, or wait a second. Open a product,
-        and web and api print each request. Select db, stop it with x, press + on a product, then
-        read api.
+        A simulation. Edit a file and save it with ⌘S or Ctrl+S. Open a product, and web and api
+        print each request. Select db, stop it with x, press + on a product, then read api.
       </p>
     </>
   );

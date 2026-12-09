@@ -49,7 +49,7 @@ describe("the processes of a command line", () => {
           "muxa -c 'npm test' -s . dev -s ./web dev -w api 'npx tsc -w' -w . ls -d postgres -i A=1 ghcr.io/acme/cache:1.2",
         ),
       ),
-    ).toEqual(["npm test", ".:dev", "web:dev", "api", "corner-shop", "postgres", "cache"]);
+    ).toEqual(["npm test", ".:dev", "web:dev", "api", "shop", "postgres", "cache"]);
     expect(tabNames(readCommandLine("muxa 'npm run dev' -k htop"))).toEqual([
       "npm run dev",
       "htop",

@@ -23,6 +23,7 @@ export {
   initialScreen,
   isFirstScreen,
   keyAction,
+  narrowColumns,
   type ProgramLine,
   processCounts,
   running,
@@ -31,4 +32,4 @@ export {
   type ScreenState,
 } from "./screen";
 export { createSimulatedScreen, simulatedScreen } from "./store";
-export { type Row, rowText, type Span } from "./styled-text";
+export { type Row, rowSlice, rowText, type Span } from "./styled-text";

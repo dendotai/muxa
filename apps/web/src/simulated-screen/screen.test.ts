@@ -404,7 +404,7 @@ describe("the quit menu", () => {
   it("takes no key of the screen below it, and no scroll", () => {
     for (const key of ["z", "a", "PageUp"]) expect(keyAction(menu, key), key).toBeUndefined();
     expect(act(menu, { type: "scroll", rows: 1 })).toBe(menu);
-    expect(shown(menu).clicks).toEqual([]);
+    expect(shown(menu).clicks.every(({ action }) => action.type === "close-quit-menu")).toBe(true);
     expect(shown(menu).outputPane).toBeUndefined();
   });
 
@@ -546,11 +546,12 @@ describe("the size of the grid", () => {
     );
   });
 
-  it("is never smaller than the size that draws the three boxes and the whole quit menu", () => {
+  it("is never smaller than the size that draws the widest help item and the quit menu's names", () => {
     const small = resized(initialScreen, 20, 3);
-    expect(small.size).toEqual({ columns: 66, rows: 8 });
+    expect(small.size).toEqual({ columns: 36, rows: 8 });
     expect(text(small)).toHaveLength(8);
-    expect(text(press(small, "q"))[1]).toBe(`┌ Quit ${"─".repeat(58)}┐`);
+    expect(text(small).every((row) => row.length === 36)).toBe(true);
+    expect(text(press(small, "q")).join("\n")).toContain("s  Save and quit");
   });
 
   it("keeps its size when muxa starts again, and is the same state at the same size", () => {

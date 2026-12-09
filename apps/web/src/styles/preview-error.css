@@ -95,3 +95,10 @@ button:focus-visible {
 .frame .caret {
   color: var(--failed);
 }
+
+/* A larger target for a finger. */
+@media (pointer: coarse) {
+  .close {
+    padding: 8px;
+  }
+}

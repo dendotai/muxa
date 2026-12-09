@@ -77,14 +77,54 @@ export type ScreenSize = { columns: number; rows: number };
 /** The size of the first frame. The real muxa's tests draw it 120 cells wide, so its rows compare cell by cell. */
 export const defaultSize: ScreenSize = { columns: 120, rows: 16 };
 /**
- * The real muxa draws at any size and cuts what does not fit. This is the smallest size that cuts
- * nothing but the help line: the quit menu's width, and the three boxes with a row per process.
+ * Under this many columns the screen leaves the real muxa's layout, which has no room there: the
+ * process list is as narrow as its rows, the help line goes on in the next row before it would cut
+ * an item, and the quit menu has only its entries' names. From this many columns on, every cell is
+ * the real muxa's.
  */
-export const minimumSize: ScreenSize = { columns: 66, rows: 8 };
+export const narrowColumns = 90;
+const isNarrow = ({ columns }: ScreenSize) => columns < narrowColumns;
+
+/** The smallest grid: as wide as the widest item of the help line and the quit menu's names, and as high as a wide grid needs for a row per process. */
+export const minimumSize: ScreenSize = { columns: 36, rows: 8 };
 // The real process list is this wide on a screen of any width
 const processListWidth = 30;
+// A row of the process list ends with this or with " UP "
+const widestStatus = " DOWN ";
+
+/** The width of the process list with its border: the real one, or on a narrow screen its longest row, and its title at least. */
+function listWidth({ size, processes }: ScreenState): number {
+  if (!isNarrow(size)) return processListWidth;
+  const longestName = Math.max(0, ...processes.map(({ tabName }) => tabName.length));
+  const rowWidth = 1 + longestName + widestStatus.length;
+  return Math.min(processListWidth, Math.max(rowWidth, " Tasks ".length + 1) + 2);
+}
+
+type HelpItem = Key & { does: string; from: number; to: number };
+
+/**
+ * The help line as rows of its items, each with the cells `from` up to `to` it takes inside the
+ * box. The real one is one row, which every screen that is not narrow has room for; a narrow
+ * screen starts a new row before an item that does not fit.
+ */
+function helpRows(size: ScreenSize): HelpItem[][] {
+  const room = size.columns - 2;
+  const rows: HelpItem[][] = [[]];
+  for (const key of keys) {
+    const row = rows.at(-1) ?? [];
+    const from = row.length === 0 ? 1 : (row.at(-1)?.to ?? 0) + 2;
+    const to = from + `<${key.key}: ${key.does}>`.length;
+    if (isNarrow(size) && row.length > 0 && to > room) {
+      rows.push([{ ...key, from: 1, to: 1 + to - from }]);
+    } else {
+      row.push({ ...key, from, to });
+    }
+  }
+  return rows;
+}
+
 // The help line's box below the panes, and the borders of the pane
-const outputHeight = ({ rows }: ScreenSize) => rows - 3 - 2;
+const outputHeight = (size: ScreenSize) => size.rows - (helpRows(size).length + 2) - 2;
 // Older lines are dropped, so the state stays small however long a visitor plays.
 const keptLineCount = 100;
 
@@ -230,7 +270,7 @@ function neighbour(state: ScreenState, step: 1 | -1): number {
 /** The output of the selected process as its pane shows it, a longer line on several rows, and where it stands */
 function shownOutput(state: ScreenState) {
   const { columns, rows: rowCount } = state.size;
-  const width = state.zoomed ? columns - 2 : columns - processListWidth - 2;
+  const width = state.zoomed ? columns - 2 : columns - listWidth(state) - 2;
   const height = state.zoomed ? rowCount - 1 - 2 : outputHeight(state.size);
   const { output = [], scrolledBack = 0 } = state.processes[state.selected] ?? {};
   // The row below the last line is the one the process prints its next line on
@@ -408,6 +448,11 @@ export type Frame = {
   rows: Row[];
   /** What a click on the cells `from` up to `to` of a row does */
   clicks: { row: number; from: number; to: number; action: ScreenAction }[];
+  /**
+   * The cells that are a button, for a visitor with no keyboard: each does what its key does, and
+   * `name` says so to a reader of the screen. The cells look as the real muxa draws them.
+   */
+  buttons: { row: number; from: number; to: number; action: ScreenAction; name: string }[];
   /** The cells that show the output, where the wheel scrolls it: rows `top` up to `bottom`, columns `left` up to `right` */
   outputPane?: { top: number; bottom: number; left: number; right: number };
 };
@@ -433,11 +478,13 @@ function closedFrame(leftRunning: string[], { columns, rows }: ScreenSize): Fram
       : []),
     [{ text: "Press Enter or click here to run muxa again.", color: colors.dim }],
   ];
+  // A terminal goes on with a longer line in its next row
+  const shown = lines.flatMap((line) => wrap(line, columns));
   return {
     columns,
     ground,
     rows: Array.from({ length: rows }, (_, index) =>
-      rowOf(fit(cells(lines[index] ?? []), columns, ground)),
+      rowOf(fit(cells(shown[index] ?? []), columns, ground)),
     ),
     clicks: Array.from({ length: rows }, (_, row) => ({
       row,
@@ -445,6 +492,7 @@ function closedFrame(leftRunning: string[], { columns, rows }: ScreenSize): Fram
       to: columns,
       action: { type: "reopen" },
     })),
+    buttons: [],
   };
 }
 
@@ -485,10 +533,10 @@ function panesGrid(state: ScreenState): Cell[][] {
       ? cells([{ text: " UP ", color: colors.statusUp }], rowGround)
       : cells([{ text: " DOWN ", color: colors.statusDown }], rowGround);
     const label = cells([{ text: ` ${tabName}` }], rowGround);
-    return [...fit(label, processListWidth - 2 - status.length, rowGround), ...status];
+    return [...fit(label, listWidth(state) - 2 - status.length, rowGround), ...status];
   });
   const processList = box(
-    { title: "Tasks", focused: state.focused, width: processListWidth },
+    { title: "Tasks", focused: state.focused, width: listWidth(state) },
     Array.from({ length: outputHeight(state.size) }, (_, index) => processRows[index] ?? []),
     ground,
   );
@@ -496,9 +544,9 @@ function panesGrid(state: ScreenState): Cell[][] {
 
   const help = box(
     { title: "Help", focused: false, width: columns },
-    [
+    helpRows(state.size).map((items) =>
       cells(
-        keys.flatMap(({ key, does }, index) => [
+        items.flatMap(({ key, does }, index) => [
           dim(index === 0 ? " <" : "  <"),
           { text: key, color: colors.key },
           dim(": "),
@@ -506,18 +554,22 @@ function panesGrid(state: ScreenState): Cell[][] {
           dim(">"),
         ]),
       ),
-    ],
+    ),
     ground,
   );
 
   return [...processList.map((row, index) => [...row, ...(output[index] ?? [])]), ...help];
 }
 
-/** The quit menu in the middle of the grid, over the rest of the screen in its dimmed colours */
-function underQuitMenu(grid: Cell[][], selectedEntry: number): Cell[][] {
-  const nameWidth = Math.max(...quitEntries.map(({ name }) => name.length)) + 4;
-  const doesWidth = Math.max(...quitEntries.map(({ does }) => does.length));
-  const lines = quitEntries.map(({ key, name, does, action }, index) => {
+/**
+ * The quit menu in the middle of the grid, over the rest of the screen in its dimmed colours, and
+ * the cells of its entries. On a narrow screen an entry has its key and its name alone.
+ */
+function underQuitMenu(grid: Cell[][], selectedEntry: number, narrow: boolean) {
+  const nameWidth = Math.max(...quitEntries.map(({ name }) => name.length)) + (narrow ? 0 : 4);
+  const doesWidth = narrow ? 0 : Math.max(...quitEntries.map(({ does }) => does.length));
+  const lines = quitEntries.map(({ key, name, does: fullDoes, action }, index) => {
+    const does = narrow ? "" : fullDoes;
     const selected = index === selectedEntry;
     // An entry with no action on the page is drawn in the dim colour, as a locked one
     const color = action ? colors.text : colors.dim;
@@ -541,16 +593,20 @@ function underQuitMenu(grid: Cell[][], selectedEntry: number): Cell[][] {
   );
   const top = Math.floor((grid.length - menu.length) / 2);
   const left = Math.floor(((grid[0]?.length ?? 0) - (menu[0]?.length ?? 0)) / 2);
-  return grid.map((row, rowIndex) =>
-    row.map(
-      (cell, column) =>
-        menu[rowIndex - top]?.[column - left] ?? {
-          ...cell,
-          color: dimmed(cell.color),
-          ground: dimmed(cell.ground),
-        },
+  return {
+    cells: grid.map((row, rowIndex) =>
+      row.map(
+        (cell, column) =>
+          menu[rowIndex - top]?.[column - left] ?? {
+            ...cell,
+            color: dimmed(cell.color),
+            ground: dimmed(cell.ground),
+          },
+      ),
     ),
-  );
+    // Inside the menu's border
+    entries: { top: top + 1, from: left + 1, to: left + (menu[0]?.length ?? 0) - 1 },
+  };
 }
 
 /** What the screen shows: every cell with its colours, as the real muxa draws them. */
@@ -559,17 +615,31 @@ export function frame(state: ScreenState): Frame {
   if (state.closed) return closedFrame(state.closed.leftRunning, state.size);
   const grid = state.zoomed ? zoomGrid(state) : panesGrid(state);
   if (state.quitMenuEntry !== undefined) {
+    const menu = underQuitMenu(grid, state.quitMenuEntry, isNarrow(state.size));
     return {
       columns,
       ground: dimmed(ground),
-      rows: underQuitMenu(grid, state.quitMenuEntry).map(rowOf),
-      clicks: [],
+      rows: menu.cells.map(rowOf),
+      // A click beside the menu closes it, as `q` does
+      clicks: grid.map((_, row) => ({
+        row,
+        from: 0,
+        to: columns,
+        action: { type: "close-quit-menu" },
+      })),
+      buttons: quitEntries.flatMap(({ name, does, action }, index) =>
+        action
+          ? [{ row: menu.entries.top + index, ...menu.entries, action, name: `${name}: ${does}` }]
+          : [],
+      ),
     };
   }
   const { width, height } = shownOutput(state);
   // Below the top border of the box, and in zoom below the tip line too
   const top = state.zoomed ? 2 : 1;
-  const left = state.zoomed ? 1 : processListWidth + 1;
+  const left = state.zoomed ? 1 : listWidth(state) + 1;
+  // Under the panes and the top border of the help line's box
+  const helpTop = height + 2 + 1;
   return {
     columns,
     ground,
@@ -579,9 +649,21 @@ export function frame(state: ScreenState): Frame {
       : state.processes.slice(0, height).map((_, index) => ({
           row: top + index,
           from: 1,
-          to: processListWidth - 1,
+          to: listWidth(state) - 1,
           action: { type: "select", index },
         })),
+    buttons: state.zoomed
+      ? [{ row: 0, from: 0, to: columns, action: { type: "leave-zoom" }, name: "Leave zoom" }]
+      : helpRows(state.size).flatMap((items, row) =>
+          items.map(({ key, does, action, from, to }) => ({
+            row: helpTop + row,
+            // After the box's left border
+            from: from + 1,
+            to: to + 1,
+            action,
+            name: `${does} (${key})`,
+          })),
+        ),
     outputPane: { top, bottom: top + height, left, right: left + width },
   };
 }
