@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { sampleProject, startLines } from "../simulated-screen/sample-project";
+import { firstCommandLine } from "../command-line";
+import { firstProcesses, sampleProject, startLines } from "../simulated-screen/sample-project";
 import { sampleFiles } from "./files";
 
 function fileText(path: string): string {
@@ -14,18 +14,13 @@ function devScript(packageJsonPath: string): string | undefined {
   return scripts?.dev;
 }
 
-// The component exports no data, so the words of the page's command are read from its source.
-const explainedCommand = readFileSync(
-  new URL("../components/explained-command.tsx", import.meta.url),
-  "utf8",
-);
-const pageCommand = [...explainedCommand.matchAll(/\btext: (?:"([^"]*)"|'([^']*)'),\s*kind:/g)]
-  .map((match) => match[1] ?? match[2] ?? "")
-  .join(" ");
+const pageCommand = firstCommandLine;
 
 /** The text the simulated screen prints as the command of a script. */
 function printedCommand(tabName: "api:dev" | "web:dev"): string | undefined {
-  const [, , command] = startLines(tabName, true);
+  const process = firstProcesses.find((candidate) => candidate.tabName === tabName);
+  if (!process) throw new Error(`The sample project has no process ${tabName}`);
+  const [, , command] = startLines(process, true);
   return command?.map(({ text }) => text).join("");
 }
 

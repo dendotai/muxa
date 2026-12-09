@@ -1,4 +1,14 @@
-export { processListTitle, sampleProject, type TabName, tabNames } from "./sample-project";
+export {
+  composeServiceCommand,
+  firstProcesses,
+  processListTitle,
+  type SampleProcess,
+  sampleComposeService,
+  samplePackageDirs,
+  sampleProject,
+  sampleScript,
+  scriptCommand,
+} from "./sample-project";
 export {
   act,
   defaultSize,

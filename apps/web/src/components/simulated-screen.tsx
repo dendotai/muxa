@@ -5,7 +5,9 @@ import {
   useEffectEvent,
   useReducer,
   useRef,
+  useSyncExternalStore,
 } from "react";
+import { commandLine } from "@/command-line";
 import {
   act,
   frame,
@@ -47,6 +49,14 @@ export function SimulatedScreen() {
   const wheelRest = useRef(0);
   const cellMeasure = useRef<HTMLSpanElement>(null);
   const shown = frame(state, title);
+
+  // The process list follows the command line
+  const { processes } = useSyncExternalStore(
+    commandLine.subscribe,
+    commandLine.get,
+    commandLine.get,
+  ).started;
+  useEffect(() => dispatch({ type: "run", processes }), [processes]);
 
   // The grid fills the panel, as a program redraws to the size of its terminal
   useEffect(() => {
