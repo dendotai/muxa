@@ -1,5 +1,24 @@
-.editor-window {
+/* As wide as the page's column, which the window is centred in. */
+.editor-window-column {
+  display: flex;
+  justify-content: center;
   min-width: 0;
+}
+
+/* The window's size, and the place of the handles on its edges, which the window itself would clip. */
+.editor-window-frame {
+  position: relative;
+  flex: none;
+  width: var(--window-width, 100%);
+  max-width: 100%;
+  height: var(--window-height);
+}
+
+.editor-window {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
   overflow: hidden;
   border: 1px solid var(--window-border);
   border-radius: 10px;
@@ -28,6 +47,7 @@
 
 .window-bar {
   display: flex;
+  flex: none;
   align-items: center;
   box-sizing: border-box;
   height: 35px;
@@ -60,17 +80,28 @@
 
 .window-body {
   display: flex;
+  flex: 1;
+  min-height: 0;
 }
 
+/* It gives way before the editor area falls under its minimum. */
 .side-bar {
-  flex: none;
-  width: 220px;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  width: var(--side-bar-width);
+  overflow: hidden;
   border-right: 1px solid var(--divider);
   background: var(--panel-ground);
 }
 
+[data-side-bar-collapsed] .side-bar {
+  display: none;
+}
+
 .side-bar-title {
   display: flex;
+  flex: none;
   align-items: center;
   box-sizing: border-box;
   height: 35px;
@@ -93,6 +124,7 @@
 
 .side-bar-section {
   display: flex;
+  flex: none;
   align-items: center;
   height: 22px;
   color: var(--strong-text);
@@ -105,6 +137,13 @@
 .side-bar-section .icon {
   margin: 0 2px;
   transform: translateY(1px);
+}
+
+/* As high as its rows, and it scrolls where the window is too low for them. */
+.file-tree {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
 }
 
 .tree-row {
@@ -184,31 +223,50 @@
   white-space: pre;
 }
 
+/* Never narrower than the editor pane and the preview pane at their minimum. */
 .window-main {
   display: flex;
-  flex: 1;
+  flex: 1 0 0;
   flex-direction: column;
-  min-width: 0;
+  min-width: 321px;
 }
 
 .window-panes {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
+  min-height: 0;
+}
+
+.open-file,
+.preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  overflow: hidden;
 }
 
 .open-file {
   flex: 1.15 1 300px;
-  min-width: 0;
   border-right: 1px solid var(--divider);
 }
 
 .preview {
   flex: 1 1 260px;
-  min-width: 0;
+}
+
+[data-split-chosen] .open-file {
+  box-sizing: border-box;
+  flex: 0 1 var(--editor-width);
+  min-width: 161px;
+}
+
+[data-split-chosen] .preview {
+  flex: 1 1 0;
 }
 
 .editor-tabs {
   display: flex;
+  flex: none;
   box-sizing: border-box;
   height: 35px;
   border-bottom: 1px solid var(--divider);
@@ -279,6 +337,7 @@
 
 .breadcrumbs {
   display: flex;
+  flex: none;
   align-items: center;
   height: 22px;
   padding: 0 8px 0 16px;
@@ -299,11 +358,12 @@
 .file-text,
 .preview-page {
   box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
 }
 
 .file-text {
-  height: 203px;
   overflow-x: hidden;
   font-size: 12px;
   line-height: 18px;
@@ -407,6 +467,7 @@
 
 .preview-bar {
   display: flex;
+  flex: none;
   align-items: center;
   box-sizing: border-box;
   height: 30px;
@@ -427,12 +488,9 @@
   text-overflow: ellipsis;
 }
 
-.preview-page {
-  height: 195px;
-}
-
 .panel-header {
   display: flex;
+  flex: none;
   align-items: center;
   box-sizing: border-box;
   height: 35px;
@@ -468,6 +526,156 @@
   content: "";
 }
 
+.window-main .muxa-screen {
+  flex: none;
+  height: var(--panel-height);
+}
+
+/* A divider takes no room: its hit area lies over the border between two panes, and its line over that border. */
+.pane-divider {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  outline: none;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.pane-divider::before,
+.pane-divider::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  content: "";
+}
+
+.pane-divider::before {
+  left: -4px;
+  width: 7px;
+}
+
+.pane-divider::after {
+  left: -1px;
+  width: 1px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.1s linear;
+}
+
+/* A collapsed side bar has no border, and its divider lies at the window's edge. */
+[data-side-bar-collapsed] .pane-divider[data-divider="side-bar"]::before {
+  left: 0;
+  width: 8px;
+}
+
+[data-side-bar-collapsed] .pane-divider[data-divider="side-bar"]::after {
+  left: 0;
+}
+
+.pane-divider[data-divider="panel"] {
+  cursor: row-resize;
+}
+
+.pane-divider[data-divider="panel"]::before,
+.pane-divider[data-divider="panel"]::after {
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: auto;
+}
+
+.pane-divider[data-divider="panel"]::before {
+  top: -3px;
+  height: 7px;
+}
+
+.pane-divider[data-divider="panel"]::after {
+  height: 1px;
+}
+
+.pane-divider:is(:hover, :focus-visible, [data-dragging])::after {
+  opacity: 1;
+}
+
+/* The handle of an edge lies mostly outside the window, and marks that edge of the window's border. */
+.window-edge {
+  position: absolute;
+  z-index: 2;
+  outline: none;
+  touch-action: none;
+}
+
+.window-edge[data-edge="left"],
+.window-edge[data-edge="right"] {
+  top: 0;
+  bottom: 10px;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.window-edge[data-edge$="left"] {
+  left: -6px;
+}
+
+.window-edge[data-edge$="right"] {
+  right: -6px;
+}
+
+.window-edge[data-edge="bottom"] {
+  right: 10px;
+  left: 10px;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.window-edge[data-edge^="bottom"] {
+  bottom: -6px;
+}
+
+.window-edge[data-edge="bottom-left"],
+.window-edge[data-edge="bottom-right"] {
+  width: 16px;
+  height: 16px;
+}
+
+.window-edge[data-edge="bottom-left"] {
+  cursor: nesw-resize;
+}
+
+.window-edge[data-edge="bottom-right"] {
+  cursor: nwse-resize;
+}
+
+.editor-window {
+  transition: border-color 0.1s linear;
+}
+
+.editor-window-frame:has(
+    .window-edge[data-edge$="left"]:is(:hover, :focus-visible, [data-dragging])
+  )
+  .editor-window {
+  border-left-color: var(--accent);
+}
+
+.editor-window-frame:has(
+    .window-edge[data-edge$="right"]:is(:hover, :focus-visible, [data-dragging])
+  )
+  .editor-window {
+  border-right-color: var(--accent);
+}
+
+.editor-window-frame:has(
+    .window-edge[data-edge^="bottom"]:is(:hover, :focus-visible, [data-dragging])
+  )
+  .editor-window {
+  border-bottom-color: var(--accent);
+}
+
+/* No drag selects the text it passes over. */
+body.resizing-editor-window {
+  user-select: none;
+}
+
 /* The focus mark of every part of the window that takes the keyboard. */
 .tree-row:focus-visible,
 .editor-tab-name:focus-visible,
@@ -482,9 +690,54 @@
   opacity: 0.55;
 }
 
-/* Too narrow for the side bar beside the editor. */
+/* Too narrow for the side bar beside the editor, or the preview beside it: no part is resized, and each has its first size. */
 @media (max-width: 640px) {
-  .side-bar {
+  .editor-window-frame {
+    width: 100%;
+    height: auto;
+  }
+
+  .side-bar,
+  .pane-divider,
+  .window-edge {
     display: none;
+  }
+
+  .window-main {
+    min-width: 0;
+  }
+
+  .window-panes {
+    flex-wrap: wrap;
+  }
+
+  .open-file,
+  [data-split-chosen] .open-file {
+    box-sizing: content-box;
+    flex: 1.15 1 300px;
+    min-width: 0;
+  }
+
+  .preview,
+  [data-split-chosen] .preview {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+
+  .file-text,
+  .preview-page {
+    flex: none;
+  }
+
+  .file-text {
+    height: 203px;
+  }
+
+  .preview-page {
+    height: 195px;
+  }
+
+  .window-main .muxa-screen {
+    height: 224px;
   }
 }
