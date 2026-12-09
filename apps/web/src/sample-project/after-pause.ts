@@ -1,6 +1,3 @@
-/** How long after the last key an edit takes effect, so a burst of typing is one edit. */
-export const editPause = 200;
-
 /**
  * A function that calls `run` once, `milliseconds` after its own last call. `cancel` drops a call
  * that still waits.

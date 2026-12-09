@@ -93,9 +93,11 @@ describe("the link of the command line and the dev script", () => {
     commandLine.set(firstCommandLine);
   });
 
-  it("sets the command line from an edit of the dev script", () => {
+  it("sets the command line from a save of the dev script, and not as the visitor types", () => {
     const edits = link();
     edits.setText("package.json", rootPackageJson.replace("-s web dev ", ""));
+    expect(commandLine.get().text).toBe(firstCommandLine);
+    edits.save("package.json");
     expect(commandLine.get().text).toBe("muxa -s api dev -c 'docker compose up postgres' db");
     expect(commandLine.get().started.processes.map(({ tabName }) => tabName)).toEqual([
       "api:dev",
@@ -110,28 +112,41 @@ describe("the link of the command line and the dev script", () => {
     expect(commandLine.get().text).toBe(text);
     expect(edits.text("package.json")).toBe(rootPackageJson.replace("web dev", "web dev shop"));
     expect(edits.isModified("package.json")).toBe(true);
+    expect(edits.isUnsaved("package.json")).toBe(false);
+  });
+
+  it("writes the script into the unsaved text of the file, and saves the file", () => {
+    const edits = link();
+    edits.setText("package.json", rootPackageJson.replace("corner-shop", "shop"));
+    commandLine.set("muxa -s api dev");
+    const text = rootPackageJson
+      .replace("corner-shop", "shop")
+      .replace(/"dev": ".*"/, '"dev": "muxa -s api dev"');
+    expect(edits.text("package.json")).toBe(text);
+    expect(edits.savedText("package.json")).toBe(text);
+    expect(commandLine.get().text).toBe("muxa -s api dev");
   });
 
   it("keeps the quotes of the command line at an edit elsewhere in the file", () => {
     const edits = link();
-    edits.setText("package.json", rootPackageJson.replace("corner-shop", "shop"));
+    edits.writeFile("package.json", rootPackageJson.replace("corner-shop", "shop"));
     expect(commandLine.get().text).toBe(firstCommandLine);
   });
 
   it("pauses while the file is no JSON and resumes from the file", () => {
     const edits = link();
     const broken = rootPackageJson.slice(0, -1);
-    edits.setText("package.json", broken);
+    edits.writeFile("package.json", broken);
     expect(commandLine.get().text).toBe(firstCommandLine);
     commandLine.set("muxa -s api dev");
     expect(edits.text("package.json")).toBe(broken);
-    edits.setText("package.json", rootPackageJson.replace("-s api dev ", ""));
+    edits.writeFile("package.json", rootPackageJson.replace("-s api dev ", ""));
     expect(commandLine.get().text).toBe("muxa -s web dev -c 'docker compose up postgres' db");
   });
 
   it("shows a dev script that starts no muxa", () => {
     const edits = link();
-    edits.setText("package.json", '{ "scripts": { "dev": "vite" } }');
+    edits.writeFile("package.json", '{ "scripts": { "dev": "vite" } }');
     expect(commandLine.get()).toMatchObject({
       text: "vite",
       reading: { error: "The command starts with muxa." },

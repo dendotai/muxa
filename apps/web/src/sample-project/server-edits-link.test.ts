@@ -1,7 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { act, initialScreen, type ScreenAction } from "../simulated-screen";
 import { rowText } from "../simulated-screen/styled-text";
-import { editPause } from "./after-pause";
 import { serverPath } from "./edit-lines";
 import { createSampleProjectEdits } from "./edits";
 import { linkServerEdits } from "./server-edits-link";
@@ -23,44 +22,39 @@ function page() {
 }
 
 describe("the link of api/src/server.ts and the api", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("starts the api again once for a burst of typing, after the visitor pauses", () => {
-    const { type, restarts } = page();
-    for (const key of "// twenty characters") {
-      type(key);
-      vi.advanceTimersByTime(editPause / 4);
-    }
+  it("starts the api again at a save of the file, and not as the visitor types", () => {
+    const { edits, type, restarts } = page();
+    for (const key of "// twenty characters") type(key);
     expect(restarts()).toBe(0);
-    vi.advanceTimersByTime(editPause);
+    edits.save(serverPath);
     expect(restarts()).toBe(1);
   });
 
-  it("leaves the api as it is for a text that is the one it started with", () => {
-    const { edits, type, restarts } = page();
-    type("x");
-    edits.reset();
-    vi.advanceTimersByTime(editPause);
+  it("leaves the api as it is at a save of the text it started with", () => {
+    const { edits, restarts } = page();
+    edits.save(serverPath);
     expect(restarts()).toBe(0);
   });
 
-  it("prints nothing for an edit of another file", () => {
+  it("leaves the api as it is at a reset of the file", () => {
+    const { edits, type, restarts } = page();
+    type("x");
+    edits.save(serverPath);
+    edits.reset();
+    expect(restarts()).toBe(1);
+  });
+
+  it("prints nothing for a save of another file", () => {
     const { edits, screen } = page();
-    edits.setText("compose.yaml", "services: {}");
-    vi.advanceTimersByTime(editPause);
+    edits.writeFile("compose.yaml", "services: {}");
     expect(screen.get()).toBe(initialScreen);
   });
 
   it("ends with the returned function", () => {
-    const { type, restarts, unlink } = page();
+    const { edits, type, restarts, unlink } = page();
     type("x");
     unlink();
-    vi.advanceTimersByTime(editPause);
+    edits.save(serverPath);
     expect(restarts()).toBe(0);
   });
 });

@@ -7,7 +7,7 @@ import { shopPreview } from "./shop-preview";
 
 /** Every store a visitor changes as they try the sample project. */
 export type SampleProjectStores = {
-  edits: Pick<typeof sampleProjectEdits, "reset" | "isModified" | "subscribe">;
+  edits: Pick<typeof sampleProjectEdits, "reset" | "isModified" | "subscribe" | "subscribeSaves">;
   commandLine: Pick<typeof commandLine, "reset" | "isFirst" | "subscribe">;
   preview: Pick<Preview, "reset" | "isFirst" | "subscribe">;
   screen: Pick<typeof simulatedScreen, "reset" | "get" | "subscribe">;
@@ -32,6 +32,7 @@ export function isFirstSampleProject(stores: SampleProjectStores = pageStores): 
 
 /**
  * Makes the sample project as the page first showed it: every file with the text it started with,
+ * in the editor and saved,
  * the first command, the shop's first page with its first database, and the screen of a new start.
  * The screen comes last, so nothing that the other three print on their way stays on it.
  */
@@ -49,6 +50,7 @@ export function subscribeSampleProject(
 ): () => void {
   const ends = [
     stores.edits.subscribe(listener),
+    stores.edits.subscribeSaves(listener),
     stores.commandLine.subscribe(listener),
     stores.preview.subscribe(listener),
     stores.screen.subscribe(listener),

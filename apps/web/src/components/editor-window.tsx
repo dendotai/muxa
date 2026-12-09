@@ -6,11 +6,13 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { offsetAt } from "@/sample-project/code-frame";
 import { useSampleProjectEdits } from "@/sample-project/edits";
 import { sampleFiles } from "@/sample-project/files";
 import { highlight, loadHighlighter } from "@/sample-project/highlight";
+import { createOpenFile } from "@/sample-project/open-file";
 import { sampleProject } from "@/simulated-screen";
 import { FileTypeIcon, Icon, isFileType } from "./editor-window-icons";
 import { PreviewBar, PreviewPage } from "./preview";
@@ -59,8 +61,15 @@ function insertText(area: HTMLTextAreaElement, text: string) {
 
 const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta"]);
 
+const openFileStore = createOpenFile(firstOpenPath);
+const setOpenPath = openFileStore.open;
+
 export function EditorWindow() {
-  const [openPath, setOpenPath] = useState<string | undefined>(firstOpenPath);
+  const openPath = useSyncExternalStore(
+    openFileStore.subscribe,
+    openFileStore.get,
+    openFileStore.get,
+  );
   const [collapsedDirs, setCollapsedDirs] = useState(firstCollapsedDirs);
   // The one row of the tree that Tab reaches; the arrow keys move it.
   const [focusPath, setFocusPath] = useState(firstOpenPath);
@@ -114,7 +123,7 @@ export function EditorWindow() {
   const openFile = sampleFiles.find(({ path }) => path === openPath);
   const openFileName = openFile?.path.slice(openFile.path.lastIndexOf("/") + 1);
   const openText = openFile ? (edits.text(openFile.path) ?? openFile.text) : undefined;
-  const openFileModified = openFile ? edits.isModified(openFile.path) : false;
+  const openFileUnsaved = openFile ? edits.isUnsaved(openFile.path) : false;
   // The browser tells of no caret that a new text or a script moved
   // biome-ignore lint/correctness/useExhaustiveDependencies: the caret is read again after each of these changed
   useEffect(readCaret, [openPath, openText, caretPlace]);
@@ -219,6 +228,15 @@ export function EditorWindow() {
     );
   };
 
+  // The save of a desktop editor, for the open file, wherever the focus is in the window. The
+  // browser's own dialog for saving a page never opens here, with or without an unsaved text.
+  const onWindowKeyDown = (event: KeyboardEvent) => {
+    if (event.key.toLowerCase() !== "s" || !(event.metaKey || event.ctrlKey)) return;
+    if (event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    if (openPath !== undefined) edits.save(openPath);
+  };
+
   const closeFile = () => {
     setOpenPath(undefined);
     // The close mark leaves the page with its tab, so the focus goes to the tree.
@@ -233,6 +251,7 @@ export function EditorWindow() {
             ref={windowElement}
             className="editor-window"
             aria-label={`The sample project ${sampleProject.dir}`}
+            onKeyDown={onWindowKeyDown}
           >
             <div className="window-bar">
               <span className="window-buttons" aria-hidden="true">
@@ -298,10 +317,10 @@ export function EditorWindow() {
                         </span>
                         {kind === "file" && <FileIcon name={name} />}
                         <span className="tree-label">{name}</span>
-                        {kind === "file" && edits.isModified(path) && (
+                        {kind === "file" && edits.isUnsaved(path) && (
                           <>
-                            <span className="visually-hidden">, modified</span>
-                            <span className="modified-dot" aria-hidden="true" />
+                            <span className="visually-hidden">, unsaved</span>
+                            <span className="unsaved-dot" aria-hidden="true" />
                           </>
                         )}
                       </div>
@@ -319,13 +338,11 @@ export function EditorWindow() {
                   <div className="open-file">
                     <div className="editor-tabs">
                       {openFile && openFileName && (
-                        <div className="editor-tab" data-modified={openFileModified || undefined}>
+                        <div className="editor-tab" data-unsaved={openFileUnsaved || undefined}>
                           <span className="editor-tab-name">
                             <FileIcon name={openFileName} />
                             <span>{openFileName}</span>
-                            {openFileModified && (
-                              <span className="visually-hidden">, modified</span>
-                            )}
+                            {openFileUnsaved && <span className="visually-hidden">, unsaved</span>}
                           </span>
                           <button
                             type="button"
@@ -334,9 +351,7 @@ export function EditorWindow() {
                             onClick={closeFile}
                           >
                             <Icon name="close" className="close-mark" />
-                            {openFileModified && (
-                              <span className="modified-dot" aria-hidden="true" />
-                            )}
+                            {openFileUnsaved && <span className="unsaved-dot" aria-hidden="true" />}
                           </button>
                         </div>
                       )}
@@ -478,8 +493,9 @@ export function EditorWindow() {
         </div>
       </div>
       <p className="editor-window-hint">
-        A simulation. Open a product, and web and api print each request. Select db, stop it with x,
-        press + on a product, then read api.
+        A simulation. Edit a file and save it with ⌘S or Ctrl+S, or wait a second. Open a product,
+        and web and api print each request. Select db, stop it with x, press + on a product, then
+        read api.
       </p>
     </>
   );

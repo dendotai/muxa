@@ -470,7 +470,7 @@
   color: transparent;
 }
 
-.modified-dot {
+.unsaved-dot {
   flex: none;
   width: 8px;
   height: 8px;
@@ -478,13 +478,13 @@
   background: currentColor;
 }
 
-.tree-row .modified-dot {
+.tree-row .unsaved-dot {
   margin: 0 12px 0 auto;
 }
 
-/* A modified file's tab shows the dot where its close mark is, and the close mark under the pointer or the focus. */
-.editor-tab[data-modified] .editor-tab-close:not(:hover, :focus-visible) .close-mark,
-.editor-tab[data-modified] .editor-tab-close:is(:hover, :focus-visible) .modified-dot {
+/* The tab of a file with unsaved text shows the dot where its close mark is, and the close mark under the pointer or the focus. */
+.editor-tab[data-unsaved] .editor-tab-close:not(:hover, :focus-visible) .close-mark,
+.editor-tab[data-unsaved] .editor-tab-close:is(:hover, :focus-visible) .unsaved-dot {
   display: none;
 }
 

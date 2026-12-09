@@ -1,10 +1,7 @@
 import { codeFrame } from "@/sample-project/code-frame";
-import type { AppError } from "@/sample-project/run-app";
+import type { ShownError } from "@/sample-project/live-shop";
 import styles from "@/styles/preview-error.css?inline";
 import { Icon } from "./editor-window-icons";
-
-/** An error of the shop's script, with the text of the file that it names, if it names one. */
-export type ShownError = { kind: "compile" | "runtime"; error: AppError; source?: string };
 
 const headings = { compile: "Failed to compile", runtime: "Runtime error" };
 
