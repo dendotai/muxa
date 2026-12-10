@@ -259,9 +259,21 @@ export function EditorWindow() {
           >
             <div className="window-bar">
               <span className="window-buttons" aria-hidden="true">
-                <span />
-                <span />
-                <span />
+                <span>
+                  <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
+                    <path d="M4.5 4.5l5 5M9.5 4.5l-5 5" />
+                  </svg>
+                </span>
+                <span>
+                  <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
+                    <path d="M3.75 7h6.5" />
+                  </svg>
+                </span>
+                <span>
+                  <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
+                    <path className="filled" d="M4 4h4.2L4 8.2zM10 10H5.8L10 5.8z" />
+                  </svg>
+                </span>
               </span>
               <span className="window-title">{sampleProject.dir}</span>
             </div>

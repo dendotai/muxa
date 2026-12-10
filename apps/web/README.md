@@ -36,7 +36,8 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
   - Nothing else saves a file: no time that passes, and no other file that opens. A file with unsaved text keeps that text and its dot while another file is open and after the close mark of its tab, and has it again when it opens.
   - The close mark of the editor's tab closes the file.
   - The preview pane has no tab: its top row, as high as the editor's tab strip and on the same ground, holds back, reload and the address, and the shop's page starts under it.
-  - The side bar's title, the section header and the panel header are decoration and react to nothing. The preview's address is text that follows the page the preview shows, and takes no typing.
+  - The window's bar has the three buttons of a macOS window, at their size and gap there, in three colours of the page's palette. The pointer over any of them shows the mark of each, and a pressed one is darker. They are decoration and react to no click.
+  - The side bar's title, with a line under it at the height of the line under the editor's tab strip, the section header and the panel header are decoration and react to nothing. The preview's address is text that follows the page the preview shows, and takes no typing.
   - A visitor resizes the window and its parts, for the visit only:
     - Three dividers: between the side bar and the editor area, between the editor pane and the preview pane, and between the editor area and the panel. A divider takes no room: its hit area is 7 pixels wide over the border between the two parts, and that border shows in the accent colour under the pointer, with the focus and during a drag.
     - The window's left and right edges change its width, the bottom edge its height, and a bottom corner both. The window stays centred in the page's column, so a side edge moves the other edge as far the other way. A window as wide as the column follows the column again.
