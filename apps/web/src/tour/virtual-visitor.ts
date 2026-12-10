@@ -25,6 +25,8 @@ export type VisitorShop = {
 
 /** How long the pointer takes to reach its target. */
 export const moveTime = 500;
+/** How long the pointer stands on its target before the press, so the eye finds what it presses. */
+export const holdTime = 400;
 /** The time between a press and the next move while the visitor shops. */
 export const restTime = 250;
 /** The longer look at the cart's count after a press on `+`. */
@@ -81,14 +83,14 @@ export function createVirtualVisitor({
   const act = () => {
     const target = nextTarget();
     onPointer({ target, pressed: false });
-    after(moveTime, () => {
+    after(moveTime + holdTime, () => {
       onPointer({ target, pressed: true });
       if (target.type === "product") viewed = true;
       if (target.type === "add") viewed = false;
       shop.press(target);
       // The press itself can be the one the visitor rests after
       if (resting) return;
-      if (looksAround) after(lookAroundEvery - moveTime, act);
+      if (looksAround) after(lookAroundEvery - moveTime - holdTime, act);
       else after(restTime + (target.type === "add" ? cartPause : 0), act);
     });
   };

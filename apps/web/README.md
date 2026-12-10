@@ -117,7 +117,7 @@ The sample project runs under muxa or under concurrently. At a visit it is muxa,
 
 "Show me" starts a guided tour in the editor window: five steps, each with one message box that waits for the visitor's press on its button.
 
-- A virtual visitor of the shop acts in the preview during the first four steps, so the programs print. A drawn pointer moves to a link or a button of the shop in 0.5 seconds, a ring shows at the press, and the element's own `click()` runs, so the shop's script sends the request.
+- A virtual visitor of the shop acts in the preview during the first four steps, so the programs print. A drawn pointer moves to a link or a button of the shop in 0.5 seconds and stands on it for 0.4 seconds, so the eye finds what it presses; then a ring shows at the press, and the element's own `click()` runs, so the shop's script sends the request.
   - Its loop: the mug's page, "Back to the shop", `+` on the mug, a look at the cart's count, and again. So its fourth `+` fails.
   - After the failure of the first step it loads pages only, one act every 2.5 seconds: the mug's page, the list, and again. So the stream goes on, and the lines of the failure move up.
   - After the failure of the second step it stands still, its pointer on the `+`, until the press on "Next: web", so no new line moves the failed request in api's tab. In the third and the fourth step it loads pages again.
