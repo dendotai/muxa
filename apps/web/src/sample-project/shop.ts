@@ -1,4 +1,7 @@
 import {
+  cartLineErrorLines,
+  cartLineLimit,
+  cartLineRefusedLines,
   databaseLine,
   type Program,
   type ProgramLine,
@@ -41,10 +44,24 @@ function productIdOf(body: unknown): string | undefined {
   return typeof body.id === "string" ? body.id : undefined;
 }
 
-function addToCart(shop: Shop, id: string | undefined): { shop: Shop; response: ShopResponse } {
+type Answered = {
+  shop: Shop;
+  response: ShopResponse;
+  /** The product of a line of the cart that the database refused to raise */
+  refusedLine?: string;
+};
+
+/**
+ * The database refuses a line of the cart with more than `cartLineLimit` of one product, and the
+ * api does not check it, so its statement fails and the request with it.
+ */
+function addToCart(shop: Shop, id: string | undefined): Answered {
   const product = shop.products.find((candidate) => candidate.id === id);
   if (!product) return { shop, response: { status: 404, body: { error: "No such product" } } };
   if (product.stock === 0) return { shop, response: { status: 409, body: { error: "Sold out" } } };
+  if (shop.cart.some((item) => item.id === id && item.quantity >= cartLineLimit)) {
+    return { shop, response: { status: 500 }, refusedLine: product.id };
+  }
   const { name, price } = product;
   const inCart = shop.cart.some((item) => item.id === id);
   const cart = inCart
@@ -70,7 +87,7 @@ function removeFromCart(shop: Shop, id: string): { shop: Shop; response: ShopRes
   return { shop: { ...shop, products, cart }, response: { status: 204 } };
 }
 
-function answerOf(shop: Shop, request: ShopRequest): { shop: Shop; response: ShopResponse } {
+function answerOf(shop: Shop, request: ShopRequest): Answered {
   const { method, path, body } = request;
   const [, id] = /^\/api\/(?:products|cart)\/([^/]+)$/.exec(path) ?? [];
   switch (`${method} ${id === undefined ? path : path.slice(0, -id.length)}`) {
@@ -101,7 +118,8 @@ function answerOf(shop: Shop, request: ShopRequest): { shop: Shop; response: Sho
 /**
  * What a data request of the shop's page does: the answer, the shop after it, and the line each
  * program prints. The request reaches the api through the web server, so it gets no answer while
- * either is stopped, and the api answers 500 while the database is.
+ * either is stopped, and the api answers 500 while the database is. For a statement the database
+ * refuses, the database prints its error, and the api the stack of that error and the request with 500.
  */
 export function answer(shop: Shop, running: Running, request: ShopRequest): ShopAnswer {
   if (!running.web || !running.api) return { shop, lines: [] };
@@ -116,8 +134,19 @@ export function answer(shop: Shop, running: Running, request: ShopRequest): Shop
       lines: [{ program: "api", row: databaseLine(false) }, line(500)],
     };
   }
-  const { shop: next, response } = answerOf(shop, request);
-  return { shop: next, response, lines: [line(response.status)] };
+  const { shop: next, response, refusedLine } = answerOf(shop, request);
+  if (refusedLine === undefined) return { shop: next, response, lines: [line(response.status)] };
+  return {
+    shop: next,
+    response,
+    lines: [
+      ...cartLineRefusedLines(refusedLine).map(
+        (row): ProgramLine => ({ program: "database", row }),
+      ),
+      ...cartLineErrorLines().map((row): ProgramLine => ({ program: "api", row })),
+      line(response.status),
+    ],
+  };
 }
 
 /**

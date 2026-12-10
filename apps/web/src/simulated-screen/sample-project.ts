@@ -73,6 +73,47 @@ export function databaseLine(databaseUp: boolean): Row {
     : [{ text: "error  ", color: colors.failed }, { text: "connect ECONNREFUSED 127.0.0.1:5432" }];
 }
 
+/** The most of one product that a line of the cart holds: the database's check constraint `cart_items_quantity_check`. */
+export const cartLineLimit = 3;
+
+/** The statement of `api/src/server.ts` that the database refuses for a line of the cart at its limit. */
+export const cartLineStatement =
+  "UPDATE cart_items SET quantity = quantity + 1 WHERE product_id = $1 RETURNING quantity";
+
+const cartLineError =
+  'new row for relation "cart_items" violates check constraint "cart_items_quantity_check"';
+
+/** Where the project is on the developer's disk, as a stack trace names its files. */
+const projectPath = "/home/dev/shop";
+
+/** The lines of `api/src/server.ts` that a stack trace of the refused statement names, with their columns. */
+export const cartLineErrorPlaces = [
+  { name: "rows", line: 9, column: 11 },
+  { name: "answer", line: 35, column: 22 },
+  { name: "Server.<anonymous>", line: 71, column: 22 },
+] as const;
+
+/** What Postgres logs for a statement that its check constraint refuses. */
+export function cartLineRefusedLines(productId: string): Row[] {
+  return [
+    plain(`ERROR:  ${cartLineError}`),
+    plain(`DETAIL:  Failing row contains (${productId}, ${cartLineLimit + 1}).`),
+    plain(`STATEMENT:  ${cartLineStatement}`),
+  ];
+}
+
+/** What the api prints for that error: the stack of the error node-postgres throws, as `console.error` writes it. */
+export function cartLineErrorLines(): Row[] {
+  return [
+    [{ text: "error  ", color: colors.failed }, { text: `error: ${cartLineError}` }],
+    plain(`    at ${projectPath}/node_modules/pg-pool/index.js:45:11`),
+    plain("    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)"),
+    ...cartLineErrorPlaces.map(({ name, line, column }) =>
+      plain(`    at async ${name} (${projectPath}/api/src/server.ts:${line}:${column})`),
+    ),
+  ];
+}
+
 /** The lines the api's own program prints each time it starts. */
 function apiReadyLines(databaseUp: boolean): Row[] {
   return [
@@ -116,22 +157,16 @@ export function compileErrorLine(
   return [{ text: `[vite] Internal server error: ${place}: ${message}`, color: colors.failed }];
 }
 
-export function startLines(process: SampleProcess, databaseUp: boolean): Row[] {
-  switch (programOf(process)) {
+/** What the `dev` script of each package runs. */
+export const devScripts = { api: "tsx watch src/server.ts", web: "vite" } as const;
+
+/** The lines a program prints itself each time it starts, under any runner. */
+export function programStartLines(program: Program, databaseUp: boolean): Row[] {
+  switch (program) {
     case "api":
-      return [
-        [],
-        plain("> dev"),
-        plain("> tsx watch src/server.ts"),
-        [],
-        ...apiReadyLines(databaseUp),
-      ];
+      return apiReadyLines(databaseUp);
     case "web":
       return [
-        [],
-        plain("> dev"),
-        plain("> vite"),
-        [],
         [
           { text: "  VITE", color: colors.statusUp },
           { text: "  ready in ", color: colors.dim },
@@ -152,6 +187,24 @@ export function startLines(process: SampleProcess, databaseUp: boolean): Row[] {
         plain('LOG:  listening on IPv4 address "0.0.0.0", port 5432'),
         plain("LOG:  database system is ready to accept connections"),
       ];
+  }
+}
+
+export function startLines(process: SampleProcess, databaseUp: boolean): Row[] {
+  const program = programOf(process);
+  switch (program) {
+    case "api":
+    case "web":
+      // What npm prints before it runs a script
+      return [
+        [],
+        plain("> dev"),
+        plain(`> ${devScripts[program]}`),
+        [],
+        ...programStartLines(program, databaseUp),
+      ];
+    case "database":
+      return programStartLines(program, databaseUp);
     // The page knows no output of any other program, so it shows only the command, as a shell echoes it
     case undefined:
       return [[{ text: `$ ${process.command}`, color: colors.dim }]];

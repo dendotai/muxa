@@ -1,9 +1,9 @@
-import { running, simulatedScreen } from "../simulated-screen";
+import { projectRunner } from "../runners";
 import { createPreview } from "./preview";
 
-/** The preview of the page: its requests go to the programs of the simulated screen, which print them there. */
+/** The preview of the page: its requests go to the programs of the sample project, which print them under the runner that runs them. */
 export const shopPreview = createPreview({
-  running: () => running(simulatedScreen.get()),
-  print: (lines) => simulatedScreen.dispatch({ type: "print", lines }),
+  running: projectRunner.running,
+  print: projectRunner.print,
   firstPagePrinted: true,
 });

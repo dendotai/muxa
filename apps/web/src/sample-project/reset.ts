@@ -1,4 +1,5 @@
 import { commandLine } from "../command-line";
+import { projectRunner } from "../runners";
 import { isFirstScreen, simulatedScreen } from "../simulated-screen";
 import { sampleProjectEdits } from "./edits";
 import { sampleFiles } from "./files";
@@ -11,6 +12,8 @@ export type SampleProjectStores = {
   commandLine: Pick<typeof commandLine, "reset" | "isFirst" | "subscribe">;
   preview: Pick<Preview, "reset" | "isFirst" | "subscribe">;
   screen: Pick<typeof simulatedScreen, "reset" | "get" | "subscribe">;
+  /** Left out by a page with no other runner than muxa */
+  runner?: Pick<typeof projectRunner, "reset" | "isFirst" | "subscribe">;
 };
 
 const pageStores: SampleProjectStores = {
@@ -18,15 +21,17 @@ const pageStores: SampleProjectStores = {
   commandLine,
   preview: shopPreview,
   screen: simulatedScreen,
+  runner: projectRunner,
 };
 
-/** Whether the files, the command line, the shop and the screen are as the page first showed them. */
+/** Whether the files, the command line, the shop, the screen and the runner are as the page first showed them. */
 export function isFirstSampleProject(stores: SampleProjectStores = pageStores): boolean {
   return (
     !sampleFiles.some(({ path }) => stores.edits.isModified(path)) &&
     stores.commandLine.isFirst() &&
     stores.preview.isFirst() &&
-    isFirstScreen(stores.screen.get())
+    isFirstScreen(stores.screen.get()) &&
+    (stores.runner?.isFirst() ?? true)
   );
 }
 
@@ -34,13 +39,15 @@ export function isFirstSampleProject(stores: SampleProjectStores = pageStores): 
  * Makes the sample project as the page first showed it: every file with the text it started with,
  * in the editor and saved,
  * the first command, the shop's first page with its first database, and the screen of a new start.
- * The screen comes last, so nothing that the other three print on their way stays on it.
+ * The screen comes last, so nothing that the other three print on their way stays on it, and muxa
+ * runs the project again.
  */
 export function resetSampleProject(stores: SampleProjectStores = pageStores): void {
   stores.edits.reset();
   stores.commandLine.reset();
   stores.preview.reset();
   stores.screen.reset();
+  stores.runner?.reset();
 }
 
 /** Calls `listener` after each change of any of the stores, until the returned function is called. */
@@ -54,6 +61,7 @@ export function subscribeSampleProject(
     stores.commandLine.subscribe(listener),
     stores.preview.subscribe(listener),
     stores.screen.subscribe(listener),
+    stores.runner?.subscribe(listener) ?? (() => {}),
   ];
   return () => {
     for (const end of ends) end();

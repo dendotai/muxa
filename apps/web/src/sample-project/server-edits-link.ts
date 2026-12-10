@@ -1,8 +1,7 @@
-import { running, simulatedScreen } from "../simulated-screen";
+import { projectRunner } from "../runners";
+import type { Programs } from "../simulated-screen";
 import { editLines, serverPath } from "./edit-lines";
 import { type SampleProjectEdits, sampleProjectEdits } from "./edits";
-
-type Screen = Pick<typeof simulatedScreen, "get" | "dispatch">;
 
 /**
  * Links `api/src/server.ts` and the process that runs the api: at each save of the file with a new
@@ -11,10 +10,10 @@ type Screen = Pick<typeof simulatedScreen, "get" | "dispatch">;
  */
 export function linkServerEdits(
   edits: Pick<SampleProjectEdits, "subscribeSaves"> = sampleProjectEdits,
-  screen: Screen = simulatedScreen,
+  programs: Programs = projectRunner,
 ): () => void {
   return edits.subscribeSaves((path, reset) => {
     if (path !== serverPath || reset) return;
-    screen.dispatch({ type: "print", lines: editLines(serverPath, running(screen.get())) });
+    programs.print(editLines(serverPath, programs.running()));
   });
 }

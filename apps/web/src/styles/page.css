@@ -37,30 +37,33 @@ a:hover {
 }
 
 .page {
-  /* The room above the header, which the first screen leaves out of its height. */
-  --page-top: 24px;
+  --header-height: 64px;
+  /* The room of the header under its text, which the hero centres its content in too. */
+  --header-room: 18px;
+  /* How much of the editor window shows above the bottom edge of the first screen. */
+  --window-peek: 96px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 20px;
   max-width: 1280px;
   margin: 0 auto;
-  padding: var(--page-top) 40px 40px;
+  padding: 0 40px 40px;
 }
 
-/* The header and the hero fill the first screen, and the explained command starts under it. */
-.first-screen {
-  display: flex;
-  flex-direction: column;
-  min-height: calc(100vh - var(--page-top));
-}
-
+/* The header stays at the top of the screen, on the page's ground, over what scrolls under it. */
 .top {
+  position: sticky;
+  z-index: 5;
+  top: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: baseline;
   justify-content: space-between;
   gap: 24px;
+  box-sizing: border-box;
+  height: var(--header-height);
+  padding-top: 24px;
+  background: var(--ground);
 }
 
 .name {
@@ -73,13 +76,17 @@ a:hover {
   gap: 24px;
 }
 
+/* The header and the hero fill the first screen but for the top of the editor window, which shows above its bottom edge. */
 .hero {
   display: flex;
-  flex: 1;
+  flex: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 28px;
+  box-sizing: border-box;
+  min-height: calc(100svh - var(--header-height) - var(--window-peek) + var(--header-room));
+  margin-top: calc(0px - var(--header-room));
   padding: 28px 0;
   text-align: center;
 }
@@ -159,6 +166,7 @@ h1 {
 }
 
 .explained {
+  margin-top: 20px;
   container-type: inline-size;
   /* The command's size, so that one `ch` is one character of the command in every row under it. */
   font-size: 15px;
@@ -372,9 +380,13 @@ h1 {
 /* A narrow page: less room at its sides and a smaller sentence. The command wraps at any width, and the two buttons stack where one row is too narrow for them. */
 @media (max-width: 640px) {
   .page {
-    --page-top: 16px;
-    gap: 16px;
-    padding: var(--page-top) 12px 24px;
+    --header-height: 52px;
+    --header-room: 14px;
+    padding: 0 12px 24px;
+  }
+
+  .top {
+    padding-top: 16px;
   }
 
   h1 {

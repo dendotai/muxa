@@ -110,13 +110,15 @@ afterAll(async () => {
 const get = (path: string) => fetch(`${origin}${path}`, { redirect: "manual" });
 
 describe("the built site", () => {
-  test(`${productPagePath} answers 200 with the product page, its hero and a link to the docs`, async () => {
+  test(`${productPagePath} answers 200 with the product page, its hero, the editor window and a link to the docs`, async () => {
     const response = await get(productPagePath);
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain("<title>muxa</title>");
     expect(html).toContain(`href="${basePath}"`);
     expect(html).toContain("Show me</button>");
+    // The editor window is in the page, under the hero
+    expect(html).toContain('aria-label="The sample project shop"');
     const assets = [...html.matchAll(/(?:href|src)="(\/[^"]+\.(?:css|js))"/g)].map(
       ([, url]) => url ?? "",
     );

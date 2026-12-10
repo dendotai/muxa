@@ -111,7 +111,10 @@ describe("the shop", () => {
 
   it("answers 409 to an add of a product with no stock left, and to an order of an empty cart", async () => {
     const { add, preview, printed } = shop();
-    for (let count = 0; count < 5; count++) await add("t-shirt");
+    // Five in stock, and a line of the cart holds three: an order between empties the cart
+    for (let count = 0; count < 3; count++) await add("t-shirt");
+    await preview.fetch("/api/orders", { method: "POST" });
+    for (let count = 0; count < 2; count++) await add("t-shirt");
     printed();
     expect((await add("t-shirt")).ok).toBe(false);
     await preview.fetch("/api/orders", { method: "POST" });
@@ -121,6 +124,31 @@ describe("the shop", () => {
       "api: POST /api/orders 201",
       "api: POST /api/orders 409",
     ]);
+  });
+
+  it("fails the fourth + on one product: the database refuses the line, and the api answers 500", async () => {
+    const { add, json, preview, page, printed } = shop();
+    for (let count = 0; count < 3; count++) expect((await add("mug")).status).toBe(201);
+    printed();
+    expect((await add("mug")).status).toBe(500);
+    expect(printed()).toEqual([
+      'database: ERROR:  new row for relation "cart_items" violates check constraint "cart_items_quantity_check"',
+      "database: DETAIL:  Failing row contains (mug, 4).",
+      "database: STATEMENT:  UPDATE cart_items SET quantity = quantity + 1 WHERE product_id = $1 RETURNING quantity",
+      'api: error  error: new row for relation "cart_items" violates check constraint "cart_items_quantity_check"',
+      "api:     at /home/dev/shop/node_modules/pg-pool/index.js:45:11",
+      "api:     at process.processTicksAndRejections (node:internal/process/task_queues:105:5)",
+      "api:     at async rows (/home/dev/shop/api/src/server.ts:9:11)",
+      "api:     at async answer (/home/dev/shop/api/src/server.ts:35:22)",
+      "api:     at async Server.<anonymous> (/home/dev/shop/api/src/server.ts:71:22)",
+      "api: POST /api/cart 500",
+    ]);
+    expect(await json("/api/cart")).toMatchObject([{ id: "mug", quantity: 3 }]);
+    expect(await json("/api/products/mug")).toMatchObject({ stock: 5 });
+    // Another product is another line of the cart
+    expect((await add("notebook")).status).toBe(201);
+    preview.open("/cart");
+    expect(await page()).toContain("3 × Mug");
   });
 });
 

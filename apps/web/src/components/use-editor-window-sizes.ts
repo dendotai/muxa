@@ -38,7 +38,7 @@ type Drag = {
 /**
  * The sizes of the editor window's parts for this visit: the custom properties that carry them to
  * the styles, and what a divider needs to change them with a pointer or with keys. The room is the
- * window's own box, which is the viewport while the window covers the page.
+ * window's own box, which is the screen's while the window is the whole screen.
  */
 export function useEditorWindowSizes(windowElement: RefObject<HTMLElement | null>) {
   const [sizes, setSizes] = useState(defaultSizes);
@@ -51,7 +51,6 @@ export function useEditorWindowSizes(windowElement: RefObject<HTMLElement | null
     if (!element) return;
     const measure = () => {
       const { clientWidth: width, clientHeight: height } = element;
-      // A closed window has no box, and keeps the room it had
       if (width === 0 || height === 0) return;
       setRoom((before) =>
         before.width === width && before.height === height ? before : { width, height },

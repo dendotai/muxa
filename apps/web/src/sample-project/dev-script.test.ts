@@ -144,12 +144,11 @@ describe("the link of the command line and the dev script", () => {
     expect(commandLine.get().text).toBe("muxa -s web dev -c 'docker compose up postgres' db");
   });
 
-  it("shows a dev script that starts no muxa", () => {
+  it("keeps its text while the dev script starts no muxa, and resumes from the file", () => {
     const edits = link();
-    edits.writeFile("package.json", '{ "scripts": { "dev": "vite" } }');
-    expect(commandLine.get()).toMatchObject({
-      text: "vite",
-      reading: { error: "The command starts with muxa." },
-    });
+    edits.writeFile("package.json", rootPackageJson.replace(/"dev": ".*"/, '"dev": "vite"'));
+    expect(commandLine.get().text).toBe(firstCommandLine);
+    edits.writeFile("package.json", rootPackageJson.replace("-s api dev ", ""));
+    expect(commandLine.get().text).toBe("muxa -s web dev -c 'docker compose up postgres' db");
   });
 });

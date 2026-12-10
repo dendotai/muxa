@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { projectRunner, runDevCommand } from "@/runners";
 import { placeAt } from "@/sample-project/code-frame";
 import { fileKind, languageNames } from "@/sample-project/file-kind";
 import {
@@ -8,6 +9,7 @@ import {
 } from "@/sample-project/reset";
 import { processCounts, simulatedScreen } from "@/simulated-screen";
 import { Icon } from "./editor-window-icons";
+import { pageTour } from "./page-tour";
 import { useShopError } from "./preview";
 import { saveItem } from "./status-bar-items";
 
@@ -55,7 +57,13 @@ export function StatusBar({
     isFirstSampleProject,
     isFirstSampleProject,
   );
-  const processes = processesText(processCounts(screen));
+  const runner = useSyncExternalStore(
+    projectRunner.subscribe,
+    projectRunner.get,
+    projectRunner.get,
+  );
+  // Under concurrently the terminal holds one process, the command that runs the three
+  const processes = runner.stream ? runDevCommand : processesText(processCounts(screen));
   const errorFile = error?.file;
   const save = saveItem(openFile);
   const kind = openFile && fileKind(openFile.path);
@@ -124,7 +132,14 @@ export function StatusBar({
         data-item="reset"
         aria-label="Reset the sample project"
         aria-disabled={first}
-        onClick={first ? undefined : () => resetSampleProject()}
+        onClick={
+          first
+            ? undefined
+            : () => {
+                pageTour.end();
+                resetSampleProject();
+              }
+        }
       >
         <Icon name="discard" />
         Reset

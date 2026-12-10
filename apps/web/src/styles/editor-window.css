@@ -1,59 +1,21 @@
-/* The window lies over the page, never in its flow: over the whole of it, or small in its bottom right corner. */
+/* The window's place in the page's flow, which it keeps while the window covers the page. */
 .editor-window-place {
-  position: fixed;
-  z-index: 10;
-  background: var(--ground);
-}
-
-.editor-window-place[data-window-state="open"] {
-  inset: 0;
-}
-
-/* The page under the open window does not scroll. */
-body.editor-window-covers-page {
-  overflow: hidden;
-}
-
-/* The small window is the whole window, laid out at a fixed size and drawn smaller, in a frame of its own. */
-.editor-window-place[data-window-state="small"] {
-  --small-window-width: 1120px;
-  --small-window-height: 700px;
-  --small-window-scale: 0.375;
-  right: 24px;
-  bottom: 24px;
-  width: calc(var(--small-window-width) * var(--small-window-scale));
-  height: calc(var(--small-window-height) * var(--small-window-scale));
-  overflow: hidden;
-  border: 1px solid var(--window-border);
-  border-radius: 10px;
-  transition: border-color 0.1s linear;
-}
-
-/* The one button the small window is, over all of it. */
-.open-editor-window {
-  all: unset;
-  position: absolute;
-  inset: 0;
-  cursor: pointer;
-}
-
-.editor-window-place:has(.open-editor-window:hover) {
-  border-color: var(--icon-tint);
-}
-
-.editor-window-place:has(.open-editor-window:focus-visible) {
-  border-color: var(--accent);
-  outline: 1px solid var(--accent);
+  flex: none;
+  height: min(700px, 100vh - 100px);
+  min-height: 360px;
+  /* "Show me" and a link to the window leave the header's height and a gap above it. */
+  scroll-margin-top: calc(var(--header-height) + 12px);
 }
 
 .editor-window {
+  position: relative;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   height: 100%;
   overflow: hidden;
-  /* The focus of a window that opens is on the window itself, and shows on no part of it. */
-  outline: none;
+  border: 1px solid var(--window-border);
+  border-radius: 10px;
   background: var(--ground);
   font-size: 12px;
   line-height: 20px;
@@ -66,11 +28,23 @@ body.editor-window-covers-page {
   scrollbar-width: thin;
 }
 
-[data-window-state="small"] .editor-window {
-  width: var(--small-window-width);
-  height: var(--small-window-height);
-  transform: scale(var(--small-window-scale));
-  transform-origin: 0 0;
+/* The window as the whole screen has no frame: in the browser's full screen, or over the whole page where the browser gives none. */
+.editor-window:fullscreen,
+.editor-window[data-covers-page] {
+  border: 0;
+  border-radius: 0;
+}
+
+.editor-window[data-covers-page] {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  height: auto;
+}
+
+/* The page under a window that covers it does not scroll. */
+body.editor-window-covers-page {
+  overflow: hidden;
 }
 
 .window-bar,
@@ -91,12 +65,11 @@ body.editor-window-covers-page {
   flex: none;
 }
 
-/* Three columns: the buttons, the title in the middle of the bar, and the demo's buttons at the right end. */
+/* The buttons at the left, and the title in the middle of the bar. */
 .window-bar {
-  position: relative;
   display: grid;
   flex: none;
-  grid-template-columns: minmax(60px, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  grid-template-columns: minmax(60px, 1fr) minmax(0, auto) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   box-sizing: border-box;
@@ -107,7 +80,7 @@ body.editor-window-covers-page {
   font-size: 12px;
 }
 
-/* The size, the gap and the colours of a macOS window's buttons, which are not the page's palette: a button that reacts to nothing is the grey one. */
+/* The size, the gap and the colours of a macOS window's buttons, which are not the page's palette. */
 .window-buttons {
   --light-off: #424242;
   display: flex;
@@ -115,90 +88,39 @@ body.editor-window-covers-page {
   width: 60px;
 }
 
-.window-buttons > * {
+/* The first two react to nothing, so they are the grey of a button that does. */
+.window-light {
+  all: unset;
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--light) linear-gradient(rgb(255 255 255 / 10%), transparent);
-  color: var(--mark);
-}
-
-.window-buttons > :nth-child(1) {
-  --light: #df6a5e;
-  --mark: #860000;
-}
-
-.window-buttons > :nth-child(2) {
-  --light: #e0b23a;
-  --mark: #8f5a00;
-}
-
-.window-buttons > :nth-child(3) {
-  --light: #6cc04a;
-  --mark: #005d00;
-}
-
-/* Where the browser gives the window no full screen, the third one is grey, shows no mark and reacts to no press. So is the second one of a window that is the whole screen. */
-.window-buttons[data-no-full-screen] > :nth-child(3),
-.editor-window:fullscreen .window-buttons > :nth-child(2) {
   background: var(--light-off);
-  color: transparent;
 }
 
-/* The pointer over any of the three shows the mark of each, as macOS does. */
-.window-buttons svg {
+/* The third makes the window the whole screen and brings it back. Its mark shows under the pointer and with the focus. */
+button.window-light {
+  --light: #6cc04a;
+  background: var(--light) linear-gradient(rgb(255 255 255 / 10%), transparent);
+  color: #005d00;
+}
+
+button.window-light svg {
   display: block;
   visibility: hidden;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-}
-
-.window-buttons .filled {
   fill: currentColor;
-  stroke: none;
 }
 
-.window-buttons:hover svg,
-.window-bar:has(.window-light-button:hover) .window-buttons svg {
+button.window-light:is(:hover, :focus-visible) svg {
   visibility: visible;
 }
 
-.window-bar:has([data-light="close"]:active) .window-buttons > :nth-child(1),
-.window-bar:has([data-light="minimize"]:active) .window-buttons > :nth-child(2),
-.window-bar:has([data-light="full-screen"]:active) .window-buttons > :nth-child(3) {
+button.window-light:active {
   background: color-mix(in srgb, var(--light) 70%, var(--ground));
 }
 
-/* The button of each of the three, over it. */
-.window-light-button {
-  all: unset;
-  position: absolute;
-  top: 10px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-}
-
-.window-light-button[data-light="close"] {
-  left: 10px;
-}
-
-.window-light-button[data-light="minimize"] {
-  left: 33px;
-}
-
-.window-light-button[data-light="full-screen"] {
-  left: 56px;
-}
-
-.window-light-button[aria-disabled="true"] {
-  pointer-events: none;
-}
-
-.editor-window:fullscreen [data-light="minimize"] {
-  pointer-events: none;
+button.window-light:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .window-title {
@@ -206,43 +128,6 @@ body.editor-window-covers-page {
   color: var(--dim-text);
   text-align: center;
   text-overflow: ellipsis;
-}
-
-/* The caption of the demo's step, in the title's place. */
-.window-title[data-demo-caption] {
-  color: var(--strong-text);
-}
-
-.demo-step-count {
-  margin-right: 8px;
-  color: var(--dim-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.demo-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 4px;
-}
-
-.window-text-button {
-  all: unset;
-  padding: 0 8px;
-  border-radius: 4px;
-  color: var(--text);
-  line-height: 22px;
-  cursor: pointer;
-}
-
-.window-text-button:hover {
-  background: var(--hover-ground);
-  color: var(--strong-text);
-}
-
-.window-light-button:focus-visible,
-.window-text-button:focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .window-body {
@@ -742,9 +627,280 @@ body.editor-window-covers-page {
   content: "";
 }
 
-.window-main .muxa-screen {
+/* The terminal while concurrently runs: plain lines, each as long as it is, on the window's ground. */
+.terminal {
+  box-sizing: border-box;
+  min-width: 0;
+  /* No room above or under the lines: scrolled to its end, the panel holds whole lines, fourteen in its first height. */
+  padding: 0 12px;
+  overflow: hidden auto;
+  outline: none;
+  font:
+    12px / 16px ui-monospace,
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  cursor: text;
+}
+
+.window-main .muxa-screen,
+.window-main .terminal {
   flex: none;
   height: var(--panel-height);
+}
+
+/* A blank line is as high as any other. */
+.terminal-line {
+  min-height: 16px;
+}
+
+/* The colours of concurrently's `-c blue,green,yellow`, from the page's palette. */
+.terminal-prefix[data-program="api"] {
+  color: var(--accent);
+}
+
+.terminal-prefix[data-program="web"] {
+  color: var(--string);
+}
+
+.terminal-prefix[data-program="database"] {
+  color: var(--key);
+}
+
+.terminal-cursor {
+  display: inline-block;
+  width: 1ch;
+  height: 14px;
+  background: var(--text);
+  vertical-align: text-bottom;
+}
+
+/* The place of the tour's message box: inside the window, at its right, from under the title bar down to a gap above the panel. */
+.tour-message-place {
+  position: absolute;
+  z-index: 4;
+  top: 47px;
+  right: 24px;
+  bottom: calc(var(--panel-height) + 68px);
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  max-width: calc(100% - 48px);
+  pointer-events: none;
+}
+
+/* The box stands at the bottom of its place. In a window too low for it, it starts at the top of its place and lies over the panel, so none of it is cut. */
+.tour-message {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  margin: auto 0 0;
+  padding: 16px 18px;
+  pointer-events: auto;
+  border: 1px solid var(--window-border);
+  border-radius: 10px;
+  background: var(--panel-ground);
+  box-shadow: 0 12px 32px rgb(1 4 9 / 60%);
+  color: var(--text);
+  font: 13px / 20px var(--ui-font);
+}
+
+.tour-count {
+  color: var(--dim-text);
+  font-size: 12px;
+}
+
+.tour-title {
+  margin: 6px 0 0;
+  color: var(--strong-text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.tour-text {
+  margin: 8px 0 0;
+}
+
+.tour-buttons {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.tour-next,
+.tour-copy {
+  all: unset;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.tour-next {
+  padding: 8px 16px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--ground);
+  font-weight: 700;
+}
+
+.tour-next:hover {
+  border-color: color-mix(in srgb, var(--accent), var(--strong-text) 30%);
+  background: color-mix(in srgb, var(--accent), var(--strong-text) 30%);
+}
+
+.tour-close {
+  all: unset;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--dim-text);
+  font-size: 18px;
+  line-height: 24px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tour-close:hover {
+  background: var(--hover-ground);
+  color: var(--strong-text);
+}
+
+/* The things to try, each with a box that gets its tick once the visitor has done it. */
+.tour-things {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tour-things li {
+  display: flex;
+  gap: 8px;
+}
+
+.tour-tick {
+  flex: none;
+  margin-top: 2px;
+  fill: none;
+  stroke: var(--dim-text);
+  stroke-width: 1.2;
+}
+
+.tour-things li[data-done] .tour-tick {
+  stroke: var(--string);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tour-things li[data-done] {
+  color: var(--dim-text);
+}
+
+.tour-message code {
+  color: var(--strong-text);
+  font:
+    12px ui-monospace,
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+}
+
+.tour-install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--divider);
+}
+
+.tour-install code {
+  flex: 1;
+}
+
+.tour-copy {
+  padding: 3px 10px;
+  border: 1px solid var(--window-border);
+  color: var(--strong-text);
+}
+
+.tour-copy:hover {
+  border-color: var(--icon-tint);
+}
+
+.tour-next:focus-visible,
+.tour-copy:focus-visible,
+.tour-close:focus-visible,
+.tour-install a:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The pointer of the virtual visitor: its tip stands on the middle of the element it presses. */
+.tour-pointer {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  transition: transform 0.5s ease-in-out;
+}
+
+.tour-pointer path {
+  fill: var(--strong-text);
+  stroke: var(--ground);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+/* The ring of a press, which shows at the press and fades. */
+.tour-pointer-rings {
+  fill: none;
+  stroke: var(--accent);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tour-pointer[data-pressed] .tour-pointer-rings {
+  animation: tour-press 0.6s ease-out;
+}
+
+@keyframes tour-press {
+  from {
+    opacity: 1;
+    transform: scale(0.5);
+  }
+
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* A visitor who asked for reduced motion: the pointer stands on each target at once, with a still ring. */
+@media (prefers-reduced-motion: reduce) {
+  .tour-pointer {
+    transition: none;
+  }
+
+  .tour-pointer .tour-pointer-rings {
+    opacity: 1;
+    animation: none;
+  }
 }
 
 /* The measures of a desktop editor's status bar. An item that reacts is a button, with the hover ground of a row of the tree. */
@@ -942,40 +1098,24 @@ body.resizing-editor-window {
   }
 }
 
-/* A narrow page: the window's parts lie one under the other, each as wide as the window and with a height of its own: the files, the editor, the preview, the panel. The open window scrolls them under its bar. No part is resized. */
+/* A narrow page: the window's parts lie one under the other, each as wide as the window and with a height of its own: the files, the editor, the preview, the panel. The window is as high as they are, in the page's flow. No part is resized. */
 @media (max-width: 640px) {
-  [data-window-state="open"] .editor-window {
+  .editor-window-place,
+  .editor-window {
+    height: auto;
+    min-height: 0;
+  }
+
+  /* The window as the whole screen scrolls its parts inside itself, under its bar. */
+  .editor-window:fullscreen,
+  .editor-window[data-covers-page] {
     overflow: hidden auto;
   }
 
-  /* The small window is the top of the stacked one, 45% of the page wide. */
-  .editor-window-place[data-window-state="small"] {
-    --small-window-width: 100vw;
-    --small-window-height: 150vw;
-    --small-window-scale: 0.45;
-  }
-
-  /* The bar stays in reach. A caption of the demo wraps, and the buttons stay in the bar's first line. */
-  .window-bar {
+  .editor-window:is(:fullscreen, [data-covers-page]) .window-bar {
     position: sticky;
     z-index: 3;
     top: 0;
-    align-items: start;
-    height: auto;
-    min-height: 35px;
-  }
-
-  .window-buttons {
-    margin-top: 10px;
-  }
-
-  .demo-buttons {
-    margin-top: 6px;
-  }
-
-  .window-title {
-    padding: 7px 0;
-    white-space: normal;
   }
 
   .pane-divider,
@@ -1003,6 +1143,12 @@ body.resizing-editor-window {
     width: auto;
     border-right: 0;
     border-bottom: 1px solid var(--divider);
+  }
+
+  /* A step of the tour scrolls the page to its part, which stands under the header. */
+  .preview,
+  .panel-header {
+    scroll-margin-top: var(--header-height);
   }
 
   /* Six rows for a finger, and the tree scrolls in them. */
@@ -1050,6 +1196,22 @@ body.resizing-editor-window {
 
   .window-main .muxa-screen {
     height: 182px;
+  }
+
+  /* Eleven whole lines. */
+  .window-main .terminal {
+    height: 176px;
+  }
+
+  /* The message box of the tour stays at the bottom of the screen, whatever part the page shows. */
+  .tour-message-place {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
   }
 }
 

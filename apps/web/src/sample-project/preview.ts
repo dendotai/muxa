@@ -15,6 +15,14 @@ export type PreviewState = {
   resets: number;
 };
 
+/** A data request of the page as the programs saw it: `status` is undefined when it got no answer. */
+export type PreviewRequest = {
+  method: string;
+  path: string;
+  status?: number;
+  running: Record<Program, boolean>;
+};
+
 /** What the shop's page gets from `fetch`: the part of a `Response` it reads. */
 export type PreviewResponse = { ok: boolean; status: number; json(): Promise<unknown> };
 
@@ -29,6 +37,8 @@ export type Preview = {
   reload(): void;
   /** A data request of the page. It rejects, as `fetch` does, when it gets no answer. */
   fetch(path: string, init?: { method?: string; body?: unknown }): Promise<PreviewResponse>;
+  /** Calls `listener` with each data request, after the programs printed its lines, until the returned function is called */
+  subscribeRequests(listener: (request: PreviewRequest) => void): () => void;
   /** Resolves once no request waits for its answer */
   idle(): Promise<void>;
   /** From now on a request prints its line. Until then the first page loads without one. */
@@ -68,6 +78,7 @@ export function createPreview({
   let pending = 0;
   let whenIdle: (() => void)[] = [];
   const listeners = new Set<() => void>();
+  const requestListeners = new Set<(request: PreviewRequest) => void>();
 
   const printed = (lines: ProgramLine[]) => {
     if (!silent && lines.length > 0) print(lines);
@@ -103,9 +114,13 @@ export function createPreview({
     async fetch(path, init = {}) {
       const method = (init.method ?? "GET").toUpperCase();
       const body = typeof init.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
-      const { shop: next, response, lines } = answer(shop, running(), { method, path, body });
+      const programs = running();
+      const { shop: next, response, lines } = answer(shop, programs, { method, path, body });
       shop = next;
       printed(lines);
+      for (const listener of requestListeners) {
+        listener({ method, path, status: response?.status, running: programs });
+      }
       pending += 1;
       // The answer comes after the caller's own code, as a real one does
       await Promise.resolve();
@@ -122,6 +137,12 @@ export function createPreview({
         ok: status >= 200 && status < 300,
         status,
         json: async () => structuredClone(response.body),
+      };
+    },
+    subscribeRequests(listener) {
+      requestListeners.add(listener);
+      return () => {
+        requestListeners.delete(listener);
       };
     },
     idle: () =>

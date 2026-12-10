@@ -1,12 +1,19 @@
 export {
   apiRestartLines,
+  cartLineErrorLines,
+  cartLineLimit,
+  cartLineRefusedLines,
   compileErrorLine,
   composeServiceCommand,
   databaseLine,
+  devScripts,
+  firstPageLines,
   firstProcesses,
+  firstRequestLines,
   hotReloadLine,
   type Program,
   pageLine,
+  programStartLines,
   requestLine,
   type SampleProcess,
   sampleComposeService,
@@ -32,5 +39,5 @@ export {
   type ScreenState,
   selectedText,
 } from "./screen";
-export { createSimulatedScreen, simulatedScreen } from "./store";
-export { type Row, rowSlice, rowText, type Span } from "./styled-text";
+export { createSimulatedScreen, type Programs, programsOf, simulatedScreen } from "./store";
+export { colors, type Row, rowSlice, rowText, type Span } from "./styled-text";
