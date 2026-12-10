@@ -107,8 +107,9 @@ body.editor-window-covers-page {
   font-size: 12px;
 }
 
-/* The size and the gap of a macOS window's buttons. */
+/* The size, the gap and the colours of a macOS window's buttons, which are not the page's palette: a button that reacts to nothing is the grey one. */
 .window-buttons {
+  --light-off: #424242;
   display: flex;
   gap: 9px;
   width: 60px;
@@ -118,25 +119,29 @@ body.editor-window-covers-page {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--light);
-  color: color-mix(in srgb, var(--light) 30%, var(--ground));
+  background: var(--light) linear-gradient(rgb(255 255 255 / 10%), transparent);
+  color: var(--mark);
 }
 
 .window-buttons > :nth-child(1) {
-  --light: var(--failed);
+  --light: #df6a5e;
+  --mark: #860000;
 }
 
 .window-buttons > :nth-child(2) {
-  --light: var(--key);
+  --light: #e0b23a;
+  --mark: #8f5a00;
 }
 
 .window-buttons > :nth-child(3) {
-  --light: var(--string);
+  --light: #6cc04a;
+  --mark: #005d00;
 }
 
-/* Where the browser gives the window no full screen, the third one is dimmed, shows no mark and reacts to no press. */
-.window-buttons[data-no-full-screen] > :nth-child(3) {
-  background: color-mix(in srgb, var(--light) 30%, var(--panel-ground));
+/* Where the browser gives the window no full screen, the third one is grey, shows no mark and reacts to no press. So is the second one of a window that is the whole screen. */
+.window-buttons[data-no-full-screen] > :nth-child(3),
+.editor-window:fullscreen .window-buttons > :nth-child(2) {
+  background: var(--light-off);
   color: transparent;
 }
 
@@ -189,6 +194,10 @@ body.editor-window-covers-page {
 }
 
 .window-light-button[aria-disabled="true"] {
+  pointer-events: none;
+}
+
+.editor-window:fullscreen [data-light="minimize"] {
   pointer-events: none;
 }
 

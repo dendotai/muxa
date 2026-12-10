@@ -44,7 +44,7 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
   - Nothing else saves a file: no time that passes, and no other file that opens. A file with unsaved text keeps that text and its dot while another file is open and after the close mark of its tab, and has it again when it opens.
   - The close mark of the editor's tab closes the file.
   - The preview pane has no tab: its top row, as high as the editor's tab strip and on the same ground, holds back, reload and the address, and the shop's page starts under it.
-  - The window's bar has the three buttons of a macOS window, at their size and gap there, in three colours of the page's palette. The pointer over any of them shows the mark of each, and a pressed one is darker. Each is a button:
+  - The window's bar has the three buttons of a macOS window, at their size and gap there, in the colours of the buttons there, which are not the page's palette; a button that reacts to nothing is grey, as the second one is while the window is the whole screen. The pointer over any of them shows the mark of each, and a pressed one is darker. Each is a button:
     - The red one, "Close", closes the window.
     - The yellow one, "Minimize", makes the window small.
     - The green one, "Full screen", makes the window the whole screen, and a second press or the browser's own key brings it back to the open window. Where the browser gives an element no full screen (Safari on an iPhone, an embedded browser), it is dimmed, with `aria-disabled`, and reacts to no press: the open window covers the whole page there already.
