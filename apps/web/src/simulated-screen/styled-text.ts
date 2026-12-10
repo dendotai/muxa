@@ -19,6 +19,10 @@ export const colors = {
   key: "#e3b341",
   link: "#6caeff",
   menuGround: "#212830",
+  // Copy mode: the text and the ground of the selected cells, and the ground of the COPY badge, which has the text colour of a selected cell
+  selectedText: "#484f58",
+  selection: "#39c5cf",
+  badge: "#e3b341",
 } as const;
 
 /** One character of the screen's grid, with every colour set. */

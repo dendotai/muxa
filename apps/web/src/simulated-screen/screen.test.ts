@@ -119,11 +119,14 @@ describe("the first frame", () => {
   it("lists in the help line the keys that work, and each of them does something", () => {
     const help = text(initialScreen)[14]?.slice(1, 119).trimEnd() ?? "";
     expect(help).toBe(
-      " <q: Quit>  <j: Next>  <k: Prev>  <s: Start>  <x: Stop>  <r: Restart>  <z: Zoom>",
+      " <C-a Tab: Toggle focus>  <q: Quit>  <j: Next>  <k: Prev>  <s: Start>  <x: Stop>  <r: Restart>  <z: Zoom>",
     );
-    for (const [, key] of help.matchAll(/<(.+?): /g)) {
-      expect(keyAction(initialScreen, key ?? ""), key).toBeDefined();
-    }
+    const [first, ...others] = [...help.matchAll(/<(.+?): /g)].map(([, key]) => key ?? "");
+    // The first is a sequence: Ctrl+A, and then Tab
+    expect(first).toBe("C-a Tab");
+    const afterCtrlA = act(initialScreen, keyAction(initialScreen, "a", true) ?? { type: "blur" });
+    expect(keyAction(afterCtrlA, "Tab")).toEqual({ type: "toggle-focus" });
+    for (const key of others) expect(keyAction(initialScreen, key), key).toBeDefined();
   });
 });
 
@@ -150,10 +153,10 @@ describe("selecting", () => {
   });
 
   it("leaves any other key to the browser", () => {
-    for (const key of ["v", "p", "Q", "Tab", "Enter", "Escape", " ", "J"]) {
+    for (const key of ["p", "Q", "Tab", "Enter", "Escape", " ", "J", "c", "h", "l", "["]) {
       expect(keyAction(initialScreen, key), key).toBeUndefined();
     }
-    for (const key of ["a", "q", "z", "j"]) {
+    for (const key of ["q", "z", "j", "Tab"]) {
       expect(keyAction(initialScreen, key, true), `Ctrl+${key}`).toBeUndefined();
     }
   });
