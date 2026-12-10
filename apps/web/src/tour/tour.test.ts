@@ -8,13 +8,23 @@ import { tourSteps } from "./steps";
 import { tourPage } from "./test-page";
 import { noTicks } from "./things-to-try";
 import { switchPause } from "./tour";
-import { cartPause, lookAroundEvery, moveTime, restTime, visitorPause } from "./virtual-visitor";
+import {
+  cartPause,
+  holdTime,
+  lookAroundEvery,
+  moveTime,
+  restTime,
+  visitorPause,
+} from "./virtual-visitor";
 
-const act = moveTime + restTime;
+/** From the start of a move to its press: the move, and the stand on the target. */
+const untilPress = moveTime + holdTime;
+
+const act = untilPress + restTime;
 /** One round of the virtual visitor: the product's page, the list, and `+` with its pause. */
 const round = 3 * act + cartPause;
 /** From the start of the visitor to its fourth press on `+`, which fails. */
-const untilFailure = 3 * round + 2 * act + moveTime;
+const untilFailure = 3 * round + 2 * act + untilPress;
 const untilMuxa = 3 * switchPause;
 
 const refusedByDatabase = [
@@ -129,7 +139,7 @@ describe("the virtual visitor's pointer", () => {
     tour.start();
     const product = { type: "product", productId: "mug" };
     expect(tour.get().pointer).toEqual({ target: product, pressed: false });
-    clock.advance(moveTime - 1);
+    clock.advance(untilPress - 1);
     expect(presses).toEqual([]);
     clock.advance(1);
     expect(tour.get().pointer).toEqual({ target: product, pressed: true });
@@ -141,12 +151,12 @@ describe("the virtual visitor's pointer", () => {
   it("waits 5 s after a press or a key of the real visitor, and the tour goes on", () => {
     const { tour, clock, presses } = tourPage();
     tour.start();
-    clock.advance(moveTime + 100);
+    clock.advance(untilPress + 100);
     tour.visitorInput();
     clock.advance(visitorPause - 1);
     expect(presses).toHaveLength(1);
     expect(tour.get().step).toBe(0);
-    clock.advance(1 + moveTime);
+    clock.advance(1 + untilPress);
     expect(presses.map(({ type }) => type)).toEqual(["product", "back"]);
     clock.advance(untilFailure);
     expect(tour.get()).toMatchObject({ step: 0, message: true });
@@ -155,7 +165,7 @@ describe("the virtual visitor's pointer", () => {
   it("leaves a page the real visitor opened by its link back to the list", () => {
     const { tour, clock, preview, presses } = tourPage();
     tour.start();
-    clock.advance(act + moveTime);
+    clock.advance(act + untilPress);
     // The list again, where the next press would be the one on +
     preview.open("/cart");
     clock.advance(act);
