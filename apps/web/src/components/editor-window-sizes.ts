@@ -17,13 +17,13 @@ export type Layout = Record<Dimension, Range>;
 
 export type Handle = "side-bar" | "split" | "panel";
 
-/** The width and the height of the window: the viewport's while the window covers the page. */
+/** The width and the height of the window inside its frame. */
 export type Room = { width: number; height: number };
 
 export const defaultSizes: Sizes = { sideBar: 220, split: undefined, panel: 224 };
 
-/** A viewport for a render that cannot measure one. */
-export const unmeasuredRoom: Room = { width: 1280, height: 800 };
+/** The window of a page 1280 pixels wide, for a render that cannot measure one. */
+export const unmeasuredRoom: Room = { width: 1198, height: 698 };
 
 export const keyStep = 16;
 export const bigKeyStep = 64;

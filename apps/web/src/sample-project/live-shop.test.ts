@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSimulatedScreen, rowText, running } from "../simulated-screen";
+import { createSimulatedScreen, programsOf, rowText, running } from "../simulated-screen";
 import { buildTimeApp } from "./build-time-app.gen";
 import { createSampleProjectEdits } from "./edits";
 import { createLiveApp } from "./live-app";
@@ -18,7 +18,7 @@ function page() {
     print: (lines) => screen.dispatch({ type: "print", lines }),
     firstPagePrinted: true,
   });
-  const liveShop = createLiveShop({ edits, preview, screen });
+  const liveShop = createLiveShop({ edits, preview, programs: programsOf(screen) });
   const first = loadApp(buildTimeApp.script, liveShop.runtime);
   if ("error" in first) throw new Error(first.error.message);
   const liveApp = createLiveApp({

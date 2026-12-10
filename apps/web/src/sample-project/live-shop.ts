@@ -1,4 +1,4 @@
-import { type Program, type ProgramLine, running, type ScreenState } from "../simulated-screen";
+import type { Programs } from "../simulated-screen";
 import { buildTimeApp } from "./build-time-app.gen";
 import { editLines } from "./edit-lines";
 import type { SampleProjectEdits } from "./edits";
@@ -42,11 +42,6 @@ const shopPaths = sampleFiles
 
 const originalTexts = new Map(sampleFiles.map(({ path, text }) => [path, text]));
 
-type Screen = {
-  get(): ScreenState;
-  dispatch(action: { type: "print"; lines: ProgramLine[] }): void;
-};
-
 /**
  * The shop as the visitor's saved files make it: its errors, and the link from a save of a file in
  * `web/src` to the preview and to the line the web server prints.
@@ -54,15 +49,15 @@ type Screen = {
 export function createLiveShop({
   edits,
   preview,
-  screen,
+  programs,
 }: {
   edits: Pick<SampleProjectEdits, "savedText" | "subscribeSaves">;
   preview: Preview;
-  screen: Screen;
+  programs: Programs;
 }) {
   const runtime = runtimeOf(preview);
-  const programs = (): Record<Program, boolean> => running(screen.get());
-  const webRuns = () => programs().web;
+  const webRuns = () => programs.running().web;
+  const compileListeners = new Set<(path: string, compiled: boolean) => void>();
   /** The error the preview shows over the shop, if any. A visitor closes it, and a page that is not served shows none. */
   const shownError = errorStore();
   /** The error the shop's files have now, shown or not: one that keeps them from compiling, or the last one their script threw. */
@@ -137,15 +132,13 @@ export function createLiveShop({
                 ? { compiled: false as const, error: compiled.error }
                 : { compiled: true as const };
               if (failed || compiled.files.includes(path)) {
-                screen.dispatch({
-                  type: "print",
-                  lines: editLines(path, running(screen.get()), outcome),
-                });
+                programs.print(editLines(path, programs.running(), outcome));
               }
             }
             shownError.set(shown);
           }
           if (!("error" in compiled)) liveApp.compiled(compiled);
+          for (const listener of compileListeners) listener(path, !failed);
         },
         // The compiler did not load, so the page keeps the script it has
         () => {},
@@ -176,5 +169,21 @@ export function createLiveShop({
     };
   }
 
-  return { runtime, webRuns, shownError, shopError, onRuntimeError, followSaves };
+  /** Calls `listener` once the shop is compiled after a save, with the saved file and whether its texts compiled, until the returned function is called */
+  function subscribeCompiles(listener: (path: string, compiled: boolean) => void): () => void {
+    compileListeners.add(listener);
+    return () => {
+      compileListeners.delete(listener);
+    };
+  }
+
+  return {
+    runtime,
+    webRuns,
+    shownError,
+    shopError,
+    onRuntimeError,
+    followSaves,
+    subscribeCompiles,
+  };
 }

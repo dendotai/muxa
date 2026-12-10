@@ -16,7 +16,7 @@ async function rows(sql: string, values: unknown[] = []) {
 }
 
 const cart = \`SELECT p.id, p.name, p.price, c.quantity
-  FROM cart c JOIN products p ON p.id = c.product_id ORDER BY p.name\`;
+  FROM cart_items c JOIN products p ON p.id = c.product_id ORDER BY p.name\`;
 
 /** The status of the answer and, for most requests, its body. */
 async function answer(route: string, id?: string): Promise<[number, unknown?]> {
@@ -38,25 +38,25 @@ async function answer(route: string, id?: string): Promise<[number, unknown?]> {
         [id],
       );
       if (!taken) return [409];
-      await rows(
-        \`INSERT INTO cart (product_id, quantity) VALUES ($1, 1)
-          ON CONFLICT (product_id) DO UPDATE SET quantity = cart.quantity + 1\`,
+      const [line] = await rows(
+        "UPDATE cart_items SET quantity = quantity + 1 WHERE product_id = $1 RETURNING quantity",
         [id],
       );
+      if (!line) await rows("INSERT INTO cart_items (product_id, quantity) VALUES ($1, 1)", [id]);
       return [201, await rows(cart)];
     }
     case "DELETE /api/cart/:id": {
       const [item] = await rows(
-        "UPDATE cart SET quantity = quantity - 1 WHERE product_id = $1 RETURNING quantity",
+        "UPDATE cart_items SET quantity = quantity - 1 WHERE product_id = $1 RETURNING quantity",
         [id],
       );
       if (!item) return [404];
-      await rows("DELETE FROM cart WHERE quantity = 0");
+      await rows("DELETE FROM cart_items WHERE quantity = 0");
       await rows("UPDATE products SET stock = stock + 1 WHERE id = $1", [id]);
       return [204];
     }
     case "POST /api/orders": {
-      const [item] = await rows("DELETE FROM cart RETURNING product_id");
+      const [item] = await rows("DELETE FROM cart_items RETURNING product_id");
       if (!item) return [409];
       const [order] = await rows("INSERT INTO orders DEFAULT VALUES RETURNING number");
       return [201, order];
@@ -79,7 +79,9 @@ const server = createServer(async (request, response) => {
       id ?? (text ? JSON.parse(text).id : undefined),
     );
   } catch (error) {
-    console.error("error ", (error as Error).message);
+    // A refused connection has one cause; any other error is found by its stack
+    const { message, stack } = error as Error;
+    console.error("error ", message.includes("ECONNREFUSED") ? message : stack);
   }
   console.log(method, url, status);
   response.writeHead(status, { "Content-Type": "application/json" });

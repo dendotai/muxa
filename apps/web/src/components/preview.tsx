@@ -8,6 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { projectRunner } from "@/runners";
 import { buildTimeApp } from "@/sample-project/build-time-app.gen";
 import { sampleProjectEdits } from "@/sample-project/edits";
 import { createLiveApp, type LiveApp } from "@/sample-project/live-app";
@@ -15,17 +16,18 @@ import { createLiveShop } from "@/sample-project/live-shop";
 import { previewOrigin } from "@/sample-project/preview";
 import { type AppError, appErrorOf, type LoadedApp, loadApp } from "@/sample-project/run-app";
 import { shopPreview } from "@/sample-project/shop-preview";
-import { simulatedScreen } from "@/simulated-screen";
 import shopStyles from "@/styles/shop.css?inline";
 import { Icon } from "./editor-window-icons";
 import { PreviewError } from "./preview-error";
 
 const preview = shopPreview;
-const { runtime, webRuns, shownError, shopError, onRuntimeError, followSaves } = createLiveShop({
+/** The shop of the page, as the visitor's saved files make it. */
+export const liveShop = createLiveShop({
   edits: sampleProjectEdits,
   preview,
-  screen: simulatedScreen,
+  programs: projectRunner,
 });
+const { runtime, webRuns, shownError, shopError, onRuntimeError, followSaves } = liveShop;
 
 /** The error of the shop's files as they are, for a part of the page that draws again when it changes. */
 export function useShopError(): AppError | undefined {

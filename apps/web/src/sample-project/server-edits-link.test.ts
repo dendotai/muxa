@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { act, initialScreen, type ScreenAction } from "../simulated-screen";
+import { act, initialScreen, programsOf, type ScreenAction } from "../simulated-screen";
 import { rowText } from "../simulated-screen/styled-text";
 import { serverPath } from "./edit-lines";
 import { createSampleProjectEdits } from "./edits";
@@ -14,7 +14,7 @@ function page() {
     },
   };
   const edits = createSampleProjectEdits();
-  const unlink = linkServerEdits(edits, screen);
+  const unlink = linkServerEdits(edits, programsOf(screen));
   const type = (text: string) => edits.setText(serverPath, (edits.text(serverPath) ?? "") + text);
   const restarts = () =>
     (state.processes[0]?.output ?? []).filter((row) => rowText(row).includes("Restarting")).length;

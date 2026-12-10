@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { firstCommandLine } from "../command-line";
-import { firstProcesses, sampleProject, startLines } from "../simulated-screen/sample-project";
+import {
+  cartLineErrorPlaces,
+  cartLineStatement,
+  firstProcesses,
+  sampleProject,
+  startLines,
+} from "../simulated-screen/sample-project";
 import { sampleFiles } from "./files";
 
 function fileText(path: string): string {
@@ -62,6 +68,17 @@ describe("the files of the sample project", () => {
       // The editor pane shows 66 characters of a line at the window's first size
       for (const line of lines) expect(line.length, `${path}: ${line}`).toBeLessThanOrEqual(66);
     }
+  });
+
+  it("have the statement the database refuses where the api's stack trace names it", () => {
+    const lines = fileText("api/src/server.ts").split("\n");
+    const [rows, answer, server] = cartLineErrorPlaces.map(({ line, column }) =>
+      lines[line - 1]?.slice(column - 1),
+    );
+    expect(rows).toBe("await db.query(sql, values)).rows;");
+    expect(answer).toBe("await rows(");
+    expect(lines[cartLineErrorPlaces[1].line]).toContain(`"${cartLineStatement}"`);
+    expect(server).toBe("await answer(");
   });
 
   it("name the database the simulated screen connects to", () => {

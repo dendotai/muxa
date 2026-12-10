@@ -8,9 +8,10 @@ type CommandLineStore = Pick<typeof commandLine, "get" | "set" | "subscribe">;
 
 /**
  * Links the command line and the `dev` script of the root `package.json`, which are one command.
- * A save of the file sets the command line. An edit of the command line writes the script into the
- * file's text in the editor, unsaved edits and all, and saves the file. Returns the function that
- * ends the link.
+ * A save of the file with a muxa command as its script sets the command line; with any other
+ * script, as the one that runs concurrently, the command line keeps its text. An edit of the
+ * command line writes the script into the file's text in the editor, unsaved edits and all, and
+ * saves the file. Returns the function that ends the link.
  */
 export function linkDevScript(
   line: CommandLineStore = commandLine,
@@ -39,8 +40,9 @@ export function linkDevScript(
     if (path !== rootPackageJson) return;
     answer(() => {
       const script = readDevScript(edits.savedText(rootPackageJson) ?? "");
+      if (script === undefined || !/^\s*muxa(\s|$)/.test(script)) return;
       // A script the command line already writes as it is: an edit elsewhere in the file.
-      if (script === undefined || JSON.stringify(script) === devScriptJson(line.get().text)) return;
+      if (JSON.stringify(script) === devScriptJson(line.get().text)) return;
       line.set(script);
     });
   });

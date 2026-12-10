@@ -5,6 +5,7 @@ import {
   initialScreen,
   isFirstScreen,
   processCounts,
+  programsOf,
   rowText,
   running,
 } from "../simulated-screen";
@@ -30,7 +31,7 @@ function page() {
     screen.dispatch({ type: "run", processes: commandLine.get().started.processes }),
   );
   linkDevScript(commandLine, edits);
-  linkServerEdits(edits, screen);
+  linkServerEdits(edits, programsOf(screen));
   const stores = { edits, commandLine, preview, screen };
   const output = () =>
     screen.get().processes.map((process) => process.output.map(rowText).join("\n"));

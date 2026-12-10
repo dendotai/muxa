@@ -9,18 +9,21 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { DemoPart } from "@/demo/steps";
+import { projectRunner } from "@/runners";
 import { offsetAt } from "@/sample-project/code-frame";
 import { useSampleProjectEdits } from "@/sample-project/edits";
 import { fileKind } from "@/sample-project/file-kind";
 import { sampleFiles } from "@/sample-project/files";
 import { highlight, loadHighlighter } from "@/sample-project/highlight";
 import { sampleProject } from "@/simulated-screen";
+import type { TourPart } from "@/tour/steps";
 import { FileTypeIcon, hasFileGlyph, Icon } from "./editor-window-icons";
-import { pageDemo, setDemoFileOpener } from "./page-demo";
+import { pageTour, setTourFileOpener } from "./page-tour";
 import { PreviewBar, PreviewPage } from "./preview";
 import { SimulatedScreen } from "./simulated-screen";
 import { type Caret, StatusBar } from "./status-bar";
+import { Terminal } from "./terminal";
+import { TourMessage, TourPointer } from "./tour-message";
 import { useEditorWindowSizes } from "./use-editor-window-sizes";
 
 const firstOpenPath = "package.json";
@@ -64,23 +67,19 @@ function insertText(area: HTMLTextAreaElement, text: string) {
 
 const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta"]);
 
-/** Not shown, over the whole page, or small in a corner of the page. */
-export type EditorWindowState = "closed" | "open" | "small";
-
-/** The element of the window that holds each part a step of the demo changes. */
-const demoPartSelectors: Record<DemoPart, string> = {
-  editor: ".open-file",
+/** The element of the window that holds each part a step of the tour is about. */
+const tourPartSelectors: Record<TourPart, string> = {
   preview: ".preview",
-  screen: ".panel-header",
+  terminal: ".panel-header",
 };
 
-export function EditorWindow({
-  state,
-  onStateChange,
-}: {
-  state: EditorWindowState;
-  onStateChange: (state: EditorWindowState) => void;
-}) {
+/** How long the browser has to answer a request for full screen before the window covers the page instead. */
+const fullScreenWait = 300;
+
+const narrowPage = "(max-width: 640px)";
+const reducedMotion = "(prefers-reduced-motion: reduce)";
+
+export function EditorWindow() {
   const [openPath, setOpenPath] = useState<string | undefined>(firstOpenPath);
   const [collapsedDirs, setCollapsedDirs] = useState(firstCollapsedDirs);
   // The one row of the tree that Tab reaches; the arrow keys move it.
@@ -98,72 +97,71 @@ export function EditorWindow({
   const [caretPlace, setCaretPlace] = useState<{ line: number; column?: number }>();
   const windowElement = useRef<HTMLElement>(null);
   const sizes = useEditorWindowSizes(windowElement);
-  const smallWindowButton = useRef<HTMLButtonElement>(null);
-  // The window as the whole screen, by the browser's full screen.
-  const [fullScreen, setFullScreen] = useState(false);
-  // Safari on an iPhone and an embedded browser give an element no full screen.
-  const [hasFullScreen, setHasFullScreen] = useState(true);
-  const demo = useSyncExternalStore(pageDemo.subscribe, pageDemo.get, pageDemo.get);
-  const demoStep = demo.step === undefined ? undefined : pageDemo.steps[demo.step];
+  // The window as the whole screen: by the browser's full screen, or over the whole page where
+  // the browser gives an element none (Safari on an iPhone, an embedded browser).
+  const [fullScreen, setFullScreen] = useState<"browser" | "page">();
+  const runner = useSyncExternalStore(
+    projectRunner.subscribe,
+    projectRunner.get,
+    projectRunner.get,
+  );
+  const tour = useSyncExternalStore(pageTour.subscribe, pageTour.get, pageTour.get);
+  const tourStep = tour.step === undefined ? undefined : pageTour.steps[tour.step];
 
   useEffect(() => {
-    setHasFullScreen(document.fullscreenEnabled === true);
-    const follow = () => setFullScreen(document.fullscreenElement === windowElement.current);
+    const follow = () =>
+      setFullScreen((before) => {
+        if (document.fullscreenElement === windowElement.current) return "browser";
+        return before === "browser" ? undefined : before;
+      });
     document.addEventListener("fullscreenchange", follow);
     return () => document.removeEventListener("fullscreenchange", follow);
   }, []);
 
-  // The page under the open window does not scroll.
+  // The page under a window that covers it does not scroll.
   useEffect(() => {
-    document.body.classList.toggle("editor-window-covers-page", state === "open");
+    document.body.classList.toggle("editor-window-covers-page", fullScreen === "page");
     return () => document.body.classList.remove("editor-window-covers-page");
-  }, [state]);
-
-  // The keyboard goes where the window went: into the open window, or to the button the small one is.
-  // A closed window was open before, except at the load of the page, which moves no focus.
-  const stateBefore = useRef(state);
-  useEffect(() => {
-    if (stateBefore.current === state) return;
-    stateBefore.current = state;
-    if (state === "open") windowElement.current?.focus({ preventScroll: true });
-    else if (state === "small") smallWindowButton.current?.focus({ preventScroll: true });
-  }, [state]);
+  }, [fullScreen]);
 
   const toggleFullScreen = () => {
-    if (fullScreen) void document.exitFullscreen();
-    // A browser that refuses rejects the request, and the window stays over the page.
-    else if (hasFullScreen) windowElement.current?.requestFullscreen().catch(() => undefined);
-  };
-
-  /** The red and the yellow button: the demo ends, and so does the full screen. */
-  const leaveTo = (next: "closed" | "small") => {
-    pageDemo.stop();
-    if (document.fullscreenElement === windowElement.current) void document.exitFullscreen();
-    onStateChange(next);
-  };
-
-  // A press or a key of the visitor inside the window ends the demo where it is.
-  const stopDemoOnInput = (event: SyntheticEvent) => {
-    if (demo.step === undefined) return;
-    if (event.target instanceof Element && event.target.closest(".demo-buttons")) return;
-    pageDemo.stop();
-  };
-
-  // A window that scrolls its parts, as on a phone, shows the part the step changes, under its bar.
-  useEffect(() => {
     const element = windowElement.current;
-    const selector = demoStep?.part && demoPartSelectors[demoStep.part];
-    if (!element || !selector || element.scrollHeight <= element.clientHeight) return;
-    const part = element.querySelector(selector);
-    const bar = element.querySelector(".window-bar");
-    if (!part || !bar) return;
-    const top =
-      part.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop;
-    element.scrollTo({
-      top: top - bar.getBoundingClientRect().height,
-      behavior: demo.byHand ? "auto" : "smooth",
+    if (!element) return;
+    if (fullScreen === "browser") {
+      void document.exitFullscreen();
+    } else if (fullScreen === "page") {
+      setFullScreen(undefined);
+    } else if (!document.fullscreenEnabled || !element.requestFullscreen) {
+      setFullScreen("page");
+    } else {
+      const coverPage = () => {
+        if (document.fullscreenElement !== element) setFullScreen("page");
+      };
+      // A browser that neither grants nor refuses in time gets the same answer as one that refuses
+      const wait = setTimeout(coverPage, fullScreenWait);
+      element.requestFullscreen().catch(() => {
+        clearTimeout(wait);
+        coverPage();
+      });
+    }
+  };
+
+  // A press or a key of the visitor inside the window makes the tour's virtual visitor wait.
+  const onVisitorInput = (event: SyntheticEvent) => {
+    if (event.target instanceof Element && event.target.closest(".tour-message")) return;
+    pageTour.visitorInput();
+  };
+
+  // On a narrow page the window's parts lie one under the other, and each step of the tour scrolls
+  // the page to the part it is about: the shop while the virtual visitor presses, then the step's own.
+  const tourPart = tourStep && (tour.message ? tourStep.part : "preview");
+  useEffect(() => {
+    if (!tourPart || !matchMedia(narrowPage).matches) return;
+    windowElement.current?.querySelector(tourPartSelectors[tourPart])?.scrollIntoView({
+      block: "start",
+      behavior: matchMedia(reducedMotion).matches ? "auto" : "smooth",
     });
-  }, [demoStep, demo.byHand]);
+  }, [tourPart]);
   // The caret of the file it was read in; another file starts at its first character.
   const [caretOf, setCaretOf] = useState<Caret & { path?: string }>({ at: 0, anchor: 0 });
   const caret: Caret = caretOf.path === openPath ? caretOf : { at: 0, anchor: 0 };
@@ -201,8 +199,8 @@ export function EditorWindow({
   const openFileNow = useRef(openFileAt);
   openFileNow.current = openFileAt;
   useEffect(() => {
-    setDemoFileOpener((path) => openFileNow.current(path));
-    return () => setDemoFileOpener(() => {});
+    setTourFileOpener((path) => openFileNow.current(path));
+    return () => setTourFileOpener(() => {});
   }, []);
 
   // A tree lower than its rows shows the row of the open file, and scrolls nothing else.
@@ -340,316 +338,246 @@ export function EditorWindow({
   };
 
   return (
-    <div className="editor-window-place" data-window-state={state} hidden={state === "closed"}>
-      <section
-        ref={windowElement}
-        className="editor-window"
-        role="dialog"
-        aria-modal={state === "open"}
-        aria-label={`The sample project ${sampleProject.dir}`}
-        // Nothing in a small window takes a pointer or the keyboard: the whole of it is one button.
-        inert={state !== "open"}
-        tabIndex={-1}
-        onKeyDown={onWindowKeyDown}
-        onKeyDownCapture={stopDemoOnInput}
-        onPointerDownCapture={stopDemoOnInput}
-        {...sizes.windowProps}
-      >
-        <div className="window-bar">
-          <span
-            className="window-buttons"
-            data-no-full-screen={hasFullScreen ? undefined : true}
-            aria-hidden="true"
-          >
-            <span>
-              <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
-                <path d="M4.5 4.5l5 5M9.5 4.5l-5 5" />
-              </svg>
-            </span>
-            <span>
-              <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
-                <path d="M3.75 7h6.5" />
-              </svg>
-            </span>
-            <span>
-              <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
-                <path
-                  className="filled"
-                  d={
-                    fullScreen
-                      ? "M6.6 6.6H2.8L6.6 2.8zM7.4 7.4h3.8L7.4 11.2z"
-                      : "M4 4h4.2L4 8.2zM10 10H5.8L10 5.8z"
-                  }
-                />
-              </svg>
-            </span>
-          </span>
+    <section
+      ref={windowElement}
+      className="editor-window"
+      aria-label={`The sample project ${sampleProject.dir}`}
+      data-covers-page={fullScreen === "page" || undefined}
+      onKeyDown={onWindowKeyDown}
+      onKeyDownCapture={onVisitorInput}
+      onPointerDownCapture={onVisitorInput}
+      {...sizes.windowProps}
+    >
+      <div className="window-bar">
+        <span className="window-buttons">
+          {/* The first two are drawn for the look of a window, and react to nothing. */}
+          <span className="window-light" aria-hidden="true" />
+          <span className="window-light" aria-hidden="true" />
           <button
             type="button"
-            className="window-light-button"
-            data-light="close"
-            aria-label="Close"
-            onClick={() => leaveTo("closed")}
-          />
-          <button
-            type="button"
-            className="window-light-button"
-            data-light="minimize"
-            aria-label="Minimize"
-            onClick={() => leaveTo("small")}
-          />
-          <button
-            type="button"
-            className="window-light-button"
-            data-light="full-screen"
+            className="window-light"
             aria-label={fullScreen ? "Leave full screen" : "Full screen"}
-            aria-pressed={fullScreen}
-            aria-disabled={hasFullScreen ? undefined : true}
+            aria-pressed={fullScreen !== undefined}
             onClick={toggleFullScreen}
-          />
-          {/* The caption of the demo's step stands in the title's place, and a screen reader reads each. */}
-          <span className="window-title" data-demo-caption={demoStep ? true : undefined}>
-            <span aria-live="polite">
-              {demoStep && demo.step !== undefined ? (
-                <>
-                  <span className="demo-step-count">
-                    {demo.step + 1} / {pageDemo.steps.length}
-                  </span>{" "}
-                  {demoStep.caption}
-                </>
-              ) : (
-                sampleProject.dir
-              )}
-            </span>
-          </span>
-          <span className="demo-buttons">
-            {demo.byHand && demo.step !== undefined && demo.step + 1 < pageDemo.steps.length && (
-              <button type="button" className="window-text-button" onClick={pageDemo.next}>
-                Next
-              </button>
-            )}
-            <button
-              type="button"
-              className="window-text-button"
-              onClick={demoStep ? pageDemo.stop : pageDemo.play}
-            >
-              {demoStep ? "Stop demo" : "Play demo"}
-            </button>
-          </span>
-        </div>
-        <div className="window-body">
-          <div className="side-bar">
-            <div className="side-bar-title">
-              <span className="side-bar-title-label">Explorer</span>
-            </div>
-            <div className="side-bar-section">
-              <Icon name="chevron-down" />
-              <span>{sampleProject.dir}</span>
-            </div>
-            <div className="file-tree" ref={fileTree} role="tree" aria-label="Files">
-              {shownRows.map((row) => {
-                const { path, name, depth, kind } = row;
-                return (
-                  <div
-                    key={path}
-                    ref={(element) => {
-                      if (element) rowElements.current.set(path, element);
-                      else rowElements.current.delete(path);
-                    }}
-                    className="tree-row"
-                    role="treeitem"
-                    aria-level={depth + 1}
-                    aria-expanded={kind === "dir" ? !collapsedDirs.has(path) : undefined}
-                    aria-selected={kind === "file" ? path === openPath : undefined}
-                    tabIndex={path === focusPath ? 0 : -1}
-                    style={{ "--depth": depth } as CSSProperties}
-                    onClick={() => activate(row)}
-                    onKeyDown={(event) => onRowKeyDown(event, row)}
-                  >
-                    <span className="tree-indent" aria-hidden="true">
-                      {path
-                        .split("/")
-                        .slice(0, depth)
-                        .map((_, level, names) => {
-                          const dir = names.slice(0, level + 1).join("/");
-                          return (
-                            <span
-                              key={dir}
-                              className="indent-guide"
-                              data-active={activeGuideDirs.has(dir) || undefined}
-                            />
-                          );
-                        })}
-                    </span>
-                    <span className="tree-twistie">
-                      {kind === "dir" && (
-                        <Icon
-                          name="chevron-down"
-                          className={collapsedDirs.has(path) ? "collapsed-dir-twistie" : undefined}
-                        />
-                      )}
-                    </span>
-                    {kind === "file" ? (
-                      <FileIcon name={name} />
-                    ) : (
-                      <span className="folder-icon">
-                        <Icon name={collapsedDirs.has(path) ? "folder" : "folder-opened"} />
-                      </span>
-                    )}
-                    <span className="tree-label">{name}</span>
-                    {kind === "file" && edits.isUnsaved(path) && (
-                      <>
-                        <span className="visually-hidden">, unsaved</span>
-                        <span className="unsaved-dot" aria-hidden="true" />
-                      </>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+          >
+            <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
+              <path
+                d={
+                  fullScreen
+                    ? "M6.6 6.6H2.8L6.6 2.8zM7.4 7.4h3.8L7.4 11.2z"
+                    : "M4 4h4.2L4 8.2zM10 10H5.8L10 5.8z"
+                }
+              />
+            </svg>
+          </button>
+        </span>
+        <span className="window-title">{sampleProject.dir}</span>
+      </div>
+      <div className="window-body">
+        <div className="side-bar">
+          <div className="side-bar-title">
+            <span className="side-bar-title-label">Explorer</span>
           </div>
-          <div
-            className="pane-divider"
-            data-divider="side-bar"
-            {...sizes.handle("side-bar", "Side bar width")}
-          />
-          <div className="window-main">
-            <div className="window-panes">
-              <div className="open-file">
-                <div className="editor-tabs">
-                  {openFile && openFileName && (
-                    <div className="editor-tab" data-unsaved={openFileUnsaved || undefined}>
-                      <span className="editor-tab-name">
-                        <FileIcon name={openFileName} />
-                        <span>{openFileName}</span>
-                        {openFileUnsaved && <span className="visually-hidden">, unsaved</span>}
-                      </span>
-                      <button
-                        type="button"
-                        className="editor-tab-close"
-                        aria-label={`Close ${openFile.path}`}
-                        onClick={closeFile}
-                      >
-                        <Icon name="close" className="close-mark" />
-                        {openFileUnsaved && <span className="unsaved-dot" aria-hidden="true" />}
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <div className="breadcrumbs" aria-hidden="true">
-                  {openFile?.path.split("/").map((name, depth, names) =>
-                    depth < names.length - 1 ? (
-                      <span key={names.slice(0, depth + 1).join("/")} className="breadcrumb-dir">
-                        {name}
-                      </span>
-                    ) : (
-                      <span key={openFile.path} className="breadcrumb-file">
-                        <FileIcon name={name} />
-                        {name}
-                      </span>
-                    ),
-                  )}
-                </div>
+          <div className="side-bar-section">
+            <Icon name="chevron-down" />
+            <span>{sampleProject.dir}</span>
+          </div>
+          <div className="file-tree" ref={fileTree} role="tree" aria-label="Files">
+            {shownRows.map((row) => {
+              const { path, name, depth, kind } = row;
+              return (
                 <div
-                  // A newly opened file starts at its first line.
-                  key={openPath}
-                  className="file-text"
-                  style={
-                    {
-                      "--line-number-width": `${Math.max(2, String(lines.length).length)}ch`,
-                    } as CSSProperties
-                  }
+                  key={path}
+                  ref={(element) => {
+                    if (element) rowElements.current.set(path, element);
+                    else rowElements.current.delete(path);
+                  }}
+                  className="tree-row"
+                  role="treeitem"
+                  aria-level={depth + 1}
+                  aria-expanded={kind === "dir" ? !collapsedDirs.has(path) : undefined}
+                  aria-selected={kind === "file" ? path === openPath : undefined}
+                  tabIndex={path === focusPath ? 0 : -1}
+                  style={{ "--depth": depth } as CSSProperties}
+                  onClick={() => activate(row)}
+                  onKeyDown={(event) => onRowKeyDown(event, row)}
                 >
-                  {openFile && openText !== undefined && (
-                    <div className="file-layers">
-                      <textarea
-                        ref={fileInput}
-                        className="file-input"
-                        aria-label={`Text of ${openFile.path}`}
-                        aria-describedby={editorHintId}
-                        spellCheck={false}
-                        autoCapitalize="off"
-                        autoComplete="off"
-                        autoCorrect="off"
-                        value={openText}
-                        onChange={(event) => edits.setText(openFile.path, event.target.value)}
-                        onKeyDown={onEditorKeyDown}
-                        onSelect={readCaret}
-                        onFocus={onEditorFocus}
-                        onBlur={() => {
-                          tabLeavesEditor.current = false;
-                        }}
+                  <span className="tree-indent" aria-hidden="true">
+                    {path
+                      .split("/")
+                      .slice(0, depth)
+                      .map((_, level, names) => {
+                        const dir = names.slice(0, level + 1).join("/");
+                        return (
+                          <span
+                            key={dir}
+                            className="indent-guide"
+                            data-active={activeGuideDirs.has(dir) || undefined}
+                          />
+                        );
+                      })}
+                  </span>
+                  <span className="tree-twistie">
+                    {kind === "dir" && (
+                      <Icon
+                        name="chevron-down"
+                        className={collapsedDirs.has(path) ? "collapsed-dir-twistie" : undefined}
                       />
-                      <ol className="file-lines" ref={fileLines} aria-hidden="true">
-                        {lines.map((tokens, lineIndex) => (
-                          // biome-ignore lint/suspicious/noArrayIndexKey: a file's lines have no identity but their place
-                          <li key={lineIndex}>
-                            <span>
-                              {tokens.map(({ text, color }, tokenIndex) => (
-                                // biome-ignore lint/suspicious/noArrayIndexKey: a line's tokens have no identity but their place
-                                <span key={tokenIndex} style={color ? { color } : undefined}>
-                                  {text}
-                                </span>
-                              ))}
-                            </span>
-                          </li>
-                        ))}
-                      </ol>
-                      <span id={editorHintId} className="visually-hidden">
-                        Tab inserts two spaces. Escape, then Tab, moves to the next control.
-                      </span>
-                    </div>
+                    )}
+                  </span>
+                  {kind === "file" ? (
+                    <FileIcon name={name} />
+                  ) : (
+                    <span className="folder-icon">
+                      <Icon name={collapsedDirs.has(path) ? "folder" : "folder-opened"} />
+                    </span>
+                  )}
+                  <span className="tree-label">{name}</span>
+                  {kind === "file" && edits.isUnsaved(path) && (
+                    <>
+                      <span className="visually-hidden">, unsaved</span>
+                      <span className="unsaved-dot" aria-hidden="true" />
+                    </>
                   )}
                 </div>
+              );
+            })}
+          </div>
+        </div>
+        <div
+          className="pane-divider"
+          data-divider="side-bar"
+          {...sizes.handle("side-bar", "Side bar width")}
+        />
+        <div className="window-main">
+          <div className="window-panes">
+            <div className="open-file">
+              <div className="editor-tabs">
+                {openFile && openFileName && (
+                  <div className="editor-tab" data-unsaved={openFileUnsaved || undefined}>
+                    <span className="editor-tab-name">
+                      <FileIcon name={openFileName} />
+                      <span>{openFileName}</span>
+                      {openFileUnsaved && <span className="visually-hidden">, unsaved</span>}
+                    </span>
+                    <button
+                      type="button"
+                      className="editor-tab-close"
+                      aria-label={`Close ${openFile.path}`}
+                      onClick={closeFile}
+                    >
+                      <Icon name="close" className="close-mark" />
+                      {openFileUnsaved && <span className="unsaved-dot" aria-hidden="true" />}
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="breadcrumbs" aria-hidden="true">
+                {openFile?.path.split("/").map((name, depth, names) =>
+                  depth < names.length - 1 ? (
+                    <span key={names.slice(0, depth + 1).join("/")} className="breadcrumb-dir">
+                      {name}
+                    </span>
+                  ) : (
+                    <span key={openFile.path} className="breadcrumb-file">
+                      <FileIcon name={name} />
+                      {name}
+                    </span>
+                  ),
+                )}
               </div>
               <div
-                className="pane-divider"
-                data-divider="split"
-                {...sizes.handle("split", "Editor and preview split")}
-              />
-              <div className="preview">
-                <PreviewBar />
-                <PreviewPage onOpenFile={openFileAt} />
+                // A newly opened file starts at its first line.
+                key={openPath}
+                className="file-text"
+                style={
+                  {
+                    "--line-number-width": `${Math.max(2, String(lines.length).length)}ch`,
+                  } as CSSProperties
+                }
+              >
+                {openFile && openText !== undefined && (
+                  <div className="file-layers">
+                    <textarea
+                      ref={fileInput}
+                      className="file-input"
+                      aria-label={`Text of ${openFile.path}`}
+                      aria-describedby={editorHintId}
+                      spellCheck={false}
+                      autoCapitalize="off"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      value={openText}
+                      onChange={(event) => edits.setText(openFile.path, event.target.value)}
+                      onKeyDown={onEditorKeyDown}
+                      onSelect={readCaret}
+                      onFocus={onEditorFocus}
+                      onBlur={() => {
+                        tabLeavesEditor.current = false;
+                      }}
+                    />
+                    <ol className="file-lines" ref={fileLines} aria-hidden="true">
+                      {lines.map((tokens, lineIndex) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: a file's lines have no identity but their place
+                        <li key={lineIndex}>
+                          <span>
+                            {tokens.map(({ text, color }, tokenIndex) => (
+                              // biome-ignore lint/suspicious/noArrayIndexKey: a line's tokens have no identity but their place
+                              <span key={tokenIndex} style={color ? { color } : undefined}>
+                                {text}
+                              </span>
+                            ))}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                    <span id={editorHintId} className="visually-hidden">
+                      Tab inserts two spaces. Escape, then Tab, moves to the next control.
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
             <div
               className="pane-divider"
-              data-divider="panel"
-              {...sizes.handle("panel", "Panel height")}
+              data-divider="split"
+              {...sizes.handle("split", "Editor and preview split")}
             />
-            <div className="panel-header">
-              <div className="panel-tabs">
-                <span className="panel-tab" data-active>
-                  Terminal
-                </span>
-              </div>
+            <div className="preview">
+              <PreviewBar />
+              <PreviewPage onOpenFile={openFileAt} />
             </div>
-            <SimulatedScreen />
           </div>
+          <div
+            className="pane-divider"
+            data-divider="panel"
+            {...sizes.handle("panel", "Panel height")}
+          />
+          <div className="panel-header">
+            <div className="panel-tabs">
+              <span className="panel-tab" data-active>
+                Terminal
+              </span>
+            </div>
+          </div>
+          {runner.stream ? <Terminal stream={runner.stream} /> : <SimulatedScreen />}
         </div>
-        <StatusBar
-          openFile={
-            openFile && openText !== undefined
-              ? { path: openFile.path, text: openText, unsaved: openFileUnsaved }
-              : undefined
-          }
-          caret={caret}
-          onOpenFile={openFileAt}
-          onSave={edits.save}
-          onFocusScreen={() =>
-            windowElement.current?.querySelector<HTMLElement>(".muxa-screen")?.focus()
-          }
-        />
-      </section>
-      {state === "small" && (
-        <button
-          ref={smallWindowButton}
-          type="button"
-          className="open-editor-window"
-          aria-label="Open the editor window"
-          onClick={() => onStateChange("open")}
-        />
-      )}
-    </div>
+      </div>
+      <StatusBar
+        openFile={
+          openFile && openText !== undefined
+            ? { path: openFile.path, text: openText, unsaved: openFileUnsaved }
+            : undefined
+        }
+        caret={caret}
+        onOpenFile={openFileAt}
+        onSave={edits.save}
+        onFocusScreen={() =>
+          windowElement.current?.querySelector<HTMLElement>(".muxa-screen, .terminal")?.focus()
+        }
+      />
+      <TourPointer pointer={tour.pointer} windowElement={windowElement} />
+      <TourMessage tour={tour} />
+    </section>
   );
 }
