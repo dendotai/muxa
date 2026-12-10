@@ -1,6 +1,11 @@
 import { firstCommandLine } from "../command-line";
 import { concurrentlyCommand, type ProjectRunner, runDevCommand } from "../runners";
-import { readDevScript, writeDevScript } from "../sample-project/dev-script";
+import {
+  devScriptJson,
+  devScriptPlace,
+  readDevScript,
+  writeDevScript,
+} from "../sample-project/dev-script";
 import type { SampleProjectEdits } from "../sample-project/edits";
 import type { Preview } from "../sample-project/preview";
 import { running, type ScreenAction, type ScreenState, selectedText } from "../simulated-screen";
@@ -18,7 +23,7 @@ export type TourStores = {
   /** Makes the sample project as the page first showed it */
   reset(): void;
   runner: Pick<ProjectRunner, "get" | "startConcurrently" | "interrupt" | "enter" | "startMuxa">;
-  edits: Pick<SampleProjectEdits, "text" | "setText" | "save">;
+  edits: Pick<SampleProjectEdits, "text" | "savedText" | "setText" | "save">;
   preview: Pick<Preview, "get" | "reset" | "subscribeRequests">;
   screen: {
     get(): ScreenState;
@@ -29,6 +34,8 @@ export type TourStores = {
   /** A press on a link or a button of the shop, which runs the shop's own script */
   pressInShop(target: VisitorTarget): void;
   openFile(path: string): void;
+  /** Puts the caret of the editor at a place of the open file's text, as a click there does */
+  placeCaret(path: string, offset: number): void;
   /** Tells of each save of a shop's file once the shop is compiled, and whether it compiled */
   subscribeCompiles(listener: (path: string, compiled: boolean) => void): () => void;
 };
@@ -43,6 +50,16 @@ export type TourState = {
   /** What the visitor has done of the last step's list */
   ticks: Ticks;
 };
+
+/** The time of one key while the tour deletes the old command, and of one while it types the new one. */
+export const deleteKeyTime = 12;
+export const typeKeyTime = 45;
+
+/** How long the tour takes to delete one `dev` script and type another, key by key. */
+export function retypeTime(from: string, to: string): number {
+  const keys = (command: string) => devScriptJson(command).length - 2;
+  return keys(from) * deleteKeyTime + keys(to) * typeKeyTime;
+}
 
 /** The time between the acts of the switch from concurrently to muxa, so the eye follows each. */
 export const switchPause = 700;
@@ -105,6 +122,49 @@ export function createTour({
     stores.edits.save(rootPackageJson);
   };
 
+  /**
+   * The root `dev` script becomes `command` as a person changes it: the caret at its end, a key for
+   * each character that goes, a key for each that comes, and the save.
+   */
+  const retypeDevScript = (command: string, done: () => void) => {
+    const text = stores.edits.text(rootPackageJson) ?? "";
+    const place = devScriptPlace(text);
+    if (!place) {
+      saveDevScript(command);
+      done();
+      return;
+    }
+    const before = text.slice(0, place.start + 1);
+    const behind = text.slice(place.end - 1);
+    const next = devScriptJson(command).slice(1, -1);
+    let script = text.slice(place.start + 1, place.end - 1);
+    const show = () => {
+      stores.edits.setText(rootPackageJson, before + script + behind);
+      stores.placeCaret(rootPackageJson, before.length + script.length);
+    };
+    const type = () => {
+      if (script === next) {
+        stores.edits.save(rootPackageJson);
+        done();
+        return;
+      }
+      script = next.slice(0, script.length + 1);
+      show();
+      after(typeKeyTime, type);
+    };
+    const erase = () => {
+      if (script === "") {
+        type();
+        return;
+      }
+      script = script.slice(0, -1);
+      show();
+      after(deleteKeyTime, erase);
+    };
+    stores.placeCaret(rootPackageJson, before.length + script.length);
+    erase();
+  };
+
   const select = (tabName: string | undefined) => {
     const index = stores.screen.get().processes.findIndex((process) => process.tabName === tabName);
     if (index >= 0) stores.screen.dispatch({ type: "select", index });
@@ -158,7 +218,8 @@ export function createTour({
   };
 
   const startMuxa = () => {
-    if (readDevScript(stores.edits.text(rootPackageJson) ?? "") === concurrentlyCommand) {
+    // By the saved text: the tour can end while it types the new command into the editor
+    if (readDevScript(stores.edits.savedText(rootPackageJson) ?? "") === concurrentlyCommand) {
       saveDevScript(firstCommandLine);
     }
     stores.runner.startMuxa();
@@ -171,16 +232,17 @@ export function createTour({
     changeTo({ step: 1, message: false });
     stores.runner.interrupt();
     after(switchPause, () => {
-      saveDevScript(firstCommandLine);
-      after(switchPause, () => {
-        stores.runner.enter(runDevCommand);
+      retypeDevScript(firstCommandLine, () => {
         after(switchPause, () => {
-          startMuxa();
-          // The cart is empty again, so the same press fails as under concurrently
-          stores.preview.reset();
-          select(steps[1]?.tabName);
-          visitor.start();
-          changeTo({ message: true });
+          stores.runner.enter(runDevCommand);
+          after(switchPause, () => {
+            startMuxa();
+            // The cart is empty again, so the same press fails as under concurrently
+            stores.preview.reset();
+            select(steps[1]?.tabName);
+            visitor.start();
+            changeTo({ message: true });
+          });
         });
       });
     });

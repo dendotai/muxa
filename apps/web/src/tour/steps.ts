@@ -26,8 +26,8 @@ export type TourStep = {
 export const tourSteps: TourStep[] = [
   {
     title: "Using concurrently",
-    text: "Three services print into one terminal. A visitor is using the shop, and one request will fail. Try to find its error below.",
-    button: "Now with muxa",
+    text: "api, web and db all log into one terminal. Someone is adding mugs to the cart, and the fourth one is about to fail. Try to catch the error as it scrolls by.",
+    button: "Switch to muxa",
     runner: "concurrently",
     failsOnce: true,
     virtualVisitor: true,
@@ -35,7 +35,7 @@ export const tourSteps: TourStep[] = [
   },
   {
     title: "Using muxa",
-    text: "The same project, and each service has its own tab. This is api: the same request fails here, with nothing between its lines.",
+    text: "Same project, same clicks. Each service now has its own tab. This one is api: watch the fourth mug fail again, with its error and stack trace in one piece.",
     button: "Next: web",
     runner: "muxa",
     tabName: "api:dev",
@@ -45,8 +45,8 @@ export const tourSteps: TourStep[] = [
     part: "terminal",
   },
   {
-    title: "The web server's tab",
-    text: "Page loads and hot reloads, and nothing else.",
+    title: "The web tab",
+    text: "The web server logs every page the visitor opens. Save a file in web/src later, and Vite's hot reload shows up here.",
     button: "Next: db",
     runner: "muxa",
     tabName: "web:dev",
@@ -54,8 +54,8 @@ export const tourSteps: TourStep[] = [
     part: "terminal",
   },
   {
-    title: "The database's tab",
-    text: "The constraint that refused the request. Under concurrently these lines stood between the others.",
+    title: "The db tab",
+    text: "Postgres knew the reason all along: the cart allows 3 of one product, and the api never checks. Under concurrently these three lines were lost between api and web.",
     button: "Finish",
     runner: "muxa",
     tabName: "db",

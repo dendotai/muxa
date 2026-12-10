@@ -72,6 +72,12 @@ export function readDevScript(packageJson: string): string | undefined {
   return devScript(packageJson)?.value;
 }
 
+/** Where the root `dev` script stands in a `package.json` text, as a JSON string with its quotes. */
+export function devScriptPlace(packageJson: string): { start: number; end: number } | undefined {
+  const script = devScript(packageJson);
+  return script && { start: script.start, end: script.end };
+}
+
 /**
  * A command as a JSON string. Its double quotes become single quotes, as a person writes a script,
  * when that keeps its meaning for a shell: it holds no single quote and no backslash.

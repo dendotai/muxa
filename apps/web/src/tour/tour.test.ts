@@ -7,7 +7,7 @@ import { processCounts } from "../simulated-screen";
 import { tourSteps } from "./steps";
 import { tourPage } from "./test-page";
 import { noTicks } from "./things-to-try";
-import { switchPause } from "./tour";
+import { deleteKeyTime, retypeTime, switchPause } from "./tour";
 import {
   cartPause,
   holdTime,
@@ -25,7 +25,9 @@ const act = untilPress + restTime;
 const round = 3 * act + cartPause;
 /** From the start of the visitor to its fourth press on `+`, which fails. */
 const untilFailure = 3 * round + 2 * act + untilPress;
-const untilMuxa = 3 * switchPause;
+/** The keys of the switch: the concurrently command goes, the muxa command comes. */
+const retype = retypeTime(concurrentlyCommand, firstCommandLine);
+const untilMuxa = 3 * switchPause + retype;
 
 const refusedByDatabase = [
   'ERROR:  new row for relation "cart_items" violates check constraint "cart_items_quantity_check"',
@@ -35,6 +37,9 @@ const refusedByDatabase = [
 const adds = (lines: string[]) => lines.filter((line) => line.includes("POST /api/cart"));
 const devScript = (edits: ReturnType<typeof tourPage>["edits"]) =>
   readDevScript(edits.savedText("package.json") ?? "");
+/** The `dev` script as the editor shows it, saved or not. */
+const shownDevScript = (edits: ReturnType<typeof tourPage>["edits"]) =>
+  readDevScript(edits.text("package.json") ?? "");
 
 /** A page whose tour stands at this step, with its message shown. */
 function pageAt(step: number) {
@@ -183,8 +188,18 @@ describe("the second step of the tour", () => {
     expect(runner.running()).toEqual({ api: false, web: false, database: false });
     expect(devScript(edits)).toBe(concurrentlyCommand);
 
-    clock.advance(switchPause);
+    // A key for each character of the old command, then a key for each of the new one
+    clock.advance(switchPause + deleteKeyTime);
+    expect(shownDevScript(edits)).toBe(concurrentlyCommand.slice(0, -2));
+    expect(devScript(edits)).toBe(concurrentlyCommand);
+    expect(edits.isUnsaved("package.json")).toBe(true);
+    clock.advance(concurrentlyCommand.length * deleteKeyTime);
+    expect(shownDevScript(edits)).toBe("m");
+    expect(runner.get().runner).toBe("concurrently");
+
+    clock.advance(retype - (concurrentlyCommand.length + 1) * deleteKeyTime);
     expect(devScript(edits)).toBe(firstCommandLine.replaceAll('"', "'"));
+    expect(edits.isUnsaved("package.json")).toBe(false);
     expect(edits.isModified("package.json")).toBe(false);
     expect(runner.get().runner).toBe("concurrently");
 

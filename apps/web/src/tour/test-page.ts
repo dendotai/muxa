@@ -88,6 +88,7 @@ export function tourPage() {
         get("/api/cart");
       },
       openFile: (path) => openedFiles.push(path),
+      placeCaret: () => {},
       subscribeCompiles(listener) {
         compileListeners.add(listener);
         return () => compileListeners.delete(listener);

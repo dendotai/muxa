@@ -18,12 +18,12 @@ import { highlight, loadHighlighter } from "@/sample-project/highlight";
 import { sampleProject } from "@/simulated-screen";
 import type { TourPart } from "@/tour/steps";
 import { FileTypeIcon, hasFileGlyph, Icon } from "./editor-window-icons";
-import { pageTour, setTourFileOpener } from "./page-tour";
+import { pageTour, setTourCaretPlacer, setTourFileOpener } from "./page-tour";
 import { PreviewBar, PreviewPage } from "./preview";
 import { SimulatedScreen } from "./simulated-screen";
 import { type Caret, StatusBar } from "./status-bar";
 import { Terminal } from "./terminal";
-import { TourMessage, TourPointer } from "./tour-message";
+import { TourMessage, TourPointer, TourSideBarSection } from "./tour-message";
 import { useEditorWindowSizes } from "./use-editor-window-sizes";
 import { asked, entered, left, noWholeScreen } from "./whole-screen";
 
@@ -252,6 +252,20 @@ export function EditorWindow() {
     setTourFileOpener((path) => openFileNow.current(path));
     return () => setTourFileOpener(() => {});
   }, []);
+
+  // The caret the tour puts into the open file as it types there. A new object for each key, and
+  // it is placed once the text of that key is drawn. The focus loads the highlighter, as a click does.
+  const [tourCaret, setTourCaret] = useState<{ path: string; offset: number }>();
+  useEffect(() => {
+    setTourCaretPlacer((path, offset) => setTourCaret({ path, offset }));
+    return () => setTourCaretPlacer(() => {});
+  }, []);
+  useEffect(() => {
+    const area = fileInput.current;
+    if (!tourCaret || !area || tourCaret.path !== openPath) return;
+    area.focus({ preventScroll: true });
+    area.setSelectionRange(tourCaret.offset, tourCaret.offset);
+  }, [tourCaret, openPath]);
 
   // A tree lower than its rows shows the row of the open file, and scrolls nothing else.
   useEffect(() => {
@@ -493,6 +507,7 @@ export function EditorWindow() {
               );
             })}
           </div>
+          <TourSideBarSection tour={tour} />
         </div>
         <div
           className="pane-divider"

@@ -11,7 +11,7 @@ export type ThingText = (string | { code: string })[];
 export const thingsToTry: { id: ThingToTry; text: ThingText }[] = [
   {
     id: "save-shop-file",
-    text: ["Edit ", { code: "web/src/components/Header.tsx" }, " and save it: the shop updates"],
+    text: ["Edit ", { code: "Header.tsx" }, " and save it: the shop updates"],
   },
   {
     id: "request-without-database",

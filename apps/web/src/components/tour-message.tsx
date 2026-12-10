@@ -2,18 +2,15 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { everyTick, thingsToTry } from "@/tour/things-to-try";
 import type { TourState } from "@/tour/tour";
 import type { Pointer } from "@/tour/virtual-visitor";
+import { Icon } from "./editor-window-icons";
 import { pageTour, shopElement } from "./page-tour";
 
 const installCommand = "bun add -g @den-ai/muxa";
 const docsUrl = `${import.meta.env.BASE_URL}docs`;
 
-/** The message box of the tour's step, inside the window and above the panel: under the code, and for the last step over the preview, since the visitor then edits the code. */
-export function TourMessage({ tour }: { tour: TourState }) {
+/** The things to try of the tour's last step, each with its tick once the visitor has done it, and the install command once every one is done. */
+function ThingsToTry({ tour }: { tour: TourState }) {
   const [copied, setCopied] = useState(false);
-  const step = tour.step === undefined ? undefined : pageTour.steps[tour.step];
-  if (!step || tour.step === undefined || !tour.message) return null;
-  const last = tour.step === pageTour.steps.length - 1;
-
   const copyInstallCommand = () => {
     // A browser that gives the page no clipboard copies nothing
     navigator.clipboard?.writeText(installCommand).then(
@@ -21,9 +18,84 @@ export function TourMessage({ tour }: { tour: TourState }) {
       () => undefined,
     );
   };
+  return (
+    <>
+      <ul className="tour-things">
+        {thingsToTry.map(({ id, text }) => (
+          <li key={id} data-done={tour.ticks[id] || undefined}>
+            <svg
+              className="tour-tick"
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-hidden="true"
+            >
+              {tour.ticks[id] ? (
+                <path d="M3.5 8.5l3 3 6-7" />
+              ) : (
+                <rect x="3" y="3" width="10" height="10" rx="2" />
+              )}
+            </svg>
+            <span>
+              {text.map((part) =>
+                typeof part === "string" ? part : <code key={part.code}>{part.code}</code>,
+              )}
+              {tour.ticks[id] && <span className="visually-hidden">, done</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {everyTick(tour.ticks) && (
+        <div className="tour-install">
+          <code>{installCommand}</code>
+          <button type="button" className="tour-copy" onClick={copyInstallCommand}>
+            {copied ? "Copied" : "Copy"}
+          </button>
+          <a href={docsUrl}>Read the docs</a>
+        </div>
+      )}
+    </>
+  );
+}
+
+const lastStep = (tour: TourState) =>
+  tour.message && tour.step === pageTour.steps.length - 1 ? pageTour.steps[tour.step] : undefined;
+
+/** The last step of the tour as a section of the side bar, under the file tree, as a desktop editor lists its own first steps there. A narrow page has it in the message box. */
+export function TourSideBarSection({ tour }: { tour: TourState }) {
+  const step = lastStep(tour);
+  if (!step) return null;
+  return (
+    <section className="side-bar-tour" aria-label={step.title} aria-live="polite">
+      <div className="side-bar-section">
+        <Icon name="chevron-down" />
+        <span>{step.title}</span>
+        <button
+          type="button"
+          className="side-bar-tour-close"
+          aria-label="Close"
+          onClick={pageTour.end}
+        >
+          ×
+        </button>
+      </div>
+      <ThingsToTry tour={tour} />
+    </section>
+  );
+}
+
+/** The message box of the tour's step, inside the window and above the panel, under the code. The last step has it on a narrow page alone, where the side bar is far from the shop. */
+export function TourMessage({ tour }: { tour: TourState }) {
+  const step = tour.step === undefined ? undefined : pageTour.steps[tour.step];
+  if (!step || tour.step === undefined || !tour.message) return null;
+  const last = tour.step === pageTour.steps.length - 1;
 
   return (
-    <div className="tour-message-place" data-under-code={last ? undefined : true}>
+    <div
+      className="tour-message-place"
+      data-under-code={last ? undefined : true}
+      data-last={last || undefined}
+    >
       <section className="tour-message" aria-label="Tour" aria-live="polite">
         <button type="button" className="tour-close" aria-label="Close" onClick={pageTour.end}>
           ×
@@ -33,44 +105,7 @@ export function TourMessage({ tour }: { tour: TourState }) {
         </div>
         <p className="tour-title">{step.title}</p>
         {step.text && <p className="tour-text">{step.text}</p>}
-        {last && (
-          <>
-            <ul className="tour-things">
-              {thingsToTry.map(({ id, text }) => (
-                <li key={id} data-done={tour.ticks[id] || undefined}>
-                  <svg
-                    className="tour-tick"
-                    viewBox="0 0 16 16"
-                    width="16"
-                    height="16"
-                    aria-hidden="true"
-                  >
-                    {tour.ticks[id] ? (
-                      <path d="M3.5 8.5l3 3 6-7" />
-                    ) : (
-                      <rect x="3" y="3" width="10" height="10" rx="2" />
-                    )}
-                  </svg>
-                  <span>
-                    {text.map((part) =>
-                      typeof part === "string" ? part : <code key={part.code}>{part.code}</code>,
-                    )}
-                    {tour.ticks[id] && <span className="visually-hidden">, done</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {everyTick(tour.ticks) && (
-              <div className="tour-install">
-                <code>{installCommand}</code>
-                <button type="button" className="tour-copy" onClick={copyInstallCommand}>
-                  {copied ? "Copied" : "Copy"}
-                </button>
-                <a href={docsUrl}>Read the docs</a>
-              </div>
-            )}
-          </>
-        )}
+        {last && <ThingsToTry tour={tour} />}
         {step.button && (
           <div className="tour-buttons">
             <button type="button" className="tour-next" onClick={pageTour.next}>
