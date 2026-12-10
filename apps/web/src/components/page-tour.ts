@@ -10,6 +10,11 @@ import { liveShop } from "./preview";
 // The open file is the editor window's own state, so the window gives the tour its way to open one.
 let openFile: (path: string) => void = () => {};
 
+/** Opens a file of the sample project in the editor, as a press on its row of the tree does. */
+export function openFileInEditor(path: string) {
+  openFile(path);
+}
+
 /** Sets what the tour calls to open a file in the editor. */
 export function setTourFileOpener(open: (path: string) => void) {
   openFile = open;

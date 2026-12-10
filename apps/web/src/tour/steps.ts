@@ -8,6 +8,8 @@ export type TourStep = {
   title: string;
   /** Left out by the last step, which lists the things to try in its place */
   text?: string;
+  /** The text from the moment the step's request has failed, so the visitor knows the error is the one the tour meant */
+  textAfterFailure?: string;
   /** The text of the button that goes on to the next step; the last step has none */
   button?: string;
   /** What runs the sample project during the step */
@@ -27,6 +29,8 @@ export const tourSteps: TourStep[] = [
   {
     title: "Using concurrently",
     text: "api, web and db all log into one terminal. Someone is adding mugs to the cart, and the fourth one is about to fail. Try to catch the error as it scrolls by.",
+    textAfterFailure:
+      "There it was. The shop says it could not add the mug, and the reason is somewhere in these lines, between everything else. Can you find it?",
     button: "Switch to muxa",
     runner: "concurrently",
     failsOnce: true,
@@ -36,6 +40,8 @@ export const tourSteps: TourStep[] = [
   {
     title: "Using muxa",
     text: "Same project, same clicks. Each service now has its own tab. This one is api: watch the fourth mug fail again, with its error and stack trace in one piece.",
+    textAfterFailure:
+      "The fourth mug failed again. This time the request, its error and the stack trace stand together, with nothing between them.",
     button: "Next: web",
     runner: "muxa",
     tabName: "api:dev",

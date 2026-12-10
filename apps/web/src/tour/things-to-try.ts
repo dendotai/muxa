@@ -4,14 +4,18 @@ export type ThingToTry =
   | "restart-database"
   | "copy-output";
 
-/** A text with the names of files and keys in it, which the page draws as code. */
-export type ThingText = (string | { code: string })[];
+/** A text with the names of files and keys in it, which the page draws as code. A file's name opens that file in the editor at a press. */
+export type ThingText = (string | { code: string; opensFile?: string })[];
 
 /** What the last step of the tour offers the visitor to try, in the order it lists them. */
 export const thingsToTry: { id: ThingToTry; text: ThingText }[] = [
   {
     id: "save-shop-file",
-    text: ["Edit ", { code: "Header.tsx" }, " and save it: the shop updates"],
+    text: [
+      "Edit ",
+      { code: "components/Header.tsx", opensFile: "web/src/components/Header.tsx" },
+      " and save it: the shop updates",
+    ],
   },
   {
     id: "request-without-database",

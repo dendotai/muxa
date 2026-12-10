@@ -119,9 +119,10 @@ describe("the first step of the tour", () => {
   it("shows its message at the press on Show me, and waits for the press on its button", () => {
     const { tour, clock } = tourPage();
     tour.start();
-    expect(tour.get()).toMatchObject({ step: 0, message: true });
+    expect(tour.get()).toMatchObject({ step: 0, message: true, failed: false });
     clock.advance(untilFailure);
-    expect(tour.get()).toMatchObject({ step: 0, message: true });
+    // The message tells of the failure from the moment it printed
+    expect(tour.get()).toMatchObject({ step: 0, message: true, failed: true });
     clock.advance(60_000);
     expect(tour.get()).toMatchObject({ step: 0, message: true });
   });
@@ -351,6 +352,7 @@ describe("the end of the tour", () => {
     expect(tour.get()).toEqual({
       step: undefined,
       message: false,
+      failed: false,
       pointer: undefined,
       ticks: noTicks,
     });
