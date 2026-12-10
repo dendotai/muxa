@@ -1,27 +1,49 @@
-/* As wide as the page's column, which the window is centred in. */
-.editor-window-column {
-  display: flex;
-  justify-content: center;
-  min-width: 0;
+/* The window lies over the page, never in its flow: over the whole of it, or small in its bottom right corner. */
+.editor-window-place {
+  position: fixed;
+  z-index: 10;
+  background: var(--ground);
 }
 
-/* The line under the window, closer to it than the page's parts are to each other. */
-.editor-window-hint {
-  margin: -10px 0 0;
-  color: var(--dim-text);
-  font-family: var(--ui-font);
-  font-size: 12px;
-  line-height: 18px;
-  text-align: center;
+.editor-window-place[data-window-state="open"] {
+  inset: 0;
 }
 
-/* The window's size, and the place of the handles on its edges, which the window itself would clip. */
-.editor-window-frame {
-  position: relative;
-  flex: none;
-  width: var(--window-width, 100%);
-  max-width: 100%;
-  height: var(--window-height);
+/* The page under the open window does not scroll. */
+body.editor-window-covers-page {
+  overflow: hidden;
+}
+
+/* The small window is the whole window, laid out at a fixed size and drawn smaller, in a frame of its own. */
+.editor-window-place[data-window-state="small"] {
+  --small-window-width: 1120px;
+  --small-window-height: 700px;
+  --small-window-scale: 0.375;
+  right: 24px;
+  bottom: 24px;
+  width: calc(var(--small-window-width) * var(--small-window-scale));
+  height: calc(var(--small-window-height) * var(--small-window-scale));
+  overflow: hidden;
+  border: 1px solid var(--window-border);
+  border-radius: 10px;
+  transition: border-color 0.1s linear;
+}
+
+/* The one button the small window is, over all of it. */
+.open-editor-window {
+  all: unset;
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.editor-window-place:has(.open-editor-window:hover) {
+  border-color: var(--icon-tint);
+}
+
+.editor-window-place:has(.open-editor-window:focus-visible) {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
 }
 
 .editor-window {
@@ -30,8 +52,9 @@
   box-sizing: border-box;
   height: 100%;
   overflow: hidden;
-  border: 1px solid var(--window-border);
-  border-radius: 10px;
+  /* The focus of a window that opens is on the window itself, and shows on no part of it. */
+  outline: none;
+  background: var(--ground);
   font-size: 12px;
   line-height: 20px;
   cursor: default;
@@ -41,6 +64,13 @@
 
 .editor-window * {
   scrollbar-width: thin;
+}
+
+[data-window-state="small"] .editor-window {
+  width: var(--small-window-width);
+  height: var(--small-window-height);
+  transform: scale(var(--small-window-scale));
+  transform-origin: 0 0;
 }
 
 .window-bar,
@@ -61,11 +91,14 @@
   flex: none;
 }
 
+/* Three columns: the buttons, the title in the middle of the bar, and the demo's buttons at the right end. */
 .window-bar {
   position: relative;
-  display: flex;
+  display: grid;
   flex: none;
+  grid-template-columns: minmax(60px, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
+  gap: 12px;
   box-sizing: border-box;
   height: 35px;
   padding: 0 10px;
@@ -101,6 +134,12 @@
   --light: var(--string);
 }
 
+/* Where the browser gives the window no full screen, the third one is dimmed, shows no mark and reacts to no press. */
+.window-buttons[data-no-full-screen] > :nth-child(3) {
+  background: color-mix(in srgb, var(--light) 30%, var(--panel-ground));
+  color: transparent;
+}
+
 /* The pointer over any of the three shows the mark of each, as macOS does. */
 .window-buttons svg {
   display: block;
@@ -117,37 +156,84 @@
 }
 
 .window-buttons:hover svg,
-.window-bar:has(.window-full-screen:hover) .window-buttons svg {
+.window-bar:has(.window-light-button:hover) .window-buttons svg {
   visibility: visible;
 }
 
-.window-buttons > :active,
-.window-bar:has(.window-full-screen:active) .window-buttons > :nth-child(3) {
+.window-bar:has([data-light="close"]:active) .window-buttons > :nth-child(1),
+.window-bar:has([data-light="minimize"]:active) .window-buttons > :nth-child(2),
+.window-bar:has([data-light="full-screen"]:active) .window-buttons > :nth-child(3) {
   background: color-mix(in srgb, var(--light) 70%, var(--ground));
 }
 
-/* The button of the third of them, over it. */
-.window-full-screen {
+/* The button of each of the three, over it. */
+.window-light-button {
   all: unset;
   position: absolute;
   top: 10px;
-  left: 56px;
   width: 14px;
   height: 14px;
   border-radius: 50%;
 }
 
-.window-full-screen:focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: 2px;
+.window-light-button[data-light="close"] {
+  left: 10px;
 }
 
-/* As wide a margin on its right as the buttons take on its left, so the title sits in the middle. */
+.window-light-button[data-light="minimize"] {
+  left: 33px;
+}
+
+.window-light-button[data-light="full-screen"] {
+  left: 56px;
+}
+
+.window-light-button[aria-disabled="true"] {
+  pointer-events: none;
+}
+
 .window-title {
-  flex: 1;
-  margin-right: 60px;
+  overflow: hidden;
   color: var(--dim-text);
   text-align: center;
+  text-overflow: ellipsis;
+}
+
+/* The caption of the demo's step, in the title's place. */
+.window-title[data-demo-caption] {
+  color: var(--strong-text);
+}
+
+.demo-step-count {
+  margin-right: 8px;
+  color: var(--dim-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.window-text-button {
+  all: unset;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: var(--text);
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.window-text-button:hover {
+  background: var(--hover-ground);
+  color: var(--strong-text);
+}
+
+.window-light-button:focus-visible,
+.window-text-button:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .window-body {
@@ -815,84 +901,6 @@ button.status-item[data-item="reset"][aria-disabled="true"] {
   opacity: 1;
 }
 
-/* The handle of an edge lies mostly outside the window. */
-.window-edge {
-  position: absolute;
-  z-index: 2;
-  outline: none;
-  touch-action: none;
-}
-
-.window-edge[data-edge="left"],
-.window-edge[data-edge="right"] {
-  top: 0;
-  bottom: 10px;
-  width: 8px;
-  cursor: ew-resize;
-}
-
-.window-edge[data-edge$="left"] {
-  left: -6px;
-}
-
-.window-edge[data-edge$="right"] {
-  right: -6px;
-}
-
-.window-edge[data-edge="bottom"] {
-  right: 10px;
-  left: 10px;
-  height: 8px;
-  cursor: ns-resize;
-}
-
-.window-edge[data-edge^="bottom"] {
-  bottom: -6px;
-}
-
-.window-edge[data-edge="bottom-left"],
-.window-edge[data-edge="bottom-right"] {
-  width: 16px;
-  height: 16px;
-}
-
-.window-edge[data-edge="bottom-left"] {
-  cursor: nesw-resize;
-}
-
-.window-edge[data-edge="bottom-right"] {
-  cursor: nwse-resize;
-}
-
-.editor-window {
-  transition: border-color 0.1s linear;
-}
-
-/* The window as the whole screen, or over the whole page where the browser gives no full screen: no frame, and a narrow one scrolls its parts. */
-body.editor-window-fills-page {
-  overflow: hidden;
-}
-
-.editor-window[data-fills-page] {
-  position: fixed;
-  z-index: 10;
-  inset: 0;
-  height: auto;
-}
-
-.editor-window:fullscreen,
-.editor-window[data-fills-page] {
-  border: 0;
-  border-radius: 0;
-  background: var(--ground);
-  overflow: auto;
-}
-
-/* The keyboard focus on an edge marks the whole border of the window; the pointer over an edge changes only the cursor, as on a desktop window. */
-.editor-window-frame:has(.window-edge:focus-visible) .editor-window {
-  border-color: var(--accent);
-}
-
 /* No drag selects the text it passes over. */
 body.resizing-editor-window {
   user-select: none;
@@ -925,17 +933,49 @@ body.resizing-editor-window {
   }
 }
 
-/* A narrow page: the window is as wide as the page, and its parts lie one under the other, each as wide as the window and with a height of its own: the files, the editor, the preview, the panel. No part is resized. */
+/* A narrow page: the window's parts lie one under the other, each as wide as the window and with a height of its own: the files, the editor, the preview, the panel. The open window scrolls them under its bar. No part is resized. */
 @media (max-width: 640px) {
-  .editor-window-frame {
-    width: 100%;
+  [data-window-state="open"] .editor-window {
+    overflow: hidden auto;
+  }
+
+  /* The small window is the top of the stacked one, 45% of the page wide. */
+  .editor-window-place[data-window-state="small"] {
+    --small-window-width: 100vw;
+    --small-window-height: 150vw;
+    --small-window-scale: 0.45;
+  }
+
+  /* The bar stays in reach. A caption of the demo wraps, and the buttons stay in the bar's first line. */
+  .window-bar {
+    position: sticky;
+    z-index: 3;
+    top: 0;
+    align-items: start;
     height: auto;
+    min-height: 35px;
+  }
+
+  .window-buttons {
+    margin-top: 10px;
+  }
+
+  .demo-buttons {
+    margin-top: 6px;
+  }
+
+  .window-title {
+    padding: 7px 0;
+    white-space: normal;
   }
 
   .pane-divider,
-  .window-edge,
   .side-bar-title {
     display: none;
+  }
+
+  .window-body {
+    flex: none;
   }
 
   .window-body,

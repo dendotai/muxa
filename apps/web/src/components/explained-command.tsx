@@ -1,5 +1,6 @@
 import { type CSSProperties, useSyncExternalStore } from "react";
 import { commandLine, type Does, figureOf, prompt } from "@/command-line";
+import { CommandWords } from "./command-words";
 
 function DoesText({ does }: { does: Does }) {
   return (
@@ -29,7 +30,6 @@ export function ExplainedCommand() {
     text.length,
     note && figureOf(started.words, started.text.length),
   );
-  const wordEnds = words.map((word) => word.start + word.text.length);
   const at = (index: number) => ({ "--middle": middles[index] }) as CSSProperties;
 
   const side = (index: number | undefined, name: "left" | "right") => {
@@ -55,15 +55,7 @@ export function ExplainedCommand() {
           <span className="command-field">
             {/* The coloured words lie under the field, whose own text is transparent, so each character typed takes the colour of its word. */}
             <span className="command-words" aria-hidden="true">
-              {words.map(({ text: wordText, start, kind, does }, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a word repeats, and has no identity but its place
-                <span key={index}>
-                  {text.slice(wordEnds[index - 1] ?? 0, start)}
-                  <span className="word" data-kind={kind} data-explained={does ? "" : undefined}>
-                    {wordText}
-                  </span>
-                </span>
-              ))}
+              <CommandWords text={text} words={words} explained />
             </span>
             <textarea
               className="command-input"

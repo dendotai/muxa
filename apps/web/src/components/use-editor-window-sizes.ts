@@ -2,6 +2,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type RefObject,
   useEffect,
   useRef,
   useState,
@@ -15,24 +16,18 @@ import {
   keyStep,
   layout,
   nudged,
+  type Room,
   reset,
   resized,
-  widestColumn,
+  unmeasuredRoom,
 } from "./editor-window-sizes";
-
-/** A corner moves the handles of its two edges at once. */
-export type Corner = "bottom-left" | "bottom-right";
-
-const cornerHandles: Record<Corner, Handle[]> = {
-  "bottom-left": ["left", "bottom"],
-  "bottom-right": ["right", "bottom"],
-};
 
 const draggingClass = "resizing-editor-window";
 
 type Drag = {
-  parts: { handle: Handle; start: number }[];
-  column: number;
+  handle: Handle;
+  start: number;
+  room: Room;
   x: number;
   y: number;
   dx: number;
@@ -42,37 +37,40 @@ type Drag = {
 
 /**
  * The sizes of the editor window's parts for this visit: the custom properties that carry them to
- * the styles, and what a handle needs to change them with a pointer or with keys.
+ * the styles, and what a divider needs to change them with a pointer or with keys. The room is the
+ * window's own box, which is the viewport while the window covers the page.
  */
-export function useEditorWindowSizes() {
+export function useEditorWindowSizes(windowElement: RefObject<HTMLElement | null>) {
   const [sizes, setSizes] = useState(defaultSizes);
-  const [column, setColumn] = useState(widestColumn);
-  const [dragging, setDragging] = useState<Handle | Corner>();
-  const columnElement = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(unmeasuredRoom);
+  const [dragging, setDragging] = useState<Handle>();
   const drag = useRef<Drag>(undefined);
 
   useEffect(() => {
-    const element = columnElement.current;
+    const element = windowElement.current;
     if (!element) return;
-    const measure = () => setColumn(element.getBoundingClientRect().width);
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = element;
+      // A closed window has no box, and keeps the room it had
+      if (width === 0 || height === 0) return;
+      setRoom((before) =>
+        before.width === width && before.height === height ? before : { width, height },
+      );
+    };
     // An observer first reports with the next frame, and a page in a background tab draws none
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [windowElement]);
 
   const applyDrag = () => {
     const current = drag.current;
     if (!current) return;
     current.frame = undefined;
-    const { parts, dx, dy } = current;
+    const { handle, start, dx, dy } = current;
     setSizes((before) =>
-      parts.reduce(
-        (changed, { handle, start }) =>
-          resized(changed, current.column, dimensionOf[handle], start + growth(handle, dx, dy)),
-        before,
-      ),
+      resized(before, current.room, dimensionOf[handle], start + growth(handle, dx, dy)),
     );
   };
 
@@ -96,42 +94,13 @@ export function useEditorWindowSizes() {
     [],
   );
 
-  const now = layout(sizes, column);
-
-  const pointerProps = (name: Handle | Corner, handles: Handle[]) => ({
-    "data-dragging": dragging === name || undefined,
-    onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      if (event.button !== 0) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      drag.current = {
-        parts: handles.map((handle) => ({ handle, start: now[dimensionOf[handle]].now })),
-        column,
-        x: event.clientX,
-        y: event.clientY,
-        dx: 0,
-        dy: 0,
-        frame: undefined,
-      };
-      document.body.classList.add(draggingClass);
-      setDragging(name);
-    },
-    onPointerMove: (event: PointerEvent) => {
-      const current = drag.current;
-      if (!current) return;
-      current.dx = event.clientX - current.x;
-      current.dy = event.clientY - current.y;
-      current.frame ??= requestAnimationFrame(applyDrag);
-    },
-    onPointerUp: endDrag,
-    onPointerCancel: endDrag,
-    onLostPointerCapture: endDrag,
-    onDoubleClick: () => setSizes((before) => handles.reduce(reset, before)),
-  });
+  const now = layout(sizes, room);
 
   /** The attributes and listeners of the separator that a visitor drags or moves with keys. */
   const handle = (name: Handle, label: string) => {
-    const { now: value, min, max } = now[dimensionOf[name]];
-    const horizontalLine = name === "panel" || name === "bottom";
+    const dimension = dimensionOf[name];
+    const { now: value, min, max } = now[dimension];
+    const horizontalLine = name === "panel";
     const [backKey, onKey] = horizontalLine
       ? ["ArrowUp", "ArrowDown"]
       : ["ArrowLeft", "ArrowRight"];
@@ -143,19 +112,45 @@ export function useEditorWindowSizes() {
       "aria-valuenow": Math.round(value),
       "aria-valuemin": Math.round(min),
       "aria-valuemax": Math.round(max),
-      ...pointerProps(name, [name]),
+      "data-dragging": dragging === name || undefined,
+      onPointerDown: (event: PointerEvent<HTMLElement>) => {
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = {
+          handle: name,
+          start: value,
+          room,
+          x: event.clientX,
+          y: event.clientY,
+          dx: 0,
+          dy: 0,
+          frame: undefined,
+        };
+        document.body.classList.add(draggingClass);
+        setDragging(name);
+      },
+      onPointerMove: (event: PointerEvent) => {
+        const current = drag.current;
+        if (!current) return;
+        current.dx = event.clientX - current.x;
+        current.dy = event.clientY - current.y;
+        current.frame ??= requestAnimationFrame(applyDrag);
+      },
+      onPointerUp: endDrag,
+      onPointerCancel: endDrag,
+      onLostPointerCapture: endDrag,
+      onDoubleClick: () => setSizes((before) => reset(before, name)),
       onKeyDown: (event: KeyboardEvent) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         const step = event.shiftKey ? bigKeyStep : keyStep;
-        const dimension = dimensionOf[name];
         if (event.key === backKey || event.key === onKey) {
           const along = event.key === onKey ? step : -step;
           const by = horizontalLine ? growth(name, 0, along) : growth(name, along, 0);
-          setSizes((before) => nudged(before, column, name, by));
+          setSizes((before) => nudged(before, room, name, by));
         } else if (event.key === "Home") {
-          setSizes((before) => resized(before, column, dimension, min));
+          setSizes((before) => resized(before, room, dimension, min));
         } else if (event.key === "End") {
-          setSizes((before) => resized(before, column, dimension, max));
+          setSizes((before) => resized(before, room, dimension, max));
         } else if (event.key === "Enter") {
           setSizes((before) => reset(before, name));
         } else {
@@ -166,13 +161,8 @@ export function useEditorWindowSizes() {
     };
   };
 
-  /** The listeners of a corner, which only a pointer moves: the keys have the two edges. */
-  const corner = (name: Corner) => pointerProps(name, cornerHandles[name]);
-
   const windowProps = {
     style: {
-      "--window-width": sizes.width === undefined ? undefined : `${now.width.now}px`,
-      "--window-height": `${now.height.now}px`,
       "--side-bar-width": `${now.sideBar.now}px`,
       "--editor-width": sizes.split === undefined ? undefined : `${now.editor.now}px`,
       "--panel-height": `${now.panel.now}px`,
@@ -181,5 +171,5 @@ export function useEditorWindowSizes() {
     "data-split-chosen": sizes.split !== undefined || undefined,
   };
 
-  return { columnElement, windowProps, handle, corner };
+  return { windowProps, handle };
 }

@@ -24,8 +24,16 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
 
 ## What the Page Holds
 
-- A header, one sentence, the editor window with one line under it on what to try, the command line with what each word does, and the install command.
+- A header and the hero, which fill the first screen, and under them the command line with what each word does. The editor window lies over the page, and is closed at the load of the page.
+- The hero (`src/routes/index.tsx`) is the sentence, the muxa command, two buttons and the install command, centred in the first screen.
+  - The command is text, in one line, each word in the colour the explained command gives it. It shows the text of the command line's store, so an edit of the command shows here too.
+  - "Show me" opens the editor window over the page and starts the demo (see "The Demo"). "Read the docs" is a link to the docs.
+  - The prerendered HTML holds the hero.
 - The editor window (`src/components/editor-window.tsx`) shows the sample project: its file tree, one open file, the preview with the shop, a terminal panel with the simulated screen, and a status bar. `THIRD-PARTY-NOTICES.md` names the projects the window's measures and icons come from, with their licences.
+  - The window has three states, which the page holds as one state: closed, open and small.
+    - Closed: the window is not shown. It is in the page all the same, hidden, the prerendered HTML included, so its programs start once with the page and each store keeps its state while the window is closed. A window drawn only while it is open would start the shop's script anew at each opening, without the scripts of the files saved before.
+    - Open: the window covers the whole page, with no frame, and the page under it neither scrolls nor takes the pointer or the keyboard. It is a `dialog` with `aria-modal`. The focus goes to the window as it opens, and back to "Show me" as it closes.
+    - Small: the same window in the bottom right corner of the page, 24 pixels from its edges, in a frame. It is laid out at 1120 by 700 pixels and drawn at 0.375 of that size, 420 pixels wide. The whole of it is one button, "Open the editor window", and nothing inside it takes the pointer or the keyboard. The hero behind it works.
   - A click on a file of the tree opens it: its row is the selected one, and the editor tab and the line above the text name it. A click on a directory collapses or expands it. With the keyboard, `Tab` reaches one row of the tree, the arrow keys move between rows and expand or collapse a directory, and `Enter` or `Space` does what a click does.
   - A directory of the tree has a folder after its chevron, open or closed as the directory is, and each level stands 16 pixels deeper than the one above, so a file's glyph stands under the folder of a directory beside it.
   - A file has the glyph of its type in the tree, in the editor tab and in the line above the text: TypeScript, React for `.tsx` and braces for JSON, each in a tint of the page's palette. Any other file has the outline of a page; a Compose file, which is known by its name (`compose.yaml`, `docker-compose.yml` and the like), has it in its own tint. `fileKind` in `src/sample-project/file-kind.ts` tells the kind, and the status bar names its language by it, `Compose` for a Compose file. A row has one guide for each directory above it: the guide of the expanded directory that holds the focused row or the open file, or is it, shows always, and the others show at 40% of its colour while the pointer is over the tree, as the tree of a desktop editor has it (`src/vs/base/browser/ui/tree/abstractTree.ts`). A row under the pointer has `--hover-ground`, a faint tint of the text colour that every hover ground of the window takes, weaker than the ground of the selected row.
@@ -36,17 +44,21 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
   - Nothing else saves a file: no time that passes, and no other file that opens. A file with unsaved text keeps that text and its dot while another file is open and after the close mark of its tab, and has it again when it opens.
   - The close mark of the editor's tab closes the file.
   - The preview pane has no tab: its top row, as high as the editor's tab strip and on the same ground, holds back, reload and the address, and the shop's page starts under it.
-  - The window's bar has the three buttons of a macOS window, at their size and gap there, in three colours of the page's palette. The pointer over any of them shows the mark of each, and a pressed one is darker. The green one is a button: it makes the window the whole screen, and a second press or the browser's own key brings it back. Where the browser gives an element no full screen (Safari on an iPhone, an embedded browser), the window covers the whole page in its place, and the page under it does not scroll. The red and the yellow one react to no click.
+  - The window's bar has the three buttons of a macOS window, at their size and gap there, in three colours of the page's palette. The pointer over any of them shows the mark of each, and a pressed one is darker. Each is a button:
+    - The red one, "Close", closes the window.
+    - The yellow one, "Minimize", makes the window small.
+    - The green one, "Full screen", makes the window the whole screen, and a second press or the browser's own key brings it back to the open window. Where the browser gives an element no full screen (Safari on an iPhone, an embedded browser), it is dimmed, with `aria-disabled`, and reacts to no press: the open window covers the whole page there already.
+    - `Escape` does not close the window, since the editor, the simulated screen and the browser's full screen each have a use for it.
+  - The bar's middle holds the title, the name of the sample project, and its right end the button of the demo (see "The Demo").
   - The side bar's title, with a line under it at the height of the line under the editor's tab strip, the section header and the panel header are decoration and react to nothing. The preview's address is text that follows the page the preview shows, and takes no typing.
-  - A visitor resizes the window and its parts, for the visit only:
+  - The window is as large as the viewport, and a visitor resizes its parts, for the visit only:
     - Three dividers: between the side bar and the editor area, between the editor pane and the preview pane, and between the editor area and the panel. A divider takes no room: its hit area is 7 pixels wide over the border between the two parts, and that border shows in the accent colour under the pointer, with the focus and during a drag.
-    - The window's left and right edges change its width, the bottom edge its height, and a bottom corner both. The window stays centred in the page's column, so a side edge moves the other edge as far the other way. A window as wide as the column follows the column again.
-    - Each divider and edge is a `separator` that takes the keyboard: the arrow keys move it by 16 pixels, with `Shift` by 64, `Home` and `End` go to its smallest and largest size, and `Enter` or a double click puts it back at its default. The corners take only a pointer.
-    - On a resize of the window, the side bar keeps its width, the split keeps its ratio, the panel and the status bar keep their height, and the editor area takes the rest. A part gives way only where another would fall under its minimum, and has its chosen size again when there is room.
-    - The limits are in `src/components/editor-window-sizes.ts`, as plain functions with their tests beside them: the sizes a visitor chose and the column's width in, the size of each part with its minimum and maximum out. The side bar collapses when it is dragged under half its minimum, and a drag from the window's edge brings it back. The panel takes whole rows of the simulated screen, and no fewer than the smallest grid that the screen draws whole.
-    - `src/components/use-editor-window-sizes.ts` holds the sizes as state, measures the column, and gives each handle its attributes and listeners. The sizes reach the styles as custom properties on the window's frame, and the prerendered HTML has the default sizes.
-    - At a page width of 640 pixels or less there are no handles (see "Narrow Screens").
-  - The first frame, with the root `package.json` open, `api` collapsed and every other directory expanded, is in the prerendered HTML. With `api` collapsed the tree fits the side bar at the window's first height; a longer tree scrolls.
+    - Each divider is a `separator` that takes the keyboard: the arrow keys move it by 16 pixels, with `Shift` by 64, `Home` and `End` go to its smallest and largest size, and `Enter` or a double click puts it back at its default.
+    - In a viewport of another size, the side bar keeps its width, the split keeps its ratio, the panel and the status bar keep their height, and the editor area takes the rest. A part gives way only where another would fall under its minimum, and has its chosen size again when there is room.
+    - The limits are in `src/components/editor-window-sizes.ts`, as plain functions with their tests beside them: the sizes a visitor chose and the width and height of the window in, the size of each part with its minimum and maximum out. The side bar collapses when it is dragged under half its minimum, and a drag from the window's edge brings it back. The panel takes whole rows of the simulated screen, and no fewer than the smallest grid that the screen draws whole.
+    - `src/components/use-editor-window-sizes.ts` holds the sizes as state, measures the window, which is the viewport while the window is open and its fixed layout size while it is small, and gives each divider its attributes and listeners. The sizes reach the styles as custom properties on the window, and the prerendered HTML has the default sizes.
+    - At a page width of 640 pixels or less there are no dividers (see "Narrow Screens").
+  - The first frame has the root `package.json` open, `api` collapsed and every other directory expanded. A tree longer than the side bar scrolls.
 - The status bar (`src/components/status-bar.tsx`) is 22 pixels high, across the window's bottom. An item that reacts is a button, and any other is text.
   - Errors: an icon and the count of the errors the shop's files have now, 0 or 1, since the compiler stops at the first: a text that does not compile, or the last error the script threw. With an error it is in the failed colour, and a click opens the error's file at its line and column, as the place in the error over the shop does. An error that names no file is text.
   - Processes: `3 running`, or `2 running, 1 stopped`, from the simulated screen. A click gives the simulated screen the keyboard.
@@ -87,6 +99,30 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
 - Left out: the top line of the real muxa, with the menu icon and the project name, so the boxes start at the first row.
 - Left out, and not in the help line: the list of all commands, switch project, the help window, the keys after `Ctrl+A` and then `t`, the scroll keys with `Ctrl`, and typing into a process.
 - From 90 columns on the help line is one row, which the box cuts at its edge as the real muxa does; with the keys in the process list it needs 107 columns to show whole. An item that is cut away has no button.
+
+## The Demo
+
+"Show me" opens the editor window and plays a demo inside it: seven steps, each with one sentence, that do what a visitor can do there.
+
+- The steps, each with its caption:
+  - The Reset of the status bar: "One command runs the api, the web server and the database."
+  - The mug's page opens in the preview: "Open a product: web and api print each request."
+  - The preview goes back to the list, and `db` is selected and stopped, as the keys `j`, `j` and `x` do: "Stop the database." The list comes first, since a page load shows it only while the database runs.
+  - The `+` of the mug is pressed, and `api:dev` is selected: "The shop cannot add to the cart, and api prints why."
+  - `db` is selected and restarted, as `r` does, the `+` of the mug is pressed again, and `api:dev` is selected: "Start it again, and the cart works."
+  - `web/src/components/Header.tsx` opens, the shop's title gets ", edited live" character by character, `web:dev` is selected, and the file is saved: "Edit a file and save: the page updates, and web prints the hot reload."
+  - "Now you try. Everything here reacts."
+- Each act goes through the store call a visitor's act goes through: `open` and `back` of the preview, `dispatch` of the simulated screen, `setText` and `save` of the edits, and `resetSampleProject()`.
+  - The one exception is `+`, which only the shop's own script answers: the player calls `pressAddToCart`, and the page's one (`src/components/page-demo.ts`) finds the button of the product in the preview's shadow root and calls its `click()`. So the shop sends the request and shows its own result: "Could not add the mug" in the fourth step, and `Cart (1)` in the fifth.
+- While the demo plays, the window's bar shows the count of the step and its caption in the title's place, and "Stop demo" at its right end. Once the demo ended or was stopped, the title is the project's name again, and the button is "Play demo", which starts the demo from its first step.
+- A press of the pointer or of a key inside the window, anywhere but on the demo's buttons, stops the demo at once, and so do the red and the yellow button. Everything stays as it is at that moment: typed characters stay unsaved.
+- The pace: an act comes 500 ms after the one before it, a typed character 60 ms after the one before it, and the next step 1.8 s after the last act of a step. The last caption stays 1.8 s.
+- With `prefers-reduced-motion: reduce` the demo does not go on by itself: the bar has a "Next" button, and each press runs one step at once, with the whole text typed at once. The last caption stays until the demo is stopped.
+- In a window that scrolls its parts, as on a phone, each step scrolls to the part it changes: the editor, the preview or the panel.
+- `src/demo/` holds the rules as plain TypeScript, with no React and no DOM:
+  - `steps.ts`: `demoSteps`, the steps as data: the caption, the part of the window, and the acts.
+  - `player.ts`: `createDemoPlayer` takes the steps, the stores with the press of `+`, a timer and whether the visitor asked for reduced motion, and returns `play`, `next`, `stop`, the state (`get`, `subscribe`) and the steps.
+- `src/components/page-demo.ts` is the page's one player, on the page's stores and the browser's timer. The editor window draws the caption and the buttons from its state, stops it on a visitor's press or key, and gives it the way to open a file, since the open file is the window's own state.
 
 ## The Preview
 
@@ -142,8 +178,9 @@ An error of the shop's script shows over the shop, as a dev server shows it (`sr
 The page works on a phone, at 375 pixels wide and narrower. What changes, and where:
 
 - At a page width of 640 pixels or less (`src/styles/page.css`, `src/styles/editor-window.css`):
-  - The page has 12 pixels at its sides, and the sentence is 22 pixels high.
-  - The editor window is as wide as the page and as high as its parts, which lie one under the other, each as wide as the window: the files, the editor, the preview, the panel, and the status bar. No divider and no edge is dragged: a drag between two parts would take the finger that scrolls the page.
+  - The page has 12 pixels at its sides, and the sentence is 26 pixels high. The hero's command goes on in the next line, and its two buttons stand in one row where they fit and one under the other where they do not.
+  - The parts of the open editor window lie one under the other, each as wide as the window: the files, the editor, the preview, the panel, and the status bar. The window scrolls them inside itself, over the page, under its bar, which stays at the top. A caption of the demo goes on in the next line of the bar. No divider is dragged: a drag between two parts would take the finger that scrolls the window.
+  - The small window is the top of that window, 45% of the page wide and one and a half times as high as wide.
   - The files are the tree as it is on a wide page, under the row with the project's name alone, in a height of 180 pixels, which is six rows for a finger. The tree scrolls in that height, and shows the row of the open file at the load of the page and when another file opens.
   - The editor is 11 lines high and holds 44 characters a line at 375 pixels, with a narrower room for the line numbers.
   - The preview's page is 280 pixels high, with the shop at its own size.
@@ -160,7 +197,7 @@ The page works on a phone, at 375 pixels wide and narrower. What changes, and wh
 
 ## The Command Line
 
-The command line below the editor window is a field (`src/components/explained-command.tsx`). The page reads what a visitor types with muxa's own parser, and the process list of the simulated screen follows it.
+The command line under the first screen is a field (`src/components/explained-command.tsx`). The page reads what a visitor types with muxa's own parser, and the process list of the simulated screen follows it.
 
 - The page imports `parseArguments` and `shellWords` from `packages/muxa/src/parser.ts` and `shell.ts`, which run in a browser as they are. `tsconfig.json` includes the two files, so its `rootDir` is the repo root.
 - `src/command-line/` holds the rules as plain TypeScript, with no React and no DOM:
@@ -185,12 +222,13 @@ The command line below the editor window is a field (`src/components/explained-c
 
 The screen's styles are in `src/styles/simulated-screen.css`. Its line height is the font's own, so the vertical lines of two rows join.
 
-The first frame is in the prerendered HTML, so the page shows the screen before its script loads.
+The first frame is in the prerendered HTML, hidden with the closed window.
 
 ## Tests
 
 - `src/simulated-screen/*.test.ts`: unit tests of the rules, an action in and the screen's text out. `narrow-screen.test.ts` has the rules of a screen under 90 columns at both sides of that width, and the buttons of the screen. `output-pane.test.ts` has the pane with the keys, the keys after `Ctrl+A`, copy mode and the mouse. The root `bun run test` runs them as the `web` project.
-- `src/components/editor-window-sizes.test.ts`: unit tests of the limits of a resize, in the same `web` project.
+- `src/components/editor-window-sizes.test.ts`: unit tests of the limits of a resize and of the parts in a viewport of another size, in the same `web` project.
+- `src/demo/player.test.ts`: unit tests of the demo on the stores of a page, with a clock of the test's own: a step in, the stores' state and the printed lines out, with the press of `+` as the request it sends; the pace of the acts and of the typing; a stop in each step, which leaves every store as it is; and the steps by hand with reduced motion.
 - `src/command-line/*.test.ts`: unit tests of the command line, a text in and the processes, the error text, the explained words or the figure's measures out.
 - `packages/muxa/tests/integration/e2e/product-page-screen.test.ts` starts the real muxa in a pseudo-terminal and compares its screen with the simulated screen's frame; its first comment lists the parts it compares. For it and for the test of the tab names, `packages/muxa/tsconfig.json` includes `src/simulated-screen/*.ts` and `src/command-line/*.ts`, which also fails the typecheck when a file there uses the DOM.
 - `src/sample-project/*.test.ts`: unit tests of the sample project's files, of the edits, of the `dev` script with its link to the command line, and of the highlighter, in the same `web` project. That project runs `scripts/build-time-tokens.ts` and `scripts/build-time-app.ts` as its global setup, so the tests need no `generate` first.
