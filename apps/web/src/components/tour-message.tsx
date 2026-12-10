@@ -3,7 +3,7 @@ import { everyTick, thingsToTry } from "@/tour/things-to-try";
 import type { TourState } from "@/tour/tour";
 import type { Pointer } from "@/tour/virtual-visitor";
 import { Icon } from "./editor-window-icons";
-import { pageTour, shopElement } from "./page-tour";
+import { openFileInEditor, pageTour, shopElement } from "./page-tour";
 
 const installCommand = "bun add -g @den-ai/muxa";
 const docsUrl = `${import.meta.env.BASE_URL}docs`;
@@ -38,7 +38,20 @@ function ThingsToTry({ tour }: { tour: TourState }) {
             </svg>
             <span>
               {text.map((part) =>
-                typeof part === "string" ? part : <code key={part.code}>{part.code}</code>,
+                typeof part === "string" ? (
+                  part
+                ) : part.opensFile ? (
+                  <button
+                    key={part.code}
+                    type="button"
+                    className="tour-file"
+                    onClick={() => openFileInEditor(part.opensFile ?? "")}
+                  >
+                    <code>{part.code}</code>
+                  </button>
+                ) : (
+                  <code key={part.code}>{part.code}</code>
+                ),
               )}
               {tour.ticks[id] && <span className="visually-hidden">, done</span>}
             </span>
@@ -104,7 +117,9 @@ export function TourMessage({ tour }: { tour: TourState }) {
           {tour.step + 1} of {pageTour.steps.length}
         </div>
         <p className="tour-title">{step.title}</p>
-        {step.text && <p className="tour-text">{step.text}</p>}
+        {step.text && (
+          <p className="tour-text">{(tour.failed && step.textAfterFailure) || step.text}</p>
+        )}
         {last && <ThingsToTry tour={tour} />}
         {step.button && (
           <div className="tour-buttons">

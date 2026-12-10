@@ -45,6 +45,8 @@ export type TourState = {
   step: number | undefined;
   /** Whether the message box of the step shows: not during the switch from concurrently to muxa */
   message: boolean;
+  /** Whether the request that fails in the step has failed and printed, so the message tells of it */
+  failed: boolean;
   /** The pointer of the virtual visitor, while there is one */
   pointer: Pointer | undefined;
   /** What the visitor has done of the last step's list */
@@ -66,7 +68,13 @@ export const switchPause = 700;
 
 const rootPackageJson = "package.json";
 const shopFiles = "web/src/";
-const noTour: TourState = { step: undefined, message: false, pointer: undefined, ticks: noTicks };
+const noTour: TourState = {
+  step: undefined,
+  message: false,
+  failed: false,
+  pointer: undefined,
+  ticks: noTicks,
+};
 
 /**
  * The guided tour of the editor window. Each step shows one message and waits for `next`. In the
@@ -85,8 +93,6 @@ export function createTour({
 }) {
   let state = noTour;
   let waiting: unknown;
-  // Whether the failed request of the step has printed, so the virtual visitor changes its ways once
-  let failed = false;
   let unsubscribe: (() => void)[] = [];
   const listeners = new Set<() => void>();
   const changeTo = (change: Partial<TourState>) => {
@@ -186,8 +192,8 @@ export function createTour({
     const step = state.step === undefined ? undefined : steps[state.step];
     // The request the database refused: every program runs, and the api answers 500
     const refused = method === "POST" && path === "/api/cart" && status === 500;
-    if (!step?.failsOnce || failed || !refused || !programs.database) return;
-    failed = true;
+    if (!step?.failsOnce || state.failed || !refused || !programs.database) return;
+    changeTo({ failed: true });
     visitor.lookAround();
     if (step.restsAfterFailure) visitor.rest();
   };
@@ -228,8 +234,7 @@ export function createTour({
   /** The second step: `Ctrl-C`, the muxa command in the file, `bun run dev`, and the muxa screen. */
   const switchToMuxa = () => {
     visitor.stop();
-    failed = false;
-    changeTo({ step: 1, message: false });
+    changeTo({ step: 1, message: false, failed: false });
     stores.runner.interrupt();
     after(switchPause, () => {
       retypeDevScript(firstCommandLine, () => {
@@ -259,7 +264,6 @@ export function createTour({
       stores.runner.startConcurrently();
       stores.openFile(rootPackageJson);
       state = noTour;
-      failed = false;
       changeTo({ step: 0, message: true });
       follow();
       visitor.start();
@@ -276,7 +280,7 @@ export function createTour({
       select(next?.tabName);
       if (next?.virtualVisitor) visitor.goOn();
       else visitor.stop();
-      changeTo({ step: step + 1, message: true, ticks: noTicks });
+      changeTo({ step: step + 1, message: true, failed: false, ticks: noTicks });
     },
     /** Ends the tour: its close button, the Reset of the status bar. muxa runs the project after it. */
     end() {

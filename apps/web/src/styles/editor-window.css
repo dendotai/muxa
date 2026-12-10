@@ -896,6 +896,24 @@ button.window-light:focus-visible {
   margin: 6px 12px 0 20px;
 }
 
+/* The name of a file in the list, which opens the file: underlined as a link is, in the code's own type. */
+.tour-file {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--icon-tint);
+  text-underline-offset: 2px;
+}
+
+.tour-file:hover {
+  text-decoration-color: var(--strong-text);
+}
+
+.tour-file:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .side-bar-tour code {
   color: var(--strong-text);
   font:
