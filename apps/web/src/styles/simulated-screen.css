@@ -15,6 +15,9 @@
   /* The focused screen shows it as the real muxa does: the border and the title of its process list. */
   outline: none;
   white-space: pre;
+  /* A drag selects the cells of the output as the real muxa does, in copy mode, and the browser selects none. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .screen-grid {

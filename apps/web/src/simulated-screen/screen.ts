@@ -11,10 +11,45 @@ import {
   startLines,
   stopLines,
 } from "./sample-project";
-import { box, type Cell, cellsOf, colors, dimmed, fit, type Row, rowOf, wrap } from "./styled-text";
+import {
+  box,
+  type Cell,
+  cellsOf,
+  colors,
+  dimmed,
+  fit,
+  type Row,
+  rowOf,
+  rowText,
+  wrap,
+} from "./styled-text";
+
+/**
+ * A cell of an output. `y` counts the rows from the top row of the pane when it shows the end of
+ * the output, so a row above that one is negative, as dekit counts; `x` counts the cells from the left.
+ */
+type CopyPosition = { y: number; x: number };
+
+/** A cell of the output pane, counted from its top row and its left cell */
+type PaneCell = { row: number; column: number };
+
+/** Copy mode of a process, which holds its output as it was when copy mode began */
+type CopyMode = {
+  output: Row[];
+  scrolledBack: number;
+  /** Where the selection starts. The cursor is here until a selection has an end. */
+  start: CopyPosition;
+  /** Where the selection ends, once it is started; the cursor is here then */
+  end?: CopyPosition;
+};
 
 /** `scrolledBack` counts the rows between the end of the output and the last row shown */
-type RunProcess = SampleProcess & { up: boolean; output: Row[]; scrolledBack: number };
+type RunProcess = SampleProcess & {
+  up: boolean;
+  output: Row[];
+  scrolledBack: number;
+  copy?: CopyMode;
+};
 
 export type ScreenState = {
   /** The place of the selected process in `processes` */
@@ -23,9 +58,13 @@ export type ScreenState = {
   focused: boolean;
   /** In the order of the command; two can have one tab name, so a process is known by its place */
   processes: RunProcess[];
+  /** The pane that has the keys: the process list, or the output of the selected process. Zoom shows the output alone. */
+  pane: "list" | "output";
   zoomed: boolean;
-  /** Ctrl+A was pressed in zoom, so the next key is a command of the screen */
+  /** Ctrl+A was pressed, so the next key is one of `leaderKeys` */
   prefixed: boolean;
+  /** The cell of the output where the mouse button went down, and the cell a drag has reached since */
+  pointer?: { down: PaneCell; dragged?: PaneCell };
   /** The selected entry of the quit menu, while it is open */
   quitMenuEntry?: number;
   size: ScreenSize;
@@ -46,8 +85,23 @@ export type ScreenAction =
   | ({ type: "resize" } & ScreenSize)
   /** `rows` up, towards the start of the output, or down when negative */
   | { type: "scroll"; rows: number }
+  /** The cursor of copy mode moves one cell */
+  | { type: "copy-move"; to: "up" | "down" | "left" | "right" }
+  /** The mouse button goes down on this cell of the grid */
+  | { type: "mouse-down"; row: number; column: number }
+  /** The mouse moves to this cell of the grid with its button down, or rests on it for another 50 ms */
+  | { type: "mouse-drag"; row: number; column: number }
   | {
       type:
+        | "mouse-up"
+        | "toggle-focus"
+        | "focus-list"
+        | "focus-output"
+        | "enter-copy-mode"
+        | "leave-copy-mode"
+        | "start-selection"
+        | "copy-selection"
+        | "scroll-to-end"
         | "select-next"
         | "select-previous"
         | "start"
@@ -100,17 +154,18 @@ function listWidth({ size, processes }: ScreenState): number {
   return Math.min(processListWidth, Math.max(rowWidth, " Tasks ".length + 1) + 2);
 }
 
-type HelpItem = Key & { does: string; from: number; to: number };
+type HelpItem = HelpKey & { from: number; to: number };
 
 /**
  * The help line as rows of its items, each with the cells `from` up to `to` it takes inside the
  * box. The real one is one row, which every screen that is not narrow has room for; a narrow
  * screen starts a new row before an item that does not fit.
  */
-function helpRows(size: ScreenSize): HelpItem[][] {
+function helpRows(state: ScreenState): HelpItem[][] {
+  const { size } = state;
   const room = size.columns - 2;
   const rows: HelpItem[][] = [[]];
-  for (const key of keys) {
+  for (const key of helpKeys(state)) {
     const row = rows.at(-1) ?? [];
     const from = row.length === 0 ? 1 : (row.at(-1)?.to ?? 0) + 2;
     const to = from + `<${key.key}: ${key.does}>`.length;
@@ -124,7 +179,7 @@ function helpRows(size: ScreenSize): HelpItem[][] {
 }
 
 // The help line's box below the panes, and the borders of the pane
-const outputHeight = (size: ScreenSize) => size.rows - (helpRows(size).length + 2) - 2;
+const outputHeight = (state: ScreenState) => state.size.rows - (helpRows(state).length + 2) - 2;
 // Older lines are dropped, so the state stays small however long a visitor plays.
 const keptLineCount = 100;
 
@@ -150,6 +205,7 @@ function firstStart(list: SampleProcess[]): RunProcess[] {
 export const initialScreen: ScreenState = {
   selected: 0,
   focused: false,
+  pane: "list",
   zoomed: false,
   prefixed: false,
   size: defaultSize,
@@ -267,18 +323,113 @@ function neighbour(state: ScreenState, step: 1 | -1): number {
   return (state.selected + step + count) % count;
 }
 
-/** The output of the selected process as its pane shows it, a longer line on several rows, and where it stands */
+const copyOf = (state: ScreenState) => state.processes[state.selected]?.copy;
+
+/**
+ * The output of the selected process as its pane shows it, a longer line on several rows, and
+ * where it stands; `goesOn` tells for each row whether its line goes on in the next. In copy mode
+ * it is the output that copy mode holds, at the place copy mode scrolled it to.
+ */
 function shownOutput(state: ScreenState) {
   const { columns, rows: rowCount } = state.size;
   const width = state.zoomed ? columns - 2 : columns - listWidth(state) - 2;
-  const height = state.zoomed ? rowCount - 1 - 2 : outputHeight(state.size);
-  const { output = [], scrolledBack = 0 } = state.processes[state.selected] ?? {};
+  const height = state.zoomed ? rowCount - 1 - 2 : outputHeight(state);
+  const process = state.processes[state.selected];
+  const { output = [], scrolledBack = 0 } = process?.copy ?? process ?? {};
+  const lines = output.map((line) => wrap(line, width));
   // The row below the last line is the one the process prints its next line on
-  const rows = [...output.flatMap((line) => wrap(line, width)), []];
+  const rows = [...lines.flat(), []];
+  const goesOn = [...lines.flatMap((line) => line.map((_, at) => at < line.length - 1)), false];
   const furthestBack = Math.max(0, rows.length - height);
   const back = Math.min(scrolledBack, furthestBack);
   const end = rows.length - back;
-  return { width, height, furthestBack, back, rows: rows.slice(Math.max(0, end - height), end) };
+  const from = Math.max(0, end - height);
+  return {
+    width,
+    height,
+    furthestBack,
+    back,
+    rows: rows.slice(from, end),
+    goesOn: goesOn.slice(from, end),
+  };
+}
+
+/** The cells of the grid that show the output: rows `top` up to `bottom`, columns `left` up to `right` */
+function outputPaneOf(state: ScreenState) {
+  const { width, height } = shownOutput(state);
+  // Below the top border of the box, and in zoom below the tip line too
+  const top = state.zoomed ? 2 : 1;
+  const left = state.zoomed ? 1 : listWidth(state) + 1;
+  return { top, bottom: top + height, left, right: left + width };
+}
+
+function withCopy(state: ScreenState, change: Partial<CopyMode>): ScreenState {
+  const copy = copyOf(state);
+  return copy ? changed(state, state.selected, { copy: { ...copy, ...change } }) : state;
+}
+
+const positionAt = (state: ScreenState, { row, column }: PaneCell): CopyPosition => ({
+  y: row - shownOutput(state).back,
+  x: column,
+});
+
+const isBefore = (a: CopyPosition, b: CopyPosition) => a.y < b.y || (a.y === b.y && a.x < b.x);
+
+/** The two ends of the selection in reading order; before a selection is started it is the cursor's cell */
+function selectionOf({ start, end = start }: CopyMode): [CopyPosition, CopyPosition] {
+  return isBefore(end, start) ? [end, start] : [start, end];
+}
+
+/** Copy mode of the selected process, from the output as it stands; the cursor starts on the bottom row of the pane. */
+function beginCopy(state: ScreenState, start?: CopyPosition): ScreenState {
+  const process = state.processes[state.selected];
+  if (!process || process.copy) return state;
+  const { back, height } = shownOutput(state);
+  const copy = {
+    output: process.output,
+    scrolledBack: back,
+    start: start ?? { y: height - 1, x: 0 },
+  };
+  return changed(state, state.selected, { copy });
+}
+
+/** The key for copy mode gives the output the keys and leaves zoom, as in the real muxa. */
+function enterCopyMode(state: ScreenState): ScreenState {
+  if (!state.processes[state.selected]) return state;
+  if (copyOf(state) && state.pane === "output" && !state.zoomed && !state.prefixed) return state;
+  const inOutput: ScreenState = { ...state, pane: "output", zoomed: false, prefixed: false };
+  // The help line of copy mode can take another count of rows from the pane than the one before
+  const entered = beginCopy(inOutput, { y: 0, x: 0 });
+  return entered === inOutput
+    ? inOutput
+    : withCopy(entered, { start: { y: shownOutput(entered).height - 1, x: 0 } });
+}
+
+function leaveCopyMode(state: ScreenState): ScreenState {
+  if (!copyOf(state)) return state;
+  return { ...changed(state, state.selected, { copy: undefined }), pointer: undefined };
+}
+
+/** The cursor stops at the first row of the output, at the bottom row of the pane, and at the pane's sides. */
+function moveCopyCursor(state: ScreenState, to: "up" | "down" | "left" | "right"): ScreenState {
+  const copy = copyOf(state);
+  if (!copy) return state;
+  const { width, height, furthestBack } = shownOutput(state);
+  const { y, x } = copy.end ?? copy.start;
+  const moved = {
+    up: { y: Math.max(-furthestBack, y - 1), x },
+    down: { y: Math.min(height - 1, y + 1), x },
+    left: { y, x: Math.max(0, x - 1) },
+    right: { y, x: Math.min(width - 1, x + 1) },
+  }[to];
+  if (moved.y === y && moved.x === x) return state;
+  return withCopy(state, copy.end ? { end: moved } : { start: moved });
+}
+
+/** The selection ends on the cell under the held pointer, also after the output scrolled under it. */
+function followDrag(state: ScreenState): ScreenState {
+  const dragged = state.pointer?.dragged;
+  return dragged && copyOf(state) ? withCopy(state, { end: positionAt(state, dragged) }) : state;
 }
 
 /** The same state when the output is at that end already, so the page scrolls instead. */
@@ -287,7 +438,91 @@ function scroll(state: ScreenState, rows: number): ScreenState {
   const { back, furthestBack } = shownOutput(state);
   const scrolledBack = Math.min(furthestBack, Math.max(0, back + rows));
   if (scrolledBack === back) return state;
+  if (copyOf(state)) return followDrag(withCopy(state, { scrolledBack }));
   return changed(state, state.selected, { scrolledBack });
+}
+
+/** The end of the output; in copy mode the cursor goes to the bottom row with it, in its column. */
+function scrollToEnd(state: ScreenState): ScreenState {
+  const copy = copyOf(state);
+  if (!copy) return scroll(state, Number.NEGATIVE_INFINITY);
+  const y = shownOutput(state).height - 1;
+  const { end, start } = copy;
+  if (copy.scrolledBack === 0 && (end ?? start).y === y) return state;
+  const cursor = end ? { end: { ...end, y } } : { start: { ...start, y } };
+  return followDrag(withCopy(state, { scrolledBack: 0, ...cursor }));
+}
+
+function mouseDown(state: ScreenState, row: number, column: number): ScreenState {
+  if (state.closed || state.quitMenuEntry !== undefined) return state;
+  const pane = outputPaneOf(state);
+  if (row >= pane.top && row < pane.bottom && column >= pane.left && column < pane.right) {
+    const down = { row: row - pane.top, column: column - pane.left };
+    const inOutput: ScreenState = { ...state, pane: "output", pointer: { down } };
+    // In copy mode a press puts the start of the selection there, and the selection so far is gone
+    return withCopy(inOutput, { start: positionAt(inOutput, down), end: undefined });
+  }
+  // The box of the process list, its border included; the border of the output's box is neither pane
+  const onList = !state.zoomed && column < listWidth(state) && row <= pane.bottom;
+  if (onList && state.pane === "output") return { ...state, pane: "list", pointer: undefined };
+  return state.pointer ? { ...state, pointer: undefined } : state;
+}
+
+/**
+ * A drag from a cell of the output starts copy mode and selects from that cell to the one under
+ * the pointer. A pointer outside the pane counts as on the nearest cell of the pane's edge, and
+ * one on the top or the bottom row scrolls the output a row further under it.
+ */
+function mouseDrag(state: ScreenState, row: number, column: number): ScreenState {
+  const { pointer } = state;
+  if (!pointer) return state;
+  const pane = outputPaneOf(state);
+  const entered = beginCopy(state, positionAt(state, pointer.down));
+  const copy = copyOf(entered);
+  if (!copy) return state;
+  const { width, height, back, furthestBack } = shownOutput(entered);
+  const dragged = {
+    row: Math.min(height - 1, Math.max(0, row - pane.top)),
+    column: Math.min(width - 1, Math.max(0, column - pane.left)),
+  };
+  const scrolledBack =
+    dragged.row === 0
+      ? Math.min(furthestBack, back + 1)
+      : dragged.row === height - 1
+        ? Math.max(0, back - 1)
+        : back;
+  const end = { y: dragged.row - scrolledBack, x: dragged.column };
+  const same =
+    entered === state &&
+    scrolledBack === back &&
+    copy.end?.y === end.y &&
+    copy.end.x === end.x &&
+    pointer.dragged?.row === dragged.row &&
+    pointer.dragged.column === dragged.column;
+  if (same) return state;
+  return withCopy({ ...entered, pointer: { ...pointer, dragged } }, { scrolledBack, end });
+}
+
+/**
+ * The text of the selection, which copy puts on the clipboard, or undefined before a selection is
+ * started. As in the real muxa, it holds only the rows the pane shows, a row ends where its text
+ * ends, and a line that goes on in the next row has no line break there.
+ */
+export function selectedText(state: ScreenState): string | undefined {
+  const copy = copyOf(state);
+  if (!copy?.end) return undefined;
+  const [low, high] = selectionOf(copy);
+  const { width, height, back, rows, goesOn } = shownOutput(state);
+  let text = "";
+  for (let y = low.y; y <= high.y; y++) {
+    const row = y + back;
+    if (row < 0 || row >= height) continue;
+    const from = y === low.y ? low.x : 0;
+    const to = y === high.y ? high.x + 1 : width;
+    text += [...rowText(rows[row] ?? [])].slice(from, to).join("");
+    if (y < high.y && !goesOn[row]) text += "\n";
+  }
+  return text;
 }
 
 // The texts are the real muxa's. The page has no other runner, so Switch project has no action.
@@ -315,8 +550,12 @@ function reopen(state: ScreenState): ScreenState {
       ),
     };
   }
-  const processes = state.processes.map((process) => ({ ...process, scrolledBack: 0 }));
-  return { ...state, closed: undefined, processes };
+  const processes = state.processes.map((process) => ({
+    ...process,
+    scrolledBack: 0,
+    copy: undefined,
+  }));
+  return { ...state, closed: undefined, pane: "list", processes };
 }
 
 export function act(state: ScreenState, action: ScreenAction): ScreenState {
@@ -332,9 +571,9 @@ export function act(state: ScreenState, action: ScreenAction): ScreenState {
     case "print":
       return printLines(state, action.lines);
     case "select-next":
-      return { ...state, selected: neighbour(state, 1) };
+      return { ...state, selected: neighbour(state, 1), prefixed: false };
     case "select-previous":
-      return { ...state, selected: neighbour(state, -1) };
+      return { ...state, selected: neighbour(state, -1), prefixed: false };
     case "start":
       return start(state, state.selected);
     case "stop":
@@ -348,16 +587,47 @@ export function act(state: ScreenState, action: ScreenAction): ScreenState {
       return scroll(state, shownOutput(state).height - 1);
     case "page-down":
       return scroll(state, 1 - shownOutput(state).height);
+    case "scroll-to-end":
+      return scrollToEnd(state);
     case "zoom":
-      return { ...state, zoomed: true };
+      return { ...state, zoomed: true, pane: "output", prefixed: false };
     case "prefix":
       return { ...state, prefixed: true };
     case "clear-prefix":
       return { ...state, prefixed: false };
+    // The real muxa gives the keys to the process list when it leaves zoom
     case "leave-zoom":
-      return { ...state, zoomed: false, prefixed: false };
+    case "focus-list":
+      return { ...state, zoomed: false, pane: "list", prefixed: false };
+    case "focus-output":
+      return { ...state, zoomed: false, pane: "output", prefixed: false };
+    case "toggle-focus":
+      return {
+        ...state,
+        zoomed: false,
+        pane: state.zoomed || state.pane === "output" ? "list" : "output",
+        prefixed: false,
+      };
+    case "enter-copy-mode":
+      return enterCopyMode(state);
+    case "leave-copy-mode":
+    // The component reads `selectedText` before it sends this
+    case "copy-selection":
+      return leaveCopyMode(state);
+    case "copy-move":
+      return moveCopyCursor(state, action.to);
+    case "start-selection": {
+      const copy = copyOf(state);
+      return copy && !copy.end ? withCopy(state, { end: copy.start }) : state;
+    }
+    case "mouse-down":
+      return mouseDown(state, action.row, action.column);
+    case "mouse-drag":
+      return mouseDrag(state, action.row, action.column);
+    case "mouse-up":
+      return state.pointer ? { ...state, pointer: undefined } : state;
     case "open-quit-menu":
-      return { ...state, quitMenuEntry: 0 };
+      return { ...state, quitMenuEntry: 0, prefixed: false };
     case "close-quit-menu":
       return { ...state, quitMenuEntry: undefined };
     case "quit-menu-next":
@@ -373,6 +643,7 @@ export function act(state: ScreenState, action: ScreenAction): ScreenState {
       return {
         ...state,
         quitMenuEntry: undefined,
+        prefixed: false,
         closed: {
           leftRunning: state.processes.filter(({ up }) => up).map(({ tabName }) => tabName),
         },
@@ -388,14 +659,27 @@ export function act(state: ScreenState, action: ScreenAction): ScreenState {
     case "focus":
       return { ...state, focused: true };
     case "blur":
-      return { ...state, focused: false, prefixed: false };
+      return { ...state, focused: false, prefixed: false, pointer: undefined };
   }
 }
 
 type Key = { key: string; alsoKey?: string; action: ScreenAction };
+/** A key that the help line names, as `<key: does>`; `name` is what its button is called where `does` tells too little */
+type HelpKey = Key & { does: string; name?: string };
 
-// The help line is built from this list, so it names only keys that work. The texts and the order are the real muxa's.
-const keys: (Key & { does: string })[] = [
+// The help line names a sequence of keys as the real muxa does: Ctrl+A and then Tab. `leaderKeys` takes its keys.
+const toggleFocus: HelpKey = {
+  key: "C-a Tab",
+  does: "Toggle focus",
+  action: { type: "toggle-focus" },
+};
+// Ctrl+A, which `keyAction` knows by the Control key
+const prefix: HelpKey = { key: "C-a", does: "...", name: "More keys", action: { type: "prefix" } };
+
+// The help line is built from these lists, so it names only keys that work. The texts and the order are the real muxa's.
+// With the keys in the process list:
+const listKeys: HelpKey[] = [
+  toggleFocus,
   { key: "q", does: "Quit", action: { type: "open-quit-menu" } },
   { key: "j", alsoKey: "ArrowDown", does: "Next", action: { type: "select-next" } },
   { key: "k", alsoKey: "ArrowUp", does: "Prev", action: { type: "select-previous" } },
@@ -405,11 +689,53 @@ const keys: (Key & { does: string })[] = [
   { key: "z", does: "Zoom", action: { type: "zoom" } },
 ];
 
-// The real help line is cut at the screen's edge before it names these
+// With the keys in the output, where every other key goes to the process:
+const outputKeys: HelpKey[] = [toggleFocus, prefix];
+
+const copyModeKeys: HelpKey[] = [
+  { key: "v", does: "Select end position", action: { type: "start-selection" } },
+  { key: "c", does: "Copy selected text", action: { type: "copy-selection" } },
+  { key: "Esc", alsoKey: "Escape", does: "Leave copy mode", action: { type: "leave-copy-mode" } },
+  prefix,
+];
+
+// After Ctrl+A, in every pane and in zoom
+const leaderKeys: HelpKey[] = [
+  { key: "Tab", does: "Toggle focus", action: { type: "toggle-focus" } },
+  { key: "j", does: "Next", action: { type: "select-next" } },
+  { key: "k", does: "Prev", action: { type: "select-previous" } },
+  { key: "h", does: "Focus task list", action: { type: "focus-list" } },
+  { key: "l", does: "Focus terminal", action: { type: "focus-output" } },
+  { key: "z", does: "Zoom", action: { type: "zoom" } },
+  { key: "[", does: "Enter copy mode", action: { type: "enter-copy-mode" } },
+  { key: "d", does: "Detach", action: { type: "detach" } },
+  { key: "q", does: "Quit", action: { type: "open-quit-menu" } },
+];
+
+// The real help line names none of these. The scroll keys work in the process list and in copy mode.
 const scrollKeys: Key[] = [
   { key: "PageUp", action: { type: "page-up" } },
   { key: "PageDown", action: { type: "page-down" } },
+  { key: "End", action: { type: "scroll-to-end" } },
 ];
+const unnamedListKeys: Key[] = [{ key: "v", action: { type: "enter-copy-mode" } }, ...scrollKeys];
+const unnamedCopyModeKeys: Key[] = [
+  { key: "h", alsoKey: "ArrowLeft", action: { type: "copy-move", to: "left" } },
+  { key: "j", alsoKey: "ArrowDown", action: { type: "copy-move", to: "down" } },
+  { key: "k", alsoKey: "ArrowUp", action: { type: "copy-move", to: "up" } },
+  { key: "l", alsoKey: "ArrowRight", action: { type: "copy-move", to: "right" } },
+  ...scrollKeys,
+];
+
+/** The keys the help line names now */
+function helpKeys(state: ScreenState): HelpKey[] {
+  if (state.prefixed) return leaderKeys;
+  if (state.pane === "list") return listKeys;
+  return copyOf(state) ? copyModeKeys : outputKeys;
+}
+
+// A modifier pressed on the way to the key after Ctrl+A is not that key
+const modifierKeys = ["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"];
 
 const quitMenuKeys: Key[] = [
   { key: "j", alsoKey: "ArrowDown", action: { type: "quit-menu-next" } },
@@ -425,19 +751,27 @@ const actionOf = (list: Key[], key: string) =>
  * key is down. Undefined for a key the screen leaves to the browser.
  */
 export function keyAction(state: ScreenState, key: string, ctrl = false): ScreenAction | undefined {
-  if (state.zoomed && !state.closed && state.quitMenuEntry === undefined) {
-    // In the real zoom every key but Ctrl+A goes to the process, and the page types into none.
-    // Escape is the page's own way out, for a visitor who cannot read "C-a Tab".
-    if (ctrl) return key === "a" ? { type: "prefix" } : undefined;
-    if (state.prefixed) return { type: key === "Tab" ? "leave-zoom" : "clear-prefix" };
-    return key === "Escape" ? { type: "leave-zoom" } : undefined;
+  if (state.closed) return !ctrl && key === "Enter" ? { type: "reopen" } : undefined;
+  if (state.quitMenuEntry !== undefined) {
+    if (ctrl) return undefined;
+    if (key === "Enter") return quitEntries[state.quitMenuEntry]?.action;
+    const entry = quitEntries.find((candidate) => candidate.key === key);
+    return entry ? entry.action : actionOf(quitMenuKeys, key);
   }
-  if (ctrl) return undefined;
-  if (state.closed) return key === "Enter" ? { type: "reopen" } : undefined;
-  if (state.quitMenuEntry === undefined) return actionOf([...keys, ...scrollKeys], key);
-  if (key === "Enter") return quitEntries[state.quitMenuEntry]?.action;
-  const entry = quitEntries.find((candidate) => candidate.key === key);
-  return entry ? entry.action : actionOf(quitMenuKeys, key);
+  // A second Ctrl+A goes to the process in the real muxa
+  if (ctrl) return key === "a" ? { type: state.prefixed ? "clear-prefix" : "prefix" } : undefined;
+  if (state.prefixed) {
+    if (modifierKeys.includes(key)) return undefined;
+    return actionOf(leaderKeys, key) ?? { type: "clear-prefix" };
+  }
+  if (state.pane === "list" && !state.zoomed) {
+    return actionOf([...listKeys, ...unnamedListKeys], key);
+  }
+  if (copyOf(state)) return actionOf([...copyModeKeys, ...unnamedCopyModeKeys], key);
+  // With the keys in the output, every other key goes to the process in the real muxa, and the
+  // page types into none. Escape is the page's own way out of zoom, for a visitor who cannot
+  // read "C-a Tab".
+  return state.zoomed && key === "Escape" ? { type: "leave-zoom" } : undefined;
 }
 
 export type Frame = {
@@ -496,11 +830,55 @@ function closedFrame(leftRunning: string[], { columns, rows }: ScreenSize): Fram
   };
 }
 
-function outputBox(state: ScreenState, focused: boolean): Cell[][] {
-  const { width, height, rows } = shownOutput(state);
+/** The rows of the output pane in copy mode: the selected cells in their colours, whole rows between its ends, and the badge at the top right. */
+function copyModeRows(lines: Cell[][], copy: CopyMode, back: number): Cell[][] {
+  const [low, high] = selectionOf(copy);
+  const badge = cellsOf(
+    [{ text: back > 0 ? ` COPY -${back} ` : " COPY ", color: colors.selectedText }],
+    colors.badge,
+  );
+  return lines.map((line, row) => {
+    const selected = line.map((cell, x): Cell => {
+      const at = { y: row - back, x };
+      return isBefore(at, low) || isBefore(high, at)
+        ? cell
+        : { char: cell.char, color: colors.selectedText, ground: colors.selection, bold: false };
+    });
+    return row === 0
+      ? [...selected.slice(0, Math.max(0, line.length - badge.length)), ...badge].slice(
+          0,
+          line.length,
+        )
+      : selected;
+  });
+}
+
+/**
+ * The box of the output. While the output has the keys its cursor shows, as a block: in copy mode
+ * on the cell where the selection ends, and else where the process has it, on the row of its next line.
+ */
+function outputBox(state: ScreenState): Cell[][] {
+  const { width, height, rows, back } = shownOutput(state);
+  const process = state.processes[state.selected];
+  const focused = state.focused && (state.zoomed || state.pane === "output");
+  const lines = Array.from({ length: height }, (_, index) =>
+    fit(cells(rows[index] ?? []), width, ground),
+  );
+  const copy = process?.copy;
+  const shown = copy ? copyModeRows(lines, copy, back) : lines;
+  const { y, x } = copy ? (copy.end ?? copy.start) : { y: rows.length - 1, x: 0 };
+  const cursor = copy ? { row: y + back, column: x } : { row: y, column: x };
+  const withCursor = focused && (copy || (back === 0 && process?.up));
   return box(
     { title: "Terminal", focused, width: width + 2 },
-    Array.from({ length: height }, (_, index) => cells(rows[index] ?? [])),
+    shown.map((line, row) =>
+      line.map(
+        (cell, column): Cell =>
+          withCursor && row === cursor.row && column === cursor.column
+            ? { ...cell, color: ground, ground: colors.text, bold: false }
+            : cell,
+      ),
+    ),
     ground,
   );
 }
@@ -510,17 +888,7 @@ function zoomGrid(state: ScreenState): Cell[][] {
     [{ text: " To exit zoom mode press " }, { text: "C-a Tab", color: colors.key }],
     colors.selectedRow,
   );
-  const grid = [
-    fit(tip, state.size.columns, colors.selectedRow),
-    ...outputBox(state, state.focused),
-  ];
-  const { rows, back } = shownOutput(state);
-  // The process has the keyboard in zoom, so its cursor shows: a block on the row of its next line
-  const cursorRow = grid[1 + rows.length];
-  if (cursorRow && state.focused && back === 0 && state.processes[state.selected]?.up) {
-    cursorRow[1] = { char: " ", color: ground, ground: colors.text, bold: false };
-  }
-  return grid;
+  return [fit(tip, state.size.columns, colors.selectedRow), ...outputBox(state)];
 }
 
 function panesGrid(state: ScreenState): Cell[][] {
@@ -536,15 +904,15 @@ function panesGrid(state: ScreenState): Cell[][] {
     return [...fit(label, listWidth(state) - 2 - status.length, rowGround), ...status];
   });
   const processList = box(
-    { title: "Tasks", focused: state.focused, width: listWidth(state) },
-    Array.from({ length: outputHeight(state.size) }, (_, index) => processRows[index] ?? []),
+    { title: "Tasks", focused: state.focused && state.pane === "list", width: listWidth(state) },
+    Array.from({ length: outputHeight(state) }, (_, index) => processRows[index] ?? []),
     ground,
   );
-  const output = outputBox(state, false);
+  const output = outputBox(state);
 
   const help = box(
     { title: "Help", focused: false, width: columns },
-    helpRows(state.size).map((items) =>
+    helpRows(state).map((items) =>
       cells(
         items.flatMap(({ key, does }, index) => [
           dim(index === 0 ? " <" : "  <"),
@@ -634,10 +1002,9 @@ export function frame(state: ScreenState): Frame {
       ),
     };
   }
-  const { width, height } = shownOutput(state);
-  // Below the top border of the box, and in zoom below the tip line too
-  const top = state.zoomed ? 2 : 1;
-  const left = state.zoomed ? 1 : listWidth(state) + 1;
+  const outputPane = outputPaneOf(state);
+  const { top } = outputPane;
+  const height = outputPane.bottom - top;
   // Under the panes and the top border of the help line's box
   const helpTop = height + 2 + 1;
   return {
@@ -654,16 +1021,15 @@ export function frame(state: ScreenState): Frame {
         })),
     buttons: state.zoomed
       ? [{ row: 0, from: 0, to: columns, action: { type: "leave-zoom" }, name: "Leave zoom" }]
-      : helpRows(state.size).flatMap((items, row) =>
-          items.map(({ key, does, action, from, to }) => ({
-            row: helpTop + row,
-            // After the box's left border
-            from: from + 1,
-            to: to + 1,
-            action,
-            name: `${does} (${key})`,
-          })),
+      : helpRows(state).flatMap((items, row) =>
+          items.flatMap(({ key, does, name = does, action, from, to }) => {
+            // After the box's left border, and as far as the item shows: the right border cuts a
+            // line that is longer than the box, as the real muxa does
+            const cells = { from: from + 1, to: Math.min(to + 1, columns - 1) };
+            if (cells.from >= cells.to) return [];
+            return [{ row: helpTop + row, ...cells, action, name: `${name} (${key})` }];
+          }),
         ),
-    outputPane: { top, bottom: top + height, left, right: left + width },
+    outputPane,
   };
 }

@@ -30,6 +30,7 @@ export {
   type ScreenAction,
   type ScreenSize,
   type ScreenState,
+  selectedText,
 } from "./screen";
 export { createSimulatedScreen, simulatedScreen } from "./store";
 export { type Row, rowSlice, rowText, type Span } from "./styled-text";

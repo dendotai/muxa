@@ -2,6 +2,7 @@ import {
   Fragment,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
   useEffect,
   useEffectEvent,
   useRef,
@@ -14,7 +15,9 @@ import {
   keyAction,
   type Row,
   rowSlice,
+  type ScreenAction,
   type Span,
+  selectedText,
   simulatedScreen,
 } from "@/simulated-screen";
 
@@ -56,6 +59,9 @@ const wheelPixelsPerRow = 20;
 // A cell is a fraction of a pixel wide, so its width is read from a run of them
 const measuredCellCount = 100;
 
+// While a drag rests on the top or the bottom row of the output, dekit scrolls a row this often
+const restingDragMilliseconds = 50;
+
 export function SimulatedScreen() {
   const state = useSyncExternalStore(
     simulatedScreen.subscribe,
@@ -63,12 +69,24 @@ export function SimulatedScreen() {
     simulatedScreen.get,
   );
   const { dispatch } = simulatedScreen;
+  /** What a key or a button of the screen does. The copy of copy mode puts the selected text on the clipboard. */
+  const send = (action: ScreenAction) => {
+    const text = action.type === "copy-selection" ? selectedText(simulatedScreen.get()) : undefined;
+    // A browser that gives the page no clipboard copies nothing, and copy mode ends all the same
+    if (text !== undefined) navigator.clipboard?.writeText(text).catch(() => undefined);
+    dispatch(action);
+  };
   const screen = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   /** The wheel's pixels not yet turned into rows */
   const wheelRest = useRef(0);
   /** Where the finger that drags over the output was at the last row it scrolled */
   const dragY = useRef<number>(undefined);
+  /** The cell under the mouse while its button is down on the output, and whether it has left the cell of the press */
+  const held = useRef<{ row: number; column: number; dragged: boolean }>(undefined);
+  const restingDrag = useRef<ReturnType<typeof setInterval>>(undefined);
+  /** The release of a drag is no click on the cell it ends over */
+  const endedDrag = useRef(false);
   const cellMeasure = useRef<HTMLSpanElement>(null);
   const shown = frame(state);
 
@@ -118,10 +136,11 @@ export function SimulatedScreen() {
     // A key that changes nothing, as Page Down at the end of the output, stays the browser's
     if (act(state, action) === state) return;
     event.preventDefault();
-    dispatch(action);
+    send(action);
   };
 
   const onClick = (event: MouseEvent) => {
+    if (endedDrag.current) return;
     const cell = cellAt(event);
     const click =
       cell &&
@@ -143,6 +162,42 @@ export function SimulatedScreen() {
       cell.column < pane.right
     );
   };
+
+  // A drag of the mouse over the output selects its cells, as in the real muxa. A finger scrolls
+  // the output instead (below), so only a mouse selects.
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    // A button of the screen keeps its click, which a captured pointer would take from it
+    if (event.target instanceof Element && event.target.closest(".screen-button")) return;
+    const cell = cellAt(event);
+    if (!cell) return;
+    endedDrag.current = false;
+    dispatch({ type: "mouse-down", ...cell });
+    if (!overOutput(event)) return;
+    // The drag goes on while the pointer is outside the screen
+    event.currentTarget.setPointerCapture(event.pointerId);
+    held.current = { ...cell, dragged: false };
+    clearInterval(restingDrag.current);
+    restingDrag.current = setInterval(() => {
+      if (held.current?.dragged) dispatch({ type: "mouse-drag", ...held.current });
+    }, restingDragMilliseconds);
+  };
+  // A terminal reports a drag once for each cell the pointer enters
+  const onPointerMove = (event: PointerEvent) => {
+    const cell = cellAt(event);
+    if (!held.current || !cell) return;
+    if (cell.row === held.current.row && cell.column === held.current.column) return;
+    held.current = { ...cell, dragged: true };
+    dispatch({ type: "mouse-drag", ...cell });
+  };
+  const onPointerUp = () => {
+    if (!held.current) return;
+    endedDrag.current = held.current.dragged;
+    held.current = undefined;
+    clearInterval(restingDrag.current);
+    dispatch({ type: "mouse-up" });
+  };
+  useEffect(() => () => clearInterval(restingDrag.current), []);
 
   // React listens to the wheel passively, and such a listener cannot keep the page from scrolling
   const onWheel = useEffectEvent((event: WheelEvent) => {
@@ -205,6 +260,10 @@ export function SimulatedScreen() {
       style={{ background: shown.ground }}
       onKeyDown={onKeyDown}
       onClick={onClick}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
       onFocus={() => dispatch({ type: "focus" })}
       onBlur={() => dispatch({ type: "blur" })}
     >
@@ -232,7 +291,7 @@ export function SimulatedScreen() {
                     onClick={(event) => {
                       event.stopPropagation();
                       screen.current?.focus();
-                      dispatch(action);
+                      send(action);
                     }}
                   >
                     <Cells row={rowSlice(row, from, to)} />

@@ -59,28 +59,33 @@ describe("the screen under 90 columns", () => {
   });
 
   it("goes on with the help line in the next row before it would cut an item", () => {
-    expect(helpLines(at(89))).toHaveLength(1);
-    expect(helpLines(at(60)).map((row) => row.slice(1, -1).trim())).toEqual([
-      "<q: Quit>  <j: Next>  <k: Prev>  <s: Start>  <x: Stop>",
+    expect(helpLines(at(89)).map((row) => row.slice(1, -1).trim())).toEqual([
+      "<C-a Tab: Toggle focus>  <q: Quit>  <j: Next>  <k: Prev>  <s: Start>  <x: Stop>",
       "<r: Restart>  <z: Zoom>",
     ]);
+    expect(helpLines(at(60)).map((row) => row.slice(1, -1).trim())).toEqual([
+      "<C-a Tab: Toggle focus>  <q: Quit>  <j: Next>  <k: Prev>",
+      "<s: Start>  <x: Stop>  <r: Restart>  <z: Zoom>",
+    ]);
     expect(helpLines(at(40)).map((row) => row.slice(1, -1).trim())).toEqual([
-      "<q: Quit>  <j: Next>  <k: Prev>",
-      "<s: Start>  <x: Stop>  <r: Restart>",
-      "<z: Zoom>",
+      "<C-a Tab: Toggle focus>  <q: Quit>",
+      "<j: Next>  <k: Prev>  <s: Start>",
+      "<x: Stop>  <r: Restart>  <z: Zoom>",
     ]);
   });
 
   it("takes the rows of a longer help line from the panes", () => {
     expect(frame(at(120)).outputPane).toMatchObject({ top: 1, bottom: 12 });
+    expect(frame(at(89)).outputPane).toMatchObject({ top: 1, bottom: 11 });
     expect(frame(at(60)).outputPane).toMatchObject({ top: 1, bottom: 11 });
     expect(frame(at(40)).outputPane).toMatchObject({ top: 1, bottom: 10 });
   });
 
-  it("has the real help line, in one row, from 90 columns on", () => {
-    expect(helpLines(at(90))).toEqual([
-      `│ <q: Quit>  <j: Next>  <k: Prev>  <s: Start>  <x: Stop>  <r: Restart>  <z: Zoom>${" ".repeat(8)}│`,
-    ]);
+  it("has the real help line from 90 columns on: one row, which the box's edge cuts", () => {
+    const line =
+      " <C-a Tab: Toggle focus>  <q: Quit>  <j: Next>  <k: Prev>  <s: Start>  <x: Stop>  <r: Restart>  <z: Zoom>";
+    expect(helpLines(at(90))).toEqual([`│${line.slice(0, 88)}│`]);
+    expect(helpLines(at(107))).toEqual([`│${line}│`]);
   });
 
   it("shows the quit menu with its entries' names alone", () => {
@@ -114,6 +119,7 @@ describe("the buttons of the screen", () => {
       const state = at(columns);
       const { rows, buttons } = frame(state);
       expect(buttons.map(({ name }) => name)).toEqual([
+        "Toggle focus (C-a Tab)",
         "Quit (q)",
         "Next (j)",
         "Prev (k)",
@@ -124,11 +130,44 @@ describe("the buttons of the screen", () => {
       ]);
       for (const { row, from, to, action, name } of buttons) {
         const cells = rowText(rowSlice(rows[row] ?? [], from, to));
-        const [, does, key] = /^(.+) \((.)\)$/.exec(name) ?? [];
+        const [, does, key] = /^(.+) \((.+)\)$/.exec(name) ?? [];
         expect(cells).toBe(`<${key}: ${does}>`);
-        expect(action).toEqual(keyAction(state, key ?? ""));
+        expect(action).toEqual(
+          key === "C-a Tab" ? { type: "toggle-focus" } : keyAction(state, key ?? ""),
+        );
       }
     }
+  });
+
+  it("are the keys of the output when it has the keys, and after Ctrl+A the keys that can follow", () => {
+    const names = (state: ScreenState) => frame(state).buttons.map(({ name }) => name);
+    const inOutput = act(at(120), { type: "toggle-focus" });
+    expect(names(inOutput)).toEqual(["Toggle focus (C-a Tab)", "More keys (C-a)"]);
+    const more = frame(inOutput).buttons[1];
+    expect(names(act(inOutput, more?.action ?? { type: "blur" })).slice(0, 7)).toEqual([
+      "Toggle focus (Tab)",
+      "Next (j)",
+      "Prev (k)",
+      "Focus task list (h)",
+      "Focus terminal (l)",
+      "Zoom (z)",
+      "Enter copy mode ([)",
+    ]);
+    expect(names(act(inOutput, { type: "enter-copy-mode" }))).toEqual([
+      "Select end position (v)",
+      "Copy selected text (c)",
+      "Leave copy mode (Esc)",
+      "More keys (C-a)",
+    ]);
+  });
+
+  it("are an item of a cut help line as far as it shows, and not one that is cut away", () => {
+    const { rows, buttons } = frame(at(90));
+    const last = buttons.at(-1);
+    expect(last?.name).toBe("Restart (r)");
+    expect(rowText(rowSlice(rows[last?.row ?? 0] ?? [], last?.from ?? 0, last?.to ?? 0))).toBe(
+      "<r: Re",
+    );
   });
 
   it("are the tip line in zoom, which leaves zoom", () => {

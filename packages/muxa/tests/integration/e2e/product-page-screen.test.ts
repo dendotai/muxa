@@ -24,11 +24,19 @@
 // the page draws dim since it has no other runner; and behind the menu, in their dimmed colours,
 // the row with the titles, the process list's rows and the keys of the help line.
 //
+// With the keys in the output: after Ctrl+A, each key of the page's help line; after Tab, every
+// cell of the row with the titles and of the bottom border of the panes, so the colours of the
+// two boxes, the process list's rows, and each key of the help line. In copy mode: each key of the
+// help line, every cell of the COPY badge, and the colours of the selected cells and of the cells
+// beside them, after a selection with the keys and after one with a drag of the mouse.
+//
 // Not compared: the real screen's first row, the top line; the count of rows, since the page's
-// screen is lower than the real one; the output pane's lines, which are the sample project's own; the real help line's other keys, which the
-// page does not take; the colour of a failed status, since no process of the page fails; the
-// cursor in zoom, which the terminal draws and no cell holds; scrolling, since the outputs differ;
-// and what a quit menu entry does, since the page has no runner to stop or to leave running.
+// screen is lower than the real one; the output pane's lines, which are the sample project's own,
+// so of a selected cell its colours and not its character; the real help line's other keys, which
+// the page does not take; the colour of a failed status, since no process of the page fails; the
+// cursor, which the terminal draws and no cell holds; scrolling, since the outputs differ; what a
+// quit menu entry does, since the page has no runner to stop or to leave running; and the copy
+// itself, since the real one writes to the clipboard of the machine that runs the test.
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   cleanupFixture,
@@ -42,6 +50,7 @@ import {
   act,
   frame,
   initialScreen,
+  type ScreenAction,
   type ScreenState,
   sampleProject,
   // biome-ignore lint/style/noRestrictedImports: the rules of the page are a module of another app, reached through its index.ts
@@ -253,6 +262,126 @@ it("draws the first frame, a stopped process, zoom and the quit menu with the re
     run.type("j");
   }
 
+  run.type("x");
+  expect(await run.exited()).toBe(0);
+});
+
+it("draws the output with the keys, the keys after Ctrl+A and copy mode with the real muxa screen's cells", async () => {
+  const run = await startSampleProject();
+  const focused = act(initialScreen, { type: "focus" });
+  const acted = (state: ScreenState, ...actions: ScreenAction[]) => actions.reduce(act, state);
+  /** Each key of the page's help line, cell by cell */
+  const expectHelpKeys = (simulated: Cell[][], real: Cell[][]) => {
+    const keys = textOf(row(simulated, -2)).match(/<[^<>]+>/g) ?? [];
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      expect(cellsOf(row(simulated, -2), key), key).toEqual(cellsOf(row(real, -2), key));
+    }
+  };
+  const colorsOf = (cells: Cell[]) =>
+    cells.map(({ color, ground, bold }) => ({ color, ground, bold }));
+  // The output pane's cells of a row, between its borders
+  const output = (cells: Cell[]) => cells.slice(processListEnd, -1);
+
+  run.type("\x01");
+  await run.waitFor(/Focus task list/);
+  const afterCtrlA = simulatedScreen(act(focused, { type: "prefix" }));
+  await onRealScreen(run, "After Ctrl+A", (real) => {
+    expect(textOf(row(afterCtrlA, -2))).toContain("<[: Enter copy mode>");
+    expectHelpKeys(afterCtrlA, real);
+  });
+
+  run.type("\t");
+  await run.waitFor(/<C-a: \.\.\.>/);
+  const inOutputState = act(focused, { type: "toggle-focus" });
+  const inOutput = simulatedScreen(inOutputState);
+  await onRealScreen(run, "With the keys in the output", (real) => {
+    expect(row(inOutput, 0)).toEqual(underTopLine(real, 0));
+    for (const index of [1, 2, 3, 4]) {
+      // Up to the left border of the output pane: the cell after it holds the cursor
+      expect(row(inOutput, index).slice(0, processListEnd)).toEqual(
+        underTopLine(real, index).slice(0, processListEnd),
+      );
+      expect(row(inOutput, index).at(-1)).toEqual(underTopLine(real, index).at(-1));
+    }
+    expect(row(inOutput, -4)).toEqual(row(real, -4));
+    expectHelpKeys(inOutput, real);
+  });
+
+  run.type("\x01[");
+  await run.waitFor(/Leave copy mode/);
+  const copyingState = act(inOutputState, { type: "enter-copy-mode" });
+  const copying = simulatedScreen(copyingState);
+  await onRealScreen(run, "In copy mode", (real) => {
+    expect(textOf(row(copying, 1).slice(-7))).toBe(" COPY │");
+    expect(row(copying, 1).slice(-7)).toEqual(underTopLine(real, 1).slice(-7));
+    expectHelpKeys(copying, real);
+  });
+
+  // The cursor starts on the bottom row of the pane, the row above the panes' bottom border
+  run.type("kvkll");
+  const selecting = simulatedScreen(
+    acted(
+      copyingState,
+      { type: "copy-move", to: "up" },
+      { type: "start-selection" },
+      { type: "copy-move", to: "up" },
+      { type: "copy-move", to: "right" },
+      { type: "copy-move", to: "right" },
+    ),
+  );
+  await onRealScreen(run, "A selection with the keys", (real) => {
+    // From the third cell of a row to its end, and the first cell of the row below; the cursor is on the third cell
+    const [upper, realUpper] = [output(row(selecting, -7)), output(row(real, -7))];
+    expect(upper.at(3)?.ground).toBe("#39c5cf");
+    expect(colorsOf(upper.slice(3))).toEqual(colorsOf(realUpper.slice(3)));
+    expect(realUpper.slice(0, 2).some((cell) => cell.ground === "#39c5cf")).toBe(false);
+    expect(colorsOf(output(row(selecting, -6)).slice(0, 1))).toEqual(
+      colorsOf(output(row(real, -6)).slice(0, 1)),
+    );
+    expect(output(row(real, -6)).at(1)?.ground).not.toBe("#39c5cf");
+    expect(output(row(selecting, -6)).at(1)?.ground).not.toBe("#39c5cf");
+  });
+
+  // Escape leaves copy mode. Then a press of the mouse on a cell and a drag to a cell two rows
+  // below it: the real screen has the top line above the page's first row
+  // The texts `waitFor` could wait for were on the screen before, so the screen itself tells
+  const leaveCopyMode = async () => {
+    run.type("\x1b");
+    await onRealScreen(run, "After Escape in copy mode", (real) => {
+      expect(textOf(underTopLine(real, 1))).not.toContain("COPY");
+    });
+  };
+  await leaveCopyMode();
+  const sgr = (code: number, column: number, pageRow: number, end: string) =>
+    `\x1b[<${code};${column + 1};${pageRow + 2}${end}`;
+  run.type(sgr(0, 35, 4, "M") + sgr(32, 40, 6, "M"));
+  const dragged = simulatedScreen(
+    acted(
+      inOutputState,
+      { type: "mouse-down", row: 4, column: 35 },
+      { type: "mouse-drag", row: 6, column: 40 },
+    ),
+  );
+  await onRealScreen(run, "A selection with the mouse", (real) => {
+    const selection = (cells: Cell[]) => output(cells).map((cell) => cell.ground === "#39c5cf");
+    for (const index of [3, 4, 5, 6, 7]) {
+      // The cell under the pointer holds the cursor
+      const but = (cells: boolean[]) => cells.filter((_, at) => index !== 6 || at !== 40 - 31);
+      expect(but(selection(row(dragged, index))), `row ${index}`).toEqual(
+        but(selection(underTopLine(real, index))),
+      );
+    }
+    expect(selection(row(dragged, 4)).indexOf(true)).toBe(35 - 31);
+    expect(selection(row(dragged, 6)).lastIndexOf(true)).toBe(40 - 31 - 1);
+    expect(row(dragged, 1).slice(-7)).toEqual(underTopLine(real, 1).slice(-7));
+  });
+  run.type(sgr(0, 40, 6, "m"));
+
+  // Ctrl+A and q opens the quit menu from the output
+  await leaveCopyMode();
+  run.type("\x01q");
+  await run.waitFor(/Save and quit/);
   run.type("x");
   expect(await run.exited()).toBe(0);
 });
