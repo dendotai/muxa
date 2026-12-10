@@ -45,7 +45,7 @@ function ProductPage() {
   const header = useRef<HTMLElement>(null);
   const windowPlace = useRef<HTMLDivElement>(null);
 
-  // The project is under concurrently before the scroll shows the window, so nothing shows a replacement.
+  // The tour's first step stands before the scroll shows the window, so nothing shows a replacement.
   const showMe = () => {
     pageTour.start();
     // On a narrow page the window's parts lie one under the other, and the tour starts at the shop
