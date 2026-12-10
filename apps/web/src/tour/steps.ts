@@ -16,6 +16,8 @@ export type TourStep = {
   tabName?: string;
   /** Whether the message waits until the virtual visitor's request has failed and printed */
   waitsForFailure?: boolean;
+  /** Whether the virtual visitor stands still from that failure on, so no new line moves the printed ones */
+  restsAfterFailure?: boolean;
   /** Whether the virtual visitor of the shop acts during the step */
   virtualVisitor: boolean;
   part: TourPart;
@@ -38,6 +40,7 @@ export const tourSteps: TourStep[] = [
     runner: "muxa",
     tabName: "api:dev",
     waitsForFailure: true,
+    restsAfterFailure: true,
     virtualVisitor: true,
     part: "terminal",
   },

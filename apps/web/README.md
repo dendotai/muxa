@@ -118,7 +118,8 @@ The sample project runs under muxa or under concurrently. At a visit it is muxa,
 
 - A virtual visitor of the shop acts in the preview during the first four steps, so the programs print. A drawn pointer moves to a link or a button of the shop in 0.5 seconds, a ring shows at the press, and the element's own `click()` runs, so the shop's script sends the request.
   - Its loop: the mug's page, "Back to the shop", `+` on the mug, a look at the cart's count, and again. So its fourth `+` fails.
-  - After the failure of a step it loads pages only, one act every 2.5 seconds: the mug's page, the list, and again.
+  - After the failure of the first step it loads pages only, one act every 2.5 seconds: the mug's page, the list, and again. So the stream goes on, and the lines of the failure move up.
+  - After the failure of the second step it stands still, its pointer on the `+`, until the press on "Next: web", so no new line moves the failed request in api's tab. In the third and the fourth step it loads pages again.
   - A press or a key of the real visitor inside the window, anywhere but in the message box, makes it wait 5 seconds, and never ends the tour. It then goes on by the page the shop shows: any page but the list is left by "Back to the shop".
 - The steps:
   - "This is concurrently." The press on "Show me" makes the sample project as the page first showed it, puts it under concurrently (the `dev` script, saved, and the terminal) and opens `package.json` in the editor, all before the scroll shows the window. The virtual visitor shops, and the message shows once the failed request has printed: "Three services print into one stream. A visitor just pressed + and the request failed. Find its lines below." Its button is "Now with muxa".

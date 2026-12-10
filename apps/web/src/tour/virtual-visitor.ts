@@ -38,7 +38,8 @@ const productId = "mug";
 
 /**
  * The virtual visitor of the shop. It shops in a loop: the product's page, back to the list, `+`
- * on the product, a look at the cart's count, and again. After `lookAround` it loads pages only,
+ * on the product, a look at the cart's count, and again. Between `rest` and `goOn` it stands
+ * still. After `lookAround` it loads pages only,
  * slowly: the product's page, the list, and again. The page the shop shows decides each act, so a
  * page the real visitor opened is left by its "Back to the shop".
  */
@@ -53,6 +54,8 @@ export function createVirtualVisitor({
   onPointer: (pointer: Pointer | undefined) => void;
 }) {
   let acting = false;
+  /** Whether the visitor stands still until `goOn` */
+  let resting = false;
   let looksAround = false;
   /** Whether the product's page was opened since the last `+` */
   let viewed = false;
@@ -83,6 +86,8 @@ export function createVirtualVisitor({
       if (target.type === "product") viewed = true;
       if (target.type === "add") viewed = false;
       shop.press(target);
+      // The press itself can be the one the visitor rests after
+      if (resting) return;
       if (looksAround) after(lookAroundEvery - moveTime, act);
       else after(restTime + (target.type === "add" ? cartPause : 0), act);
     });
@@ -93,6 +98,7 @@ export function createVirtualVisitor({
     start() {
       clearWaiting();
       acting = true;
+      resting = false;
       looksAround = false;
       viewed = false;
       act();
@@ -102,8 +108,20 @@ export function createVirtualVisitor({
       looksAround = true;
     },
     /** A press or a key of the real visitor: the virtual one waits, and then goes on with a new act */
-    pause() {
+    /** The visitor acts no more, and its pointer rests where it is, until `goOn` */
+    rest() {
       if (!acting) return;
+      clearWaiting();
+      resting = true;
+    },
+    /** A visitor that rests acts again, from a new act */
+    goOn() {
+      if (!acting || !resting) return;
+      resting = false;
+      act();
+    },
+    pause() {
+      if (!acting || resting) return;
       clearWaiting();
       after(visitorPause, act);
     },

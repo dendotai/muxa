@@ -128,6 +128,7 @@ export function createTour({
     const refused = method === "POST" && path === "/api/cart" && status === 500;
     if (!step?.waitsForFailure || state.message || !refused || !programs.database) return;
     visitor.lookAround();
+    if (step.restsAfterFailure) visitor.rest();
     clearWaiting();
     after(messageDelay, () => changeTo({ message: true }));
   };
@@ -209,7 +210,8 @@ export function createTour({
       }
       const next = steps[step + 1];
       select(next?.tabName);
-      if (!next?.virtualVisitor) visitor.stop();
+      if (next?.virtualVisitor) visitor.goOn();
+      else visitor.stop();
       changeTo({ step: step + 1, message: true, ticks: noTicks });
     },
     /** Ends the tour: its close button, the Reset of the status bar. muxa runs the project after it. */

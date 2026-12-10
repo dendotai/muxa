@@ -238,6 +238,22 @@ describe("the steps of the tabs", () => {
     expect(selected()).toBe("db");
   });
 
+  it("find the failed request still at the end of api's tab, however long the second step waited", () => {
+    const { tour, clock, output, presses } = pageAt(1);
+    const pointer = tour.get().pointer;
+    const pressed = presses.length;
+    const api = output("api:dev");
+    clock.advance(60_000);
+    // A press or a key of the real visitor wakes no visitor that rests
+    tour.visitorInput();
+    clock.advance(60_000);
+    expect(presses).toHaveLength(pressed);
+    expect(output("api:dev")).toEqual(api);
+    expect(api.at(-1)).toBe("POST /api/cart 500");
+    expect(tour.get().pointer).toEqual(pointer);
+    expect(pointer).toEqual({ target: { type: "add", productId: "mug" }, pressed: true });
+  });
+
   it("keep the virtual visitor loading pages, so web prints on", () => {
     const { tour, clock, output } = pageAt(2);
     const before = output("web:dev").length;
