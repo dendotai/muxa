@@ -78,6 +78,39 @@ export function EditorWindow() {
   // The place the caret goes to once its file is drawn; a new object for each request.
   const [caretPlace, setCaretPlace] = useState<{ line: number; column?: number }>();
   const windowElement = useRef<HTMLElement>(null);
+  // The window as the whole screen, by the browser's full screen.
+  const [fullScreen, setFullScreen] = useState(false);
+  // The window over the whole page, where the browser gives no full screen (Safari on an iPhone, an embedded browser).
+  const [fillsPage, setFillsPage] = useState(false);
+  const large = fullScreen || fillsPage;
+
+  useEffect(() => {
+    const follow = () => {
+      const full = document.fullscreenElement === windowElement.current;
+      setFullScreen(full);
+      if (full) setFillsPage(false);
+    };
+    document.addEventListener("fullscreenchange", follow);
+    return () => document.removeEventListener("fullscreenchange", follow);
+  }, []);
+
+  // The page under the window does not scroll.
+  useEffect(() => {
+    document.body.classList.toggle("editor-window-fills-page", fillsPage);
+    return () => document.body.classList.remove("editor-window-fills-page");
+  }, [fillsPage]);
+
+  const toggleFullScreen = () => {
+    const element = windowElement.current;
+    if (fullScreen) void document.exitFullscreen();
+    else if (fillsPage) setFillsPage(false);
+    else {
+      // A browser that refuses rejects the request; an embedded one may never answer it.
+      const fill = () => setFillsPage(document.fullscreenElement !== element);
+      element?.requestFullscreen?.().catch(fill);
+      setTimeout(fill, 300);
+    }
+  };
   // The caret of the file it was read in; another file starts at its first character.
   const [caretOf, setCaretOf] = useState<Caret & { path?: string }>({ at: 0, anchor: 0 });
   const caret: Caret = caretOf.path === openPath ? caretOf : { at: 0, anchor: 0 };
@@ -254,6 +287,7 @@ export function EditorWindow() {
           <section
             ref={windowElement}
             className="editor-window"
+            data-fills-page={fillsPage ? true : undefined}
             aria-label={`The sample project ${sampleProject.dir}`}
             onKeyDown={onWindowKeyDown}
           >
@@ -271,10 +305,24 @@ export function EditorWindow() {
                 </span>
                 <span>
                   <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
-                    <path className="filled" d="M4 4h4.2L4 8.2zM10 10H5.8L10 5.8z" />
+                    <path
+                      className="filled"
+                      d={
+                        large
+                          ? "M6.6 6.6H2.8L6.6 2.8zM7.4 7.4h3.8L7.4 11.2z"
+                          : "M4 4h4.2L4 8.2zM10 10H5.8L10 5.8z"
+                      }
+                    />
                   </svg>
                 </span>
               </span>
+              <button
+                type="button"
+                className="window-full-screen"
+                aria-label={large ? "Leave full screen" : "Full screen"}
+                aria-pressed={large}
+                onClick={toggleFullScreen}
+              />
               <span className="window-title">{sampleProject.dir}</span>
             </div>
             <div className="window-body">
