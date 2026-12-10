@@ -108,12 +108,12 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
   - The Reset of the status bar: "One command runs the api, the web server and the database."
   - The mug's page opens in the preview: "Open a product: web and api print each request."
   - The preview goes back to the list, and `db` is selected and stopped, as the keys `j`, `j` and `x` do: "Stop the database." The list comes first, since a page load shows it only while the database runs.
-  - The request of `+` on the mug, and `api:dev` is selected: "The shop cannot add to the cart, and api prints why."
-  - `db` is selected and restarted, as `r` does, the request of `+` again, the preview's reload, and `api:dev` is selected: "Start it again, and the cart works."
+  - The `+` of the mug is pressed, and `api:dev` is selected: "The shop cannot add to the cart, and api prints why."
+  - `db` is selected and restarted, as `r` does, the `+` of the mug is pressed again, and `api:dev` is selected: "Start it again, and the cart works."
   - `web/src/components/Header.tsx` opens, the shop's title gets ", edited live" character by character, `web:dev` is selected, and the file is saved: "Edit a file and save: the page updates, and web prints the hot reload."
   - "Now you try. Everything here reacts."
-- Each act goes through the store call a visitor's act goes through: `open`, `back`, `reload` and `fetch` of the preview, `dispatch` of the simulated screen, `setText` and `save` of the edits, and `resetSampleProject()`. No act is an event of the page.
-  - The request of `+` is sent as the shop's `api` function sends it, past the shop's own script. So the shop's page shows no "Could not add the mug" in the fourth step, and the fifth reloads the page to show the cart with the mug.
+- Each act goes through the store call a visitor's act goes through: `open` and `back` of the preview, `dispatch` of the simulated screen, `setText` and `save` of the edits, and `resetSampleProject()`.
+  - The one exception is `+`, which only the shop's own script answers: the player calls `pressAddToCart`, and the page's one (`src/components/page-demo.ts`) finds the button of the product in the preview's shadow root and calls its `click()`. So the shop sends the request and shows its own result: "Could not add the mug" in the fourth step, and `Cart (1)` in the fifth.
 - While the demo plays, the window's bar shows the count of the step and its caption in the title's place, and "Stop demo" at its right end. Once the demo ended or was stopped, the title is the project's name again, and the button is "Play demo", which starts the demo from its first step.
 - A press of the pointer or of a key inside the window, anywhere but on the demo's buttons, stops the demo at once, and so do the red and the yellow button. Everything stays as it is at that moment: typed characters stay unsaved.
 - The pace: an act comes 500 ms after the one before it, a typed character 60 ms after the one before it, and the next step 1.8 s after the last act of a step. The last caption stays 1.8 s.
@@ -121,7 +121,7 @@ The app has no Worker of its own. The build of `apps/docs` builds this app too a
 - In a window that scrolls its parts, as on a phone, each step scrolls to the part it changes: the editor, the preview or the panel.
 - `src/demo/` holds the rules as plain TypeScript, with no React and no DOM:
   - `steps.ts`: `demoSteps`, the steps as data: the caption, the part of the window, and the acts.
-  - `player.ts`: `createDemoPlayer` takes the steps, the stores, a timer and whether the visitor asked for reduced motion, and returns `play`, `next`, `stop`, the state (`get`, `subscribe`) and the steps.
+  - `player.ts`: `createDemoPlayer` takes the steps, the stores with the press of `+`, a timer and whether the visitor asked for reduced motion, and returns `play`, `next`, `stop`, the state (`get`, `subscribe`) and the steps.
 - `src/components/page-demo.ts` is the page's one player, on the page's stores and the browser's timer. The editor window draws the caption and the buttons from its state, stops it on a visitor's press or key, and gives it the way to open a file, since the open file is the window's own state.
 
 ## The Preview
@@ -228,7 +228,7 @@ The first frame is in the prerendered HTML, hidden with the closed window.
 
 - `src/simulated-screen/*.test.ts`: unit tests of the rules, an action in and the screen's text out. `narrow-screen.test.ts` has the rules of a screen under 90 columns at both sides of that width, and the buttons of the screen. `output-pane.test.ts` has the pane with the keys, the keys after `Ctrl+A`, copy mode and the mouse. The root `bun run test` runs them as the `web` project.
 - `src/components/editor-window-sizes.test.ts`: unit tests of the limits of a resize and of the parts in a viewport of another size, in the same `web` project.
-- `src/demo/player.test.ts`: unit tests of the demo on the stores of a page, with a clock of the test's own: a step in, the stores' state and the printed lines out; the pace of the acts and of the typing; a stop in each step, which leaves every store as it is; and the steps by hand with reduced motion.
+- `src/demo/player.test.ts`: unit tests of the demo on the stores of a page, with a clock of the test's own: a step in, the stores' state and the printed lines out, with the press of `+` as the request it sends; the pace of the acts and of the typing; a stop in each step, which leaves every store as it is; and the steps by hand with reduced motion.
 - `src/command-line/*.test.ts`: unit tests of the command line, a text in and the processes, the error text, the explained words or the figure's measures out.
 - `packages/muxa/tests/integration/e2e/product-page-screen.test.ts` starts the real muxa in a pseudo-terminal and compares its screen with the simulated screen's frame; its first comment lists the parts it compares. For it and for the test of the tab names, `packages/muxa/tsconfig.json` includes `src/simulated-screen/*.ts` and `src/command-line/*.ts`, which also fails the typecheck when a file there uses the DOM.
 - `src/sample-project/*.test.ts`: unit tests of the sample project's files, of the edits, of the `dev` script with its link to the command line, and of the highlighter, in the same `web` project. That project runs `scripts/build-time-tokens.ts` and `scripts/build-time-app.ts` as its global setup, so the tests need no `generate` first.

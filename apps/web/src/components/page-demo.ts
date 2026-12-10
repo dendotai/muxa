@@ -19,6 +19,14 @@ export const pageDemo = createDemoPlayer({
   stores: {
     reset: () => resetSampleProject(),
     preview: shopPreview,
+    pressAddToCart: (productId) =>
+      document
+        .querySelector(".preview-page")
+        // The prerendered copy of the first page is inert, and the running shop draws beside it
+        ?.shadowRoot?.querySelector(`.page:not([inert]) a[href="/products/${productId}"]`)
+        ?.closest("li")
+        ?.querySelector("button")
+        ?.click(),
     screen: simulatedScreen,
     edits: sampleProjectEdits,
     openFile: (path) => openFile(path),

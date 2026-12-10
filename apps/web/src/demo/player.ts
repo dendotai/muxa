@@ -7,7 +7,9 @@ import type { DemoAct, DemoStep } from "./steps";
 export type DemoStores = {
   /** Makes the sample project as the page first showed it */
   reset(): void;
-  preview: Pick<Preview, "open" | "back" | "reload" | "fetch">;
+  preview: Pick<Preview, "open" | "back">;
+  /** Presses the `+` of a product in the shop's list, which runs the shop's own script */
+  pressAddToCart(productId: string): void;
   screen: { get(): ScreenState; dispatch(action: ScreenAction): void };
   edits: Pick<SampleProjectEdits, "text" | "setText" | "save">;
   openFile(path: string): void;
@@ -78,16 +80,8 @@ export function createDemoPlayer({
         return [() => stores.preview.open(act.path)];
       case "page-back":
         return [() => stores.preview.back()];
-      case "page-reload":
-        return [() => stores.preview.reload()];
-      case "request":
-        return [
-          () => {
-            const init = { method: act.method, body: JSON.stringify(act.body) };
-            // A request with no answer rejects, and the shop's own script catches that
-            stores.preview.fetch(act.path, init).catch(() => undefined);
-          },
-        ];
+      case "add-to-cart":
+        return [() => stores.pressAddToCart(act.productId)];
       case "key":
         return [() => stores.screen.dispatch(act.action)];
       case "select-process":

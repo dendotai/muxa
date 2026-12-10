@@ -11,10 +11,8 @@ export type DemoAct =
   | { type: "open-page"; path: string }
   /** The preview's back button */
   | { type: "page-back" }
-  /** The preview's reload button */
-  | { type: "page-reload" }
-  /** The request a button of the shop sends, as the shop's `api` function sends it */
-  | { type: "request"; method: string; path: string; body?: unknown }
+  /** A click on the `+` of a product in the shop's list */
+  | { type: "add-to-cart"; productId: string }
   /** A key of the simulated screen */
   | { type: "key"; action: ScreenAction }
   /** A click on a process of the simulated screen's list */
@@ -34,7 +32,7 @@ export type DemoStep = {
 };
 
 const headerPath = "web/src/components/Header.tsx";
-const addMug: DemoAct = { type: "request", method: "POST", path: "/api/cart", body: { id: "mug" } };
+const addMug: DemoAct = { type: "add-to-cart", productId: "mug" };
 
 export const demoSteps: DemoStep[] = [
   {
@@ -71,8 +69,6 @@ export const demoSteps: DemoStep[] = [
       // The key r
       { type: "key", action: { type: "restart" } },
       addMug,
-      // The request went past the shop's own script, so only a page load shows the cart it filled
-      { type: "page-reload" },
       { type: "select-process", tabName: "api:dev" },
     ],
   },
