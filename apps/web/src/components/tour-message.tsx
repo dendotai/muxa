@@ -7,7 +7,7 @@ import { pageTour, shopElement } from "./page-tour";
 const installCommand = "bun add -g @den-ai/muxa";
 const docsUrl = `${import.meta.env.BASE_URL}docs`;
 
-/** The message box of the tour's step, inside the window, over the preview and above the panel. */
+/** The message box of the tour's step, inside the window and above the panel: under the code, and for the last step over the preview, since the visitor then edits the code. */
 export function TourMessage({ tour }: { tour: TourState }) {
   const [copied, setCopied] = useState(false);
   const step = tour.step === undefined ? undefined : pageTour.steps[tour.step];
@@ -23,7 +23,7 @@ export function TourMessage({ tour }: { tour: TourState }) {
   };
 
   return (
-    <div className="tour-message-place">
+    <div className="tour-message-place" data-under-code={last ? undefined : true}>
       <section className="tour-message" aria-label="Tour" aria-live="polite">
         <button type="button" className="tour-close" aria-label="Close" onClick={pageTour.end}>
           ×

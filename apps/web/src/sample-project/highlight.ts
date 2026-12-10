@@ -1,4 +1,4 @@
-import { buildTimeTokens } from "./build-time-tokens.gen";
+import { buildTimeTokens, buildTimeTourTokens } from "./build-time-tokens.gen";
 import { sampleFiles } from "./files";
 import { plainTokens, type Token } from "./token";
 
@@ -32,10 +32,16 @@ export function loadHighlighter(): Promise<void> {
 
 /**
  * The lines of a file as coloured tokens. The text of a file of the sample project as it was
- * written has the colours the build gave it. Any other text is coloured once `loadHighlighter` is
+ * written has the colours the build gave it, and so has the root `package.json` as the tour writes
+ * it. Any other text is coloured once `loadHighlighter` is
  * done, and is plain until then.
  */
 export function highlight(path: string, text: string): Token[][] {
-  const builtTokens = originalTexts.get(path) === text ? buildTimeTokens[path] : undefined;
+  const builtTokens =
+    originalTexts.get(path) === text
+      ? buildTimeTokens[path]
+      : path === "package.json"
+        ? buildTimeTourTokens[text]
+        : undefined;
   return builtTokens ?? shikiTokens?.(path, text) ?? plainTokens(text);
 }

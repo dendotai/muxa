@@ -690,6 +690,18 @@ button.window-light:focus-visible {
   pointer-events: none;
 }
 
+/* A step that a button ends has its box under the code, in the editor's empty room, so the shop and the terminal stay in sight. */
+@media (min-width: 641px) {
+  .tour-message-place[data-under-code] {
+    right: auto;
+    left: calc(var(--side-bar-width) + 24px);
+  }
+
+  [data-side-bar-collapsed] .tour-message-place[data-under-code] {
+    left: 24px;
+  }
+}
+
 /* The box stands at the bottom of its place. In a window too low for it, it starts at the top of its place and lies over the panel, so none of it is cut. */
 .tour-message {
   position: relative;
