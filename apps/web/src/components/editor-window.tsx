@@ -25,6 +25,7 @@ import { type Caret, StatusBar } from "./status-bar";
 import { Terminal } from "./terminal";
 import { TourMessage, TourPointer } from "./tour-message";
 import { useEditorWindowSizes } from "./use-editor-window-sizes";
+import { asked, entered, left, noWholeScreen } from "./whole-screen";
 
 const firstOpenPath = "package.json";
 // Collapsed at first, so the tree with the shop's files fits the side bar at the window's first height.
@@ -99,7 +100,17 @@ export function EditorWindow() {
   const sizes = useEditorWindowSizes(windowElement);
   // The window as the whole screen: by the browser's full screen, or over the whole page where
   // the browser gives an element none (Safari on an iPhone, an embedded browser).
-  const [fullScreen, setFullScreen] = useState<"browser" | "page">();
+  const [wholeScreen, setWholeScreen] = useState(noWholeScreen);
+  const fullScreen = wholeScreen.by;
+  /** Where the page's scroll goes back to once the window is in its frame again */
+  const scrollBack = useRef<number>(undefined);
+  const enter = (by: "browser" | "page") => setWholeScreen((before) => entered(before, by));
+  const leave = () =>
+    setWholeScreen((before) => {
+      const { state, scrollTo } = left(before);
+      scrollBack.current ??= scrollTo;
+      return state;
+    });
   const runner = useSyncExternalStore(
     projectRunner.subscribe,
     projectRunner.get,
@@ -109,14 +120,46 @@ export function EditorWindow() {
   const tourStep = tour.step === undefined ? undefined : pageTour.steps[tour.step];
 
   useEffect(() => {
-    const follow = () =>
-      setFullScreen((before) => {
-        if (document.fullscreenElement === windowElement.current) return "browser";
-        return before === "browser" ? undefined : before;
+    const follow = () => {
+      if (document.fullscreenElement === windowElement.current) {
+        setWholeScreen((before) => entered(before, "browser"));
+        return;
+      }
+      setWholeScreen((before) => {
+        if (before.by !== "browser") return before;
+        const { state, scrollTo } = left(before);
+        scrollBack.current ??= scrollTo;
+        return state;
       });
+    };
     document.addEventListener("fullscreenchange", follow);
     return () => document.removeEventListener("fullscreenchange", follow);
   }, []);
+
+  // The window in its frame again: its place takes its height from the window, and the page goes
+  // back to where the press on the green button found it, in case the browser moved it under the
+  // window. Now, and again once the browser has its own size back, which comes after it left its
+  // full screen.
+  useEffect(() => {
+    if (fullScreen !== undefined) return;
+    windowElement.current?.parentElement?.style.removeProperty("min-height");
+    const top = scrollBack.current;
+    if (top === undefined) return;
+    scrollBack.current = undefined;
+    const put = () => window.scrollTo({ top, behavior: "instant" });
+    put();
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      put();
+      second = requestAnimationFrame(put);
+    });
+    const late = setTimeout(put, 250);
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+      clearTimeout(late);
+    };
+  }, [fullScreen]);
 
   // The page under a window that covers it does not scroll.
   useEffect(() => {
@@ -130,12 +173,19 @@ export function EditorWindow() {
     if (fullScreen === "browser") {
       void document.exitFullscreen();
     } else if (fullScreen === "page") {
-      setFullScreen(undefined);
-    } else if (!document.fullscreenEnabled || !element.requestFullscreen) {
-      setFullScreen("page");
+      leave();
     } else {
+      // A window that is the whole screen is out of the page's flow. Where its place takes its
+      // height from it, as on a narrow page, the page would get shorter and the browser would
+      // move it up, so the place keeps the window's height meanwhile.
+      element.parentElement?.style.setProperty("min-height", `${element.offsetHeight}px`);
+      setWholeScreen(asked(window.scrollY));
+      if (!document.fullscreenEnabled || !element.requestFullscreen) {
+        enter("page");
+        return;
+      }
       const coverPage = () => {
-        if (document.fullscreenElement !== element) setFullScreen("page");
+        if (document.fullscreenElement !== element) enter("page");
       };
       // A browser that neither grants nor refuses in time gets the same answer as one that refuses
       const wait = setTimeout(coverPage, fullScreenWait);
