@@ -7,7 +7,7 @@ import { processCounts } from "../simulated-screen";
 import { tourSteps } from "./steps";
 import { tourPage } from "./test-page";
 import { noTicks } from "./things-to-try";
-import { messageDelay, switchPause } from "./tour";
+import { switchPause } from "./tour";
 import { cartPause, lookAroundEvery, moveTime, restTime, visitorPause } from "./virtual-visitor";
 
 const act = moveTime + restTime;
@@ -15,7 +15,6 @@ const act = moveTime + restTime;
 const round = 3 * act + cartPause;
 /** From the start of the visitor to its fourth press on `+`, which fails. */
 const untilFailure = 3 * round + 2 * act + moveTime;
-const untilMessage = untilFailure + messageDelay;
 const untilMuxa = 3 * switchPause;
 
 const refusedByDatabase = [
@@ -31,10 +30,10 @@ const devScript = (edits: ReturnType<typeof tourPage>["edits"]) =>
 function pageAt(step: number) {
   const page = tourPage();
   page.tour.start();
-  page.clock.advance(untilMessage);
+  page.clock.advance(untilFailure);
   if (step >= 1) {
     page.tour.next();
-    page.clock.advance(untilMuxa + untilMessage);
+    page.clock.advance(untilMuxa + untilFailure);
   }
   for (let at = 1; at < step; at++) page.tour.next();
   return page;
@@ -44,7 +43,7 @@ describe("the first step of the tour", () => {
   it("puts the project under concurrently at the press, with package.json open and the command line as it was", () => {
     const { tour, runner, edits, commandLine, openedFiles, stream } = tourPage();
     tour.start();
-    expect(tour.get()).toMatchObject({ step: 0, message: false });
+    expect(tour.get()).toMatchObject({ step: 0, message: true });
     expect(runner.get().runner).toBe("concurrently");
     expect(devScript(edits)).toBe(concurrentlyCommand);
     expect(edits.isUnsaved("package.json")).toBe(false);
@@ -102,15 +101,11 @@ describe("the first step of the tour", () => {
     expect(printed.filter((line) => line.startsWith("[api]     at "))).toHaveLength(5);
   });
 
-  it("shows its message once the failed request has printed, and waits for the press", () => {
+  it("shows its message at the press on Show me, and waits for the press on its button", () => {
     const { tour, clock } = tourPage();
     tour.start();
+    expect(tour.get()).toMatchObject({ step: 0, message: true });
     clock.advance(untilFailure);
-    expect(tour.get().message).toBe(false);
-    // A press on the button of a message that does not show yet does nothing
-    tour.next();
-    expect(tour.get().step).toBe(0);
-    clock.advance(messageDelay);
     expect(tour.get()).toMatchObject({ step: 0, message: true });
     clock.advance(60_000);
     expect(tour.get()).toMatchObject({ step: 0, message: true });
@@ -153,7 +148,7 @@ describe("the virtual visitor's pointer", () => {
     expect(tour.get().step).toBe(0);
     clock.advance(1 + moveTime);
     expect(presses.map(({ type }) => type)).toEqual(["product", "back"]);
-    clock.advance(untilMessage);
+    clock.advance(untilFailure);
     expect(tour.get()).toMatchObject({ step: 0, message: true });
   });
 
@@ -201,7 +196,6 @@ describe("the second step of the tour", () => {
     clock.advance(untilMuxa);
     const firstApiLineCount = output("api:dev").length;
     clock.advance(untilFailure);
-    expect(tour.get().message).toBe(false);
     const api = output("api:dev").slice(firstApiLineCount);
     expect(adds(api)).toEqual([
       "POST /api/cart 201",
@@ -221,7 +215,6 @@ describe("the second step of the tour", () => {
     ]);
     expect(output("db").slice(-3)).toEqual(refusedByDatabase);
     expect(output("web:dev").at(-1)).toMatch(/^GET \/ 200 in \d+ms$/);
-    clock.advance(messageDelay);
     expect(tour.get()).toMatchObject({ step: 1, message: true });
   });
 });
@@ -372,7 +365,7 @@ describe("the end of the tour", () => {
   it("starts again from the first step at another press on Show me", () => {
     const { tour, runner, stream } = pageAt(2);
     tour.start();
-    expect(tour.get()).toMatchObject({ step: 0, message: false });
+    expect(tour.get()).toMatchObject({ step: 0, message: true });
     expect(runner.get().runner).toBe("concurrently");
     expect(stream()).toHaveLength(15);
   });

@@ -14,8 +14,8 @@ export type TourStep = {
   runner: Runner;
   /** The process of the muxa screen that is selected as the step begins */
   tabName?: string;
-  /** Whether the message waits until the virtual visitor's request has failed and printed */
-  waitsForFailure?: boolean;
+  /** Whether the virtual visitor's fourth press on `+` fails in the step, after which it only loads pages */
+  failsOnce?: boolean;
   /** Whether the virtual visitor stands still from that failure on, so no new line moves the printed ones */
   restsAfterFailure?: boolean;
   /** Whether the virtual visitor of the shop acts during the step */
@@ -25,27 +25,27 @@ export type TourStep = {
 
 export const tourSteps: TourStep[] = [
   {
-    title: "This is concurrently.",
-    text: "Three services print into one stream. A visitor just pressed + and the request failed. Find its lines below.",
+    title: "Using concurrently",
+    text: "Three services print into one terminal. A visitor is using the shop, and one request will fail. Try to find its error below.",
     button: "Now with muxa",
     runner: "concurrently",
-    waitsForFailure: true,
+    failsOnce: true,
     virtualVisitor: true,
     part: "terminal",
   },
   {
-    title: "Same project, one muxa command.",
-    text: "Each service has its own tab. This is api: the failed request and its error, with nothing between.",
+    title: "Using muxa",
+    text: "The same project, and each service has its own tab. This is api: the same request fails here, with nothing between its lines.",
     button: "Next: web",
     runner: "muxa",
     tabName: "api:dev",
-    waitsForFailure: true,
+    failsOnce: true,
     restsAfterFailure: true,
     virtualVisitor: true,
     part: "terminal",
   },
   {
-    title: "The web server's tab.",
+    title: "The web server's tab",
     text: "Page loads and hot reloads, and nothing else.",
     button: "Next: db",
     runner: "muxa",
@@ -54,7 +54,7 @@ export const tourSteps: TourStep[] = [
     part: "terminal",
   },
   {
-    title: "The database's tab.",
+    title: "The database's tab",
     text: "The constraint that refused the request. Under concurrently these lines stood between the others.",
     button: "Finish",
     runner: "muxa",
@@ -62,5 +62,5 @@ export const tourSteps: TourStep[] = [
     virtualVisitor: true,
     part: "terminal",
   },
-  { title: "Your turn.", runner: "muxa", virtualVisitor: false, part: "preview" },
+  { title: "Your turn", runner: "muxa", virtualVisitor: false, part: "preview" },
 ];
