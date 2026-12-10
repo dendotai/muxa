@@ -67,29 +67,66 @@
   align-items: center;
   box-sizing: border-box;
   height: 35px;
-  padding: 0 12px;
+  padding: 0 10px;
   border-bottom: 1px solid var(--divider);
   background: var(--panel-ground);
   font-size: 12px;
 }
 
+/* The size and the gap of a macOS window's buttons. */
 .window-buttons {
   display: flex;
-  gap: 6px;
-  width: 48px;
+  gap: 9px;
+  width: 60px;
 }
 
-.window-buttons span {
-  width: 10px;
-  height: 10px;
+.window-buttons > * {
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: var(--window-border);
+  background: var(--light);
+  color: color-mix(in srgb, var(--light) 30%, var(--ground));
+}
+
+.window-buttons > :nth-child(1) {
+  --light: var(--failed);
+}
+
+.window-buttons > :nth-child(2) {
+  --light: var(--key);
+}
+
+.window-buttons > :nth-child(3) {
+  --light: var(--string);
+}
+
+/* The pointer over any of the three shows the mark of each, as macOS does. */
+.window-buttons svg {
+  display: block;
+  visibility: hidden;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.window-buttons .filled {
+  fill: currentColor;
+  stroke: none;
+}
+
+.window-buttons:hover svg {
+  visibility: visible;
+}
+
+.window-buttons > :active {
+  background: color-mix(in srgb, var(--light) 70%, var(--ground));
 }
 
 /* As wide a margin on its right as the buttons take on its left, so the title sits in the middle. */
 .window-title {
   flex: 1;
-  margin-right: 48px;
+  margin-right: 60px;
   color: var(--dim-text);
   text-align: center;
 }
@@ -122,6 +159,7 @@
   box-sizing: border-box;
   height: 35px;
   padding: 0 8px;
+  border-bottom: 1px solid var(--divider);
   color: var(--dim-text);
 }
 

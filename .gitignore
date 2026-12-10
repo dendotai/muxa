@@ -24,3 +24,6 @@ coverage/
 
 # The licence file the npm package ships, which the build writes
 packages/muxa/LICENSE.md
+
+# Worktrees a coding agent makes inside the repo, each with a root config of its own
+.claude/worktrees/
