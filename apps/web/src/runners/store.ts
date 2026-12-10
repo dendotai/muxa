@@ -7,14 +7,21 @@ import {
   type ScreenState,
   simulatedScreen,
 } from "../simulated-screen";
-import { entered, interrupted, printed, type Stream, startedStream } from "./concurrently";
+import {
+  entered,
+  interrupted,
+  printed,
+  type Stream,
+  startedStream,
+  waitingTerminal,
+} from "./concurrently";
 
 /** What runs the root `dev` script of the sample project. */
 export type Runner = "muxa" | "concurrently";
 
 export type RunnerState = {
   runner: Runner;
-  /** The terminal of concurrently, from its last start on; undefined under muxa, which draws its own screen */
+  /** The terminal of concurrently, from the moment it opened on; undefined under muxa, which draws its own screen */
   stream?: Stream;
 };
 
@@ -64,6 +71,11 @@ export function createProjectRunner({
     print(lines: ProgramLine[]) {
       if (state.runner === "muxa") muxaPrograms.print(lines);
       else if (up) changeStream((stream) => printed(stream, lines, now() - startedAt));
+    },
+    /** The terminal takes the screen's place and waits at its prompt: every program is stopped, and nothing has printed */
+    openTerminal() {
+      up = false;
+      changeTo({ runner: "concurrently", stream: waitingTerminal() });
     },
     /** `bun run dev` with concurrently in the `dev` script: a new terminal, and the three programs start */
     startConcurrently() {

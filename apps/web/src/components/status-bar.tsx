@@ -62,8 +62,12 @@ export function StatusBar({
     projectRunner.get,
     projectRunner.get,
   );
-  // Under concurrently the terminal holds one process, the command that runs the three
-  const processes = runner.stream ? runDevCommand : processesText(processCounts(screen));
+  // The terminal holds one process, the command that runs the three, and none while it waits at its prompt
+  const processes = runner.stream
+    ? runner.stream.prompt
+      ? processesText({ running: 0, stopped: 0 })
+      : runDevCommand
+    : processesText(processCounts(screen));
   const errorFile = error?.file;
   const save = saveItem(openFile);
   const kind = openFile && fileKind(openFile.path);

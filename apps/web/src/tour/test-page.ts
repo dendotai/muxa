@@ -64,6 +64,7 @@ export function tourPage() {
   const stores = { edits, commandLine, preview, screen, runner };
   const openedFiles: string[] = [];
   const presses: VisitorTarget[] = [];
+  const carets: number[] = [];
   const compileListeners = new Set<(path: string, compiled: boolean) => void>();
   const get = (path: string) => {
     preview.fetch(path).catch(() => undefined);
@@ -88,7 +89,7 @@ export function tourPage() {
         get("/api/cart");
       },
       openFile: (path) => openedFiles.push(path),
-      placeCaret: () => {},
+      placeCaret: (_path, offset) => carets.push(offset),
       subscribeCompiles(listener) {
         compileListeners.add(listener);
         return () => compileListeners.delete(listener);
@@ -104,6 +105,8 @@ export function tourPage() {
     clock,
     openedFiles,
     presses,
+    /** The places in `package.json` the tour put the editor's caret at, in their order */
+    carets,
     /** The shop is compiled after a save of this file */
     compiled(path: string, compiles: boolean) {
       for (const listener of compileListeners) listener(path, compiles);

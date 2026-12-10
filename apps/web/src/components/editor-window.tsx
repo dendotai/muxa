@@ -70,6 +70,7 @@ const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta"]);
 
 /** The element of the window that holds each part a step of the tour is about. */
 const tourPartSelectors: Record<TourPart, string> = {
+  editor: ".open-file",
   preview: ".preview",
   terminal: ".panel-header",
 };
@@ -203,8 +204,8 @@ export function EditorWindow() {
   };
 
   // On a narrow page the window's parts lie one under the other, and each step of the tour scrolls
-  // the page to the part it is about: the shop while the virtual visitor presses, then the step's own.
-  const tourPart = tourStep && (tour.message ? tourStep.part : "preview");
+  // the page to the part it is about.
+  const tourPart = tourStep?.part;
   useEffect(() => {
     if (!tourPart || !matchMedia(narrowPage).matches) return;
     windowElement.current?.querySelector(tourPartSelectors[tourPart])?.scrollIntoView({

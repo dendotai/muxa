@@ -64,6 +64,11 @@ const shell = (text: string): StreamLine => ({ row: [{ text }] });
 /** What bun prints before it runs a script */
 const scriptLine = (script: string): Row => [{ text: `$ ${script}`, color: colors.dim }];
 
+/** The terminal before any command: the shell waits at its prompt, and nothing has printed. */
+export function waitingTerminal(): Stream {
+  return { lines: [], prompt: true };
+}
+
 /**
  * The terminal right after `bun run dev` under concurrently: the three programs start at once, so
  * their first lines come mixed, and the lines of the page the preview shows follow.

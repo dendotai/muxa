@@ -117,6 +117,29 @@ describe("the runner of the sample project", () => {
     expect(apiLines()).toHaveLength(before);
   });
 
+  it("opens a terminal that waits at its prompt, with every program stopped and nothing printed", () => {
+    const { runner, apiLines } = page();
+    const before = apiLines().length;
+    runner.startConcurrently();
+    runner.openTerminal();
+    expect(runner.get()).toEqual({ runner: "concurrently", stream: { lines: [], prompt: true } });
+    expect(runner.isFirst()).toBe(false);
+    expect(runner.running()).toEqual({ api: false, web: false, database: false });
+    runner.print(request);
+    runner.interrupt();
+    expect(runner.get().stream).toEqual({ lines: [], prompt: true });
+    expect(apiLines()).toHaveLength(before);
+  });
+
+  it("starts concurrently in a terminal that waited, from the typed command on", () => {
+    const { runner } = page();
+    runner.openTerminal();
+    runner.startConcurrently();
+    expect(runner.get().stream?.prompt).toBe(false);
+    expect(runner.get().stream?.lines.map(streamLineText)[0]).toBe("$ bun run dev");
+    expect(runner.running()).toEqual({ api: true, web: true, database: true });
+  });
+
   it("stops every program at Ctrl-C, and a stopped program prints nothing", () => {
     const { runner } = page();
     runner.startConcurrently();

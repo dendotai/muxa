@@ -693,6 +693,8 @@ button.window-light:focus-visible {
 /* A step that a button ends has its box under the code, in the editor's empty room, so the shop and the terminal stay in sight. */
 @media (min-width: 641px) {
   .tour-message-place[data-under-code] {
+    /* Under the line of the code that the step is about, where it names one */
+    top: var(--tour-message-top, 47px);
     right: auto;
     left: calc(var(--side-bar-width) + 24px);
   }
@@ -1243,6 +1245,7 @@ body.resizing-editor-window {
   }
 
   /* A step of the tour scrolls the page to its part, which stands under the header. */
+  .open-file,
   .preview,
   .panel-header {
     scroll-margin-top: var(--header-height);

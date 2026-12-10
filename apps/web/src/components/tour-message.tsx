@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { everyTick, thingsToTry } from "@/tour/things-to-try";
 import type { TourState } from "@/tour/tour";
 import type { Pointer } from "@/tour/virtual-visitor";
@@ -97,14 +97,42 @@ export function TourSideBarSection({ tour }: { tour: TourState }) {
   );
 }
 
+/** The room between the line a step is about and the message box under it. */
+const lineGap = 8;
+
 /** The message box of the tour's step, inside the window and above the panel, under the code. The last step has it on a narrow page alone, where the side bar is far from the shop. */
 export function TourMessage({ tour }: { tour: TourState }) {
   const step = tour.step === undefined ? undefined : pageTour.steps[tour.step];
+  const place = useRef<HTMLDivElement>(null);
+  const lineInSight = tour.message ? step?.lineInSight : undefined;
+
+  // The place starts under the line the step is about, so the box at its bottom leaves that line in
+  // sight. The line's height follows the width of the editor, so each resize measures it again.
+  useLayoutEffect(() => {
+    const element = place.current;
+    const frame = element?.closest(".editor-window");
+    const line = frame?.querySelector(`.file-lines li:nth-child(${lineInSight})`);
+    if (!element || !frame || !line || lineInSight === undefined) return;
+    const measure = () => {
+      const top = line.getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
+      element.style.setProperty("--tour-message-top", `${Math.round(top) + lineGap}px`);
+    };
+    measure();
+    const resizes = new ResizeObserver(measure);
+    resizes.observe(frame);
+    resizes.observe(line);
+    return () => {
+      resizes.disconnect();
+      element.style.removeProperty("--tour-message-top");
+    };
+  }, [lineInSight]);
+
   if (!step || tour.step === undefined || !tour.message) return null;
   const last = tour.step === pageTour.steps.length - 1;
 
   return (
     <div
+      ref={place}
       className="tour-message-place"
       data-under-code={last ? undefined : true}
       data-last={last || undefined}
