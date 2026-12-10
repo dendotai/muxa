@@ -115,7 +115,7 @@ The sample project runs under muxa or under concurrently. At a visit it is muxa,
 
 ## The Tour
 
-"Show me" starts a guided tour in the editor window: five steps, each with one message box that waits for the visitor's press on its button.
+"Show me" starts a guided tour in the editor window: five steps, each with one message box that waits for the visitor's press on its button. The text of each message is in `src/tour/steps.ts`.
 
 - A virtual visitor of the shop acts in the preview during the first four steps, so the programs print. A drawn pointer moves to a link or a button of the shop in 0.5 seconds and stands on it for 0.4 seconds, so the eye finds what it presses; then a ring shows at the press, and the element's own `click()` runs, so the shop's script sends the request.
   - Its loop: the mug's page, "Back to the shop", `+` on the mug, a look at the cart's count, and again. So its fourth `+` fails.
@@ -123,12 +123,12 @@ The sample project runs under muxa or under concurrently. At a visit it is muxa,
   - After the failure of the second step it stands still, its pointer on the `+`, until the press on "Next: web", so no new line moves the failed request in api's tab. In the third and the fourth step it loads pages again.
   - A press or a key of the real visitor inside the window, anywhere but in the message box, makes it wait 5 seconds, and never ends the tour. It then goes on by the page the shop shows: any page but the list is left by "Back to the shop".
 - The steps:
-  - "Using concurrently". The press on "Show me" makes the sample project as the page first showed it, puts it under concurrently (the `dev` script, saved, and the terminal) and opens `package.json` in the editor, all before the scroll shows the window. The message shows at once, and the virtual visitor shops: "Three services print into one terminal. A visitor is using the shop, and one request will fail. Try to find its error below." Its button is "Now with muxa".
-  - "Using muxa". At the press the terminal gets `^C`; then the `dev` script in the editor becomes the page's muxa command and the file is saved; then the terminal gets `$ bun run dev`; then the simulated screen starts, with `api:dev` selected and the cart empty again. Each of the four comes 0.7 seconds after the one before. The message shows once the screen has started, and the virtual visitor shops again: "The same project, and each service has its own tab. This is api: the same request fails here, with nothing between its lines." Its button is "Next: web".
-  - "The web server's tab". `web:dev` is selected: "Page loads and hot reloads, and nothing else." Its button is "Next: db".
-  - "The database's tab". `db` is selected: "The constraint that refused the request. Under concurrently these lines stood between the others." Its button is "Finish".
-  - "Your turn". The virtual visitor stops and its pointer goes. The box lists four things to try, and each gets a tick once the visitor has done it, as the stores tell:
-    - "Edit `web/src/components/Header.tsx` and save it: the shop updates": a save of a file in `web/src` after which the shop compiles.
+  - "Using concurrently". The press on "Show me" makes the sample project as the page first showed it, puts it under concurrently (the `dev` script, saved, and the terminal) and opens `package.json` in the editor, all before the scroll shows the window. The message shows at once, and the virtual visitor shops. Its button is "Switch to muxa".
+  - "Using muxa". At the press the terminal gets `^C`; then the `dev` script in the editor changes as a person changes it, with the caret at its end: a key for each character of the old command that goes (12 milliseconds each), a key for each of the muxa command that comes (45 milliseconds each), and the save; then the terminal gets `$ bun run dev`; then the simulated screen starts, with `api:dev` selected and the cart empty again. Each of the four comes 0.7 seconds after the one before is done. The message shows once the screen has started, and the virtual visitor shops again. Its button is "Next: web".
+  - "The web tab". `web:dev` is selected. Its button is "Next: db".
+  - "The db tab". `db` is selected. Its button is "Finish".
+  - "Your turn". The virtual visitor stops and its pointer goes. The step is a section at the bottom of the side bar, under the file tree, as a desktop editor lists first steps there; a page of 640 pixels or less has it in the message box. It lists four things to try, and each gets a tick once the visitor has done it, as the stores tell:
+    - "Edit `Header.tsx` and save it: the shop updates": a save of a file in `web/src` after which the shop compiles.
     - "Select `db` and stop it with `x`, then press + in the shop": a request sent while the database is stopped.
     - "Start it again with `r`": the database runs again after that request.
     - "Drag over a tab's output and copy it with `c`": a copy of a selection in copy mode.

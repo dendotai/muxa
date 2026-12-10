@@ -15,6 +15,14 @@ export function setTourFileOpener(open: (path: string) => void) {
   openFile = open;
 }
 
+// The caret is the editor's too.
+let placeCaret: (path: string, offset: number) => void = () => {};
+
+/** Sets what the tour calls to put the editor's caret at a place of a file's text. */
+export function setTourCaretPlacer(place: (path: string, offset: number) => void) {
+  placeCaret = place;
+}
+
 /** The link or the button of the running shop that the virtual visitor presses, if the shop's page has it now. */
 export function shopElement(target: VisitorTarget): HTMLElement | undefined {
   const page = document
@@ -42,6 +50,7 @@ export const pageTour = createTour({
     screen: simulatedScreen,
     pressInShop: (target) => shopElement(target)?.click(),
     openFile: (path) => openFile(path),
+    placeCaret: (path, offset) => placeCaret(path, offset),
     subscribeCompiles: liveShop.subscribeCompiles,
   },
   timer: {
