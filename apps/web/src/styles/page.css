@@ -37,14 +37,22 @@ a:hover {
 }
 
 .page {
+  /* The room above the header, which the first screen leaves out of its height. */
+  --page-top: 24px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 20px;
   max-width: 1280px;
-  min-height: 100vh;
   margin: 0 auto;
-  padding: 24px 40px 40px;
+  padding: var(--page-top) 40px 40px;
+}
+
+/* The header and the hero fill the first screen, and the explained command starts under it. */
+.first-screen {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--page-top));
 }
 
 .top {
@@ -65,35 +73,91 @@ a:hover {
   gap: 24px;
 }
 
-h1 {
-  margin: 20px 0 0;
-  color: var(--strong-text);
-  font-size: 30px;
-  font-weight: 500;
-  line-height: 40px;
+.hero {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 28px 0;
+  text-align: center;
 }
 
-.install {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-top: 20px;
-  border-top: 1px solid var(--divider);
+h1 {
+  max-width: 900px;
+  margin: 0;
+  color: var(--strong-text);
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 56px;
+}
+
+.hero-command,
+.install-command {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.hero-command {
+  font-size: 15px;
+  line-height: 28px;
 }
 
 .install-command {
-  white-space: pre-wrap;
+  color: var(--dim-text);
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.show-me {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--ground);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.show-me svg {
+  fill: currentColor;
+}
+
+.show-me:hover {
+  border-color: color-mix(in srgb, var(--accent), var(--strong-text) 30%);
+  background: color-mix(in srgb, var(--accent), var(--strong-text) 30%);
 }
 
 .docs-link {
   padding: 10px 16px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--window-border);
   border-radius: 6px;
   color: var(--strong-text);
   text-decoration: none;
 }
+
+.docs-link:hover {
+  border-color: var(--icon-tint);
+}
+
+.show-me:focus-visible,
+.docs-link:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .explained {
   container-type: inline-size;
   /* The command's size, so that one `ch` is one character of the command in every row under it. */
@@ -305,17 +369,17 @@ h1 {
   left: calc(var(--middle) * 1ch + 3ch);
 }
 
-/* A narrow page: less room at its sides, and the sentence in three lines at most on a phone. */
+/* A narrow page: less room at its sides and a smaller sentence. The command wraps at any width, and the two buttons stack where one row is too narrow for them. */
 @media (max-width: 640px) {
   .page {
+    --page-top: 16px;
     gap: 16px;
-    padding: 16px 12px 24px;
+    padding: var(--page-top) 12px 24px;
   }
 
   h1 {
-    margin-top: 8px;
-    font-size: 22px;
-    line-height: 30px;
+    font-size: 26px;
+    line-height: 34px;
   }
 }
 
