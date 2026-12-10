@@ -62,34 +62,90 @@
 }
 
 .window-bar {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
   box-sizing: border-box;
   height: 35px;
-  padding: 0 12px;
+  padding: 0 10px;
   border-bottom: 1px solid var(--divider);
   background: var(--panel-ground);
   font-size: 12px;
 }
 
+/* The size and the gap of a macOS window's buttons. */
 .window-buttons {
   display: flex;
-  gap: 6px;
-  width: 48px;
+  gap: 9px;
+  width: 60px;
 }
 
-.window-buttons span {
-  width: 10px;
-  height: 10px;
+.window-buttons > * {
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: var(--window-border);
+  background: var(--light);
+  color: color-mix(in srgb, var(--light) 30%, var(--ground));
+}
+
+.window-buttons > :nth-child(1) {
+  --light: var(--failed);
+}
+
+.window-buttons > :nth-child(2) {
+  --light: var(--key);
+}
+
+.window-buttons > :nth-child(3) {
+  --light: var(--string);
+}
+
+/* The pointer over any of the three shows the mark of each, as macOS does. */
+.window-buttons svg {
+  display: block;
+  visibility: hidden;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.window-buttons .filled {
+  fill: currentColor;
+  stroke: none;
+}
+
+.window-buttons:hover svg,
+.window-bar:has(.window-full-screen:hover) .window-buttons svg {
+  visibility: visible;
+}
+
+.window-buttons > :active,
+.window-bar:has(.window-full-screen:active) .window-buttons > :nth-child(3) {
+  background: color-mix(in srgb, var(--light) 70%, var(--ground));
+}
+
+/* The button of the third of them, over it. */
+.window-full-screen {
+  all: unset;
+  position: absolute;
+  top: 10px;
+  left: 56px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.window-full-screen:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* As wide a margin on its right as the buttons take on its left, so the title sits in the middle. */
 .window-title {
   flex: 1;
-  margin-right: 48px;
+  margin-right: 60px;
   color: var(--dim-text);
   text-align: center;
 }
@@ -122,6 +178,7 @@
   box-sizing: border-box;
   height: 35px;
   padding: 0 8px;
+  border-bottom: 1px solid var(--divider);
   color: var(--dim-text);
 }
 
@@ -642,11 +699,25 @@ button.status-item[data-failed]:hover {
   color: var(--failed);
 }
 
+/* The one item that changes every file stands out on a ground of its own. */
+button.status-item[data-item="reset"] {
+  background: var(--selected-row);
+  color: var(--strong-text);
+}
+
+button.status-item[data-item="reset"]:hover {
+  background: color-mix(in srgb, var(--selected-row), var(--text) 18%);
+}
+
 button.status-item[aria-disabled="true"] {
   background: none;
   color: var(--dim-text);
   cursor: default;
   opacity: 0.5;
+}
+
+button.status-item[data-item="reset"][aria-disabled="true"] {
+  background: var(--selected-row);
 }
 
 .status-gap {
@@ -795,6 +866,26 @@ button.status-item[aria-disabled="true"] {
 
 .editor-window {
   transition: border-color 0.1s linear;
+}
+
+/* The window as the whole screen, or over the whole page where the browser gives no full screen: no frame, and a narrow one scrolls its parts. */
+body.editor-window-fills-page {
+  overflow: hidden;
+}
+
+.editor-window[data-fills-page] {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  height: auto;
+}
+
+.editor-window:fullscreen,
+.editor-window[data-fills-page] {
+  border: 0;
+  border-radius: 0;
+  background: var(--ground);
+  overflow: auto;
 }
 
 /* The keyboard focus on an edge marks the whole border of the window; the pointer over an edge changes only the cursor, as on a desktop window. */

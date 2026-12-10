@@ -121,6 +121,7 @@ export function StatusBar({
       <button
         type="button"
         className="status-item"
+        data-item="reset"
         aria-label="Reset the sample project"
         aria-disabled={first}
         onClick={first ? undefined : () => resetSampleProject()}
