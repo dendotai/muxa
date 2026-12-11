@@ -14,7 +14,7 @@ import { createProjectRunner } from "./store";
 describe("the stream of concurrently", () => {
   it("names each program in square brackets, as the -n of its command does", () => {
     expect(concurrentlyCommand).toBe(
-      "concurrently -n api,web,db -c blue,green,yellow 'bun run --cwd api dev' 'bun run --cwd web dev' 'docker compose up postgres'",
+      "concurrently -n api,web,db 'bun run --cwd api dev' 'bun run --cwd web dev' 'docker compose up postgres'",
     );
     expect([prefixOf("api"), prefixOf("web"), prefixOf("database")]).toEqual([
       "[api]",

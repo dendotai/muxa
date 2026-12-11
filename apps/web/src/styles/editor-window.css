@@ -655,19 +655,6 @@ button.window-light:focus-visible {
   min-height: 16px;
 }
 
-/* The colours of concurrently's `-c blue,green,yellow`, from the page's palette. */
-.terminal-prefix[data-program="api"] {
-  color: var(--accent);
-}
-
-.terminal-prefix[data-program="web"] {
-  color: var(--string);
-}
-
-.terminal-prefix[data-program="database"] {
-  color: var(--key);
-}
-
 .terminal-cursor {
   display: inline-block;
   width: 1ch;

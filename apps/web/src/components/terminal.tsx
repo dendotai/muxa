@@ -25,13 +25,7 @@ export function Terminal({ stream }: { stream: Stream }) {
       {lines.map(({ program, row }, lineIndex) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a line of the stream has no identity but its place
         <div key={lineIndex} className="terminal-line">
-          {program && (
-            <>
-              <span className="terminal-prefix" data-program={program}>
-                {prefixOf(program)}
-              </span>{" "}
-            </>
-          )}
+          {program && <>{prefixOf(program)} </>}
           {row.map((span, index) => (
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: a line's spans have no identity but their place

@@ -19,7 +19,7 @@ export const concurrentlyNames: Record<Program, string> = {
 };
 
 /** What the root `dev` script is while concurrently runs the sample project. */
-export const concurrentlyCommand = `concurrently -n ${Object.values(concurrentlyNames).join(",")} -c blue,green,yellow 'bun run --cwd api dev' 'bun run --cwd web dev' 'docker compose up ${sampleComposeService}'`;
+export const concurrentlyCommand = `concurrently -n ${Object.values(concurrentlyNames).join(",")} 'bun run --cwd api dev' 'bun run --cwd web dev' 'docker compose up ${sampleComposeService}'`;
 
 /** What a developer types to run the root `dev` script. */
 export const runDevCommand = "bun run dev";
