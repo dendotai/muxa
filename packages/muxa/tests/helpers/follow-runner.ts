@@ -28,11 +28,12 @@ process.on("exit", () => {
   for (const proc of running) proc.kill();
 });
 
-/** Run `muxa logs` with these arguments and its output in a pipe, until `interrupt` */
-export function followLogs(args: string[], cwd: string): FollowRun {
+/** Run `muxa logs` with these arguments and its output in a pipe, until `interrupt`; `debug` sets `MUXA_DEBUG`, so a test can wait for a debug line */
+export function followLogs(args: string[], cwd: string, { debug = false } = {}): FollowRun {
   const proc = spawn(muxaRuntime, [muxaPath, "logs", ...args], {
     cwd,
     stdio: ["ignore", "pipe", "pipe"],
+    env: debug ? { ...process.env, MUXA_DEBUG: "1" } : process.env,
   });
   running.add(proc);
   void once(proc, "exit").then(() => running.delete(proc));

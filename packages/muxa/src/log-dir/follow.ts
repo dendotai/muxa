@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
+import { debugLog } from "../utils";
 import { CHUNK, fileId, olderPart, openIfExists } from "./files";
 
 /** A rotation comes at most once per second, so a look in between sees each one */
@@ -104,6 +105,8 @@ export class RotatedFiles {
   private readonly timer = setInterval(() => this.look(), LOOK_INTERVAL_MS);
   /** Whether `position` is in the printed `.log.1` file, not in the log file */
   printingCopy = false;
+  /** How many `.log.1` files a look found, for the debug log */
+  private found = 0;
 
   constructor(
     private readonly file: string,
@@ -123,6 +126,8 @@ export class RotatedFiles {
       return;
     }
     this.waiting.push(fd);
+    // A test waits for this line, so it rotates again only after muxa found the previous rotation
+    debugLog(`rotation ${++this.found} found`);
     const open = [this.printed, ...this.waiting];
     let size = open.reduce<number>(
       (sum, fd) => sum + (fd === undefined ? 0 : fs.fstatSync(fd).size),
