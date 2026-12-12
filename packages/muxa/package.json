@@ -7,7 +7,7 @@
     "muxa": "dist/index.js"
   },
   "scripts": {
-    "build": "rm -rf dist && bun build ./src/index.ts --outdir ./dist --target node --sourcemap=linked && bun ../../release/write-package-license.mjs",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/exports/parser.ts --outdir ./dist --target node --sourcemap=linked && tsc -p tsconfig.exports.json && bun ../../release/write-package-license.mjs",
     "test": "vitest run",
     "test:clean": "vitest run --bail 1",
     "test:watch": "vitest",
@@ -47,11 +47,22 @@
     "directory": "packages/muxa"
   },
   "files": [
-    "dist/index.js"
+    "dist/index.js",
+    "dist/exports/parser.js",
+    "dist/exports/parser.d.ts",
+    "dist/parser.d.ts",
+    "dist/shell.d.ts"
   ],
   "dependencies": {
     "@dekit/cli": "0.11.0"
   },
   "homepage": "https://den.ai/muxa",
-  "bugs": "https://github.com/dendotai/muxa/issues"
+  "bugs": "https://github.com/dendotai/muxa/issues",
+  "exports": {
+    "./parser": {
+      "types": "./dist/exports/parser.d.ts",
+      "default": "./dist/exports/parser.js"
+    },
+    "./package.json": "./package.json"
+  }
 }
