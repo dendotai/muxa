@@ -63,12 +63,12 @@ describe("CLI > muxa logs -f", () => {
 
     it("rotations of equal lines", async () => {
       const output = await follow(
-        async (log, append) => {
-          for (let i = 0; i < 2; i++) {
+        async (log, append, run) => {
+          for (let i = 1; i <= 2; i++) {
             append("1\r\n".repeat(10));
             await rotate(log);
             append("1\r\n".repeat(5));
-            await sleep(NEXT_LOOK_MS);
+            await run.waitFor("1\n".repeat(10 + 15 * i));
           }
         },
         { "web.log": "1\r\n".repeat(10) },
@@ -90,11 +90,12 @@ describe("CLI > muxa logs -f", () => {
 
     it("many rotations", async () => {
       const COUNT = 8;
-      const output = await follow(async (log, append) => {
+      // A rotation before muxa looks at the last one deletes its `.log.1` file and lines
+      const output = await follow(async (log, append, run) => {
         for (let i = 2; i <= COUNT; i++) {
           append(`${i}\r\n`);
           await rotate(log, `${i} and a half\r\n`);
-          await sleep(NEXT_LOOK_MS);
+          await run.waitFor(`${i} and a half\n`);
         }
       });
       const lines = Array.from({ length: COUNT - 1 }, (_, i) => `${i + 2}\n${i + 2} and a half\n`);
