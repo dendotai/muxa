@@ -50,7 +50,9 @@ test("the package's licence file holds muxa's licence and one entry per bundled 
 });
 
 test("@den-ai/muxa/parser reads a command line as muxa's source does", async () => {
-  const built = await import("@den-ai/muxa/parser");
+  // The typecheck runs before the build writes dist, so the import takes its types from the source.
+  const specifier = "@den-ai/muxa/parser";
+  const built = (await import(specifier)) as typeof import("../../src/exports/parser");
   const text = "muxa -s api dev -s ./web dev -c 'docker compose up postgres' db";
 
   expect(built.shellWords(text)).toEqual(shellWords(text));
