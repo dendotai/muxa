@@ -123,11 +123,27 @@ describe("muxa logs -f", () => {
     expect(await quit(muxa)).toBe(0);
     clearInterval(keep);
 
-    const written = [...kept, file].map(read).join("").replaceAll("\r", "");
+    // Not the first and the last line of a file: a rotation cuts a line where its copy ends, and
+    // `muxa logs -f` prints the two parts as one line, or after a `\r` only the second part. It
+    // can also print, from the log file, lines that the rotation then loses, which are in no file.
+    const inFiles = [...kept, file].flatMap((name) =>
+      read(name)
+        .replaceAll("\r", "")
+        .split("\n")
+        .slice(1, -1)
+        .filter((line) => /^\d{99}$/.test(line)),
+    );
+    const whole = new Set(inFiles);
     const output = run.output();
     expect(output.length).toBeGreaterThan(
       kept.slice(1).reduce((sum, name) => sum + (size(name) ?? 0), 0) * 0.9,
     );
-    expect(written.includes(output.slice(0, output.lastIndexOf("\n") + 1))).toBe(true);
+    const printed = output.split("\n").filter((line) => whole.has(line));
+    const expected = inFiles.slice(
+      inFiles.indexOf(printed[0] ?? ""),
+      inFiles.indexOf(printed.at(-1) ?? "") + 1,
+    );
+    expect(printed.length).toBe(expected.length);
+    expect(printed.findIndex((line, i) => line !== expected[i])).toBe(-1);
   });
 });

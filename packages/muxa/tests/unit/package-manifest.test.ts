@@ -8,10 +8,12 @@ const manifest = JSON.parse(
 
 describe("package.json", () => {
   // dist/index.js runs the CLI on load, so an entry point for import would start it
-  it("gives an import no entry point", () => {
+  it("gives an import no entry point to the CLI", () => {
     expect(manifest).not.toHaveProperty("main");
-    expect(manifest).not.toHaveProperty("exports");
     expect(manifest).not.toHaveProperty("types");
+    const exports = manifest.exports as Record<string, unknown>;
+    expect(Object.keys(exports)).not.toContain(".");
+    expect(JSON.stringify(exports)).not.toContain("dist/index.js");
   });
 
   it("keeps the muxa command", () => {
