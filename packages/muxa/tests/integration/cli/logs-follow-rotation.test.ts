@@ -25,7 +25,7 @@ describe("CLI > muxa logs -f", () => {
       files: Record<string, string> = { "web.log": `${START_1}1\r\n` },
     ) => {
       const { cwd, log, append } = project(files);
-      const run = followLogs(["web", "-f"], cwd);
+      const run = followLogs(["web", "-f"], cwd, { debug: true });
       await run.waitFor("1\n");
       await change(log, append, run);
       append("last\r\n");
@@ -145,13 +145,14 @@ describe("CLI > muxa logs -f", () => {
         await sleep(NEXT_LOOK_MS);
         append("2\r\n");
         await rotate(log);
-        await sleep(NEXT_LOOK_MS);
+        // muxa prints nothing while its reader stops, so the test waits for its debug line
+        await run.waitForError("rotation 1 found");
         append("3\r\n");
         await rotate(log);
-        await sleep(NEXT_LOOK_MS);
+        await run.waitForError("rotation 2 found");
         append("4\r\n");
         await rotate(log);
-        await sleep(NEXT_LOOK_MS);
+        await run.waitForError("rotation 3 found");
         run.readAgain();
       });
       expect(output).toBe(`${START_1}1\n${asPrinted(FILLER)}2\n3\n4\nlast\n`);
@@ -159,17 +160,17 @@ describe("CLI > muxa logs -f", () => {
 
     it("rotations while its reader stops reading the current run", async () => {
       const { cwd, log, append } = project({ "web.log": `${START_1}${FILLER}` });
-      const run = followLogs(["web", "-f"], cwd);
+      const run = followLogs(["web", "-f"], cwd, { debug: true });
       run.stopReading();
       // A rotation before muxa opens the log would skip the current run
       await run.waitForUnread();
       await sleep(NEXT_LOOK_MS);
       append("1\r\n");
       await rotate(log);
-      await sleep(NEXT_LOOK_MS);
+      await run.waitForError("rotation 1 found");
       append("2\r\n");
       await rotate(log);
-      await sleep(NEXT_LOOK_MS);
+      await run.waitForError("rotation 2 found");
       append("3\r\n");
       run.readAgain();
       await run.waitFor("3\n", 10_000);
