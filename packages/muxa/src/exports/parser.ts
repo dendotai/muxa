@@ -1,5 +1,5 @@
 // `@den-ai/muxa/parser`: how muxa reads its command line, for a program that shows muxa commands
-// without running them, such as the product page at den.ai/muxa.
+// without running them.
 export {
   type ComposeCommand,
   type ImageCommand,
