@@ -1,3 +1,4 @@
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import { CommandExplainer } from "./command-explainer";
@@ -13,6 +14,8 @@ export function useMDXComponents(components?: MDXComponents) {
     InSimulatorHeader,
     OptionsTable,
     SimulatedScreen,
+    Tab,
+    Tabs,
     ...components,
   } satisfies MDXComponents;
 }

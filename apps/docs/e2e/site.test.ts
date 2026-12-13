@@ -1,33 +1,22 @@
 // Builds the site, serves the staged files with Wrangler as the host does, and checks what a visitor gets over HTTP.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { basePath, siteRoot } from "../base-path";
+import { contentPages as pages } from "../content-pages";
+import { markdownCopyPath } from "../src/lib/markdown-links";
 
 const appDir = join(import.meta.dirname, "..");
-const docsDir = join(appDir, "content/docs");
 let origin = "";
 let wrangler: ChildProcess | undefined;
 
-const pages = readdirSync(docsDir, { recursive: true, encoding: "utf8" })
-  .filter((file) => file.endsWith(".mdx"))
-  .map((file) => ({
-    url: `/${file.replace(/\.mdx$/, "")}`.replace(/\/index$/, "") || "/",
-    title: frontmatterTitle(readFileSync(join(docsDir, file), "utf8")),
-  }));
 const pageUrls = pages.map((page) => page.url);
 const sections = ["Tutorial", "How-to guides", "Reference", "Explanation"];
 const limitations = readFileSync(join(appDir, "../../docs/limitations.md"), "utf8");
-
-function frontmatterTitle(source: string): string {
-  const frontmatter = source.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
-  const title = frontmatter.match(/^title:\s*(.+?)\s*$/m)?.[1] ?? "";
-  return title.replace(/^(["'])(.*)\1$/, "$2");
-}
 
 // React writes these five characters as entities in the page's text, its <title> included
 function escapeHtml(text: string): string {
@@ -111,12 +100,17 @@ afterAll(async () => {
 const get = (path: string) => fetch(`${origin}${path}`, { redirect: "manual" });
 
 describe("the built site", () => {
-  test.each(pages)(`${basePath}$url answers 200 with its page`, async ({ url, title }) => {
-    expect(title).not.toBe("");
-    const response = await get(url === "/" ? basePath : `${basePath}${url}`);
-    expect(response.status).toBe(200);
-    expect(await response.text()).toContain(`<title>${escapeHtml(title)} | muxa</title>`);
-  });
+  test.each(pages)(
+    `${basePath}$url answers 200 with its page and its Copy Markdown button`,
+    async ({ url, title }) => {
+      expect(title).not.toBe("");
+      const response = await get(url === "/" ? basePath : `${basePath}${url}`);
+      expect(response.status).toBe(200);
+      const html = await response.text();
+      expect(html).toContain(`<title>${escapeHtml(title)} | muxa</title>`);
+      expect(html).toContain("Copy Markdown</button>");
+    },
+  );
 
   test("the search index holds every page", async () => {
     const response = await get(`${basePath}/api/search`);
@@ -125,6 +119,37 @@ describe("the built site", () => {
       internalDocumentIDStore: { internalIdToId: string[] };
     };
     expect(index.internalDocumentIDStore.internalIdToId).toEqual(expect.arrayContaining(pageUrls));
+  });
+
+  test("llms.txt lists every page, with its title and the URL of its Markdown copy", async () => {
+    const response = await get(`${basePath}/llms.txt`);
+    expect(response.status).toBe(200);
+    const llmsTxt = await response.text();
+    for (const { url, title } of pages)
+      expect(llmsTxt).toContain(`[${title}](${basePath}${markdownCopyPath(url)})`);
+  });
+
+  test.each(pages)(
+    `the Markdown copy of $url holds the page's text, with no MDX markup`,
+    async ({ url }) => {
+      const response = await get(`${basePath}${markdownCopyPath(url)}`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toMatch(/^text\/markdown/);
+      const markdown = await response.text();
+      expect(markdown).toMatch(/^# \S/);
+      // A code block shows code as written, an `import` or a `<tag>` included
+      const prose = markdown.replace(/^```[\s\S]*?^```$/gm, "");
+      // A component's tag, a JSX attribute, an ESM import, and a Fumadocs heading id
+      expect(prose).not.toMatch(/<\/?[A-Z]\w*[\s/>]/);
+      expect(prose).not.toContain("className=");
+      expect(prose).not.toMatch(/^import /m);
+      expect(prose).not.toMatch(/^#+ .* \[#[\w-]+\]$/m);
+    },
+  );
+
+  test("a link in a Markdown copy goes to the Markdown copy of the page it names", async () => {
+    const markdown = await (await get(`${basePath}/guides/start-order.md`)).text();
+    expect(markdown).toContain(`(${basePath}/reference/cli.md#dep)`);
   });
 
   test("the sidebar shows the four sections, in order", async () => {
