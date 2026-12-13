@@ -22,7 +22,7 @@ The docs are served under `/muxa/docs`, set once in `base-path.ts`. The product 
 
 - `vite.config.ts` sets Vite's `base` from it, so every asset link carries the prefix.
 - The router and the search dialog read it as `import.meta.env.BASE_URL`.
-- Links inside the content are written from the docs root without the prefix (`/usage`); the router adds it.
+- Links inside the content are written from the docs root without the prefix (`/tutorial`); the router adds it.
 - Decision: a moved or deleted page gets no redirect, because no reader relies on an old docs address.
 - The prerender writes files without the prefix, so `assets.base_path` in `wrangler.jsonc` serves `dist/client` under `/muxa/docs`.
 
@@ -78,6 +78,10 @@ The Keys reference shows a simulated muxa screen, so a reader tries each key on 
 - `src/real-muxa/screen.test.ts` starts the muxa that this repo builds in a pseudo-terminal and compares its screen with the simulated one, cell by cell; its first comment lists the parts it compares. A change to muxa's screen fails it until the copy follows.
 - The root `bun run test` runs these tests, in the `docs` project of the root `vitest.config.ts`.
 
+## The Guide Commands Test
+
+`src/guide-commands.test.ts` reads each `muxa` command of the Tutorial and the How-to guides and checks that `parseArguments` of `@den-ai/muxa/parser` accepts it, so a changed flag fails `bun run test` until the pages follow. It checks the words of a command, not what the processes do.
+
 ## Hosting
 
 - Decision: Fumadocs on TanStack Start, with every page prerendered to static files; Next.js is not used.
@@ -93,4 +97,4 @@ The Keys reference shows a simulated muxa screen, so a reader tries each key on 
 
 - Create a new `.mdx` file in `content/docs/`.
 - Add frontmatter with `title` and `description`.
-- Add the page name to `pages` in the `meta.json` of its directory: `content/docs/meta.json` lists the sections and their pages, and `content/docs/reference/meta.json` the Reference pages.
+- Add the page name to `pages` in the `meta.json` of its directory: `content/docs/meta.json` lists the sections and their pages, `content/docs/guides/meta.json` the How-to guides, and `content/docs/reference/meta.json` the Reference pages.

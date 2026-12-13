@@ -1,0 +1,133 @@
+---
+title: Your first run
+description: Install muxa and run three processes in one screen
+---
+
+import { Tabs, Tab } from "fumadocs-ui/components/tabs";
+
+# Your first run
+
+In this tutorial you install muxa, start three small programs as three processes, and use the muxa screen: select a process, restart a process, read its output from another terminal, and quit. It takes about ten minutes and needs Node.js 22.17 or later.
+
+## Install muxa
+
+<Tabs groupId="package-manager" persist items={["Bun", "pnpm", "npm", "Yarn"]}>
+  <Tab value="Bun">
+
+    ```bash
+    bun add -g @den-ai/muxa
+    ```
+
+  </Tab>
+  <Tab value="pnpm">
+
+    ```bash
+    pnpm add -g @den-ai/muxa
+    ```
+
+  </Tab>
+  <Tab value="npm">
+
+    ```bash
+    npm install -g @den-ai/muxa
+    ```
+
+  </Tab>
+  <Tab value="Yarn">
+
+    ```bash
+    # Yarn 1; Yarn 2 and later has no global install
+    yarn global add @den-ai/muxa
+    ```
+
+  </Tab>
+</Tabs>
+
+Check that your shell finds it:
+
+```bash
+muxa --version
+```
+
+The [installation guide](/guides/installation) has the other ways to install muxa, and what to do when the shell does not find it.
+
+## Make three programs
+
+Make a directory for the tutorial, and three programs in it: a server, a second server that calls the first, and a job that prints a line every two seconds.
+
+```bash
+mkdir muxa-tutorial && cd muxa-tutorial
+
+cat > api.js <<'END'
+require("node:http")
+  .createServer((request, response) => {
+    console.log(`GET ${request.url}`);
+    response.end("3 products\n");
+  })
+  .listen(4000, () => console.log("api listening on http://localhost:4000"));
+END
+
+cat > web.js <<'END'
+require("node:http")
+  .createServer(async (request, response) => {
+    const products = await fetch("http://localhost:4000/products").then((r) => r.text());
+    response.end(`shop: ${products}`);
+  })
+  .listen(4001, () => console.log("web listening on http://localhost:4001"));
+END
+
+cat > jobs.js <<'END'
+let job = 0;
+setInterval(() => console.log(`job ${++job} done`), 2000);
+END
+```
+
+## Start them
+
+Start the three programs, each with [`-c`](/reference/cli#command) and a tab name after its command:
+
+```bash
+muxa -c 'node api.js' api -c 'node web.js' web -c 'node jobs.js' jobs
+```
+
+The muxa screen opens. The process list on the left shows `api`, `web` and `jobs`. The output on the right shows the selected process: `api listening on http://localhost:4000`.
+
+Put each command in single quotes, so your shell passes it to muxa as one word.
+
+## Move between the processes
+
+The process list has focus. Press `j` to select `web`, and `j` again to select `jobs`: its output gets a new line every two seconds. Press `k` to go back up. A click on a name selects it too.
+
+Each process runs in its own terminal, so its colors and its own keys work as they do without muxa. Every key of the screen is on [Keys](/reference/keys).
+
+## Restart one process
+
+Open http://localhost:4001 in a browser. It shows `shop: 3 products`. Select `api`: its output shows `GET /products`, the call that `web` made.
+
+With `api` selected, press `r`. muxa restarts `api` alone, and its output shows `api listening on http://localhost:4000` again. `web` and `jobs` keep running.
+
+## Read a process's output from another terminal
+
+Open a second terminal in the `muxa-tutorial` directory, and print the output of `jobs` with [`muxa logs`](/reference/cli#logs):
+
+```bash
+muxa logs jobs
+```
+
+Add [`-f`](/reference/cli#follow) to print each new line as `jobs` writes it, and press `Ctrl+C` to stop:
+
+```bash
+muxa logs jobs -f
+```
+
+muxa writes each process's output to a [log file](/reference/log-files), so `muxa logs` works after you quit muxa too.
+
+## Quit
+
+Back in the muxa screen, press `q`. The quit menu opens. Press `x` to stop every process and exit.
+
+## Next steps
+
+- [Run workspace scripts in a monorepo](/guides/workspace-scripts), with `-s` in place of `-c`.
+- [Start processes in order](/guides/start-order), so `web` waits for `api`.
+- [Restart, stop, and start one process](/guides/restart-stop-start) from another terminal.

@@ -1,0 +1,49 @@
+---
+title: Run a second muxa in one directory
+description: Open the running processes from a second terminal, add processes, and answer the Replace question
+---
+
+# Run a second muxa in one directory
+
+Every muxa in one directory shows one set of processes ([A second muxa](/reference/cli#second-muxa)). A muxa in a second terminal opens the screen on the processes that already run, and starts the ones they lack.
+
+## Open the running processes again
+
+In the first terminal:
+
+```bash
+muxa -s api dev api -s web dev web
+```
+
+In a second terminal in the same directory, run the same command. The screen opens on `api` and `web` as they run, and restarts neither.
+
+## Add a process
+
+In the second terminal, add a name the first command lacks:
+
+```bash
+muxa -s api dev api -s web dev web -c 'npx tsc --watch' types
+```
+
+muxa starts `types` beside `api` and `web`.
+
+## Change the command of a process
+
+When a name already runs a different command, muxa asks before it replaces it:
+
+```bash
+muxa -s api dev api -s web start web
+```
+
+```text
+web already runs "npm run dev" in this directory. Replace it with "npm run start"? (y/N)
+```
+
+- `y` restarts `web` with `npm run start`.
+- `n` or `Enter` exits, and the processes run on as they were.
+
+## Close a screen and keep the processes
+
+In one screen, press `q`, then `d` to detach ([Quit menu](/reference/keys#quit-menu)). The processes run on. Run muxa in the directory again to open them.
+
+A quit with `q`, then `x`, from any screen in the directory stops every process.

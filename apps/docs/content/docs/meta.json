@@ -3,10 +3,9 @@
   "pages": [
     "index",
     "---Tutorial---",
-    "installation",
-    "getting-started",
+    "tutorial",
     "---How-to guides---",
-    "usage",
+    "...guides",
     "---Reference---",
     "...reference",
     "---Explanation---",

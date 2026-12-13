@@ -14,7 +14,7 @@ DEBUG=app:* muxa -c 'npm run dev' app
 
 | Variable          | Set by | Effect |
 | ----------------- | ------ | ------ |
-| `FORCE_COLOR`     | muxa   | `1` for every process, so tools keep their colors. A value you set, other than an empty one, is kept. |
+| `FORCE_COLOR`     | muxa   | `1` for every process, so tools keep their colors. A value you set, other than an empty one, is kept. A tool that ignores it needs its own color flag. |
 | `MUXA_RUNNING`    | muxa   | `1` for every process. muxa starts no process when it is set to a value that is not empty, so a script that muxa runs cannot start muxa. |
 | `MUXA_DEBUG`      | you    | Any value that is not empty: muxa prints on stderr what it detected, each dekit command, and each config file it failed to read. Each line starts with `[muxa debug]`, `[workspace]` or `[deno]`. |
 | `MUXA_TEST_MODE`  | you    | `true`, and no other value: muxa prints the `dekit.yaml` and the dekit commands of a start, and starts nothing. |
