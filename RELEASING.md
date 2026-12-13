@@ -18,24 +18,24 @@ A release is a `dev` → `main` pull request. Its merge makes a tag and a GitHub
 
 ## Which prefix raises which part
 
-| Commits since the last tag                              | Release             |
-| ------------------------------------------------------- | ------------------- |
-| a `fix:`, a `perf:` or a `docs:`                        | `v1.4.1` → `v1.4.2` |
-| a `feat:`                                               | `v1.4.2` → `v1.5.0` |
-| a `!` after any type, or `BREAKING CHANGE:` in the body | `v1.5.0` → `v2.0.0` |
-| only `chore:`, `test:`, `refactor:`, `ci:`, `build:`, … | no release          |
+| Commits since the last tag                                       | Release             |
+| ---------------------------------------------------------------- | ------------------- |
+| a `fix:` or a `perf:`                                            | `v1.4.1` → `v1.4.2` |
+| a `feat:`                                                        | `v1.4.2` → `v1.5.0` |
+| a `!` after any type, or `BREAKING CHANGE:` in the body          | `v1.5.0` → `v2.0.0` |
+| only `docs:`, `chore:`, `test:`, `refactor:`, `ci:`, `build:`, … | no release          |
 
 A breaking change releases a major at every version, so the next one after `v0.4.0` releases `v1.0.0`.
 
 A merge with no release makes no tag and publishes nothing to npm, and its `apps/docs/` changes still deploy. Its changes to the package ship with the next release.
 
-The rules are the `conventionalcommits` preset, which reads the `!`, with semantic-release's default rules plus one rule in `release.releaseRules`: `docs` releases a patch, because npm updates the README only on a publish, and a publish needs a tag. `release.presetConfig.types` lists the types the release notes show, `docs` among them, so a docs release has notes. `preset`, `presetConfig` and `releaseRules` sit at the root of `release` in `package.json`, where the commit analyzer and the release notes generator both read them. The preset package is a devDependency of the root `package.json`, where semantic-release loads it from, so the dry-run job runs `bun install` first.
+The rules are the `conventionalcommits` preset, which reads the `!`, with semantic-release's default rules. npm updates the README only on a publish, so a README change reaches npm with the next `feat:`, `fix:` or `perf:` release. `release.presetConfig.types` lists the types the release notes show, `docs` among them, so that release's notes list the docs commits since the last tag. `preset` and `presetConfig` sit at the root of `release` in `package.json`, where the commit analyzer and the release notes generator both read them. The preset package is a devDependency of the root `package.json`, where semantic-release loads it from, so the dry-run job runs `bun install` first.
 
 ## How npm publishing works
 
 - The `Publish to npm` step of `release.yml` publishes from `packages/muxa`, after semantic-release made the tag. It runs `npm version` with the tag's version, then `release/install-packed-package.mjs`, which packs the package, installs the packed file into an empty directory and runs `muxa --version` there. A wrong version or a failed install stops the step before the publish, and `npm publish` takes that packed file. The `test` job in `ci.yml` runs the same check on each pull request.
 - It runs only when a file the package ships from changed since the previous tag: a file in `packages/muxa/`, the root `README.md`, which the step copies into the package, or the root `LICENSE`, which the build writes into the package's `LICENSE.md`. `PUBLISHED_PATHS` in `release/npm-changes.mjs` is that list, and the script compares the previous tag with the new tag.
-  - A merge that changes only a site (`apps/docs`) makes a tag and a GitHub release, and npm gets nothing. The next publish takes the newest tag's version, so the versions on npm skip numbers (`0.5.0`, then `0.5.3`).
+  - A release whose `feat:` or `fix:` commits change only a site (`apps/docs`) makes a tag and a GitHub release, and npm gets nothing. The next publish takes the newest tag's version, so the versions on npm skip numbers (`0.5.0`, then `0.5.3`).
   - `@den-ai/muxa` can get a minor or a major from a change to a site, because the repo has one version.
   - A change to `bun.lock` alone starts no publish. Each direct dependency has an exact version in `packages/muxa/package.json`, so its update changes that file.
   - A failed publish leaves a red release run. The fix is a re-run of that run: it makes no new tag, reads the tag it made before, and publishes it. A later release does not publish it.

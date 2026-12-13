@@ -40,7 +40,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # Empty when this push released nothing (only `chore:` or `ci:` commits). A re-run after a failed publish releases nothing new and reads the same tag.
+      # Empty when this push released nothing (only `docs:`, `chore:` or `ci:` commits). A re-run after a failed publish releases nothing new and reads the same tag.
       - name: Read the release tag
         id: tag
         run: echo "tag=$(git tag --points-at "$GITHUB_SHA" | grep '^v' | head -1 || true)" >> "$GITHUB_OUTPUT"
