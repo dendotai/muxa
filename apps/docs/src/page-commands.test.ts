@@ -13,7 +13,7 @@ const pages = [
   ),
 ];
 
-// The lines of `bash` blocks, where a command split over lines with `\` counts as one, the
+// The commands of the explainers, the lines of `bash` blocks, where a command split over lines with `\` counts as one, the
 // `package.json` scripts of `json` blocks, and the table cells that are one code span. A code span
 // inside a sentence names a command without its arguments (`muxa logs`), so it is left out.
 function muxaCommands(page: string): string[] {
@@ -26,12 +26,17 @@ function muxaCommands(page: string): string[] {
       (JSON.parse(block ?? "{}") as { scripts?: Record<string, string> }).scripts ?? {},
     ),
   );
+  const explainers = [
+    ...mdx.matchAll(/<CommandExplainer command=(?:"([^"]*)"|\{`([^`]*)`\})/g),
+  ].map(([, quoted, template]) => quoted ?? template ?? "");
   const tableCells = mdx
     .split("\n")
     .filter((line) => line.startsWith("|"))
     .flatMap((row) => row.split("|").map((cell) => cell.trim()))
     .flatMap((cell) => cell.match(/^`([^`]+)`$/)?.[1] ?? []);
-  return [...bashLines, ...scripts, ...tableCells].filter((command) => command.startsWith("muxa "));
+  return [...bashLines, ...scripts, ...tableCells, ...explainers].filter((command) =>
+    command.startsWith("muxa "),
+  );
 }
 
 describe.each(pages)("the muxa commands of %s", (page) => {

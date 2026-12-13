@@ -2,7 +2,8 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { CommandContext } from "../command-context";
-import { escapeRegex, listText } from "../utils";
+import { listText } from "../list-text";
+import { escapeRegex } from "../utils";
 import { discoverWorkspaces, type PackageManager, rootScripts, runCommand } from "../workspace";
 import { type Conversion, convertScript, shellWords } from "./convert";
 

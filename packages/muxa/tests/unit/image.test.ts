@@ -3,7 +3,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { imageCommand, imageTabName, volumePrefix } from "@/image";
+import { imageCommand, volumePrefix } from "@/image";
+import { imageTabName } from "@/image-name";
 
 describe("imageTabName", () => {
   it("takes the last part of the image name, with no tag or digest", () => {

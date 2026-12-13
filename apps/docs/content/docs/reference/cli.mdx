@@ -29,6 +29,12 @@ muxa clean [-y]
 
 A start needs a terminal on its input and a person to quit it: without one, it prints `Error: Stdin is not a tty.` and [exits with 1](/reference/exit-codes).
 
+## Try a command
+
+Edit the command to see how muxa reads it: what each word means, and the processes it starts.
+
+<CommandExplainer command={`muxa -s api dev -s web dev -c "docker compose up postgres" db`} />
+
 ## Options
 
 The tables hold the text of `muxa --help`. Each option links to its details below.

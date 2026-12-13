@@ -1,6 +1,7 @@
 import * as os from "node:os";
 import type { CommandContext } from "./command-context";
 import { dirLayout } from "./dir-layout";
+import { listText } from "./list-text";
 import { openStartLogFiles } from "./log-dir";
 import { offerLogsLine } from "./logs";
 import { type EndedProcess, type MuxadHandle, startMuxad } from "./muxad";
@@ -8,7 +9,7 @@ import type { StartCommand } from "./parser";
 import { duplicateNames, planProcesses } from "./processes";
 import { type AttachResult, openRunner } from "./runner";
 import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
-import { type Ask, debugLog, formatError, listText, shellExitCode } from "./utils";
+import { type Ask, debugLog, formatError, shellExitCode } from "./utils";
 import { discoverWorkspaces, startWarning, uniquePackages } from "./workspace";
 
 /** What only a start reads; in test mode a start writes no log file and tells muxad nothing */

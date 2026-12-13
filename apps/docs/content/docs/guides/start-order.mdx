@@ -13,10 +13,7 @@ This guide uses a monorepo with an `api` package that listens on port 3000 and a
 
 Start `api` once the database takes connections on port 5432:
 
-```bash
-muxa -d postgres db --ready tcp:5432 \
-     -s api dev api --dep db
-```
+<CommandExplainer command="muxa -d postgres db --ready tcp:5432 -s api dev api --dep db" />
 
 `db` starts first, and `api` starts once a connection to port 5432 succeeds.
 

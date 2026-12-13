@@ -23,9 +23,7 @@ services:
 
 Start the service beside your app:
 
-```bash
-muxa -d postgres db -s api dev api
-```
+<CommandExplainer command="muxa -d postgres db -s api dev api" />
 
 The output of `db` shows the container's output. A service that `postgres` depends on runs as a process of its own ([`-d`](/reference/cli#docker-compose)).
 

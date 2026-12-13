@@ -159,6 +159,19 @@ describe("the built site", () => {
     }
   });
 
+  // Installation runs muxa only as `muxa --version` and through a package runner, and the explainer would only say "Prints the version"
+  test.each([
+    "/reference/cli",
+    ...pageUrls.filter((url) => url.startsWith("/guides/") && url !== "/guides/installation"),
+  ])(
+    "%s holds the command explainer, with the text of each word before the page hydrates",
+    async (url) => {
+      const html = await (await get(`${basePath}${url}`)).text();
+      expect(html).toContain('aria-label="A muxa command to explain"');
+      expect(html).toContain("Runs a script of a package.");
+    },
+  );
+
   // The product page at `/muxa` belongs to the den.ai site, so the docs answer nothing outside `/muxa/docs`.
   test.each([siteRoot, `${siteRoot}/`, "/no-such-path", `${basePath}/no-such-page`])(
     "%s answers 404",
