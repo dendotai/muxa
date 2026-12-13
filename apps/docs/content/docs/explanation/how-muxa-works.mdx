@@ -1,0 +1,73 @@
+---
+title: How muxa works
+description: What muxa starts in the background, where it keeps its files, and when its processes stop
+---
+
+# How muxa works
+
+muxa reads your command, turns each part of it into a process, and hands the processes to [dekit](https://github.com/pvolok/dekit), the next version of mprocs. dekit runs them and draws the screen. muxa adds what dekit lacks: the short command line, the monorepo lookup, log files that outlast a run, and the questions at a second start.
+
+## What runs in the background
+
+```text
+muxa (the screen)
+  └─ attached to the runner of .muxa/runners/<title>/
+                      ├─ api        your command, in its own terminal
+                      ├─ web        your command, in its own terminal
+                      └─ muxad      hidden: log sizes, and -k
+```
+
+- **The runner** is dekit's program that holds every process of one directory. A directory has one runner, so a second muxa there shows the same processes ([A second muxa](/reference/cli#second-muxa)). The runner keeps running after the screen closes with Detach.
+- **The screen** is the muxa you started. It opens dekit's screen on the runner and waits until it closes.
+- **A process** is one command of yours, in a pseudo-terminal of its own ([Processes](/reference/cli#processes)).
+- **muxad** is a hidden task in the runner, not one of your processes, that runs muxa's own program. Once per second it checks the sizes of the log files and rotates them ([Size limits](/reference/log-files#size-limits)). With [`-k`](/reference/cli#kill-others), it watches for a process that exits and stops the others. It stops with the runner, and the process list does not show it.
+
+## What a start does
+
+1. muxa reads the command line ([CLI](/reference/cli)) and the [Settings](/reference/settings).
+2. It finds the packages that `-s` and `-w` name, and the package manager that runs their scripts ([Package resolution](/reference/cli#package-resolution)).
+3. It gives each process its tab name and its log file, and compares the processes with those the runner already holds. It asks before it uses one name twice or replaces a command that runs.
+4. It writes a [start line](/reference/log-files#start-line) into the log file of each process it starts.
+5. It writes the processes as tasks into `dekit.yaml` in the runner's directory, and starts the runner, muxad, and the new processes. A process with [`--dep`](/reference/cli#dep) starts once the processes it names are [ready](/reference/cli#ready).
+6. It opens the screen.
+
+When the screen closes, muxa prints what it has to report: the processes that keep running, the process that ended a `-k` run, or a log file it could not keep under its limits.
+
+## Where muxa keeps its files
+
+In a directory with a `package.json`, `deno.json`, or `deno.jsonc`, muxa keeps its own files under `.muxa/` beside that file, and `.muxa/.gitignore` keeps the directory out of git. Your own files change only on a yes: the [`muxa logs` line in CLAUDE.md](/reference/cli#claude-md-line), and the scripts that [`muxa migrate`](/reference/cli#migrate) replaces.
+
+| Path                       | What it holds                                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `.muxa/logs/`              | The [log directory](/reference/log-files): one log file per process, and `processes.json`          |
+| `.muxa/runners/<title>/`   | The runner's directory: `dekit.yaml`, and the files that muxa and muxad pass to each other          |
+| `.muxa/claude-md-line-declined` | Your No to the [`muxa logs` line in CLAUDE.md](/reference/cli#claude-md-line)                 |
+
+`<title>` is the [process list title](/reference/settings#processlisttitle), with each character a directory name cannot hold turned into `_`. In a directory with none of those files, the log directory and the runner's directory go under `~/.local/state/muxa/`, in a directory named after the full path ([Where they go](/reference/log-files#where-they-go)).
+
+Outside the directory, muxa keeps one file, the [log directory list](/reference/log-files#log-directory-list) that `muxa clean` reads. `muxa logs` reads a log file through a copy in the system's temporary directory, which it deletes at once. muxa reads `~/.config/muxa/settings.json` for a directory with no project file, and the `package.json`, workspace and lockfiles that tell it the packages and the package manager.
+
+## Why the processes outlive the screen
+
+The runner, not the screen, holds the processes. That is why:
+
+- `q`, then `d` ([Detach](/reference/keys#quit-menu)), closes the screen and leaves every process running. `muxa` in the same directory opens the screen on them again.
+- [`muxa logs`, `restart`, `stop` and `start`](/reference/cli#logs) work from another terminal, while a screen is open and after Detach. They act on the runner of the directory you run them from:
+
+  ```bash
+  # In another terminal, in the same directory
+  muxa logs api
+  muxa restart api
+  ```
+
+- A quit that stops the processes, from any screen in the directory, stops all of them ([A second muxa](/reference/cli#second-muxa)), and the runner with muxad ends.
+- `SIGINT`, `SIGTERM` or `SIGHUP` to the screen's muxa, such as a closed terminal, stops every process ([Exit codes](/reference/exit-codes)).
+- A changed process list title starts a new runner. At the next start, muxa stops the runner under the old title, because its processes write the same log files.
+
+## Why muxa writes its own log files
+
+dekit keeps only the last lines of each process in memory, and loses them when the runner stops. muxa gives each process a log file, which dekit appends to, so `muxa logs` and a coding agent read the whole output after a quit too. muxa adds the start lines and keeps the files under their size limits, through muxad.
+
+## What muxa does not check
+
+muxa runs each command as you wrote it, with your user's rights, through `sh -c` when it holds shell syntax ([Shell wrapping](/reference/cli#shell-wrapping)). It does not check what a command does: the trust is the same as when you type the command in a shell.

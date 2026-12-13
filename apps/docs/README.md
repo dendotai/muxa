@@ -78,9 +78,9 @@ The Keys reference shows a simulated muxa screen, so a reader tries each key on 
 - `src/real-muxa/screen.test.ts` starts the muxa that this repo builds in a pseudo-terminal and compares its screen with the simulated one, cell by cell; its first comment lists the parts it compares. A change to muxa's screen fails it until the copy follows.
 - The root `bun run test` runs these tests, in the `docs` project of the root `vitest.config.ts`.
 
-## The Guide Commands Test
+## The Page Commands Test
 
-`src/guide-commands.test.ts` reads each `muxa` command of the Tutorial and the How-to guides and checks that `parseArguments` of `@den-ai/muxa/parser` accepts it, so a changed flag fails `bun run test` until the pages follow. It checks the words of a command, not what the processes do.
+`src/page-commands.test.ts` reads each `muxa` command of the Tutorial, the How-to guides and the Explanation pages, in a `bash` block, a `package.json` script of a `json` block, or a table cell, and checks that `parseArguments` of `@den-ai/muxa/parser` accepts it, so a changed flag fails `bun run test` until the pages follow. It checks the words of a command, not what the processes do.
 
 ## Hosting
 
