@@ -59,6 +59,9 @@ A first word that acts on one process: `logs`, `restart`, `stop`, `start`.
 **Reserved word**:
 A first word that muxa does not run as a command.
 
+**Option**:
+A word of muxa's command line that starts with `-`, such as `-c` or `--dep`.
+
 **Tab name**:
 The name of a process in the process list.
 _Avoid_: process name, for the Tab name alone

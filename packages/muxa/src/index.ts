@@ -6,6 +6,7 @@ import type { CommandContext } from "./command-context";
 import { printLog, stdoutLogOutput } from "./logs";
 import { runMigrate } from "./migrate";
 import { runMuxad } from "./muxad";
+import { optionsHelp } from "./options";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./processes";
 import { MUXAD_ENV, realDekit, runnerAt } from "./runner";
@@ -135,28 +136,7 @@ Examples:
   # Start the backend once the database accepts connections
   muxa -d db --ready tcp:5432 -s backend dev api --dep db
 
-Options:
-  -c, --command     Run arbitrary command
-  -s, --script      Run package.json script in workspace
-  -w, --workspace   Run command in workspace directory
-  -d, --docker-compose
-                    Run a service of the directory's Docker Compose file, and the services it needs
-  -i, --image       Run a Docker image, with its ports on 127.0.0.1 and its data kept between runs
-  -k, --kill-others When one process exits, stop every process and exit with its code
-
-Options of the process before them:
-      --dep <tab name>
-                    Start after that process is ready; it starts too. Give it once per process
-      --ready <check>
-                    When this process is ready: tcp:<port>, http://<url>, log:<text>,
-                    cmd:<command>, or file:<path>. With none, once it starts
-
-Other options:
-  -f, --follow      With logs: print new output until Ctrl-C
-      --dry-run     With migrate: list the scripts and change nothing
-  -y, --yes         With clean: delete with no question; with migrate: replace with no question
-  -h, --help        Show help
-  -V, --version     Show version
+${optionsHelp()}
 
 Reserved words:
   ${RESERVED_WORDS.join(", ")}
