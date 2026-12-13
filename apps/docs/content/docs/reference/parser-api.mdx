@@ -1,0 +1,28 @@
+---
+title: Parser API
+description: Read muxa commands in your own program with @den-ai/muxa/parser
+---
+
+# Parser API
+
+`@den-ai/muxa/parser` exports how muxa reads its command line, for a program that shows muxa commands without running them.
+
+```ts
+import { parseArguments, shellWords } from "@den-ai/muxa/parser";
+
+const words = shellWords("muxa -s api dev -c 'docker compose up postgres' db");
+const result = parseArguments(words.slice(1));
+```
+
+| Export           | What it is |
+| ---------------- | ---------- |
+| `shellWords`     | Splits a command into words as a shell does, with quotes, and expands nothing. |
+| `parseArguments` | Takes muxa's arguments without `muxa` and returns a `ParseResult`, what muxa would run. It throws a `ParseError` for arguments muxa rejects. |
+| `ParseResult`    | One of: `help`, `version`, `workspaces`, `clean`, a call of `logs`, `restart`, `stop` or `start` on one process, `migrate`, or a `StartCommand`, by its `kind`. |
+| `StartCommand`   | The processes of a start, as `ParsedCommand` values, and whether [`-k`](/reference/cli#kill-others) is on. |
+| `ParsedCommand`  | One process, by its `type`: `PlainCommand`, `ScriptCommand`, `PackageCommand`, `ComposeCommand`, or `ImageCommand`. Each has its `name`, its `deps` from `--dep`, and its `ready` check from `--ready`. |
+| `ReadyCheck`     | A `--ready` check; `readyCheckText` gives it back as typed. |
+| `typedCommand`   | A command as typed, from the form dekit runs it in. |
+| `OPTIONS`        | Each option muxa reads, as `muxa --help` prints it: its `long` and `short` form, its `argument`, its `description`, and its `group`, the help section that lists it. `MuxaOption` is the type of one row, and `OptionName` the long name of any option. |
+
+The API follows semver: a change to its types is a major release.

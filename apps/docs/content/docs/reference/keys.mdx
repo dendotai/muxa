@@ -1,0 +1,101 @@
+---
+title: Keys
+description: Every key of the muxa screen, and the answers to its questions
+---
+
+# Keys
+
+The keys of the muxa screen, which dekit draws with its own default keys. To try them before you install muxa, open the simulated screen on [den.ai/muxa](https://den.ai/muxa) with **Try it yourself**.
+
+## Process list
+
+These keys act while the process list has focus.
+
+| Key                                  | Effect                                                         |
+| ------------------------------------ | -------------------------------------------------------------- |
+| `j`, `Down`, `k`, `Up`, or a click   | Select the next or the previous process                        |
+| `Alt+1` ... `Alt+8`                  | Select the first to the eighth process                         |
+| `h`, `Left`, `l`, `Right`            | Collapse or expand a group of the list                         |
+| `H`, `L`                             | Collapse or expand every group                                 |
+| `s`, `x`, `r`                        | Start, stop, restart the selected process                      |
+| `X`, `R`                             | Kill the selected process, or restart it by force              |
+| `a`, `C`, `d`, `e`                   | Add, duplicate, remove, edit a process                         |
+| `Space`, or a right click            | The menu of the selected process                               |
+| `K`, `J`                             | Move the selected process up or down in its group              |
+| `y`                                  | Copy the command of the selected process                       |
+| `Ctrl+C`                             | Send `Ctrl+C` to the selected process                          |
+| `Ctrl+Y`, `Ctrl+E`                   | Scroll the output 3 lines up or down                           |
+| `Ctrl+U`, `Ctrl+D`                   | Scroll the output half a screen up or down                     |
+| `Page Up`, `Page Down`               | Scroll the output a screen up or down                          |
+| `End`                                | Scroll the output to the bottom                                |
+| `z`                                  | Show only the output                                           |
+| `v`                                  | [Copy mode](#copy-mode)                                        |
+| `p`                                  | All commands                                                   |
+| `P`                                  | The runners of other directories                               |
+| `?`                                  | Show or hide the list of keys                                  |
+| `q`, `Q`                             | The [quit menu](#quit-menu)                                    |
+
+The mouse wheel scrolls the output by [`mouseScrollSpeed`](/reference/settings#mousescrollspeed) lines.
+
+## Output
+
+While the output has focus, every key goes to the process, except `Ctrl+A` and the key after it:
+
+| Key                          | Effect                                                     |
+| ---------------------------- | ---------------------------------------------------------- |
+| `Ctrl+A`, then `Tab`         | Switch focus between the process list and the output       |
+| `Ctrl+A`, then `h` or `l`    | Focus the process list or the output                       |
+| `Ctrl+A`, then `j` or `k`    | Select the next or the previous process                    |
+| `Ctrl+A`, then `1` ... `9`   | Select the first to the ninth process                      |
+| `Ctrl+A`, then `z`           | Show only the output, or the list again                    |
+| `Ctrl+A`, then `[`           | [Copy mode](#copy-mode)                                    |
+| `Ctrl+A`, then `:`           | All commands                                               |
+| `Ctrl+A`, then `s`           | The runners of other directories                           |
+| `Ctrl+A`, then `?`           | Show or hide the list of keys                              |
+| `Ctrl+A`, then `d`           | Detach                                                     |
+| `Ctrl+A`, then `q`           | The [quit menu](#quit-menu)                                |
+| `Ctrl+A`, then `t` and a key | The key of the process list for the selected process, as `Ctrl+A` `t` `r` restarts it |
+| `Ctrl+A`, then `Ctrl+A`      | Send `Ctrl+A` to the process                               |
+
+A click on the output focuses it. The `Ctrl+A` keys work while the process list has focus too.
+
+## Copy mode
+
+| Key                            | Effect                          |
+| ------------------------------ | ------------------------------- |
+| `h`, `j`, `k`, `l`, the arrows | Move                            |
+| `v`                            | Set the end of the selection    |
+| `c`                            | Copy the selection              |
+| `Esc`                          | Leave copy mode                 |
+
+The scroll keys of the process list work in copy mode too.
+
+## Quit menu
+
+| Key after `q` | Effect                                                                    |
+| ------------- | ------------------------------------------------------------------------- |
+| `x` or `s`    | Quit: stop every process and exit                                         |
+| `d`           | Detach: exit and leave every process running                              |
+| `r`           | Switch project: open the screen of a runner in another directory          |
+
+After Detach, muxa prints the names of the processes that keep running, such as `web and api keep running. Run muxa here to open them again.` `muxa` in the same directory then opens the screen on them, and [`muxa logs`](/reference/cli#logs) reads their output while no screen is open.
+
+## Your own keys
+
+Your dekit config (`~/.config/dekit/config.yaml`) can change any key; `dekit help config/user` lists its `keymap`. On a non-Latin layout, a key that types no Latin letter counts as the key a US layout has in its place, as `я` is `z` on a Russian layout, when the terminal reports that key through the kitty keyboard protocol.
+
+## Questions
+
+muxa asks a yes-or-no question before it does something you may not want, such as `Continue with duplicate names? (y/N)`. The capital letter is the answer that `Enter` gives.
+
+| Key              | Answer                                         |
+| ---------------- | ---------------------------------------------- |
+| `y`              | Yes                                            |
+| `n`              | No                                             |
+| `Enter` | The capital letter of `(y/N)` or `(Y/n)`       |
+| `Ctrl+C`         | Stops muxa with [130](/reference/exit-codes)   |
+| Any other key    | Prints `Press y or n.` and asks again          |
+
+`y` and `n` work on non-Latin keyboard layouts: the key where `Y` or `N` sits answers, though it types another letter, as `н` and `т` on a Russian layout. This holds for the default layout of Arabic, Armenian, Belarusian, Georgian, Greek, Hebrew, Russian and Ukrainian, on macOS, Windows and Linux. A letter of another layout prints `Press y or n. A non-Latin layout types another letter, so switch to a Latin layout.`
+
+With no terminal on its input, muxa reads a line: `y`, `yes`, `n` or `no` answers, and an empty line or the end of the input gives the default.

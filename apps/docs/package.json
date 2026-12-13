@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev",
-    "generate": "tsr generate",
+    "dev": "bun run generate && vite dev",
+    "generate": "bun run --filter=@den-ai/muxa build && tsr generate",
     "build": "bun run generate && vite build",
     "preview": "bun run build && wrangler dev",
     "e2e": "vitest run"
   },
   "dependencies": {
+    "@den-ai/muxa": "workspace:*",
     "@fontsource-variable/inter": "5.3.1",
     "@tanstack/react-router": "1.171.0",
     "@tanstack/react-start": "1.170.1",

@@ -365,23 +365,11 @@ muxa -c 'npm run lint && npm run build' -c 'npm test || exit 1'
 - macOS, Linux, or Windows through WSL
 - dekit (automatically installed as dependency)
 
-Full documentation, with muxa's limitations: [docs.den.ai/muxa](https://docs.den.ai/muxa).
+Full documentation: [den.ai/muxa/docs](https://den.ai/muxa/docs), with muxa's [limitations](https://den.ai/muxa/docs/reference/limitations).
 
 ## Parser API
 
-`@den-ai/muxa/parser` exports how muxa reads its command line, for a program that shows muxa commands without running them.
-
-```ts
-import { parseArguments, shellWords } from "@den-ai/muxa/parser";
-
-const words = shellWords("muxa -s api dev -c 'docker compose up postgres' db");
-const result = parseArguments(words.slice(1));
-```
-
-- `shellWords` splits a command into words as a shell does, with quotes, and expands nothing.
-- `parseArguments` takes muxa's arguments without `muxa` and returns what muxa would run. It throws a `ParseError` for arguments muxa rejects.
-- `OPTIONS` lists each option muxa reads, as `muxa --help` prints it: its `long` and `short` form, its `argument`, its `description`, and its `group`, the help section that lists it. `MuxaOption` is the type of one row, and `OptionName` the long name of any option.
-- The API follows semver: a change to its types is a major release.
+`@den-ai/muxa/parser` exports how muxa reads its command line: [Parser API](https://den.ai/muxa/docs/reference/parser-api).
 
 ## Contributing
 

@@ -1,0 +1,60 @@
+---
+title: Environment variables
+description: The variables muxa sets for its processes, and those it reads
+---
+
+# Environment variables
+
+Every process inherits the environment muxa runs in, `NODE_ENV` included. Set a variable for one process inside its command, or for every process in front of muxa:
+
+```bash
+muxa -c 'NODE_ENV=production npm run build' build
+DEBUG=app:* muxa -c 'npm run dev' app
+```
+
+| Variable          | Set by | Effect |
+| ----------------- | ------ | ------ |
+| `FORCE_COLOR`     | muxa   | `1` for every process, so tools keep their colors. A value you set, other than an empty one, is kept. |
+| `MUXA_RUNNING`    | muxa   | `1` for every process. muxa starts no process when it is set to a value that is not empty, so a script that muxa runs cannot start muxa. |
+| `MUXA_DEBUG`      | you    | Any value that is not empty: muxa prints on stderr what it detected, each dekit command, and each config file it failed to read. Each line starts with `[muxa debug]`, `[workspace]` or `[deno]`. |
+| `MUXA_TEST_MODE`  | you    | `true`, and no other value: muxa prints the `dekit.yaml` and the dekit commands of a start, and starts nothing. |
+| `XDG_STATE_HOME`  | you    | The directory of muxa's state, `~/.local/state` when unset: the [log directory list](/reference/log-files#log-directory-list), and the log files and runners of a directory with no `package.json`, `deno.json`, or `deno.jsonc`. Only an absolute path counts. |
+| `XDG_CONFIG_HOME` | you    | The directory of `muxa/settings.json`, `~/.config` when unset ([Settings](/reference/settings#where-muxa-reads-them)). Only an absolute path counts. |
+| `PATH`            | you    | Where muxa looks for the [package manager](/reference/cli#package-manager). |
+
+## Debugging
+
+See the `dekit.yaml` and the dekit commands muxa builds, without starting them:
+
+```bash
+MUXA_DEBUG=1 MUXA_TEST_MODE=true muxa -s frontend dev
+```
+
+```text
+[muxa debug] Found 5 workspace packages
+[muxa debug] Detected package manager: npm
+[muxa debug] Executing: dekit '-C' '/path/to/.muxa/runners/myapp' 'up'
+[muxa debug] Executing: dekit '-C' '/path/to/.muxa/runners/myapp' 'reload' '--yes'
+Would write /path/to/.muxa/runners/myapp/dekit.yaml:
+"defaults":
+  "env":
+    "MUXA_RUNNING": "1"
+    "FORCE_COLOR": "1"
+"tasks":
+  "frontend_dev":
+    "label": "frontend:dev"
+    "cmd": "npm run dev"
+    "cwd": "/path/to/apps/frontend"
+    "autostart": true
+    "log":
+      "file": "/path/to/.muxa/logs/frontend_dev.log"
+      "mode": "append"
+"on_init":
+  ...
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'up'
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'reload' '--yes'
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp'
+Would execute: dekit '-C' '/path/to/.muxa/runners/myapp' 'runner' 'stop'
+```
+
+The number of workspace packages is the number that `muxa workspaces` lists, the directory you run muxa from included.
