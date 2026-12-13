@@ -109,12 +109,6 @@ afterAll(async () => {
 const get = (path: string) => fetch(`${origin}${path}`, { redirect: "manual" });
 
 describe("the built site", () => {
-  test.each([siteRoot, `${siteRoot}/`])("%s redirects to the docs with a 302", async (path) => {
-    const response = await get(path);
-    expect(response.status).toBe(302);
-    expect(new URL(response.headers.get("location") ?? "", origin).pathname).toBe(basePath);
-  });
-
   test.each(pages)(`${basePath}$url answers 200 with its page`, async ({ url, title }) => {
     expect(title).not.toBe("");
     const response = await get(url === "/" ? basePath : `${basePath}${url}`);
@@ -131,7 +125,11 @@ describe("the built site", () => {
     expect(index.internalDocumentIDStore.internalIdToId).toEqual(expect.arrayContaining(pageUrls));
   });
 
-  test.each(["/no-such-path", `${basePath}/no-such-page`])("%s answers 404", async (path) => {
-    expect((await get(path)).status).toBe(404);
-  });
+  // The product page at `/muxa` belongs to the den.ai site, so the docs answer nothing outside `/muxa/docs`.
+  test.each([siteRoot, `${siteRoot}/`, "/no-such-path", `${basePath}/no-such-page`])(
+    "%s answers 404",
+    async (path) => {
+      expect((await get(path)).status).toBe(404);
+    },
+  );
 });
