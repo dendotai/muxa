@@ -7,3 +7,18 @@
 @theme inline {
   --font-sans: "Inter Variable", sans-serif;
 }
+
+/* Fumadocs draws a code block's `pre` as wide as its longest line, in a box that scrolls
+   sideways, and has no option to wrap. A block inside `<div className="code-nowrap">` keeps
+   its lines, for text whose columns must line up */
+figure.shiki pre {
+  width: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code-nowrap figure.shiki pre {
+  width: max-content;
+  white-space: pre;
+  overflow-wrap: normal;
+}
