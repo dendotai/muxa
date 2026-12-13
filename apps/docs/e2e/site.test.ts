@@ -23,25 +23,13 @@ const pageUrls = pages.map((page) => page.url);
 const sections = ["Tutorial", "How-to guides", "Reference", "Explanation"];
 const limitations = readFileSync(join(appDir, "../../docs/limitations.md"), "utf8");
 
-// The text a reader sees: no tags, and the entities React writes turned back into characters
-function pageText(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/g, "")
-    .replace(/<[^>]+>/g, "")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#x27;", "'")
-    .replaceAll("&amp;", "&");
-}
-
 function frontmatterTitle(source: string): string {
   const frontmatter = source.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
   const title = frontmatter.match(/^title:\s*(.+?)\s*$/m)?.[1] ?? "";
   return title.replace(/^(["'])(.*)\1$/, "$2");
 }
 
-// React writes these five characters as entities in the page's <title>
+// React writes these five characters as entities in the page's text, its <title> included
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -150,18 +138,17 @@ describe("the built site", () => {
   test("the Limitations page holds each heading of docs/limitations.md", async () => {
     const headings = [...limitations.matchAll(/^## (.+)$/gm)].map((match) => match[1] ?? "");
     expect(headings.length).toBeGreaterThan(0);
-    const text = pageText(await (await get(`${basePath}/reference/limitations`)).text());
-    for (const heading of headings) expect(text).toContain(heading);
+    const html = await (await get(`${basePath}/reference/limitations`)).text();
+    for (const heading of headings) expect(html).toContain(escapeHtml(heading));
   });
 
   test("the CLI reference names every option of the options table, with its details at the anchor its row links to", async () => {
     const html = await (await get(`${basePath}/reference/cli`)).text();
-    const text = pageText(html);
     // The site build writes the package's `dist/`, so the table is read after it
     const { OPTIONS } = await import("@den-ai/muxa/parser");
     for (const option of OPTIONS) {
-      expect(text).toContain(option.long);
-      if (option.short) expect(text).toContain(option.short);
+      expect(html).toContain(`>${option.long}</code>`);
+      if (option.short) expect(html).toContain(`>${option.short}</code>`);
       expect(html).toContain(`id="${option.long.slice(2)}"`);
     }
   });
