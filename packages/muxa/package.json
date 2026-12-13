@@ -50,6 +50,7 @@
     "dist/index.js",
     "dist/exports/parser.js",
     "dist/exports/parser.d.ts",
+    "dist/options.d.ts",
     "dist/parser.d.ts",
     "dist/shell.d.ts"
   ],

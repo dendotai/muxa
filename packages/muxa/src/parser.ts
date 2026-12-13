@@ -1,5 +1,6 @@
 // Command line argument parser for muxa
 
+import { type OptionName, optionOf } from "./options";
 import { quotedWord, shellWords, shellWrapped } from "./shell";
 
 /** The one check of a task's `ready`, as `dekit help config/tasks` lists them, less `sd_notify` */
@@ -28,11 +29,14 @@ export const RESERVED_WORDS = ["workspaces", "ws", "check", "migrate", ...VERBS,
 export const isReservedWord = (word: string | undefined) =>
   RESERVED_WORDS.find((reserved) => reserved === word);
 
-const HELP_FLAGS = ["--help", "-h"];
-const VERSION_FLAGS = ["--version", "-V"];
-
 /** The options of each subcommand that takes any */
-const SUBCOMMAND_OPTIONS = { migrate: ["--dry-run", "-y", "--yes"], clean: ["-y", "--yes"] };
+const SUBCOMMAND_OPTIONS: Record<"migrate" | "clean", OptionName[]> = {
+  migrate: ["--dry-run", "--yes"],
+  clean: ["--yes"],
+};
+
+/** Whether an argument of a subcommand gives the option */
+const gives = (args: string[], option: OptionName) => args.some((arg) => optionOf(arg) === option);
 
 /** The options every process takes */
 interface ProcessOptions {
@@ -111,30 +115,27 @@ export class ParseError extends Error {
   }
 }
 
-/** The values after a process flag, read in order */
-interface FlagValues {
+/** The values after a process option, read in order */
+interface OptionValues {
   /** The next value, or a ParseError with this text when it is missing */
   next(missing: string): string;
   /** The `KEY=value` values that come next, possibly none */
   env(): string[];
 }
 
-/** A flag that adds one process: its values, then an optional tab name */
-interface ProcessFlag {
-  short: string;
-  long: string;
-  read: (values: FlagValues) => ParsedCommand;
+/** An option that adds one process: its values, then an optional tab name */
+interface ProcessOption {
+  option: OptionName;
+  read: (values: OptionValues) => ParsedCommand;
 }
 
-const PROCESS_FLAGS: ProcessFlag[] = [
+const PROCESS_OPTIONS: ProcessOption[] = [
   {
-    short: "-c",
-    long: "--command",
+    option: "--command",
     read: (values) => ({ command: values.next("Option -c requires a command"), type: "command" }),
   },
   {
-    short: "-s",
-    long: "--script",
+    option: "--script",
     read: (values) => ({
       target: values.next("Option -s requires a package identifier"),
       script: values.next("Option -s requires a script name after package identifier"),
@@ -142,8 +143,7 @@ const PROCESS_FLAGS: ProcessFlag[] = [
     }),
   },
   {
-    short: "-w",
-    long: "--workspace",
+    option: "--workspace",
     read: (values) => ({
       target: values.next("Option -w requires a package identifier"),
       command: values.next("Option -w requires a command after package identifier"),
@@ -151,16 +151,14 @@ const PROCESS_FLAGS: ProcessFlag[] = [
     }),
   },
   {
-    short: "-d",
-    long: "--docker-compose",
+    option: "--docker-compose",
     read: (values) => ({
       service: values.next("Option -d requires a Compose service"),
       type: "compose",
     }),
   },
   {
-    short: "-i",
-    long: "--image",
+    option: "--image",
     read: (values) => {
       const env = values.env();
       const image = values.next(
@@ -177,8 +175,10 @@ const PROCESS_FLAGS: ProcessFlag[] = [
  * Parse command line arguments according to muxa spec
  */
 export function parseArguments(argv: string[]): ParseResult {
-  const helpOrVersion = argv.find((arg) => HELP_FLAGS.includes(arg) || VERSION_FLAGS.includes(arg));
-  if (helpOrVersion && HELP_FLAGS.includes(helpOrVersion)) return { kind: "help" };
+  const helpOrVersion = argv
+    .map(optionOf)
+    .find((option) => option === "--help" || option === "--version");
+  if (helpOrVersion === "--help") return { kind: "help" };
   if (helpOrVersion) return { kind: "version" };
 
   const reserved = isReservedWord(argv[0]);
@@ -195,7 +195,7 @@ function parseProcesses(argv: string[]): StartCommand {
   let i = 0;
   let inAdvancedMode = false;
 
-  /** Throws when a process flag, `--dep` or `--ready` comes after a bare command (basic mode) */
+  /** Throws when a process option, `--dep` or `--ready` comes after a bare command (basic mode) */
   const rejectMix = () => {
     if (!inAdvancedMode && result.commands.length > 0) {
       throw new ParseError("Cannot mix basic and advanced arguments");
@@ -209,18 +209,20 @@ function parseProcesses(argv: string[]): StartCommand {
       continue;
     }
 
-    if (arg === "-k" || arg === "--kill-others") {
+    const option = optionOf(arg);
+
+    if (option === "--kill-others") {
       result.killOthers = true;
       i++;
       continue;
     }
 
-    if (arg === "--dep" || arg === "--ready") {
+    if (option === "--dep" || option === "--ready") {
       rejectMix();
       const process = result.commands.at(-1);
       if (!process) throw new ParseError(`Option ${arg} must follow a process`);
       const value = valueAt(argv, i + 1);
-      if (arg === "--dep") {
+      if (option === "--dep") {
         if (!value) throw new ParseError("Option --dep requires a tab name");
         process.deps = [...(process.deps ?? []), value];
       } else {
@@ -236,13 +238,13 @@ function parseProcesses(argv: string[]): StartCommand {
       throw new ParseError(`Unknown option '${arg}'. Did you mean '--dep'?`);
     }
 
-    const flag = PROCESS_FLAGS.find((row) => row.short === arg || row.long === arg);
-    if (flag) {
+    const processOption = PROCESS_OPTIONS.find((row) => row.option === option);
+    if (processOption) {
       rejectMix();
       inAdvancedMode = true;
 
       i++;
-      const process = flag.read({
+      const process = processOption.read({
         next: (missing) => {
           const value = valueAt(argv, i);
           if (!value) throw new ParseError(missing);
@@ -268,7 +270,7 @@ function parseProcesses(argv: string[]): StartCommand {
     }
 
     const owners = Object.entries(SUBCOMMAND_OPTIONS)
-      .filter(([, options]) => options.includes(arg))
+      .filter(([, options]) => option && options.includes(option))
       .map(([word]) => `muxa ${word}`);
     if (owners.length > 0) {
       throw new ParseError(`Option ${arg} works only with ${owners.join(" and ")}`);
@@ -307,8 +309,8 @@ function parseReserved(word: (typeof RESERVED_WORDS)[number], args: string[]): P
       rejectExtra(args, SUBCOMMAND_OPTIONS.migrate);
       return {
         kind: "migrate",
-        dryRun: args.includes("--dry-run"),
-        yes: args.includes("--yes") || args.includes("-y"),
+        dryRun: gives(args, "--dry-run"),
+        yes: gives(args, "--yes"),
       };
     case "clean":
       rejectExtra(args, SUBCOMMAND_OPTIONS.clean);
@@ -327,14 +329,17 @@ function valueAt(argv: string[], i: number): string | undefined {
   return arg && !arg.startsWith("-") ? arg : undefined;
 }
 
-function rejectExtra(args: string[], options: string[]): void {
-  const extra = args.find((arg) => !options.includes(arg));
+function rejectExtra(args: string[], options: OptionName[]): void {
+  const extra = args.find((arg) => {
+    const option = optionOf(arg);
+    return !option || !options.includes(option);
+  });
   if (extra?.startsWith("-")) throw new ParseError(`Unknown option '${extra}'`);
   if (extra !== undefined) throw new ParseError(`Unexpected argument: ${extra}`);
 }
 
 function parseVerb(verb: VerbCall["verb"], args: string[]): VerbCall {
-  const isFollow = (arg: string) => verb === "logs" && (arg === "-f" || arg === "--follow");
+  const isFollow = (arg: string) => verb === "logs" && optionOf(arg) === "--follow";
   const [target, extra] = args.filter((arg) => !isFollow(arg));
   if (!target) {
     throw new ParseError(

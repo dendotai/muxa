@@ -24,3 +24,6 @@ coverage/
 
 # The licence file the npm package ships, which the build writes
 packages/muxa/LICENSE.md
+
+# Claude Code worktree checkouts (EnterWorktree) — throwaway, one per agent session
+.claude/worktrees/
