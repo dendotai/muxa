@@ -28,7 +28,7 @@ The docs are served under `/muxa/docs`, set once in `base-path.ts`. The product 
 
 ## Prerendering
 
-`vite.config.ts` turns on TanStack Start's prerender with link crawling, from `/` and `/api/search`.
+`vite.config.ts` turns on TanStack Start's prerender with link crawling, from `/`, `/api/search` and the [files for agents](#files-for-agents), which no page links to.
 
 - Each page is a full HTML file with its content and plain links, so it reads and navigates with JavaScript off. With JavaScript on, the page hydrates, and a click loads only the next page's content chunk. TanStack Start's SPA mode, which ships one empty shell, is not used.
 - The docs page loader in `src/routes/$.tsx` runs in the browser too, with no server function, because TanStack Start's static server functions fetch their data from `/__tsr/` at the host root, outside the base path ([TanStack/router#6152](https://github.com/TanStack/router/issues/6152)).
@@ -52,6 +52,16 @@ Search uses Orama over a static index.
 - `src/routes/api/search.ts` answers with `staticGET()`, and the prerender writes it to `/muxa/docs/api/search`.
 - The search dialog downloads that index and searches it in the browser (`type: "static"` in `src/routes/__root.tsx`).
 
+## Files for Agents
+
+Agents read the docs as Markdown, through fumadocs' `llms()` in `src/lib/agent-files.ts`.
+
+- `/muxa/docs/llms.txt` lists every page with its title, its description, and the URL of its Markdown copy.
+- Each page's Markdown copy is at its URL plus `.md` (`/muxa/docs/reference/cli.md`), and the first page's at `/muxa/docs/index.md`. A link in it goes to the Markdown copy of the page it names.
+- Each page has a Copy Markdown button above its title, which copies that Markdown copy.
+- fumadocs-mdx writes each page's Markdown from the same MDX (`includeProcessedMarkdown` in `src/lib/source.ts`). An MDX component shows in it in its Markdown form from `src/lib/markdown-components.tsx`, so a new component gets its Markdown form there too, or the copy shows its JSX tag and the HTTP test fails.
+- `src/routes/$.tsx` answers these paths before the page route, and `content-pages.ts` lists them for the prerender.
+
 ## The HTTP Test
 
 `e2e/site.test.ts` builds the site, serves `dist/client` with `wrangler dev`, and checks:
@@ -59,6 +69,7 @@ Search uses Orama over a static index.
 - `/muxa` and `/muxa/` answer 404, because the product page there belongs to the den.ai site.
 - Each page in `content/docs` answers 200 under `/muxa/docs`.
 - The search index answers and holds every page.
+- `llms.txt` lists every page, each page's Markdown copy answers with no MDX markup, and each page has its Copy Markdown button.
 - The sidebar shows Tutorial, How-to guides, Reference and Explanation, in that order.
 - The Keys page holds the first frame of the simulated screen.
 - The Limitations page holds each heading of the repo's `docs/limitations.md`, which it includes at build time.
