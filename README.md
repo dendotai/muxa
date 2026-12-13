@@ -380,7 +380,7 @@ const result = parseArguments(words.slice(1));
 
 - `shellWords` splits a command into words as a shell does, with quotes, and expands nothing.
 - `parseArguments` takes muxa's arguments without `muxa` and returns what muxa would run. It throws a `ParseError` for arguments muxa rejects.
-- `OPTIONS` lists each option muxa reads, as `muxa --help` prints it: its `long` and `short` form, its `argument`, its `description`, and its `group`, the help section that lists it. `MuxaOption` is the type of one row.
+- `OPTIONS` lists each option muxa reads, as `muxa --help` prints it: its `long` and `short` form, its `argument`, its `description`, and its `group`, the help section that lists it. `MuxaOption` is the type of one row, and `OptionName` the long name of any option.
 - The API follows semver: a change to its types is a major release.
 
 ## Contributing
