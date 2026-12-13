@@ -4,6 +4,7 @@
 @import "fumadocs-ui/css/generated/spacious.css";
 @import "@fontsource-variable/inter";
 @import "./simulated-screen.css";
+@import "./command-explainer.css";
 
 @theme inline {
   --font-sans: "Inter Variable", sans-serif;

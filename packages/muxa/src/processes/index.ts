@@ -5,9 +5,10 @@ import {
   composeProcesses,
   readComposeServices,
 } from "../compose";
-import { imageCommand, imageTabName, volumePrefix } from "../image";
+import { imageCommand, volumePrefix } from "../image";
+import { imageTabName } from "../image-name";
 import type { ParsedCommand, ReadyCheck, StartCommand } from "../parser";
-import { listText } from "../utils";
+import { depEdges, rejectLoop } from "../wait-order";
 import { type CommandInPackage, packageCommands, type WorkspaceConfig } from "../workspace";
 import { type NamedProcess, nameProcesses } from "./names";
 
@@ -171,68 +172,28 @@ function withCommand(command: string, name: string): Omit<Planned, "deps"> {
  * has or that more than one has, and on processes that wait on each other.
  */
 function startOrder(processes: Named[], cwd: string): Map<Named, Named[]> {
-  const tabNames = processes.map(({ typed }) => typed);
+  for (const entry of processes) {
+    if (entry.ready && entry.compose?.job) {
+      throw new Error(
+        `${entry.typed} takes no --ready: the processes that wait on it start once it ends`,
+      );
+    }
+  }
+  const byDep = depEdges(processes, ({ command, dir }) =>
+    dir ? `${command} in ${path.relative(cwd, dir) || "."}` : command,
+  );
   const byService = new Map(
     processes.flatMap((entry) => (entry.compose ? [[entry.compose.service, entry]] : [])),
   );
-
   const edges = new Map(
-    processes.map((entry) => {
-      if (entry.ready && entry.compose?.job) {
-        throw new Error(
-          `${entry.typed} takes no --ready: the processes that wait on it start once it ends`,
-        );
-      }
-      const fromDep = entry.deps.map((name) => {
-        const [dependency, ...others] = processes.filter(({ typed }) => typed === name);
-        if (!dependency) {
-          throw new Error(`No process '${name}' to depend on. Processes: ${listText(tabNames)}`);
-        }
-        if (others.length > 0) {
-          const commands = [dependency, ...others].map(({ command, dir }) =>
-            dir ? `${command} in ${path.relative(cwd, dir) || "."}` : command,
-          );
-          throw new Error(`More than one process '${name}' to depend on: ${listText(commands)}`);
-        }
-        return dependency;
-      });
+    processes.map((entry): [Named, Named[]] => {
       const fromServices = (entry.compose?.deps ?? []).flatMap((service) => {
         const dependency = byService.get(service);
         return dependency ? [dependency] : [];
       });
-      return [entry, [...new Set([...fromDep, ...fromServices])]];
+      return [entry, [...new Set([...(byDep.get(entry) ?? []), ...fromServices])]];
     }),
   );
-
-  const loop = findLoop(edges);
-  if (loop) {
-    const loopNames = loop.map(({ typed }) => typed);
-    throw new Error(
-      loopNames.length === 1
-        ? `${loopNames[0]} waits on itself`
-        : `${listText(loopNames)} wait on each other`,
-    );
-  }
+  rejectLoop(edges);
   return edges;
-}
-
-/** The processes of the first loop, in the order they wait on each other */
-function findLoop(edges: Map<Named, Named[]>): Named[] | undefined {
-  const done = new Set<Named>();
-  const visit = (node: Named, stack: Named[]): Named[] | undefined => {
-    const start = stack.indexOf(node);
-    if (start >= 0) return stack.slice(start);
-    if (done.has(node)) return undefined;
-    for (const next of edges.get(node) ?? []) {
-      const loop = visit(next, [...stack, node]);
-      if (loop) return loop;
-    }
-    done.add(node);
-    return undefined;
-  };
-  for (const node of edges.keys()) {
-    const loop = visit(node, []);
-    if (loop) return loop;
-  }
-  return undefined;
 }

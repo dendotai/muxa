@@ -23,6 +23,8 @@ const result = parseArguments(words.slice(1));
 | `ParsedCommand`  | One process, by its `type`: `PlainCommand`, `ScriptCommand`, `PackageCommand`, `ComposeCommand`, or `ImageCommand`. Each has its `name`, its `deps` from `--dep`, and its `ready` check from `--ready`. |
 | `ReadyCheck`     | A `--ready` check; `readyCheckText` gives it back as typed. |
 | `typedCommand`   | A command as typed, from the form dekit runs it in. |
+| `imageTabName`   | The tab name muxa gives a Docker image: the last part of its name, with no tag or digest. |
+| `dependencyError` | The error muxa stops with for the [`--dep`](/reference/cli#dep) names of a list of processes: a name no process has, a name two have, or processes that wait on each other. `undefined` when they are right. |
 | `OPTIONS`        | Each option muxa reads, as `muxa --help` prints it: its `long` and `short` form, its `argument`, its `description`, and its `group`, the help section that lists it. `MuxaOption` is the type of one row, and `OptionName` the long name of any option. |
 
 The API follows semver: a change to its types is a major release.

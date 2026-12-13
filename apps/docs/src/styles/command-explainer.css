@@ -1,0 +1,255 @@
+/* The explained command of the muxa product page, in the docs' light and dark themes. Each
+   measure of the figure counts characters, so the command and the texts share one monospace face. */
+.explained {
+  --kind-program: #7c3aed;
+  --kind-flag: #2563eb;
+  --kind-package: #c2410c;
+  --kind-run: #15803d;
+  margin: 1.5rem 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 12px;
+  background: var(--color-fd-secondary);
+  font:
+    13px / 1 ui-monospace,
+    Menlo,
+    monospace;
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+.dark .explained {
+  --kind-program: #bc8cff;
+  --kind-flag: #79c0ff;
+  --kind-package: #ffa657;
+  --kind-run: #7ee787;
+}
+
+.explained [data-kind="program"] {
+  --kind: var(--kind-program);
+}
+.explained [data-kind="flag"] {
+  --kind: var(--kind-flag);
+}
+.explained [data-kind="package"] {
+  --kind: var(--kind-package);
+}
+.explained [data-kind="run"] {
+  --kind: var(--kind-run);
+}
+.explained [data-kind="tab-name"] {
+  --kind: var(--color-fd-foreground);
+}
+
+.explained .word {
+  color: var(--kind, var(--color-fd-foreground));
+}
+
+/* Under a word the figure explains, a line in its colour, where the line to its text starts. While the figure shows, each word is a block as tall as the line, so the underline sits at a set distance from the line's bottom, whatever the font's height, and the first row's lines start on the same pixel */
+.explained .command-words .word {
+  position: relative;
+  display: var(--word-display, inline);
+  line-height: 28px;
+}
+
+.explained [data-word] {
+  transition: opacity 120ms;
+}
+
+.explained .word[data-explained]::after {
+  display: var(--figure-display, none);
+  position: absolute;
+  right: 0;
+  bottom: 5px;
+  left: 0;
+  border-bottom: 1px solid var(--kind);
+  content: "";
+}
+
+.explained-figure {
+  width: var(--figure-width, auto);
+}
+
+.explained .command {
+  display: flex;
+  padding-left: var(--figure-left-room, 0);
+  line-height: 28px;
+}
+
+.explained .prompt {
+  color: var(--color-fd-muted-foreground);
+  white-space: pre;
+  user-select: none;
+}
+
+/* The prompt and the command share one box that looks like a field at rest. Its padding sits in a negative margin, and its edge is a shadow, not a border, so the words stay over the lines drawn to them */
+.explained .command-box {
+  display: flex;
+  flex: 1;
+  margin: 0 -0.5ch;
+  padding: 0 0.5ch;
+  border-radius: 6px;
+  background: var(--color-fd-background);
+  box-shadow: 0 0 0 1px var(--color-fd-border);
+  cursor: text;
+  transition: box-shadow 120ms;
+}
+
+.explained .command-field {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 28px;
+}
+
+.explained .command-box:hover {
+  box-shadow: 0 0 0 1px var(--color-fd-muted-foreground);
+}
+
+.explained .command-box:focus-within {
+  box-shadow: 0 0 0 2px var(--color-fd-ring);
+}
+
+.explained .command-words,
+.explained .command-input {
+  grid-area: 1 / 1;
+  white-space: var(--figure-space, pre-wrap);
+  overflow-wrap: anywhere;
+}
+
+/* The field's own text is transparent: the coloured words under it show through. It lies above them, which their underlines lift, so a click places the cursor */
+.explained .command-input {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--color-fd-foreground);
+  font: inherit;
+  line-height: inherit;
+  resize: none;
+}
+
+.explained .command-input::selection {
+  background: color-mix(in srgb, var(--color-fd-primary) 30%, transparent);
+  color: transparent;
+}
+
+.explained .word-text,
+.explained .command-note,
+.explained-tabs {
+  color: var(--color-fd-muted-foreground);
+  font-size: 13px;
+}
+
+.explained .command-note {
+  margin: 0;
+  padding-left: calc(var(--figure-left-room, 0ch) + 2ch);
+  line-height: 22px;
+}
+
+.explained .command-note[data-kind="error"] {
+  color: var(--color-fd-error);
+}
+
+.explained .word-list {
+  display: var(--list-display, grid);
+  grid-template-columns: fit-content(40%) 1fr;
+  gap: 8px 2ch;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  line-height: 20px;
+}
+
+.explained .word-list li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.explained .word-list .word {
+  justify-self: end;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.explained .word-rows {
+  display: var(--wide-display, none);
+  padding-top: 8px;
+}
+
+.explained .word-rows[data-narrow] {
+  display: var(--narrow-display, none);
+}
+
+.explained .word-row {
+  position: relative;
+  height: 22px;
+}
+
+.explained .word-line,
+.explained .word-line-end {
+  position: absolute;
+  top: 0;
+  left: calc(var(--middle) * 1ch);
+  border-left: 1px solid var(--kind);
+}
+
+.explained .word-line {
+  bottom: 0;
+}
+
+.explained .word-line-end {
+  width: calc((var(--edge) - var(--middle) - 1) * 1ch);
+  height: 50%;
+  border-bottom: 1px solid var(--kind);
+  border-bottom-left-radius: 4px;
+}
+
+.explained .word-line-end[data-side="left"] {
+  left: calc((var(--edge) + 1) * 1ch);
+  /* Its right border then lies on the 1px a line above it draws with a left border, so the line does not jog where it turns */
+  width: calc((var(--middle) - var(--edge) - 1) * 1ch + 1px);
+  border-right: 1px solid var(--kind);
+  border-left: 0;
+  border-bottom-right-radius: 4px;
+  border-bottom-left-radius: 0;
+}
+
+/* A line of the first row reaches up through the field's edge onto the 1px line under its word: past the rows' 8px top padding and the 5px under the underline, then 1px */
+.explained .word-row:first-child .word-line,
+.explained .word-row:first-child .word-line-end {
+  top: -14px;
+}
+
+.explained .word-row:first-child .word-line-end {
+  height: calc(50% + 14px);
+}
+
+.explained .word-rows .word-text {
+  position: absolute;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.explained .word-text[data-side="left"] {
+  right: calc(100% - var(--edge) * 1ch);
+}
+
+.explained .word-text[data-side="right"] {
+  left: calc(var(--edge) * 1ch);
+}
+
+.explained-tabs {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--color-fd-border);
+  line-height: 20px;
+}
