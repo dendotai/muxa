@@ -1,0 +1,167 @@
+---
+title: Install muxa
+description: Install muxa globally or in a project, and fix a shell that does not find it
+---
+
+import { Tabs, Tab } from "fumadocs-ui/components/tabs";
+
+# Install muxa
+
+Install muxa globally, to run it in any directory, or in a project, so everyone on the team runs one version.
+
+## Requirements
+
+- Node.js 22.17 or later. Without Node.js, muxa runs through Bun: from a `package.json` script with `bun run`, or with `bunx`.
+- macOS or Linux, on x64 or arm64. On Windows, muxa runs in WSL (Windows Subsystem for Linux), because it runs commands with `sh`.
+
+muxa installs dekit, the program that draws its screen, as a dependency.
+
+## Globally
+
+<Tabs groupId="package-manager" persist items={["Bun", "pnpm", "npm", "Yarn"]}>
+  <Tab value="Bun">
+
+    ```bash
+    bun add -g @den-ai/muxa
+    ```
+
+  </Tab>
+  <Tab value="pnpm">
+
+    ```bash
+    pnpm add -g @den-ai/muxa
+    ```
+
+  </Tab>
+  <Tab value="npm">
+
+    ```bash
+    npm install -g @den-ai/muxa
+    ```
+
+  </Tab>
+  <Tab value="Yarn">
+
+    ```bash
+    # Yarn 1; Yarn 2 and later has no global install
+    yarn global add @den-ai/muxa
+    ```
+
+  </Tab>
+</Tabs>
+
+Check that your shell finds it:
+
+```bash
+muxa --version
+```
+
+## In a project
+
+As a dev dependency, everyone on the team runs the same version, and `package.json` scripts can call `muxa`:
+
+<Tabs groupId="package-manager" persist items={["Bun", "pnpm", "npm", "Yarn"]}>
+  <Tab value="Bun">
+
+    ```bash
+    bun add -d @den-ai/muxa
+    ```
+
+  </Tab>
+  <Tab value="pnpm">
+
+    ```bash
+    pnpm add -D @den-ai/muxa
+    ```
+
+  </Tab>
+  <Tab value="npm">
+
+    ```bash
+    npm install -D @den-ai/muxa
+    ```
+
+  </Tab>
+  <Tab value="Yarn">
+
+    ```bash
+    yarn add -D @den-ai/muxa
+    ```
+
+  </Tab>
+</Tabs>
+
+`muxa migrate` replaces the scripts of your `package.json` that start several processes with muxa commands ([`migrate`](/reference/cli#migrate)).
+
+## Without installing
+
+<Tabs groupId="package-manager" persist items={["Bun", "pnpm", "npm", "Yarn"]}>
+  <Tab value="Bun">
+
+    ```bash
+    bunx @den-ai/muxa -s frontend dev -s backend dev
+    ```
+
+  </Tab>
+  <Tab value="pnpm">
+
+    ```bash
+    pnpm dlx @den-ai/muxa -s frontend dev -s backend dev
+    ```
+
+  </Tab>
+  <Tab value="npm">
+
+    ```bash
+    npx @den-ai/muxa -s frontend dev -s backend dev
+    ```
+
+  </Tab>
+  <Tab value="Yarn">
+
+    ```bash
+    # Yarn 2 and later
+    yarn dlx @den-ai/muxa -s frontend dev -s backend dev
+    ```
+
+  </Tab>
+</Tabs>
+
+## The shell does not find muxa
+
+When `muxa --version` prints `command not found`, the global bin directory of your package manager is not in your `PATH`. Add it in your shell profile (`~/.zshrc`, `~/.bashrc`):
+
+<Tabs groupId="package-manager" persist items={["Bun", "pnpm", "npm", "Yarn"]}>
+  <Tab value="Bun">
+
+    ```bash
+    export PATH="$PATH:$(bun pm bin -g)"
+    ```
+
+  </Tab>
+  <Tab value="pnpm">
+
+    ```bash
+    export PATH="$PATH:$(pnpm bin -g)"
+    ```
+
+  </Tab>
+  <Tab value="npm">
+
+    ```bash
+    export PATH="$PATH:$(npm prefix -g)/bin"
+    ```
+
+  </Tab>
+  <Tab value="Yarn">
+
+    ```bash
+    export PATH="$PATH:$(yarn global bin)"
+    ```
+
+  </Tab>
+</Tabs>
+
+## A global install fails with a permission error
+
+The global directory of npm belongs to another user, often after an install with `sudo`. Set npm's global directory to one you own, or install Node.js with a version manager such as nvm, fnm or Volta. Do not install with `sudo`: the files it writes then block later installs.

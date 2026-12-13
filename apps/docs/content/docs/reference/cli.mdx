@@ -128,9 +128,6 @@ Run a Docker image as a process, with no Compose file, beside the other processe
 ```bash
 # Env values come before the image
 muxa -i POSTGRES_PASSWORD=password postgres:16 -s backend dev
-
-# Two of one image need a second name
-muxa -i redis:7 -i redis:7 cache
 ```
 
 - muxa runs `docker run --rm --init`, so `muxa stop` and quitting stop the container and remove it, also when the image's program ignores the stop signal.
