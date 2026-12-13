@@ -215,7 +215,7 @@
 
 .explained .word-line-end[data-side="left"] {
   left: calc((var(--edge) + 1) * 1ch);
-  /* Its right border then lies on the 1px a line above it draws with a left border, so the line does not jog where it turns */
+  /* The docs size a box with its border (Tailwind's border-box), so 1px more puts its right border on the 1px a line above it draws with a left border, and the line does not jog where it turns */
   width: calc((var(--middle) - var(--edge) - 1) * 1ch + 1px);
   border-right: 1px solid var(--kind);
   border-left: 0;
