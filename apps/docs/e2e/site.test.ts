@@ -135,6 +135,12 @@ describe("the built site", () => {
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
+  test("the Keys page holds the first frame of the simulated screen, so it shows before the page hydrates", async () => {
+    const html = await (await get(`${basePath}/reference/keys`)).text();
+    expect(html).toContain('aria-label="The muxa screen, simulated"');
+    for (const tabName of ["api:dev", "web:dev", "db"]) expect(html).toContain(` ${tabName}`);
+  });
+
   test("the Limitations page holds each heading of docs/limitations.md", async () => {
     const headings = [...limitations.matchAll(/^## (.+)$/gm)].map((match) => match[1] ?? "");
     expect(headings.length).toBeGreaterThan(0);
