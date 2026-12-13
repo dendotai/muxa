@@ -20,6 +20,20 @@ const pages = readdirSync(docsDir, { recursive: true, encoding: "utf8" })
     title: frontmatterTitle(readFileSync(join(docsDir, file), "utf8")),
   }));
 const pageUrls = pages.map((page) => page.url);
+const sections = ["Tutorial", "How-to guides", "Reference", "Explanation"];
+const limitations = readFileSync(join(appDir, "../../docs/limitations.md"), "utf8");
+
+// The text a reader sees: no tags, and the entities React writes turned back into characters
+function pageText(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&amp;", "&");
+}
 
 function frontmatterTitle(source: string): string {
   const frontmatter = source.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
@@ -123,6 +137,33 @@ describe("the built site", () => {
       internalDocumentIDStore: { internalIdToId: string[] };
     };
     expect(index.internalDocumentIDStore.internalIdToId).toEqual(expect.arrayContaining(pageUrls));
+  });
+
+  test("the sidebar shows the four sections, in order", async () => {
+    const html = await (await get(basePath)).text();
+    const sidebar = html.slice(html.indexOf("<aside"), html.indexOf("</aside>"));
+    const at = sections.map((section) => sidebar.indexOf(`>${section}<`));
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  test("the Limitations page holds each heading of docs/limitations.md", async () => {
+    const headings = [...limitations.matchAll(/^## (.+)$/gm)].map((match) => match[1] ?? "");
+    expect(headings.length).toBeGreaterThan(0);
+    const text = pageText(await (await get(`${basePath}/reference/limitations`)).text());
+    for (const heading of headings) expect(text).toContain(heading);
+  });
+
+  test("the CLI reference names every option of the options table, with its details at the anchor its row links to", async () => {
+    const html = await (await get(`${basePath}/reference/cli`)).text();
+    const text = pageText(html);
+    // The site build writes the package's `dist/`, so the table is read after it
+    const { OPTIONS } = await import("@den-ai/muxa/parser");
+    for (const option of OPTIONS) {
+      expect(text).toContain(option.long);
+      if (option.short) expect(text).toContain(option.short);
+      expect(html).toContain(`id="${option.long.slice(2)}"`);
+    }
   });
 
   // The product page at `/muxa` belongs to the den.ai site, so the docs answer nothing outside `/muxa/docs`.

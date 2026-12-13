@@ -2,14 +2,14 @@
   "title": "Documentation",
   "pages": [
     "index",
-    "---Getting Started---",
+    "---Tutorial---",
     "installation",
     "getting-started",
+    "---How-to guides---",
     "usage",
     "---Reference---",
-    "cli-reference",
-    "configuration",
-    "---Learn More---",
+    "...reference",
+    "---Explanation---",
     "architecture",
     "comparison"
   ]

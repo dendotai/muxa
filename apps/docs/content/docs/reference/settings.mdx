@@ -1,0 +1,61 @@
+---
+title: Settings
+description: Each setting of muxa, its default, and where muxa reads it
+---
+
+# Settings
+
+Settings change how muxa shows processes and how much of their output it keeps, never what runs. All are optional.
+
+## Where muxa reads them
+
+muxa reads the first of these that exists in the directory you run it from, and does not look in parent directories:
+
+| Source                     | Where the settings sit       |
+| -------------------------- | ---------------------------- |
+| `package.json`             | Under the `muxa` key         |
+| `deno.json` or `deno.jsonc` | Under the `muxa` key; the file may hold comments |
+
+```json
+{
+  "muxa": {
+    "mouseScrollSpeed": 1,
+    "processListTitle": "Dev",
+    "logs": {
+      "maxSizePerProcess": "100MB",
+      "maxSizeTotal": "500MB"
+    }
+  }
+}
+```
+
+In a directory with none of these files, muxa reads the same keys from `~/.config/muxa/settings.json` (or `$XDG_CONFIG_HOME/muxa/settings.json`), with no `muxa` key around them. A directory with one of the files never reads it.
+
+An unknown key or a bad value stops muxa before any process starts, with an error that names the key; for an unknown key, it also lists the known ones.
+
+## Keys
+
+| Key                                               | Value                     | Default                                                    |
+| ------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
+| [`mouseScrollSpeed`](#mousescrollspeed)           | Whole number of 1 or more | `5`, dekit's own default                                   |
+| [`processListTitle`](#processlisttitle)           | Non-empty string          | `name` in `package.json`, else in `deno.json` or `deno.jsonc`, else the directory name |
+| [`logs.maxSizePerProcess`](#logsmaxsizeperprocess) | Size                      | `"100MB"`; `"50MB"` from `settings.json`                   |
+| [`logs.maxSizeTotal`](#logsmaxsizetotal)           | Size                      | `"500MB"`; `"200MB"` from `settings.json`, for all such directories together |
+
+A size is a number, decimals allowed, then `KB`, `MB`, or `GB` in any case, with or without a space: `500MB`, `1.5 GB`. 1 MB is 1024 KB.
+
+### `mouseScrollSpeed`
+
+Lines to scroll per mouse or touchpad scroll event. When it is set, muxa writes it as `mouse_scroll_speed` for every process in the `dekit.yaml` it writes; your dekit config (`~/.config/dekit/config.yaml`) still applies for anything muxa does not set.
+
+### `processListTitle`
+
+The heading above the process list. It also names the runner that holds the processes, so a changed title starts a new runner. At the next start, muxa stops the runner under the old title in this directory with every process it holds, then starts the processes of the command under the new title.
+
+### `logs.maxSizePerProcess`
+
+The limit for the log files of one process. How muxa keeps it: [Size limits](/reference/log-files#size-limits).
+
+### `logs.maxSizeTotal`
+
+The limit for the log files of all processes in the directory. How muxa keeps it: [Size limits](/reference/log-files#size-limits).

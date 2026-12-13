@@ -1,0 +1,13 @@
+{
+  "title": "Reference",
+  "pages": [
+    "cli",
+    "keys",
+    "settings",
+    "log-files",
+    "exit-codes",
+    "environment-variables",
+    "limitations",
+    "parser-api"
+  ]
+}

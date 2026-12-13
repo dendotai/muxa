@@ -4,7 +4,6 @@ description: Quick start guide for using muxa
 ---
 
 import { Steps, Step } from "fumadocs-ui/components/steps";
-import { Callout } from "fumadocs-ui/components/callout";
 
 # Getting Started
 
@@ -45,10 +44,7 @@ Using flags for more control:
 muxa -c 'npm run dev' api -c 'npm run test' tests
 ```
 
-<Callout type="warning">
-  **Important**: You cannot mix these modes. Choose one style and use it consistently in a single
-  command.
-</Callout>
+A command uses one of the two modes, never both ([argument modes](/reference/cli#argument-modes)).
 
 ## Common Workflows
 
@@ -79,15 +75,7 @@ muxa -s frontend dev -s backend dev -s shared build:watch
 
 ## Interactive Features
 
-Once muxa is running, you can:
-
-- **Switch processes**: Press `j` and `k`, the arrow keys, or click
-- **Type into a process**: Press `Ctrl+A` to focus its output, and `Ctrl+A` again to go back
-- **Scroll output**: Use the mouse wheel, or `Page Up` and `Page Down`
-- **Copy text**: Press `v`
-- **Quit**: Press `q`, then `x`; `Ctrl+C` only goes to the selected process
-
-[All keys](/cli-reference#keys).
+Once muxa is running, its screen takes the [keys](/reference/keys): select a process, type into it, scroll its output, and quit.
 
 All your tools' interactive features are preserved:
 
@@ -137,4 +125,4 @@ All your tools' interactive features are preserved:
 
 - Explore [usage examples](/usage) for more patterns
 - Learn about [workspace commands](/usage#workspace-script-support) for monorepos
-- Check the [CLI reference](/cli-reference) for all options
+- Check the [CLI reference](/reference/cli) for all options

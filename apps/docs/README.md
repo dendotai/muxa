@@ -10,8 +10,8 @@ The documentation site for muxa, built with [Fumadocs](https://fumadocs.dev/) on
 ## Commands
 
 ```bash
-bun run dev      # Vite dev server
-bun run build    # prerender the site to dist/client
+bun run dev      # build packages/muxa, then start the Vite dev server
+bun run build    # build packages/muxa, then prerender the site to dist/client
 bun run preview  # build, then serve dist/client with wrangler dev
 bun run e2e      # build, serve with wrangler dev, and check the site over HTTP
 ```
@@ -23,6 +23,7 @@ The docs are served under `/muxa/docs`, set once in `base-path.ts`. The product 
 - `vite.config.ts` sets Vite's `base` from it, so every asset link carries the prefix.
 - The router and the search dialog read it as `import.meta.env.BASE_URL`.
 - Links inside the content are written from the docs root without the prefix (`/usage`); the router adds it.
+- Decision: a moved or deleted page gets no redirect, because no reader relies on an old docs address.
 - The prerender writes files without the prefix, so `assets.base_path` in `wrangler.jsonc` serves `dist/client` under `/muxa/docs`.
 
 ## Prerendering
@@ -58,9 +59,12 @@ Search uses Orama over a static index.
 - `/muxa` and `/muxa/` answer 404, because the product page there belongs to the den.ai site.
 - Each page in `content/docs` answers 200 under `/muxa/docs`.
 - The search index answers and holds every page.
+- The sidebar shows Tutorial, How-to guides, Reference and Explanation, in that order.
+- The Limitations page holds each heading of the repo's `docs/limitations.md`, which it includes at build time.
+- The CLI reference names every option of the options table that `@den-ai/muxa/parser` exports.
 - An unknown path answers 404.
 
-The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes `apps/docs/`.
+The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes a path its `paths` list names.
 
 ## Hosting
 
@@ -77,4 +81,4 @@ The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request th
 
 - Create a new `.mdx` file in `content/docs/`.
 - Add frontmatter with `title` and `description`.
-- Add the page name to `pages` in `content/docs/meta.json`.
+- Add the page name to `pages` in the `meta.json` of its directory: `content/docs/meta.json` lists the sections and their pages, and `content/docs/reference/meta.json` the Reference pages.
