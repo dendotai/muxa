@@ -60,11 +60,23 @@ Search uses Orama over a static index.
 - Each page in `content/docs` answers 200 under `/muxa/docs`.
 - The search index answers and holds every page.
 - The sidebar shows Tutorial, How-to guides, Reference and Explanation, in that order.
+- The Keys page holds the first frame of the simulated screen.
 - The Limitations page holds each heading of the repo's `docs/limitations.md`, which it includes at build time.
 - The CLI reference names every option of the options table that `@den-ai/muxa/parser` exports.
 - An unknown path answers 404.
 
 The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes a path its `paths` list names.
+
+## The Simulated Screen
+
+The Keys reference shows a simulated muxa screen, so a reader tries each key on the page that lists it. It is a copy of the one on the product page at `den.ai/muxa`, which the den.ai site builds: its rules, its component and its styles. The docs keep their own copy, which runs one fixed command with three processes.
+
+- `src/simulated-screen/` holds the rules as plain TypeScript, with no React and no DOM: the colours and cells of the grid (`styled-text.ts`), the processes and what each prints (`sample-project.ts`), what each key and click does and the frame the screen shows (`screen.ts`), and a store of one screen's state (`store.ts`). The unit tests sit beside them.
+- `src/components/simulated-screen.tsx` draws a frame, sends keys, clicks, drags and the wheel, and writes the copied text to the clipboard. `src/styles/simulated-screen.css` holds its styles.
+- The docs draw the screen inside a terminal window of their own, with a title bar, which the den.ai page does not have.
+- The Keys tables have a column In the simulator (`src/components/in-simulator.tsx`): a check mark for a key the simulator has, an empty cell for one it lacks.
+- `src/real-muxa/screen.test.ts` starts the muxa that this repo builds in a pseudo-terminal and compares its screen with the simulated one, cell by cell; its first comment lists the parts it compares. A change to muxa's screen fails it until the copy follows.
+- The root `bun run test` runs these tests, in the `docs` project of the root `vitest.config.ts`.
 
 ## Hosting
 

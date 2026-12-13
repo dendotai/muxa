@@ -5,78 +5,82 @@ description: Every key of the muxa screen, and the answers to its questions
 
 # Keys
 
-The keys of the muxa screen, which dekit draws with its own default keys. To try them before you install muxa, open the simulated screen on [den.ai/muxa](https://den.ai/muxa) with **Try it yourself**.
+The keys of the muxa screen, which dekit draws with its own default keys.
+
+<SimulatedScreen />
+
+The simulator above runs `muxa -s api dev -s web dev -c 'docker compose up postgres' db` in a sample project, with no real process. Click it, or move to it with `Tab`, and try a key of the tables below: their column In the simulator says which keys it has.
 
 ## Process list
 
 These keys act while the process list has focus.
 
-| Key                                  | Effect                                                         |
-| ------------------------------------ | -------------------------------------------------------------- |
-| `j`, `Down`, `k`, `Up`, or a click   | Select the next or the previous process                        |
-| `Alt+1` ... `Alt+8`                  | Select the first to the eighth process                         |
-| `h`, `Left`, `l`, `Right`            | Collapse or expand a group of the list                         |
-| `H`, `L`                             | Collapse or expand every group                                 |
-| `s`, `x`, `r`                        | Start, stop, restart the selected process                      |
-| `X`, `R`                             | Kill the selected process, or restart it by force              |
-| `a`, `C`, `d`, `e`                   | Add, duplicate, remove, edit a process                         |
-| `Space`, or a right click            | The menu of the selected process                               |
-| `K`, `J`                             | Move the selected process up or down in its group              |
-| `y`                                  | Copy the command of the selected process                       |
-| `Ctrl+C`                             | Send `Ctrl+C` to the selected process                          |
-| `Ctrl+Y`, `Ctrl+E`                   | Scroll the output 3 lines up or down                           |
-| `Ctrl+U`, `Ctrl+D`                   | Scroll the output half a screen up or down                     |
-| `Page Up`, `Page Down`               | Scroll the output a screen up or down                          |
-| `End`                                | Scroll the output to the bottom                                |
-| `z`                                  | Show only the output                                           |
-| `v`                                  | [Copy mode](#copy-mode)                                        |
-| `p`                                  | All commands                                                   |
-| `P`                                  | The runners of other directories                               |
-| `?`                                  | Show or hide the list of keys                                  |
-| `q`, `Q`                             | The [quit menu](#quit-menu)                                    |
+| Key                                | Effect                                            | <InSimulatorHeader /> |
+| ---------------------------------- | ------------------------------------------------- | :-------------------: |
+| `j`, `Down`, `k`, `Up`, or a click | Select the next or the previous process           | <InSimulator has />   |
+| `Alt+1` ... `Alt+8`                | Select the first to the eighth process            | <InSimulator />       |
+| `h`, `Left`, `l`, `Right`          | Collapse or expand a group of the list            | <InSimulator />       |
+| `H`, `L`                           | Collapse or expand every group                    | <InSimulator />       |
+| `s`, `x`, `r`                      | Start, stop, restart the selected process         | <InSimulator has />   |
+| `X`, `R`                           | Kill the selected process, or restart it by force | <InSimulator />       |
+| `a`, `C`, `d`, `e`                 | Add, duplicate, remove, edit a process            | <InSimulator />       |
+| `Space`, or a right click          | The menu of the selected process                  | <InSimulator />       |
+| `K`, `J`                           | Move the selected process up or down in its group | <InSimulator />       |
+| `y`                                | Copy the command of the selected process          | <InSimulator />       |
+| `Ctrl+C`                           | Send `Ctrl+C` to the selected process             | <InSimulator />       |
+| `Ctrl+Y`, `Ctrl+E`                 | Scroll the output 3 lines up or down              | <InSimulator />       |
+| `Ctrl+U`, `Ctrl+D`                 | Scroll the output half a screen up or down        | <InSimulator />       |
+| `Page Up`, `Page Down`             | Scroll the output a screen up or down             | <InSimulator has />   |
+| `End`                              | Scroll the output to the bottom                   | <InSimulator has />   |
+| `z`                                | Show only the output                              | <InSimulator has />   |
+| `v`                                | [Copy mode](#copy-mode)                           | <InSimulator has />   |
+| `p`                                | All commands                                      | <InSimulator />       |
+| `P`                                | The runners of other directories                  | <InSimulator />       |
+| `?`                                | Show or hide the list of keys                     | <InSimulator />       |
+| `q`, `Q`                           | The [quit menu](#quit-menu)                       | `q` only              |
 
 The mouse wheel scrolls the output by [`mouseScrollSpeed`](/reference/settings#mousescrollspeed) lines.
 
 ## Output
 
-While the output has focus, every key goes to the process, except `Ctrl+A` and the key after it:
+While the output has focus, every key goes to the process, except `Ctrl+A` and the key after it. In the simulator, these keys reach no process.
 
-| Key                          | Effect                                                     |
-| ---------------------------- | ---------------------------------------------------------- |
-| `Ctrl+A`, then `Tab`         | Switch focus between the process list and the output       |
-| `Ctrl+A`, then `h` or `l`    | Focus the process list or the output                       |
-| `Ctrl+A`, then `j` or `k`    | Select the next or the previous process                    |
-| `Ctrl+A`, then `1` ... `9`   | Select the first to the ninth process                      |
-| `Ctrl+A`, then `z`           | Show only the output, or the list again                    |
-| `Ctrl+A`, then `[`           | [Copy mode](#copy-mode)                                    |
-| `Ctrl+A`, then `:`           | All commands                                               |
-| `Ctrl+A`, then `s`           | The runners of other directories                           |
-| `Ctrl+A`, then `?`           | Show or hide the list of keys                              |
-| `Ctrl+A`, then `d`           | Detach                                                     |
-| `Ctrl+A`, then `q`           | The [quit menu](#quit-menu)                                |
-| `Ctrl+A`, then `t` and a key | The key of the process list for the selected process, as `Ctrl+A` `t` `r` restarts it |
-| `Ctrl+A`, then `Ctrl+A`      | Send `Ctrl+A` to the process                               |
+| Key                          | Effect                                                                                | <InSimulatorHeader /> |
+| ---------------------------- | ------------------------------------------------------------------------------------- | :-------------------: |
+| `Ctrl+A`, then `Tab`         | Switch focus between the process list and the output                                  | <InSimulator has />   |
+| `Ctrl+A`, then `h` or `l`    | Focus the process list or the output                                                  | <InSimulator has />   |
+| `Ctrl+A`, then `j` or `k`    | Select the next or the previous process                                               | <InSimulator has />   |
+| `Ctrl+A`, then `1` ... `9`   | Select the first to the ninth process                                                 | <InSimulator />       |
+| `Ctrl+A`, then `z`           | Show only the output, or the list again                                               | <InSimulator has />   |
+| `Ctrl+A`, then `[`           | [Copy mode](#copy-mode)                                                               | <InSimulator has />   |
+| `Ctrl+A`, then `:`           | All commands                                                                          | <InSimulator />       |
+| `Ctrl+A`, then `s`           | The runners of other directories                                                      | <InSimulator />       |
+| `Ctrl+A`, then `?`           | Show or hide the list of keys                                                         | <InSimulator />       |
+| `Ctrl+A`, then `d`           | Detach                                                                                | <InSimulator has />   |
+| `Ctrl+A`, then `q`           | The [quit menu](#quit-menu)                                                           | <InSimulator has />   |
+| `Ctrl+A`, then `t` and a key | The key of the process list for the selected process, as `Ctrl+A` `t` `r` restarts it | <InSimulator />       |
+| `Ctrl+A`, then `Ctrl+A`      | Send `Ctrl+A` to the process                                                          | <InSimulator />       |
 
 A click on the output focuses it. The `Ctrl+A` keys work while the process list has focus too.
 
 ## Copy mode
 
-| Key                            | Effect                          |
-| ------------------------------ | ------------------------------- |
-| `h`, `j`, `k`, `l`, the arrows | Move                            |
-| `v`                            | Set the end of the selection    |
-| `c`                            | Copy the selection              |
-| `Esc`                          | Leave copy mode                 |
+| Key                            | Effect                       | <InSimulatorHeader /> |
+| ------------------------------ | ---------------------------- | :-------------------: |
+| `h`, `j`, `k`, `l`, the arrows | Move                         | <InSimulator has />   |
+| `v`                            | Set the end of the selection | <InSimulator has />   |
+| `c`                            | Copy the selection           | <InSimulator has />   |
+| `Esc`                          | Leave copy mode              | <InSimulator has />   |
 
 The scroll keys of the process list work in copy mode too.
 
 ## Quit menu
 
-| Key after `q` | Effect                                                                    |
-| ------------- | ------------------------------------------------------------------------- |
-| `x` or `s`    | Quit: stop every process and exit                                         |
-| `d`           | Detach: exit and leave every process running                              |
-| `r`           | Switch project: open the screen of a runner in another directory          |
+| Key after `q` | Effect                                                           | <InSimulatorHeader /> |
+| ------------- | ---------------------------------------------------------------- | :-------------------: |
+| `x` or `s`    | Quit: stop every process and exit                                | <InSimulator has />   |
+| `d`           | Detach: exit and leave every process running                     | <InSimulator has />   |
+| `r`           | Switch project: open the screen of a runner in another directory | <InSimulator />       |
 
 After Detach, muxa prints the names of the processes that keep running, such as `web and api keep running. Run muxa here to open them again.` `muxa` in the same directory then opens the screen on them, and [`muxa logs`](/reference/cli#logs) reads their output while no screen is open.
 
