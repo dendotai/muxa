@@ -11,19 +11,19 @@ The documentation site for muxa, built with [Fumadocs](https://fumadocs.dev/) on
 
 ```bash
 bun run dev      # Vite dev server
-bun run build    # prerender the site and stage it in dist/site
-bun run preview  # build, then serve dist/site with wrangler dev
+bun run build    # prerender the site to dist/client
+bun run preview  # build, then serve dist/client with wrangler dev
 bun run e2e      # build, serve with wrangler dev, and check the site over HTTP
 ```
 
 ## Base Path
 
-The docs are served under `/muxa/docs`, set once in `base-path.ts`. The product page takes `/muxa` later, in its own app ([issue #102](https://github.com/dendotai/muxa/issues/102)), so Fumadocs styles and layouts never reach it.
+The docs are served under `/muxa/docs`, set once in `base-path.ts`. The product page at `/muxa` is part of the den.ai site, not of this repo ([issue #102](https://github.com/dendotai/muxa/issues/102)).
 
 - `vite.config.ts` sets Vite's `base` from it, so every asset link carries the prefix.
 - The router and the search dialog read it as `import.meta.env.BASE_URL`.
 - Links inside the content are written from the docs root without the prefix (`/usage`); the router adds it.
-- The prerender writes files without the prefix, so `scripts/stage-wrangler-assets.ts` copies `dist/client` to `dist/site/muxa/docs/`. Until the product page exists, it also writes `dist/site/_redirects`, which sends `/muxa` to `/muxa/docs` with a 302.
+- The prerender writes files without the prefix, so `assets.base_path` in `wrangler.jsonc` serves `dist/client` under `/muxa/docs`.
 
 ## Prerendering
 
@@ -53,9 +53,9 @@ Search uses Orama over a static index.
 
 ## The HTTP Test
 
-`e2e/site.test.ts` builds the site, serves `dist/site` with `wrangler dev`, and checks:
+`e2e/site.test.ts` builds the site, serves `dist/client` with `wrangler dev`, and checks:
 
-- `/muxa` and `/muxa/` redirect to `/muxa/docs`.
+- `/muxa` and `/muxa/` answer 404, because the product page there belongs to the den.ai site.
 - Each page in `content/docs` answers 200 under `/muxa/docs`.
 - The search index answers and holds every page.
 - An unknown path answers 404.

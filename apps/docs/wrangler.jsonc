@@ -2,16 +2,18 @@
   "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
   "name": "muxa-prod",
   "compatibility_date": "2026-12-03",
-  // `den.ai/muxa*` would also claim `den.ai/muxapp` and every other path that starts with `/muxa`.
+  // The product page at `den.ai/muxa` belongs to the den.ai site. `den.ai/muxa/docs*` would also claim `den.ai/muxa/docsearch` and every other path that starts with `/muxa/docs`.
   "routes": [
-    { "pattern": "den.ai/muxa", "zone_name": "den.ai" },
-    { "pattern": "den.ai/muxa/*", "zone_name": "den.ai" }
+    { "pattern": "den.ai/muxa/docs", "zone_name": "den.ai" },
+    { "pattern": "den.ai/muxa/docs/*", "zone_name": "den.ai" }
   ],
   "workers_dev": false,
   "preview_urls": false,
   "assets": {
-    "directory": "./dist/site",
-    // Serves `docs/index.html` at `/muxa/docs` with no trailing-slash redirect, so page addresses keep the shape crawled links use.
+    // The prerender writes the docs without the base path in their file paths, while every link carries it.
+    "directory": "./dist/client",
+    "base_path": "/muxa/docs",
+    // Serves `index.html` at `/muxa/docs` with no trailing-slash redirect, so page addresses keep the shape crawled links use.
     "html_handling": "drop-trailing-slash"
   }
 }

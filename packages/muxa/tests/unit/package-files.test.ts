@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { expect, test } from "vitest";
+import { OPTIONS } from "@/options";
 import { parseArguments } from "@/parser";
 import { shellWords } from "@/shell";
 
@@ -26,6 +27,7 @@ test("the npm package holds only what a user of the CLI and of its parser needs"
     "dist/exports/parser.d.ts",
     "dist/exports/parser.js",
     "dist/index.js",
+    "dist/options.d.ts",
     "dist/parser.d.ts",
     "dist/shell.d.ts",
     "package.json",
@@ -59,4 +61,5 @@ test("@den-ai/muxa/parser reads a command line as muxa's source does", async () 
   expect(built.parseArguments(shellWords(text).slice(1))).toEqual(
     parseArguments(shellWords(text).slice(1)),
   );
+  expect(built.OPTIONS).toEqual(OPTIONS);
 });

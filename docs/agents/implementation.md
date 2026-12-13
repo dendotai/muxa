@@ -4,7 +4,7 @@ How muxa's code is built: its dependencies, its shared utilities, and how it pas
 
 ## Dependencies
 
-muxa's only runtime dependency is `@dekit/cli`. The build bundles every other package into `dist/index.js`, `@den-ai/yeah-no` for the confirmation prompt (ADR 0012), `jsonc-parser` for `deno.json` and `deno.jsonc` (ADR 0001) and for the line of a key in a `package.json`, and `yaml` for `pnpm-workspace.yaml` included. Workspace patterns go through Node's `fs.globSync`, which is why `engines.node` starts at 22.17.0. muxa parses its arguments with no CLI framework (`packages/muxa/src/parser.ts`).
+muxa's only runtime dependency is `@dekit/cli`. The build bundles every other package into `dist/index.js`, `@den-ai/yeah-no` for the confirmation prompt (ADR 0012), `jsonc-parser` for `deno.json` and `deno.jsonc` (ADR 0001) and for the line of a key in a `package.json`, and `yaml` for `pnpm-workspace.yaml` included. Workspace patterns go through Node's `fs.globSync`, which is why `engines.node` starts at 22.17.0. muxa parses its arguments with no CLI framework (`packages/muxa/src/parser.ts`). `OPTIONS` in `packages/muxa/src/options.ts` lists each option once: the parser takes its option words from it, `muxa --help` prints its options sections from it, and `@den-ai/muxa/parser` exports it. A new option gets its row there, and `packages/muxa/tests/unit/options.test.ts` fails on a row with no command line that uses it, and on an option word in `parser.ts` the table lacks.
 
 After the bundle, the build writes `packages/muxa/LICENSE.md`, the licence file the npm package ships: muxa's licence and the licence of each bundled package, read from `dist/index.js` (`release/write-package-license.mjs`).
 
