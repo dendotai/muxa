@@ -3,5 +3,6 @@
   { "file": ".github/workflows/release.yml", "depName": "semantic-release" },
   { "file": ".github/workflows/ci.yml", "depName": "node" },
   { "file": ".github/workflows/ci.yml", "depName": "ubuntu" },
-  { "file": ".github/workflows/ci.yml", "depName": "macos" }
+  { "file": ".github/workflows/ci.yml", "depName": "macos" },
+  { "file": ".github/workflows/e2e.yml", "depName": "lycheeverse/lychee" }
 ]
