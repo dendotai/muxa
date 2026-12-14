@@ -20,7 +20,7 @@ npm install -g @den-ai/muxa
 
 ## Docs
 
-- Tutorial: [Your first run](https://den.ai/muxa/docs/tutorial)
+- Tutorial: [Your first run](https://den.ai/muxa/docs/tutorial-gone)
 - How-to guides:
   - [Run workspace scripts in a monorepo](https://den.ai/muxa/docs/guides/workspace-scripts)
   - [Start processes in order](https://den.ai/muxa/docs/guides/start-order)
