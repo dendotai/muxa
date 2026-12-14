@@ -4,7 +4,8 @@ import type { ControlVerb, RunnerProcess, RunnerWatchHandlers } from "@/runner";
 
 /**
  * A runner whose `watch` sends the task changes a test gives, which records the commands it gets,
- * and which counts its stops
+ * and which counts its stops. Its `processes` are the last ones sent, and a stop with a wait ends
+ * as `stopOutcome` says.
  */
 export interface FakeRunner extends MuxadRunner, ControlRunner {
   stops: number;
@@ -18,9 +19,15 @@ export interface FakeRunner extends MuxadRunner, ControlRunner {
 }
 
 export function fakeRunner(
-  options: { onControl?: (verb: ControlVerb, taskPath: string) => void } = {},
+  options: {
+    onControl?: (verb: ControlVerb, taskPath: string) => void;
+    stopOutcome?: "down" | "needed" | "late" | Error;
+    /** The processes before the first one sent */
+    running?: RunnerProcess[];
+  } = {},
 ): FakeRunner {
   let handlers: RunnerWatchHandlers | undefined;
+  let last = options.running;
   const runner: FakeRunner = {
     stops: 0,
     commands: [],
@@ -35,10 +42,18 @@ export function fakeRunner(
       runner.commands.push(`${verb} ${taskPath}`);
       options.onControl?.(verb, taskPath);
     },
+    stopAndWait(taskPath) {
+      runner.commands.push(`stop ${taskPath}`);
+      const outcome = options.stopOutcome ?? "down";
+      if (outcome instanceof Error) throw outcome;
+      return outcome;
+    },
+    processes: () => last,
     stop() {
       runner.stops++;
     },
     send(...processes: RunnerProcess[]) {
+      last = processes;
       handlers?.onChange(processes);
     },
     refuse(message: string) {

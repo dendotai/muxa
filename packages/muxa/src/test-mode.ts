@@ -1,5 +1,13 @@
+import { unwrittenStartLogFiles } from "./log-dir";
 import { type Dekit, type DekitResult, dekitCommandLine, realDekit, stopRunner } from "./runner";
+import type { StartFiles } from "./start";
 import type { Output } from "./utils";
+
+/** Test mode starts nothing, so a start names its log files and writes neither them nor muxad's files */
+export const testModeStartFiles: StartFiles = {
+  openLogFiles: (layout, started, limits) => unwrittenStartLogFiles(layout, started, limits),
+  startMuxad: () => undefined,
+};
 
 /**
  * Test mode's dekit: reads go to the real dekit, so a test can drive a runner it started; each

@@ -60,7 +60,7 @@ describe("A start in a directory whose runner runs", () => {
     const { cwd } = createProjectWithRunner();
     const result = await runMuxa(["-c", "sleep 60", "web"], { cwd });
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`${QUESTION} (y/N) N`);
+    expect(result.stdout).toContain(`${QUESTION} (y/N)`);
     expect(dekitTasksOf(result.stdout)).toBeNull();
   });
 

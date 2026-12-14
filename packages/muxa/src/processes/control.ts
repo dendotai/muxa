@@ -23,11 +23,8 @@ const LIMIT_MS = 30_000;
 /** dekit runs the command of this run: every start passes `starting`, and a job ends `done` */
 const STARTED: TaskState[] = ["starting", "running", "ready", "done"];
 
-/** No run goes on: `stopping` is left out, because a stop marks the process not live while it stops */
-const DOWN: TaskState[] = ["idle", "exited", "done"];
-
 /** What `controlProcess` needs of a runner */
-export type ControlRunner = Pick<Runner, "watch" | "control">;
+export type ControlRunner = Pick<Runner, "watch" | "control" | "stopAndWait" | "processes">;
 
 /**
  * Restart, stop, or start the process of this name in the runner of `cwd`, through dekit's command
@@ -91,22 +88,71 @@ interface ControlWaitOptions {
   onWaiting(deps: string[]): void;
 }
 
+/** What the watch saw of the process since muxa sent the command */
+interface Seen {
+  /** The state when muxa sent it */
+  before: TaskState;
+  state: TaskState;
+  /** It left the started states since */
+  wentDown: boolean;
+  /** It moved into `starting` since */
+  newRun: boolean;
+}
+
+/** When the process is where the verb sends it */
+const REACHED: Record<Exclude<ControlVerb, "stop">, (seen: Seen) => boolean> = {
+  // dekit sends no event for a process that runs already
+  start: ({ state }) => STARTED.includes(state),
+  // A job that ended goes from `done` to `starting` with no down state between
+  restart: ({ before, state, wentDown, newRun }) =>
+    STARTED.includes(state) && (!STARTED.includes(before) || wentDown || newRun),
+};
+
 /**
- * Send the command once the watch has the processes as they are, then resolve when the events show
- * the process in the verb's state. The watch starts first, because a process that exits at once
- * would otherwise leave no trace of its start.
+ * Send the command, then resolve once the process is in the verb's state. A stop waits through
+ * dekit's own wait. A restart or a start sends the command once the watch has the processes as they
+ * are, because a process that exits at once would otherwise leave no trace of its start.
  */
-export function controlAndWait(
+export async function controlAndWait(
   runner: ControlRunner,
   verb: ControlVerb,
+  taskPath: string,
+  options: ControlWaitOptions,
+): Promise<void> {
+  if (verb === "stop") stopAndWait(runner, taskPath, options);
+  else await watchUntilReached(runner, verb, taskPath, options);
+}
+
+function stopAndWait(
+  runner: ControlRunner,
+  taskPath: string,
+  { name, limitMs }: ControlWaitOptions,
+): void {
+  let outcome: ReturnType<ControlRunner["stopAndWait"]>;
+  try {
+    outcome = runner.stopAndWait(taskPath, limitMs);
+  } catch (error) {
+    throw unreachable(name, formatError(error));
+  }
+  if (outcome === "late") throw new Error(`'${name}' did not stop within ${limitMs / 1000} s.`);
+  if (outcome === "needed") {
+    const needers = (runner.processes() ?? []).filter(
+      (each) => each.live && each.deps?.includes(taskPath),
+    );
+    const because =
+      needers.length > 0 ? `, because ${quoted(needers.map((each) => each.name))} needs it` : "";
+    throw new Error(`'${name}' started again${because}.`);
+  }
+}
+
+function watchUntilReached(
+  runner: ControlRunner,
+  verb: Exclude<ControlVerb, "stop">,
   taskPath: string,
   { name, limitMs, onWaiting }: ControlWaitOptions,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    let sent = false;
-    let wasStarted = false;
-    let wentDown = false;
-    let lastState: TaskState | undefined;
+    let seen: Seen | undefined;
     let waitsFor: string[] | undefined;
     let close: (() => void) | undefined;
     let ended = false;
@@ -119,12 +165,10 @@ export function controlAndWait(
       if (error) reject(error);
       else resolve();
     };
-    const unreachable = (detail?: string) =>
-      new Error(`muxa cannot reach the muxa that runs '${name}'${detail ? `: ${detail}` : "."}`);
 
     const timer = setTimeout(() => {
-      if (!sent) {
-        end(unreachable());
+      if (!seen) {
+        end(unreachable(name));
         return;
       }
       const held = waitsFor ? `, because it waits for ${quoted(waitsFor)}` : "";
@@ -133,48 +177,28 @@ export function controlAndWait(
 
     const onChange = (processes: RunnerProcess[]) => {
       const process = processes.find((each) => each.taskPath === taskPath);
-      if (!sent) {
+      if (!seen) {
         if (!process) {
           end(new Error(`No muxa in this directory runs '${name}'. Start it with muxa first.`));
           return;
         }
-        sent = true;
-        wasStarted = STARTED.includes(process.state);
-        lastState = process.state;
+        seen = { before: process.state, state: process.state, wentDown: false, newRun: false };
         try {
           runner.control(verb, taskPath);
         } catch (error) {
-          end(unreachable(formatError(error)));
+          end(unreachable(name, formatError(error)));
           return;
         }
-        // dekit sends no event for a process already in the state
-        if (verb === "start" && wasStarted) end();
-        else if (verb === "stop" && DOWN.includes(process.state)) end();
-        else if (verb !== "stop") reportHolders(process, processes);
-        return;
+      } else {
+        if (!process) return;
+        seen = {
+          ...seen,
+          state: process.state,
+          wentDown: seen.wentDown || !STARTED.includes(process.state),
+          newRun: seen.newRun || (process.state === "starting" && seen.state !== "starting"),
+        };
       }
-      if (!process) return;
-
-      const started = STARTED.includes(process.state);
-      if (!started) wentDown = true;
-      // A job that ended goes from `done` to `starting` with no down state between
-      const newRun = process.state === "starting" && lastState !== "starting";
-      lastState = process.state;
-
-      if (verb === "stop") {
-        if (DOWN.includes(process.state)) end();
-        else if (wentDown && started) {
-          const needers = processes.filter((each) => each.live && each.deps?.includes(taskPath));
-          const because =
-            needers.length > 0
-              ? `, because ${quoted(needers.map((each) => each.name))} needs it`
-              : "";
-          end(new Error(`'${name}' started again${because}.`));
-        }
-        return;
-      }
-
-      if (started && (verb === "start" || wentDown || !wasStarted || newRun)) end();
+      if (REACHED[verb](seen)) end();
       else reportHolders(process, processes);
     };
 
@@ -190,10 +214,13 @@ export function controlAndWait(
       onWaiting(holding);
     };
 
-    close = runner.watch({ onChange, onError: (message) => end(unreachable(message)) });
+    close = runner.watch({ onChange, onError: (message) => end(unreachable(name, message)) });
     // A watch that ended at once, from its first event, closes itself here
     if (ended) close();
   });
 }
+
+const unreachable = (name: string, detail?: string) =>
+  new Error(`muxa cannot reach the muxa that runs '${name}'${detail ? `: ${detail}` : "."}`);
 
 const quoted = (names: string[]) => names.map((name) => `'${name}'`).join(", ");

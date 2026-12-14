@@ -33,10 +33,10 @@ export interface Process {
   deps: string[];
   ready?: ReadyCheck;
   /**
-   * A Compose service's own check, when no `--ready` is typed: muxa makes it the `ready` only while
+   * Its `ready` is its Compose service's own check, not a typed `--ready`: muxa gives it only while
    * a process waits on the service (ADR 0013)
    */
-  composeCheck?: ReadyCheck;
+  ownReadyCheck?: true;
   /** A Compose service that no `-d` names: a named Compose service needs it */
   added: boolean;
   /** A Compose service that must complete successfully: its dependents wait for it to end */
@@ -123,7 +123,7 @@ export function planProcesses(
       ...rest,
       deps: (waitsOn.get(named) ?? []).map(({ taskPath }) => taskPath),
       ...(ready && { ready }),
-      ...(!rest.ready && composed?.ready && { composeCheck: composed.ready }),
+      ...(ready && !rest.ready && { ownReadyCheck: true }),
       added: composed?.added ?? false,
       job: composed?.job ?? false,
     };

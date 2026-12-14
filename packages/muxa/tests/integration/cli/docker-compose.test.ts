@@ -57,7 +57,7 @@ describe("muxa -d, Docker Compose services", () => {
         label: "db *",
         cmd: up("db"),
         ready: { log: "Attaching to db-1" },
-        tags: ["added-dependency"],
+        tags: ["added-dependency", "own-ready-check"],
         log: { file: path.join(dir, ".muxa/logs/db.log"), mode: "append" },
       }),
     ]);

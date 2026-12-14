@@ -20,7 +20,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { composeCommand } from "@/compose";
 import { runMuxad } from "@/muxad";
-import { runStart } from "@/start";
+import { realStartFiles, runStart } from "@/start";
+import { testModeStartFiles } from "@/test-mode";
 
 beforeEach(() => {
   // The start adds its Log directory to the log directory list in the user's state directory
@@ -52,6 +53,7 @@ const start = async (
     ...context,
     forceColor: undefined,
     skipLogsLineQuestion: true,
+    startFiles: testMode ? testModeStartFiles : realStartFiles,
   });
   return { code, lines: context.lines };
 };
@@ -127,9 +129,30 @@ describe("a second start", () => {
 
     it("asks nothing when no process waits on it any more", async () => {
       const { cwd, root } = projectDir();
-      const dekit = runningDb(cwd, root, { ready: { log: "Attaching to db-1" } });
+      const dekit = runningDb(cwd, root, {
+        ready: { log: "Attaching to db-1" },
+        tags: ["own-ready-check"],
+      });
       const { lines } = await startWithDocker(cwd, ["-d", "db"], dekit);
       expect(asks(lines)).toEqual([]);
+    });
+
+    it("asks the replace question when a typed --ready equal to its own check is left out", async () => {
+      const { cwd, root } = projectDir();
+      const dekit = runningDb(cwd, root, { ready: { log: "Attaching to db-1" } });
+      const { lines } = await startWithDocker(cwd, ["-d", "db"], dekit);
+      expect(asks(lines)).toHaveLength(1);
+    });
+
+    it("tags its task when a process waits on it, so a later start knows the check", async () => {
+      const { cwd, root } = projectDir();
+      const dekit = scriptedDekit();
+      await withFakeDocker(services, (PATH) => {
+        vi.stubEnv("PATH", PATH);
+        return start(cwd, ["-d", "db", "-d", "api"], dekit);
+      });
+      expect(writtenConfig(dekit, root).tasks.db.tags).toEqual(["own-ready-check"]);
+      expect(writtenConfig(dekit, root).tasks.api.tags).toBeUndefined();
     });
 
     it("asks the replace question when a --ready typed before is left out", async () => {
@@ -450,6 +473,7 @@ describe("a start with no terminal on its input", () => {
         ...context,
         forceColor: undefined,
         skipLogsLineQuestion: true,
+        startFiles: realStartFiles,
       }),
     ).rejects.toThrow("Stdin is not a tty.");
     expect(dekit.calls).toEqual([]);

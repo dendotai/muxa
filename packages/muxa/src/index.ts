@@ -10,8 +10,8 @@ import { optionsHelp } from "./options";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./processes";
 import { MUXAD_ENV, realDekit, runnerAt } from "./runner";
-import { checkNestedExecution, runStart } from "./start";
-import { testModeDekit } from "./test-mode";
+import { checkNestedExecution, realStartFiles, runStart } from "./start";
+import { testModeDekit, testModeStartFiles } from "./test-mode";
 import { formatError } from "./utils";
 import { discoverWorkspaces, formatWorkspaceList } from "./workspace";
 
@@ -69,8 +69,11 @@ async function main() {
             ...context,
             // Only a start gets test mode's dekit, so muxa restart, stop, and start act on the runner
             dekit: context.testMode ? testModeDekit(context.output) : context.dekit,
+            startFiles: context.testMode ? testModeStartFiles : realStartFiles,
             forceColor: process.env.FORCE_COLOR,
-            skipLogsLineQuestion: Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION),
+            // A No would write the declined file into the test's directory
+            skipLogsLineQuestion:
+              Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION) || !context.interactive,
           }),
         );
       }

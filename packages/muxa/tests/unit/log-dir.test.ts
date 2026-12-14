@@ -15,6 +15,7 @@ import {
   openStartLogFiles,
   readCurrentRun,
   startRun,
+  unwrittenStartLogFiles,
 } from "@/log-dir";
 
 const KB = 1024;
@@ -157,8 +158,8 @@ describe("openStartLogFiles", () => {
     error: (line: string) => lines.push(`error: ${line}`),
   };
   const limits = { maxSizePerProcess: 2 * KB, maxSizeTotal: 4 * KB };
-  const open = (testMode = false) =>
-    openStartLogFiles(layout, [{ typed: "web", taskPath: "web" }], limits, { output, testMode });
+  const started = [{ typed: "web", taskPath: "web" }];
+  const open = () => openStartLogFiles(layout, started, limits, output);
 
   beforeEach(() => {
     lines = [];
@@ -198,7 +199,7 @@ describe("openStartLogFiles", () => {
   });
 
   it("in test mode, writes nothing and still names the log file of each process", () => {
-    const logFiles = open(true);
+    const logFiles = unwrittenStartLogFiles(layout, started, limits);
 
     expect(fs.existsSync(dir)).toBe(false);
     expect(readLogDirList()).toEqual([]);
