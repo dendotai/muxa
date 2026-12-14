@@ -1,3 +1,4 @@
+import { pages, pageTree } from "virtual:page-data";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { DocsLayout } from "fumadocs-ui/layouts/spacious";
 import { DocsBody, DocsPage, MarkdownCopyButton } from "fumadocs-ui/layouts/spacious/page";
@@ -7,7 +8,7 @@ import { useMDXComponents } from "@/components/mdx";
 import { agentFiles } from "@/lib/agent-files";
 import { baseOptions } from "@/lib/layout.shared";
 import { markdownCopyPath } from "@/lib/markdown-links";
-import { docs, source } from "@/lib/source";
+import { docsClient } from "@/lib/source";
 
 export const Route = createFileRoute("/$")({
   server: {
@@ -18,17 +19,12 @@ export const Route = createFileRoute("/$")({
     },
   },
   component: Page,
-  // The loader runs in the browser too, not in a server function: the static server functions of TanStack Start fetch their data from `/__tsr/` at the host root, outside the base path.
   loader: async ({ params }) => {
-    const page = source.getPage(params._splat?.split("/").filter(Boolean) ?? []);
+    const url = `/${params._splat?.split("/").filter(Boolean).join("/") ?? ""}`;
+    const page = pages[url];
     if (!page) throw notFound();
-    await docs.getPage(page.path)?.preload();
-    return {
-      path: page.path,
-      markdownUrl: markdownCopyPath(page.url),
-      title: page.data.title,
-      description: page.data.description,
-    };
+    await docsClient.getPage(page.path)?.preload();
+    return { ...page, markdownUrl: markdownCopyPath(url) };
   },
   head: ({ loaderData }) => ({
     meta: loaderData
@@ -44,7 +40,7 @@ export const Route = createFileRoute("/$")({
 
 // Each content file opens with its own `#` heading, so the page renders no title of its own.
 function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
-  const page = docs.getPage(path);
+  const page = docsClient.getPage(path);
   if (!page) throw new Error(`unknown page: ${path}`);
   const { toc } = use(page.load());
   const MDX = page.body;
@@ -58,13 +54,12 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
   );
 }
 
-// The sidebar tree is built here, not passed through the loader as the Fumadocs template does: `source.serializePageTree()` renders it with React's server renderer, which the browser would then download on the first click.
 function Page() {
   const { path, markdownUrl } = Route.useLoaderData();
   return (
     <DocsLayout
       {...baseOptions()}
-      tree={source.getPageTree()}
+      tree={pageTree}
       slots={{ actions: Actions, themeSwitch: ThemeSwitch }}
     >
       <Suspense>

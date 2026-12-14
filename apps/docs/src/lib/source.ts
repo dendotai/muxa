@@ -20,6 +20,9 @@ export const docs = defineDocs({
   },
 });
 
+/** The compiled content of each page, for the browser; frontmatter and meta files come from `virtual:page-data` */
+export const docsClient = docs.client();
+
 export const source = loader({
   source: docs.toFumadocsSource(),
   baseUrl: "/",

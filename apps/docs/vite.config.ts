@@ -5,6 +5,7 @@ import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { defineConfig } from "vite";
 import { basePath } from "./base-path";
 import { contentPages } from "./content-pages";
+import { pageData } from "./page-data";
 import { markdownCopyPath } from "./src/lib/markdown-links";
 
 export default defineConfig({
@@ -16,6 +17,7 @@ export default defineConfig({
   preview: { host: "127.0.0.1" },
   plugins: [
     fumadocsMdx(),
+    pageData(),
     tailwindcss(),
     tanstackStart({
       prerender: {
