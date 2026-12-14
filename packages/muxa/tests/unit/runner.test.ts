@@ -234,7 +234,7 @@ describe("a start plan", () => {
   const parts = ({ joins, changed, started, endedBefore }: StartPlan) => ({
     joins,
     changed,
-    started,
+    started: started.map(({ taskPath }) => taskPath),
     endedBefore,
   });
 

@@ -95,9 +95,6 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
     const question = `${label} already runs "${current}" in this directory. Replace it with "${next}"?`;
     if (!(await ask(question, { default: false }))) return 1;
   }
-  // A process that runs on gets no start line in its log file
-  const started = new Set(plan.started);
-  const startedProcesses = processes.filter(({ taskPath }) => started.has(taskPath));
 
   if (!context.skipLogsLineQuestion) {
     try {
@@ -110,7 +107,7 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
   }
 
   const limits = resolveLogLimits(layout, settings);
-  const startLogFiles = context.startFiles.openLogFiles(layout, startedProcesses, limits, output);
+  const startLogFiles = context.startFiles.openLogFiles(layout, plan.started, limits, output);
   // dekit's screen hides the warning until the user quits
   if (!startLogFiles) {
     if (!(await ask("Continue without log files?", { default: false }))) return 1;

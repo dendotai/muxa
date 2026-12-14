@@ -129,9 +129,30 @@ describe("a second start", () => {
 
     it("asks nothing when no process waits on it any more", async () => {
       const { cwd, root } = projectDir();
-      const dekit = runningDb(cwd, root, { ready: { log: "Attaching to db-1" } });
+      const dekit = runningDb(cwd, root, {
+        ready: { log: "Attaching to db-1" },
+        tags: ["own-ready-check"],
+      });
       const { lines } = await startWithDocker(cwd, ["-d", "db"], dekit);
       expect(asks(lines)).toEqual([]);
+    });
+
+    it("asks the replace question when a typed --ready equal to its own check is left out", async () => {
+      const { cwd, root } = projectDir();
+      const dekit = runningDb(cwd, root, { ready: { log: "Attaching to db-1" } });
+      const { lines } = await startWithDocker(cwd, ["-d", "db"], dekit);
+      expect(asks(lines)).toHaveLength(1);
+    });
+
+    it("tags its task when a process waits on it, so a later start knows the check", async () => {
+      const { cwd, root } = projectDir();
+      const dekit = scriptedDekit();
+      await withFakeDocker(services, (PATH) => {
+        vi.stubEnv("PATH", PATH);
+        return start(cwd, ["-d", "db", "-d", "api"], dekit);
+      });
+      expect(writtenConfig(dekit, root).tasks.db.tags).toEqual(["own-ready-check"]);
+      expect(writtenConfig(dekit, root).tasks.api.tags).toBeUndefined();
     });
 
     it("asks the replace question when a --ready typed before is left out", async () => {

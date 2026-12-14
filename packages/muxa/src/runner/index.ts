@@ -13,6 +13,9 @@ import { watchRunnerTasks } from "./events";
 /** The tag of an added dependency's task, so muxa names it without the ` *` of its tab */
 const ADDED_DEPENDENCY_TAG = "added-dependency";
 
+/** The tag of a task whose `ready` is its Compose service's own check (ADR 0013) */
+const OWN_READY_CHECK_TAG = "own-ready-check";
+
 /** The exit status of a dekit command whose `--wait-timeout` passed */
 const WAIT_TIMEOUT_STATUS = 124;
 
@@ -209,8 +212,8 @@ export interface StartPlan {
   joins: boolean;
   /** For the replace question; a Yes restarts each */
   changed: TaskChange[];
-  /** The task paths that start or restart, which get a Start line: every process, when the start does not join */
-  started: string[];
+  /** The processes that start or restart, which get a Start line: every process, when the start does not join */
+  started: Process[];
   /** The task paths that exited before this start and do not start again, which `-k` leaves out */
   endedBefore: string[];
   processes: Process[];
@@ -352,26 +355,23 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
         plan.runnerTasks.map((task) => [task.path, processOf(task).name]),
       );
       const nextNames = new Map(processes.map((process) => [process.taskPath, process.typed]));
-      const composeChecks = new Map(
-        processes.flatMap(({ taskPath, composeCheck }) =>
-          composeCheck ? [[taskPath, composeCheck]] : [],
-        ),
-      );
-      for (const [taskPath, task] of Object.entries(config.tasks)) {
+      for (const process of processes) {
+        const { taskPath } = process;
+        const task = config.tasks[taskPath];
+        if (!task) continue;
         const runnerTask = running?.find(({ path: p }) => p === taskPath);
         const change =
           runnerTask &&
           taskChange(
             { spec: runnerTask.spec, names: runningNames },
             { spec: task, names: nextNames },
-            composeChecks.get(taskPath),
           );
         if (change) {
           plan.changed.push({ taskPath, label: task.label, ...change });
         } else if (runnerTask?.live) continue;
-        plan.started.push(taskPath);
+        plan.started.push(process);
       }
-      const started = new Set(plan.started);
+      const started = new Set(plan.started.map(({ taskPath }) => taskPath));
       plan.endedBefore = plan.runnerTasks
         .filter((task) => processOf(task).exit && !started.has(task.path))
         .map((task) => task.path);
@@ -400,6 +400,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
         ? [
             reload,
             ...plan.started
+              .map(({ taskPath }) => taskPath)
               .filter((task) => !restarts.has(task))
               .map((task) => ["-C", root, "start", task]),
             ...[...restarts].map((task) => ["-C", root, "restart", task]),
@@ -542,7 +543,11 @@ function buildDekitConfig(
       if (logFileOf) task.log = { file: logFileOf(process.taskPath), mode: "append" };
       if (process.deps.length) task.deps = process.deps;
       if (process.ready) task.ready = dekitReadyCheck(process.ready);
-      if (process.added) task.tags = [ADDED_DEPENDENCY_TAG];
+      const tags = [
+        ...(process.added ? [ADDED_DEPENDENCY_TAG] : []),
+        ...(process.ownReadyCheck ? [OWN_READY_CHECK_TAG] : []),
+      ];
+      if (tags.length) task.tags = tags;
       if (process.job) task.type = "job";
       return [process.taskPath, task];
     }),
@@ -653,14 +658,14 @@ function flagsOf({ spec, names }: TaskSide): { ready: string; deps: string; depP
 function taskChange(
   current: TaskSide,
   next: TaskSide,
-  composeCheck: ReadyCheck | undefined,
 ): Pick<TaskChange, "current" | "next"> | undefined {
   const was = flagsOf(current);
   const will = flagsOf(next);
   // dekit keeps a ready task ready under a new check, so muxa adding or dropping a Compose
   // service's own check needs no restart; a check typed before still counts
-  const ownCheck = composeCheck && `--ready ${readyCheckText(composeCheck)}`;
-  const onlyOwnCheck = ownCheck !== undefined && (was.ready === "" || was.ready === ownCheck);
+  const ownOrNone = ({ spec }: TaskSide, { ready }: ReturnType<typeof flagsOf>) =>
+    ready === "" || spec.tags?.includes(OWN_READY_CHECK_TAG) === true;
+  const onlyOwnCheck = ownOrNone(current, was) && ownOrNone(next, will);
   const readyDiffers = was.ready !== will.ready && !onlyOwnCheck;
   const depsDiffers = was.depPaths !== will.depPaths;
   if (
