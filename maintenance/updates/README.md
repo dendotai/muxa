@@ -13,6 +13,7 @@ Each update PR runs every check in `.github/workflows/ci.yml` on the new version
 - Every dependency stays at an exact version (`:pinAllExceptPeerDependencies`), so what runs is what the PR tested.
 - Every `uses:` keeps its full commit SHA, and Renovate updates the SHA and the `# vX.Y.Z` comment together.
 - Every update, majors included, arrives in one PR a week (`group:all`), so a week's updates take one check run and one merge. Separate PRs all change `package.json`, `bun.lock` or a workflow, so the merge of one puts the others in conflict, and each PR after the first runs its checks two times. A major that needs a code change holds back the other updates until its fix is in the PR ("An update PR with hand commits" below).
+- Renovate proposes a version only once it is 5 days old (`minimumReleaseAge`), so malware scanners get time to flag a bad release and npm's 72-hour unpublish window has closed. A `[SECURITY]` update skips the wait, because Renovate's `vulnerabilityAlerts` defaults set `minimumReleaseAge` to null. Own packages (`@den-ai/**`) skip it too: they publish from their own CI through npm trusted publishing, so a stolen npm token cannot publish them.
 - Renovate keeps no Dependency Dashboard issue (`dependencyDashboard` off).
 - Bun's version is `packageManager` in the root `package.json`. `oven-sh/setup-bun` reads it in every workflow, and Renovate bumps it like a dependency.
 - Node's version is `.node-version`. `actions/setup-node` reads it in every workflow, and Renovate bumps it.

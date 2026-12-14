@@ -7,6 +7,7 @@
     "group:all"
   ],
   "dependencyDashboard": false,
+  "minimumReleaseAge": "5 days",
   "packageRules": [
     {
       "description": "Every update type, because each wrangler release can pin a new workerd. The script runs once per matching package in the PR, and a second run changes nothing.",
@@ -24,6 +25,11 @@
       "matchManagers": ["custom.regex"],
       "matchDepNames": ["node"],
       "allowedVersions": "<23"
+    },
+    {
+      "description": "Own packages publish from their own CI through npm trusted publishing, so a stolen npm token cannot publish them, and their new release is proposed with no wait.",
+      "matchPackageNames": ["@den-ai/**"],
+      "minimumReleaseAge": null
     }
   ],
   "customManagers": [
