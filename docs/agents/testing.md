@@ -65,6 +65,7 @@ Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'runner' 'stop
 - Test mode still asks a runner that runs in the directory for its tasks (`dekit ls`), and `restart`, `stop`, and `start` act on it, so a test can start a runner with `dekit up` and drive it through `runMuxa`.
 - `runInTerminal` in `packages/muxa/tests/helpers/terminal-runner.ts` starts muxa in a pseudo-terminal with `MUXA_TEST_MODE` unset, so muxa starts the real dekit; use it for a test that needs a TTY or a keypress.
   - A runner outlives a muxa that a test kills, so `cleanupFixture` stops each runner whose root is inside the directory it deletes.
+  - A test run that is killed skips that cleanup, so the global setup stops, with SIGTERM, each runner in the temporary directory that started more than an hour earlier.
   - It sets `MUXA_TEST_SKIP_LOGS_LINE_QUESTION=1`, so muxa skips the question about a `muxa logs` line in `CLAUDE.md`; a test of that question passes the variable as `""`.
 - `followLogs` in `packages/muxa/tests/helpers/follow-runner.ts` starts `muxa logs … -f` with its output in a pipe. `stopReading` and `readAgain` stop and restart the reading of the pipe while muxa runs, as a pager does; `pause` and `resume` stop muxa itself with `SIGSTOP`.
 

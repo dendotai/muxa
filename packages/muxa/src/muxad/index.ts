@@ -7,6 +7,7 @@ import {
   prepareStart,
 } from "./files";
 import { type MuxadRunner, watchExits } from "./kill-others";
+import { removeScreen, screenChecker, writeScreen } from "./screens";
 
 export type { EndedProcess, MuxadConfig, MuxadReports, MuxadStart } from "./files";
 export type { MuxadRunner } from "./kill-others";
@@ -20,16 +21,23 @@ export interface MuxadHandle {
    * muxad writes no later check; dekit's screen would hide a warning during the run.
    */
   reports(): MuxadReports;
+  /** After the screen closes by any choice, Detach included, so muxad does not stop the runner */
+  closeScreen(): void;
 }
 
 /**
- * Before dekit starts the tasks of a start, in the runner root: tell muxad about the start, remove
+ * Before dekit starts the tasks of a start, in the runner root: tell muxad about the start and its screen, remove
  * what muxad reported for an earlier one, and check the log sizes once, when a rotation loses no line
  */
 export function startMuxad(root: string, start: MuxadStart): MuxadHandle {
   fs.mkdirSync(root, { recursive: true });
   const firstCheckError = prepareStart(root, start);
+  const { screenPid } = start;
+  if (screenPid !== undefined) writeScreen(root, screenPid);
   return {
+    closeScreen: () => {
+      if (screenPid !== undefined) removeScreen(root, screenPid);
+    },
     reports: () =>
       collectReports(root, {
         killOthers: start.endedBefore !== undefined,
@@ -39,9 +47,17 @@ export function startMuxad(root: string, start: MuxadStart): MuxadHandle {
   };
 }
 
-/** Check the log sizes once per second, and watch for an exit under `-k`, until dekit stops the task */
+/**
+ * Check the log sizes and the screens once per second, and watch for an exit under `-k`, until dekit
+ * stops the task
+ */
 export function runMuxad(root: string, runner: MuxadRunner): void {
-  const check = logLimitsChecker(root);
+  const checkLogLimits = logLimitsChecker(root);
+  const checkScreens = screenChecker(root, runner);
+  const check = () => {
+    checkLogLimits();
+    checkScreens();
+  };
   check();
   setInterval(check, CHECK_INTERVAL_MS);
   watchExits(root, runner);
