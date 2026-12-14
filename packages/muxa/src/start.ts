@@ -1,24 +1,47 @@
 import * as os from "node:os";
 import type { CommandContext } from "./command-context";
+import type { DirLayout } from "./dir-layout";
 import { dirLayout } from "./dir-layout";
 import { listText } from "./list-text";
-import { openStartLogFiles } from "./log-dir";
+import { openStartLogFiles, type StartLogFiles } from "./log-dir";
 import { offerLogsLine } from "./logs";
-import { type EndedProcess, type MuxadHandle, startMuxad } from "./muxad";
+import { type EndedProcess, type MuxadHandle, type MuxadStart, startMuxad } from "./muxad";
 import type { StartCommand } from "./parser";
-import { duplicateNames, planProcesses } from "./processes";
+import { duplicateNames, type Process, planProcesses } from "./processes";
 import { type AttachResult, openRunner } from "./runner";
-import { readSettings, resolveLogLimits, resolveProcessListTitle } from "./settings";
-import { type Ask, debugLog, formatError, shellExitCode } from "./utils";
+import {
+  type LogLimits,
+  readSettings,
+  resolveLogLimits,
+  resolveProcessListTitle,
+} from "./settings";
+import { debugLog, formatError, type Output, shellExitCode } from "./utils";
 import { discoverWorkspaces, startWarning, uniquePackages } from "./workspace";
 
-/** What only a start reads; in test mode a start writes no log file and tells muxad nothing */
+/** What only a start reads */
 export interface StartContext extends CommandContext {
   /** `FORCE_COLOR` as muxa got it */
   forceColor: string | undefined;
-  /** `MUXA_TEST_SKIP_LOGS_LINE_QUESTION` */
+  /** `MUXA_TEST_SKIP_LOGS_LINE_QUESTION`, or test mode with no terminal on the input */
   skipLogsLineQuestion: boolean;
+  /** `realStartFiles`, or `testModeStartFiles`, which writes nothing */
+  startFiles: StartFiles;
 }
+
+/** What a start writes beside dekit's files */
+export interface StartFiles {
+  /** The log files of the processes that start, or none after a warning */
+  openLogFiles(
+    layout: DirLayout,
+    started: Process[],
+    limits: LogLimits,
+    output: Output,
+  ): StartLogFiles | undefined;
+  /** muxad's files in the runner root, and its first log-limits check */
+  startMuxad(root: string, start: MuxadStart): MuxadHandle | undefined;
+}
+
+export const realStartFiles: StartFiles = { openLogFiles: openStartLogFiles, startMuxad };
 
 /** Every process muxa starts has `MUXA_RUNNING`, so a script that runs muxa inside one stops here */
 export function checkNestedExecution(): void {
@@ -53,7 +76,8 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
   // A missing Deno, an unknown --dep name, or a loop stops muxa here, before a question or a start
   const plan = runner.plan((running) => planProcesses(parsed, workspace, cwd, running), cwd);
   const { processes } = plan;
-  // dekit checks this only at attach, after its up and reload started the processes
+  // dekit checks this only at attach, after its up and reload started the processes. A test-mode
+  // run reads each answer from its input, and an input that ended answers No.
   if (!context.interactive && !context.testMode) throw new Error("Stdin is not a tty.");
 
   // Two commands with no name share a name too, which dekit numbers, so only a given name counts
@@ -67,23 +91,15 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
     if (!(await ask("Continue with duplicate names?", { default: false }))) return 1;
   }
 
-  // Only test mode gets here with no terminal on the input, and No is its answer
-  const askReplace: Ask = context.interactive
-    ? ask
-    : async (question) => {
-        output.error(`${question} (y/N) N`);
-        return false;
-      };
   for (const { label, current, next } of plan.changed) {
     const question = `${label} already runs "${current}" in this directory. Replace it with "${next}"?`;
-    if (!(await askReplace(question, { default: false }))) return 1;
+    if (!(await ask(question, { default: false }))) return 1;
   }
   // A process that runs on gets no start line in its log file
   const started = new Set(plan.started);
   const startedProcesses = processes.filter(({ taskPath }) => started.has(taskPath));
 
-  // A test-mode run with no terminal never waits on input
-  if (context.interactive && !context.skipLogsLineQuestion) {
+  if (!context.skipLogsLineQuestion) {
     try {
       await offerLogsLine(layout, ask);
     } catch (error) {
@@ -94,23 +110,20 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
   }
 
   const limits = resolveLogLimits(layout, settings);
-  const startLogFiles = openStartLogFiles(layout, startedProcesses, limits, context);
+  const startLogFiles = context.startFiles.openLogFiles(layout, startedProcesses, limits, output);
   // dekit's screen hides the warning until the user quits
-  if (!startLogFiles && context.interactive) {
+  if (!startLogFiles) {
     if (!(await ask("Continue without log files?", { default: false }))) return 1;
   }
 
   // Before muxad's first check, which can rotate the log files the old title's processes write
   runner.stopOtherTitles();
-  let muxad: MuxadHandle | undefined;
-  if (!context.testMode) {
-    muxad = startMuxad(runner.root, {
-      // A process that ended before this start does not stop the others
-      endedBefore: parsed.killOthers ? plan.endedBefore : undefined,
-      config: startLogFiles?.muxadConfig,
-      runnerRuns: plan.joins,
-    });
-  }
+  const muxad = context.startFiles.startMuxad(runner.root, {
+    // A process that ended before this start does not stop the others
+    endedBefore: parsed.killOthers ? plan.endedBefore : undefined,
+    config: startLogFiles?.muxadConfig,
+    runnerRuns: plan.joins,
+  });
   runner.start(plan, {
     layout,
     logFileOf: startLogFiles?.logFileOf,

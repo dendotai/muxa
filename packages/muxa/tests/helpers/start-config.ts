@@ -3,6 +3,7 @@ import { parseStart } from "@tests/helpers/parse-start";
 import { parse as parseYaml } from "yaml";
 import type { DekitConfig } from "@/runner";
 import { runStart } from "@/start";
+import { testModeStartFiles } from "@/test-mode";
 import { formatError } from "@/utils";
 import { type MuxaProcess, processesOfConfig } from "./muxa-runner";
 import { scriptedDekit } from "./scripted-dekit";
@@ -38,6 +39,7 @@ export async function startConfig(
       testMode: true,
       forceColor: options.forceColor,
       skipLogsLineQuestion: true,
+      startFiles: testModeStartFiles,
       dekit,
     });
   } catch (error) {

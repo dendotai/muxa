@@ -20,7 +20,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { composeCommand } from "@/compose";
 import { runMuxad } from "@/muxad";
-import { runStart } from "@/start";
+import { realStartFiles, runStart } from "@/start";
+import { testModeStartFiles } from "@/test-mode";
 
 beforeEach(() => {
   // The start adds its Log directory to the log directory list in the user's state directory
@@ -52,6 +53,7 @@ const start = async (
     ...context,
     forceColor: undefined,
     skipLogsLineQuestion: true,
+    startFiles: testMode ? testModeStartFiles : realStartFiles,
   });
   return { code, lines: context.lines };
 };
@@ -450,6 +452,7 @@ describe("a start with no terminal on its input", () => {
         ...context,
         forceColor: undefined,
         skipLogsLineQuestion: true,
+        startFiles: realStartFiles,
       }),
     ).rejects.toThrow("Stdin is not a tty.");
     expect(dekit.calls).toEqual([]);
