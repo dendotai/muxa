@@ -106,6 +106,7 @@ export function controlAndWait(
     let sent = false;
     let wasStarted = false;
     let wentDown = false;
+    let lastState: TaskState | undefined;
     let waitsFor: string[] | undefined;
     let close: (() => void) | undefined;
     let ended = false;
@@ -139,6 +140,7 @@ export function controlAndWait(
         }
         sent = true;
         wasStarted = STARTED.includes(process.state);
+        lastState = process.state;
         try {
           runner.control(verb, taskPath);
         } catch (error) {
@@ -155,6 +157,9 @@ export function controlAndWait(
 
       const started = STARTED.includes(process.state);
       if (!started) wentDown = true;
+      // A job that ended goes from `done` to `starting` with no down state between
+      const newRun = process.state === "starting" && lastState !== "starting";
+      lastState = process.state;
 
       if (verb === "stop") {
         if (DOWN.includes(process.state)) end();
@@ -169,7 +174,7 @@ export function controlAndWait(
         return;
       }
 
-      if (started && (verb === "start" || wentDown || !wasStarted)) end();
+      if (started && (verb === "start" || wentDown || !wasStarted || newRun)) end();
       else reportHolders(process, processes);
     };
 

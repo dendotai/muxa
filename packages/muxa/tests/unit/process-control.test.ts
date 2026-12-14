@@ -208,6 +208,14 @@ describe("controlAndWait", () => {
     expect(await settled()).toBe("done");
   });
 
+  it("restart: ends once a job that ended starts again", async () => {
+    const { runner, settled } = waitFor("restart", "migrate");
+    // What dekit 0.11.0 sends: no idle between the end of the last run and the new one
+    runner.send(runnerProcess("migrate", "done"));
+    runner.send(runnerProcess("migrate", "starting"));
+    expect(await settled()).toBe("done");
+  });
+
   it("start: names the dependency at once when the process waits already", async () => {
     const { runner, waiting, settled } = waitFor("start", "api");
     runner.send(
