@@ -1,23 +1,22 @@
 // The frames of the README header: a prompt types a muxa command, then the muxa screen starts
-// each tab. Each frame is the whole screen from its moment until the next frame's.
+// each process. Each frame is the whole screen from its moment until the next frame's.
 import type { Row } from "@/simulated-screen";
 
-/** What the header shows: the command, each tab with the lines its program prints as it starts, and the lines the first tab prints later */
+/** What the header shows: the command, each process with the lines its program prints as it starts, and the lines the first process prints later */
 export type HeaderScript = {
   command: string;
-  tabs: { name: string; lines: Row[] }[];
+  processes: { tabName: string; lines: Row[] }[];
   laterLines: Row[];
 };
 
-export type Frame = {
+export type HeaderFrame = {
   /** Seconds from the start of the loop */
   at: number;
   /** The characters of the command typed so far; null once muxa has taken the screen */
   typed: number | null;
-  /** Whether the prompt's cursor shows */
   cursor: boolean;
-  /** How many tabs the process list shows */
-  tabs: number;
+  /** How many processes the process list shows */
+  processes: number;
   selected: number | null;
   /** The rows of the Terminal pane, from its top */
   pane: Row[];
@@ -34,8 +33,8 @@ const KEY_JITTER = 0.02;
 /** Added before the word after `muxa` and before each flag */
 const WORD_PAUSE = 0.11;
 const ENTER_AFTER = 0.4;
-const FIRST_TAB_AFTER = 0.35;
-const TAB_GAP = 0.85;
+const FIRST_PROCESS_AFTER = 0.35;
+const PROCESS_GAP = 0.85;
 const LINE_GAP = 0.07;
 const FIRST_LINE_AFTER = 0.12;
 const BACK_AFTER = 0.9;
@@ -59,15 +58,15 @@ function keyGaps(command: string): number[] {
 
 /** The frames of one loop, the time the fade starts, and the loop's length, in seconds */
 export function headerFrames(script: HeaderScript): {
-  frames: Frame[];
+  frames: HeaderFrame[];
   fadeAt: number;
   loop: number;
 } {
-  const frames: Frame[] = [];
-  const add = (at: number, frame: Omit<Frame, "at">) => {
+  const frames: HeaderFrame[] = [];
+  const add = (at: number, frame: Omit<HeaderFrame, "at">) => {
     frames.push({ at, ...frame });
   };
-  const prompt = { tabs: 0, selected: null, pane: [] };
+  const prompt = { processes: 0, selected: null, pane: [] };
 
   add(0, { ...prompt, typed: 0, cursor: true });
   add(BLINK_OFF, { ...prompt, typed: 0, cursor: false });
@@ -80,23 +79,23 @@ export function headerFrames(script: HeaderScript): {
   });
 
   at += ENTER_AFTER - (gaps.at(-1) ?? 0);
-  add(at, { typed: null, cursor: false, tabs: 0, selected: null, pane: [] });
-  at += FIRST_TAB_AFTER;
+  add(at, { typed: null, cursor: false, processes: 0, selected: null, pane: [] });
+  at += FIRST_PROCESS_AFTER;
   const printed = (lines: Row[]) => lines.slice(-PANE_ROWS);
-  for (const [i, tab] of script.tabs.entries()) {
-    const start = at + i * TAB_GAP;
-    const screen = { typed: null, cursor: false, tabs: i + 1, selected: i };
+  for (const [i, process] of script.processes.entries()) {
+    const start = at + i * PROCESS_GAP;
+    const screen = { typed: null, cursor: false, processes: i + 1, selected: i };
     add(start, { ...screen, pane: [] });
-    for (let n = 0; n < tab.lines.length; n++)
+    for (let n = 0; n < process.lines.length; n++)
       add(start + FIRST_LINE_AFTER + n * LINE_GAP, {
         ...screen,
-        pane: printed(tab.lines.slice(0, n + 1)),
+        pane: printed(process.lines.slice(0, n + 1)),
       });
   }
 
-  at += (script.tabs.length - 1) * TAB_GAP + BACK_AFTER;
-  const first = script.tabs[0]?.lines ?? [];
-  const back = { typed: null, cursor: false, tabs: script.tabs.length, selected: 0 };
+  at += (script.processes.length - 1) * PROCESS_GAP + BACK_AFTER;
+  const first = script.processes[0]?.lines ?? [];
+  const back = { typed: null, cursor: false, processes: script.processes.length, selected: 0 };
   add(at, { ...back, pane: printed(first) });
   script.laterLines.forEach((_, n) => {
     at += LATER_LINE_GAP;

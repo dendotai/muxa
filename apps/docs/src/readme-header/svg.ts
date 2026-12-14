@@ -1,9 +1,8 @@
 // Draws the README header's frames as one SVG that loops with CSS animations, as GitHub and npm
 // show it: an image runs no script, loads no file, and follows the reader's colour scheme.
 import type { WordKind } from "@/command-explainer/explain";
-import type { Row } from "@/simulated-screen";
-import { colors } from "@/simulated-screen/styled-text";
-import { FADE, type Frame, type HeaderScript, headerFrames, PANE_ROWS } from "./frames";
+import { colors, helpKeys, initialScreen, type Row, rowSlice } from "@/simulated-screen";
+import { FADE, type HeaderFrame, type HeaderScript, headerFrames, PANE_ROWS } from "./frames";
 
 type ScreenColor = keyof typeof colors;
 
@@ -75,7 +74,7 @@ const FONT = `"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 const COLUMNS = 74;
 const ROWS = 12;
 const TASKS_WIDTH = 18;
-const TITLE_BAR = 30;
+const TITLE_BAR = 32;
 const PADDING = { x: 10, y: 8 };
 /** Room around the window for its shadow */
 const MARGIN = { x: 24, top: 8, bottom: 32 };
@@ -91,7 +90,7 @@ const escapeXml = (text: string) =>
     .replaceAll('"', "&quot;");
 
 /** One element of the picture, and the frames it shows in */
-type Part = { markup: string; shows: (frame: Frame) => boolean };
+type Part = { markup: string; shows: (frame: HeaderFrame) => boolean };
 
 export type HeaderWord = { typed: string; start: number; kind: WordKind };
 
@@ -133,7 +132,7 @@ export function headerSvg(script: HeaderScript, words: HeaderWord[], fontBase64:
   ].join("");
 
   const parts: Part[] = [];
-  const typing = (frame: Frame) => frame.typed !== null;
+  const typing = (frame: HeaderFrame) => frame.typed !== null;
 
   // The prompt, each character of the command in its word's colour, and the cursor on each cell
   parts.push({
@@ -191,38 +190,36 @@ export function headerSvg(script: HeaderScript, words: HeaderWord[], fontBase64:
       )
     );
   };
-  const help: Row = (
-    [
-      ["C-a Tab", "Toggle focus"],
-      ["q", "Quit"],
-      ["j", "Next"],
-      ["r", "Restart"],
-    ] as [string, string][]
-  ).flatMap(([key, action]) => [
-    { text: "<", color: colors.dim },
-    { text: key, color: colors.key },
-    { text: ": ", color: colors.dim },
-    { text: action },
-    { text: ">  ", color: colors.dim },
-  ]);
+  // The help line of the process list, as the real muxa draws it, cut at the box's edge as it is
+  const help = rowSlice(
+    helpKeys(initialScreen).flatMap(({ key, does }, index) => [
+      { text: index === 0 ? " <" : "  <", color: colors.dim },
+      { text: key, color: colors.key },
+      { text: ": ", color: colors.dim },
+      { text: does },
+      { text: ">", color: colors.dim },
+    ]),
+    0,
+    COLUMNS - 2,
+  );
   parts.push({
     markup:
       box(0, 0, TASKS_WIDTH, 9, "Tasks", true) +
       box(TASKS_WIDTH, 0, COLUMNS - TASKS_WIDTH, 9, "Terminal", false) +
       box(0, 9, COLUMNS, 3, "Help", false) +
-      text(help, 2, 10),
+      text(help, 1, 10),
     shows: (frame) => !typing(frame),
   });
-  for (const [i, tab] of script.tabs.entries()) {
+  for (const [i, process] of script.processes.entries()) {
     parts.push({
       markup: `<rect x="${x(1)}" y="${screenTop + (i + 1) * CELL.height}" width="${(TASKS_WIDTH - 2) * CELL.width}" height="${CELL.height}" class="f-selectedRow"/>`,
       shows: (frame) => frame.selected === i,
     });
     parts.push({
       markup:
-        text([{ text: tab.name }], 2, i + 1) +
+        text([{ text: process.tabName }], 2, i + 1) +
         text([{ text: "UP", color: colors.statusUp }], TASKS_WIDTH - 4, i + 1),
-      shows: (frame) => !typing(frame) && frame.tabs > i,
+      shows: (frame) => !typing(frame) && frame.processes > i,
     });
   }
   // Each row of the Terminal pane with each text it holds; a scroll moves a text to another row
@@ -294,7 +291,7 @@ export function headerSvg(script: HeaderScript, words: HeaderWord[], fontBase64:
 
   const svgWidth = Math.ceil(width + MARGIN.x * 2);
   const svgHeight = Math.ceil(height + MARGIN.top + MARGIN.bottom);
-  const label = `A terminal runs ${script.command}, and muxa shows the tabs ${script.tabs.map((tab) => tab.name).join(", ")}`;
+  const label = `A terminal runs ${script.command}, and muxa shows the processes ${script.processes.map((process) => process.tabName).join(", ")}`;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" role="img" aria-label="${escapeXml(label)}">`,
     `<style>${style}</style>`,

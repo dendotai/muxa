@@ -1,16 +1,11 @@
-// What the README header shows: the README's example command, the tabs muxa starts for it, and
-// what each tab prints in the docs' sample project.
+// What the README header shows: the README's example command, the processes muxa starts for it,
+// and what each process prints in the docs' sample project.
 import { explain } from "@/command-explainer/explain";
-import {
-  firstProcesses,
-  firstRequestLines,
-  runsApi,
-  startLines,
-} from "@/simulated-screen/sample-project";
+import { firstProcesses, firstRequestLines, runsApi, startLines } from "@/simulated-screen";
 import type { HeaderScript } from "./frames";
 import type { HeaderWord } from "./svg";
 
-/** The request lines the first tab prints after every tab has started */
+/** The request lines the first process prints after every process has started */
 const LATER_LINES = 4;
 
 /** The muxa command of the README's example: the first line of a code block that starts with `muxa ` */
@@ -25,17 +20,18 @@ export function headerInput(command: string): { script: HeaderScript; words: Hea
   const explanation = explain(command);
   if (explanation.kind !== "start")
     throw new Error(`the README's command starts no process: ${command}`);
-  const processes = explanation.tabNames.map((name) => {
-    const process = firstProcesses.find((sample) => sample.tabName === name);
-    if (!process) throw new Error(`the docs' sample project has no process for the tab ${name}`);
+  const processes = explanation.tabNames.map((tabName) => {
+    const process = firstProcesses.find((sample) => sample.tabName === tabName);
+    if (!process)
+      throw new Error(`the docs' sample project has no process with the tab name ${tabName}`);
     return process;
   });
   const first = processes[0];
   return {
     script: {
       command,
-      tabs: processes.map((process) => ({
-        name: process.tabName,
+      processes: processes.map((process) => ({
+        tabName: process.tabName,
         lines: startLines(process, true),
       })),
       laterLines: first && runsApi(first) ? firstRequestLines.slice(0, LATER_LINES) : [],

@@ -2,7 +2,7 @@
 
 Run your entire dev stack in multiple virtual terminals with one concise command instead of long config files. Built-in monorepo support, preserved interactivity, and clean output.
 
-<p align="center"><img src="https://den.ai/muxa/docs/readme-header.svg" alt="A terminal runs muxa with three tabs: api:dev, web:dev and db"></p>
+<p align="center"><img src="https://den.ai/muxa/docs/readme-header.svg" alt="A terminal runs muxa, which starts three processes: api:dev, web:dev and db"></p>
 
 ```bash
 # Before:
@@ -12,15 +12,11 @@ concurrently -n "api,web,db" "npm run dev --workspace=api" "npm run dev --worksp
 muxa -s api dev -s web dev -c "docker compose up postgres" db
 ```
 
-`-s api dev` runs the `dev` script of the `api` package in its tab `api:dev`, and `-c` runs any command in a tab you name. The [CLI reference](https://den.ai/muxa/docs/reference/cli) explains each word of a command as you type it.
-
 ## Install
 
 ```sh
 npm install -g @den-ai/muxa
 ```
-
-muxa needs Node.js 22.17 or later, or Bun through `bun run` or `bunx`, on macOS, Linux, or Windows through WSL. [Install muxa](https://den.ai/muxa/docs/guides/installation) covers Bun, pnpm, and Yarn, and installing muxa in one project.
 
 ## Docs
 

@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import type { Row } from "@/simulated-screen";
-import { type Frame, type HeaderScript, headerFrames, PANE_ROWS } from "./frames";
+import { type HeaderFrame, type HeaderScript, headerFrames, PANE_ROWS } from "./frames";
 
 const line = (text: string): Row => [{ text }];
 const script: HeaderScript = {
   command: "muxa -s api dev -c 'docker compose up postgres' db",
-  tabs: [
-    { name: "api:dev", lines: [line("> dev"), line("ready")] },
-    { name: "db", lines: [line("LOG: starting"), line("LOG: ready")] },
+  processes: [
+    { tabName: "api:dev", lines: [line("> dev"), line("ready")] },
+    { tabName: "db", lines: [line("LOG: starting"), line("LOG: ready")] },
   ],
   laterLines: ["GET /a", "GET /b", "GET /c", "GET /d", "GET /e", "GET /f"].map(line),
 };
@@ -15,7 +15,8 @@ const { frames, loop } = headerFrames(script);
 
 const typing = frames.filter((frame) => frame.typed !== null);
 const screen = frames.filter((frame) => frame.typed === null);
-const paneText = (frame: Frame) => frame.pane.map((row) => row.map((span) => span.text).join(""));
+const paneText = (frame: HeaderFrame) =>
+  frame.pane.map((row) => row.map((span) => span.text).join(""));
 
 describe("headerFrames", () => {
   test("the frames run in time order, inside one loop of about 8 seconds", () => {
@@ -41,7 +42,7 @@ describe("headerFrames", () => {
 
   test("the keys come at uneven gaps, with a longer pause before each flag", () => {
     const keyFrames = typing.filter((frame) => frame.typed !== null && frame.typed > 0);
-    const gaps = keyFrames.slice(1).map((frame, i) => frame.at - (keyFrames[i] as Frame).at);
+    const gaps = keyFrames.slice(1).map((frame, i) => frame.at - (keyFrames[i] as HeaderFrame).at);
     expect(new Set(gaps.map((gap) => gap.toFixed(3))).size).toBeGreaterThan(5);
     const flagStarts = [...script.command.matchAll(/ -/g)].map((match) => (match.index ?? 0) + 1);
     const gapBefore = (column: number) => gaps[column - 1];
@@ -50,27 +51,29 @@ describe("headerFrames", () => {
       expect(gapBefore(column)).toBeGreaterThan(Math.max(...plainGaps));
   });
 
-  test("each tab shows in order and is selected as it starts, and its lines print one by one", () => {
-    for (const [i, tab] of script.tabs.entries()) {
-      const first = screen.findIndex((frame) => frame.tabs === i + 1);
+  test("each process shows in order and is selected as it starts, and its lines print one by one", () => {
+    for (const [i, process] of script.processes.entries()) {
+      const first = screen.findIndex((frame) => frame.processes === i + 1);
       expect(screen[first]?.selected).toBe(i);
       const end = screen.findIndex((frame, k) => k > first && frame.selected !== i);
       const own = screen.slice(first, end === -1 ? undefined : end);
-      expect(own.every((frame) => frame.tabs === i + 1)).toBe(true);
-      expect(own.map(paneText).at(-1)).toEqual(tab.lines.map((row) => row[0]?.text));
+      expect(own.every((frame) => frame.processes === i + 1)).toBe(true);
+      expect(own.map(paneText).at(-1)).toEqual(process.lines.map((row) => row[0]?.text));
       expect(own.map((frame) => frame.pane.length)).toEqual(
-        Array.from({ length: tab.lines.length + 1 }, (_, n) => n),
+        Array.from({ length: process.lines.length + 1 }, (_, n) => n),
       );
     }
   });
 
-  test("after the last tab, the first is selected again and its later lines scroll its pane", () => {
+  test("after the last process starts, the first is selected again and its later lines scroll its pane", () => {
     const back = screen.filter(
-      (frame) => frame.tabs === script.tabs.length && frame.selected === 0,
+      (frame) => frame.processes === script.processes.length && frame.selected === 0,
     );
     expect(back.length).toBeGreaterThan(script.laterLines.length);
-    const all = [...(script.tabs[0]?.lines ?? []), ...script.laterLines].map((row) => row[0]?.text);
-    expect(paneText(back.at(-1) as Frame)).toEqual(all.slice(-PANE_ROWS));
+    const all = [...(script.processes[0]?.lines ?? []), ...script.laterLines].map(
+      (row) => row[0]?.text,
+    );
+    expect(paneText(back.at(-1) as HeaderFrame)).toEqual(all.slice(-PANE_ROWS));
     expect(back.every((frame) => frame.pane.length <= PANE_ROWS)).toBe(true);
   });
 });
