@@ -28,6 +28,9 @@ afterEach(deleteCreatedDirs);
 // Each run starts dekit and waits for its screen, which takes longer than a test-mode run
 vi.setConfig({ testTimeout: 15000 });
 
+/** Two checks of muxad's screens, which it checks once per second */
+const PAST_SCREEN_CHECK_MS = 2500;
+
 /** The process that runs in the runner root and is not dekit: muxad, whose task has the root as its directory */
 function muxadPid(root: string): number | undefined {
   const lsof = spawnSync("lsof", ["-a", "-d", "cwd", "-F", "pc", root], {
@@ -192,18 +195,23 @@ describe("a second start in the same directory", () => {
     run.type("d");
     expect(await run.exited()).toBe(0);
     expect(run.output()).toContain("db and api keep running. Run muxa here to open them again.");
-    // Past muxad's screen check, which runs once per second
-    await sleep(2500);
+    await sleep(PAST_SCREEN_CHECK_MS);
     expect(runnerAt(root).runs()).toBe(true);
   });
 
   it("stops every process within a few seconds when its muxa is killed with no chance to clean up", async () => {
     const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
     const root = path.join(fs.realpathSync(cwd), ".muxa", "runners", "dev");
-    const run = runInTerminal(["-c", "sleep 30", "web"], { cwd });
+    // A length no other test sleeps, so the check finds this process alone
+    const run = runInTerminal(["-c", "sleep 348", "web"], { cwd });
     await run.waitFor(/web/);
     run.kill("SIGKILL");
     await waitUntil(() => !runnerAt(root).runs(), "the runner stops", 5000);
+    await waitUntil(
+      () => spawnSync("pgrep", ["-f", "^sleep 348$"]).status === 1,
+      "the process stops",
+      5000,
+    );
   });
 
   it("keeps the runner while another screen shows it, when one screen's muxa is killed", async () => {
@@ -214,7 +222,7 @@ describe("a second start in the same directory", () => {
     const second = runInTerminal(["-c", "sleep 30", "web"], { cwd });
     await second.waitFor(/web/);
     first.kill("SIGKILL");
-    await sleep(2500);
+    await sleep(PAST_SCREEN_CHECK_MS);
     expect(runnerAt(root).runs()).toBe(true);
     expect(await quit(second)).toBe(0);
   });

@@ -44,7 +44,7 @@ export interface MuxadStart {
   config?: MuxadConfig;
   runnerRuns: boolean;
   /** The process id of the muxa whose screen opens after this start */
-  screen?: number;
+  screenPid?: number;
 }
 
 /** What muxad reported during one start's run */

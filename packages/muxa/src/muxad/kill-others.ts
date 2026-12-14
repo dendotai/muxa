@@ -8,7 +8,7 @@ export type MuxadRunner = Pick<Runner, "watch" | "stop">;
 const CHECK_GAP_MS = 1000;
 
 /** dekit's own limit for the runner's answer to a quit */
-export const STOP_AGAIN_MS = 2000;
+const STOP_AGAIN_MS = 2000;
 
 /**
  * The first process that ended by itself and is not in `ignored`. dekit shows a stop that it was
@@ -26,6 +26,15 @@ function forgetRunningTasks(processes: RunnerProcess[], ignored: Set<string>): v
   for (const process of processes) {
     if (!process.exit) ignored.delete(process.taskPath);
   }
+}
+
+/** In muxad: stop the runner muxad runs in, asking again until the stop ends muxad */
+export function stopRunner(runner: MuxadRunner): void {
+  // A process group of its own, because the stop ends muxad's group
+  runner.stop();
+  // `dekit runner stop` drops its one quit after STOP_AGAIN_MS and waits 35 s before a kill;
+  // a quit that reaches the runner stops muxad's task, so a muxad still running asks again
+  setInterval(() => runner.stop(), STOP_AGAIN_MS);
 }
 
 /**
@@ -47,11 +56,7 @@ export function watchExits(root: string, runner: MuxadRunner): void {
     stopping = true;
     const { name, exit } = ended;
     writeEndedProcess(root, { name, exitCode: exit?.code ?? null, signal: exit?.signal ?? null });
-    // A process group of its own, because the stop ends muxad's group
-    runner.stop();
-    // `dekit runner stop` drops its one quit after STOP_AGAIN_MS and waits 35 s before a kill;
-    // a quit that reaches the runner stops muxad's task, so a muxad still running asks again
-    setInterval(() => runner.stop(), STOP_AGAIN_MS);
+    stopRunner(runner);
   };
 
   runner.watch({

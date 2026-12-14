@@ -390,6 +390,34 @@ describe("after the screen closes", () => {
   });
 });
 
+describe("the screen record", () => {
+  const screenFile = (root: string) => path.join(root, "screens", String(process.pid));
+
+  it("names the screen's muxa while the screen is open, and is gone after Detach", async () => {
+    const { cwd, root } = projectDir();
+    let whileOpen = false;
+    const dekit = scriptedDekit({
+      read: (command) => (command === "ls --json" ? lsJson() : statusJson(false)),
+      onAttach: () => {
+        whileOpen = fs.existsSync(screenFile(root));
+      },
+    });
+    await start(cwd, ["-c", "echo 1", "web"], dekit);
+    expect(whileOpen).toBe(true);
+    expect(fs.existsSync(screenFile(root))).toBe(false);
+  });
+
+  it("is gone after a start that fails before the screen opens", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = scriptedDekit({
+      read: () => statusJson(false),
+      fail: (command) => (command === "up" ? "the runner cannot start" : undefined),
+    });
+    await expect(start(cwd, ["-c", "echo 1", "web"], dekit)).rejects.toThrow();
+    expect(fs.existsSync(screenFile(root))).toBe(false);
+  });
+});
+
 describe("test mode", () => {
   it("writes nothing in the runner root, so no muxad hears of the start", async () => {
     const { cwd, root } = projectDir();

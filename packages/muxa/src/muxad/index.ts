@@ -32,11 +32,11 @@ export interface MuxadHandle {
 export function startMuxad(root: string, start: MuxadStart): MuxadHandle {
   fs.mkdirSync(root, { recursive: true });
   const firstCheckError = prepareStart(root, start);
-  const { screen } = start;
-  if (screen !== undefined) writeScreen(root, screen);
+  const { screenPid } = start;
+  if (screenPid !== undefined) writeScreen(root, screenPid);
   return {
     closeScreen: () => {
-      if (screen !== undefined) removeScreen(root, screen);
+      if (screenPid !== undefined) removeScreen(root, screenPid);
     },
     reports: () =>
       collectReports(root, {

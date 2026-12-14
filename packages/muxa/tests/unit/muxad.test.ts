@@ -206,7 +206,7 @@ describe("the log size limits", () => {
 
 describe("the screen check", () => {
   it("stops the runner within 1 s once the screen's muxa is gone, and asks again each 2 s", () => {
-    startMuxad(root, { runnerRuns: false, screen: endedPid() });
+    startMuxad(root, { runnerRuns: false, screenPid: endedPid() });
     const runner = fakeRunner();
     runMuxad(root, runner);
 
@@ -217,8 +217,8 @@ describe("the screen check", () => {
   });
 
   it("stops nothing while another screen's muxa runs", () => {
-    startMuxad(root, { runnerRuns: false, screen: process.pid });
-    startMuxad(root, { runnerRuns: true, screen: endedPid() });
+    startMuxad(root, { runnerRuns: false, screenPid: process.pid });
+    startMuxad(root, { runnerRuns: true, screenPid: endedPid() });
     const runner = fakeRunner();
     runMuxad(root, runner);
 
@@ -228,7 +228,7 @@ describe("the screen check", () => {
 
   it("stops nothing after the screen closed, as Detach closes it", () => {
     const pid = endedPid();
-    startMuxad(root, { runnerRuns: false, screen: pid }).closeScreen();
+    startMuxad(root, { runnerRuns: false, screenPid: pid }).closeScreen();
     const runner = fakeRunner();
     runMuxad(root, runner);
 
@@ -246,7 +246,6 @@ describe("the screen check", () => {
   });
 });
 
-/** The id of a process that has ended */
 const endedPid = () => spawnSync("true").pid as number;
 
 /** Half of `maxSizePerProcess`, where muxad rotates a log file */

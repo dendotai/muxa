@@ -120,22 +120,25 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
     endedBefore: parsed.killOthers ? plan.endedBefore : undefined,
     config: startLogFiles?.muxadConfig,
     runnerRuns: plan.joins,
-    screen: process.pid,
-  });
-  runner.start(plan, {
-    layout,
-    logFileOf: startLogFiles?.logFileOf,
-    env: processEnv,
-    mouseScrollSpeed: settings.mouseScrollSpeed,
+    screenPid: process.pid,
   });
 
   let attached: AttachResult;
   try {
-    attached = await runner.attach();
-  } catch (error) {
-    output.error(`Failed to start dekit: ${formatError(error)}`);
-    return 1;
+    runner.start(plan, {
+      layout,
+      logFileOf: startLogFiles?.logFileOf,
+      env: processEnv,
+      mouseScrollSpeed: settings.mouseScrollSpeed,
+    });
+    try {
+      attached = await runner.attach();
+    } catch (error) {
+      output.error(`Failed to start dekit: ${formatError(error)}`);
+      return 1;
+    }
   } finally {
+    // Also after a failed start, else muxad stops a runner that a Detach left running
     muxad?.closeScreen();
   }
   const { leftRunning, stopError } = attached;

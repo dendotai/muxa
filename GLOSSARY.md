@@ -57,7 +57,7 @@ The process list that `muxa` shows in a terminal. Several screens can show one r
 The quit choice `d`, which closes the screen and leaves the processes running.
 
 **Open run**:
-A runner that runs. Its processes keep running after the screen closes with `d`.
+A runner that runs. Its processes keep running after the screen closes with Detach.
 
 **Verb**:
 A first word that acts on one process: `logs`, `restart`, `stop`, `start`.
