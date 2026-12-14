@@ -9,7 +9,7 @@ export const docs = defineDocs({
       includeProcessedMarkdown: {
         // A heading id (`## Synopsis [#synopsis]`) is Fumadocs syntax, not Markdown
         headingIds: false,
-        // An HTML tag in a page (`<div className="code-nowrap">`) only styles its content
+        // An HTML tag in a page (`<img>`) leaves only its content in the copy
         filterElement: (node) =>
           (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") &&
           /^[a-z]/.test(node.name ?? "")

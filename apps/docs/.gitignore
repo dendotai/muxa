@@ -13,3 +13,6 @@ src/routeTree.gen.ts
 # Local files
 .env*.local
 *.log
+
+# The README header, which scripts/readme-header.ts writes
+/public/readme-header.svg

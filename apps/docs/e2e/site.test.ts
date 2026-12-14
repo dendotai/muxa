@@ -152,6 +152,14 @@ describe("the built site", () => {
     expect(markdown).toContain(`(${basePath}/reference/cli.md#dep)`);
   });
 
+  test("readme-header.svg is served as an SVG image, and the Introduction page shows it", async () => {
+    const response = await get(`${basePath}/readme-header.svg`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/^image\/svg\+xml/);
+    expect(await response.text()).toMatch(/^<svg [^>]*role="img"/);
+    expect(await (await get(basePath)).text()).toContain(`src="${basePath}/readme-header.svg"`);
+  });
+
   test("the sidebar shows the four sections, in order", async () => {
     const html = await (await get(basePath)).text();
     const sidebar = html.slice(html.indexOf("<aside"), html.indexOf("</aside>"));

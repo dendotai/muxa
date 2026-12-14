@@ -7,26 +7,14 @@ description: Run your entire dev stack in multiple virtual terminals with one co
 
 Run your entire dev stack in multiple virtual terminals with one concise command instead of long config files. Built-in monorepo support, preserved interactivity, and clean output.
 
-<div className="code-nowrap">
-
-```text
-                                                ┌───────┬────────────────────────────────────┐
-  ███╗   ███╗  ██╗   ██╗  ██╗  ██╗   █████╗     │  api  │ VITE v5.4.19  ready in 691 ms      │
-  ████╗ ████║  ██║   ██║  ╚██╗██╔╝  ██╔══██╗    ├───────┤                                    │
-  ██╔████╔██║  ██║   ██║   ╚███╔╝   ███████║    │ [web] │ ➜  Local:   http://localhost:5173/ │
-  ██║╚██╔╝██║  ██║   ██║   ██╔██╗   ██╔══██║    ├───────┤ ➜  Network: use --host to expose   │
-  ██║ ╚═╝ ██║  ╚██████╔╝  ██╔╝ ██╗  ██║  ██║    │  db   │ ➜  press h + enter to show help    │
-  ╚═╝     ╚═╝   ╚═════╝   ╚═╝  ╚═╝  ╚═╝  ╚═╝    └───────┴────────────────────────────────────┘
-```
-
-</div>
+<img src="/muxa/docs/readme-header.svg" alt="A terminal runs muxa with three tabs: api:dev, web:dev and db" style={{ display: "block", margin: "0 auto" }} />
 
 ```bash
 # Before:
-concurrently -n "api,web,db" "npm run dev --workspace=api" "npm run dev --workspace=web" "docker-compose up postgres"
+concurrently -n "api,web,db" "npm run dev --workspace=api" "npm run dev --workspace=web" "docker compose up postgres"
 
 # After:
-muxa -s api dev -s web dev -c "docker-compose up postgres" db
+muxa -s api dev -s web dev -c "docker compose up postgres" db
 ```
 
 ## Why muxa?

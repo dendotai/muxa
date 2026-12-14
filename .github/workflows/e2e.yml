@@ -5,6 +5,7 @@ on:
     paths:
       - "apps/docs/**"
       - "docs/limitations.md"
+      - "README.md"
       - "packages/muxa/src/**"
       - "bun.lock"
       - ".github/workflows/e2e.yml"
