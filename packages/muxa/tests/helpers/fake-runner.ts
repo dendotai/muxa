@@ -10,7 +10,6 @@ export interface FakeRunner extends MuxadRunner, ControlRunner {
   stops: number;
   /** Each command, as `stop web` */
   commands: string[];
-  /** Whether the watch was ended */
   closed: boolean;
   /** Every process of the runner, as a watch event gives them */
   send(...processes: RunnerProcess[]): void;

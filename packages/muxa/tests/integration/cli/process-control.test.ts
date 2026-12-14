@@ -7,6 +7,7 @@ import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
 import { waitUntil } from "@tests/helpers/wait-until";
 import { afterEach, describe, expect, it } from "vitest";
 import { dekitBinaryPath } from "@/dekit";
+import type { DekitTask } from "@/runner";
 
 let toDelete: string[] = [];
 afterEach(() => {
@@ -21,7 +22,11 @@ function createProject() {
 }
 
 /** A runner in `.muxa/runners/<title>`, as a muxa there leaves it after Detach; a label gives `sleep 30` */
-function startRunner(cwd: string, tasks: Record<string, string | object>, title = "dev") {
+function startRunner(
+  cwd: string,
+  tasks: Record<string, string | Partial<DekitTask>>,
+  title = "dev",
+) {
   const root = path.join(cwd, ".muxa", "runners", title);
   fs.mkdirSync(root, { recursive: true });
   const specs = Object.fromEntries(

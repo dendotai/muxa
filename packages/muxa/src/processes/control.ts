@@ -18,13 +18,13 @@ const DONE: Record<ControlVerb, string> = {
 };
 
 /** How long a command waits for its process to reach the state */
-export const CONTROL_LIMIT_MS = 30_000;
+const LIMIT_MS = 30_000;
 
-/** dekit runs the command: `starting` comes before the program does, and every start passes it */
-const RUNNING: TaskState[] = ["starting", "running", "ready", "done"];
+/** dekit runs the command of this run: every start passes `starting`, and a job ends `done` */
+const STARTED: TaskState[] = ["starting", "running", "ready", "done"];
 
-/** Down for good: a stop unpins the process, so dekit marks it not live while it still stops */
-const isDown = (process: RunnerProcess) => !process.live && process.state !== "stopping";
+/** No run goes on: `stopping` is left out, because a stop marks the process not live while it stops */
+const DOWN: TaskState[] = ["idle", "exited", "done"];
 
 /** What `controlProcess` needs of a runner */
 export type ControlRunner = Pick<Runner, "watch" | "control">;
@@ -38,12 +38,11 @@ export async function controlProcess(
   { cwd, output, dekit }: CommandContext,
   verb: ControlVerb,
   name: string,
-  limitMs = CONTROL_LIMIT_MS,
 ): Promise<number> {
   const match = findControlTarget(cwd, dekit, name);
   await controlAndWait(match.runner, verb, match.taskPath, {
     name,
-    limitMs,
+    limitMs: LIMIT_MS,
     onWaiting: (deps) => output.log(`${name} waits for ${deps.join(", ")}`),
   });
   output.log(`${DONE[verb]} ${name}`);
@@ -84,7 +83,7 @@ export function findControlTarget(
   return match;
 }
 
-interface WaitOptions {
+interface ControlWaitOptions {
   /** The name as typed, for the errors */
   name: string;
   limitMs: number;
@@ -101,11 +100,11 @@ export function controlAndWait(
   runner: ControlRunner,
   verb: ControlVerb,
   taskPath: string,
-  { name, limitMs, onWaiting }: WaitOptions,
+  { name, limitMs, onWaiting }: ControlWaitOptions,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     let sent = false;
-    let wasRunning = false;
+    let wasStarted = false;
     let wentDown = false;
     let waitsFor: string[] | undefined;
     let close: (() => void) | undefined;
@@ -119,35 +118,47 @@ export function controlAndWait(
       if (error) reject(error);
       else resolve();
     };
+    const unreachable = (detail?: string) =>
+      new Error(`muxa cannot reach the muxa that runs '${name}'${detail ? `: ${detail}` : "."}`);
 
     const timer = setTimeout(() => {
+      if (!sent) {
+        end(unreachable());
+        return;
+      }
       const held = waitsFor ? `, because it waits for ${quoted(waitsFor)}` : "";
       end(new Error(`'${name}' did not ${verb} within ${limitMs / 1000} s${held}.`));
     }, limitMs);
 
     const onChange = (processes: RunnerProcess[]) => {
       const process = processes.find((each) => each.taskPath === taskPath);
-      if (!process) return;
       if (!sent) {
+        if (!process) {
+          end(new Error(`No muxa in this directory runs '${name}'. Start it with muxa first.`));
+          return;
+        }
         sent = true;
-        wasRunning = RUNNING.includes(process.state);
+        wasStarted = STARTED.includes(process.state);
         try {
           runner.control(verb, taskPath);
         } catch (error) {
-          end(new Error(`muxa cannot reach the muxa that runs '${name}': ${formatError(error)}`));
+          end(unreachable(formatError(error)));
           return;
         }
         // dekit sends no event for a process already in the state
-        if ((verb === "start" && wasRunning) || (verb === "stop" && isDown(process))) end();
+        if (verb === "start" && wasStarted) end();
+        else if (verb === "stop" && DOWN.includes(process.state)) end();
+        else if (verb !== "stop") reportHolders(process, processes);
         return;
       }
+      if (!process) return;
 
-      const running = RUNNING.includes(process.state);
-      if (!running) wentDown = true;
+      const started = STARTED.includes(process.state);
+      if (!started) wentDown = true;
 
       if (verb === "stop") {
-        if (isDown(process)) end();
-        else if (wentDown && running) {
+        if (DOWN.includes(process.state)) end();
+        else if (wentDown && started) {
           const needers = processes.filter((each) => each.live && each.deps?.includes(taskPath));
           const because =
             needers.length > 0
@@ -158,28 +169,23 @@ export function controlAndWait(
         return;
       }
 
-      // A restart counts once the old run went down, or when none ran
-      if (running && (verb === "start" || wentDown || !wasRunning)) {
-        end();
-        return;
-      }
-      if (process.state === "idle" && process.live) {
-        const holding = (process.deps ?? []).flatMap((dep) => {
-          const found = processes.find((each) => each.taskPath === dep);
-          return found && found.state !== "ready" && found.state !== "done" ? [found.name] : [];
-        });
-        if (holding.length > 0 && !waitsFor) {
-          waitsFor = holding;
-          onWaiting(holding);
-        }
-      }
+      if (started && (verb === "start" || wentDown || !wasStarted)) end();
+      else reportHolders(process, processes);
     };
 
-    close = runner.watch({
-      onChange,
-      onError: (message) =>
-        end(new Error(`muxa cannot reach the muxa that runs '${name}': ${message}`)),
-    });
+    /** Name the dependencies that hold back a process dekit wants to start, once */
+    const reportHolders = (process: RunnerProcess, processes: RunnerProcess[]) => {
+      if (waitsFor || process.state !== "idle" || !process.live) return;
+      const holding = (process.deps ?? []).flatMap((dep) => {
+        const found = processes.find((each) => each.taskPath === dep);
+        return found && found.state !== "ready" && found.state !== "done" ? [found.name] : [];
+      });
+      if (holding.length === 0) return;
+      waitsFor = holding;
+      onWaiting(holding);
+    };
+
+    close = runner.watch({ onChange, onError: (message) => end(unreachable(message)) });
     // A watch that ended at once, from its first event, closes itself here
     if (ended) close();
   });

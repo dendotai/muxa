@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fakeRunner } from "@tests/helpers/fake-runner";
 import { createRootDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { lsJson, scriptedDekit } from "@tests/helpers/scripted-dekit";
@@ -64,7 +65,7 @@ describe("findControlTarget", () => {
 });
 
 describe("controlAndWait", () => {
-  const task = (
+  const runnerProcess = (
     taskPath: string,
     state: TaskState,
     more: Partial<RunnerProcess> = {},
@@ -77,8 +78,16 @@ describe("controlAndWait", () => {
   });
 
   /** The wait, with what it printed and whether it ended, read after each event */
-  function waitFor(verb: "restart" | "stop" | "start", taskPath: string, limitMs = 5000) {
-    const runner = fakeRunner();
+  function waitFor(
+    verb: "restart" | "stop" | "start",
+    taskPath: string,
+    { limitMs = 5000, failControl }: { limitMs?: number; failControl?: string } = {},
+  ) {
+    const runner = fakeRunner({
+      onControl: () => {
+        if (failControl) throw new Error(failControl);
+      },
+    });
     const waiting: string[][] = [];
     let outcome: "pending" | "done" | Error = "pending";
     controlAndWait(runner, verb, taskPath, {
@@ -103,45 +112,46 @@ describe("controlAndWait", () => {
   it("sends the command only once the watch has the processes", async () => {
     const { runner, settled } = waitFor("start", "api");
     expect(runner.commands).toEqual([]);
-    runner.send(task("api", "exited", { live: false }));
+    runner.send(runnerProcess("api", "exited", { live: false }));
     expect(runner.commands).toEqual(["start api"]);
     expect(await settled()).toBe("pending");
   });
 
   it("start: ends once the process starts, not on the exit of its last run", async () => {
     const { runner, settled } = waitFor("start", "api");
-    runner.send(task("api", "exited"), task("web", "ready"));
-    runner.send(task("api", "exited"), task("web", "stopping"));
+    runner.send(runnerProcess("api", "exited"), runnerProcess("web", "ready"));
+    runner.send(runnerProcess("api", "exited"), runnerProcess("web", "stopping"));
     expect(await settled()).toBe("pending");
-    runner.send(task("api", "starting"), task("web", "stopping"));
+    runner.send(runnerProcess("api", "starting"), runnerProcess("web", "stopping"));
     expect(await settled()).toBe("done");
     expect(runner.closed).toBe(true);
   });
 
   it("start: ends at once for a process that runs", async () => {
     const { runner, settled } = waitFor("start", "api");
-    runner.send(task("api", "ready"));
+    runner.send(runnerProcess("api", "ready"));
     expect(await settled()).toBe("done");
   });
 
   it("start: names the dependencies that hold the process back, once", async () => {
     const { runner, waiting, settled } = waitFor("start", "api");
-    const api = (state: TaskState) => task("api", state, { live: true, deps: ["db", "cache"] });
-    runner.send(api("idle"), task("db", "running"), task("cache", "ready"));
-    runner.send(api("idle"), task("db", "running"), task("cache", "ready"));
-    runner.send(api("idle"), task("db", "running"), task("cache", "ready"));
+    const api = (state: TaskState) =>
+      runnerProcess("api", state, { live: true, deps: ["db", "cache"] });
+    runner.send(api("idle"), runnerProcess("db", "running"), runnerProcess("cache", "ready"));
+    runner.send(api("idle"), runnerProcess("db", "running"), runnerProcess("cache", "ready"));
+    runner.send(api("idle"), runnerProcess("db", "running"), runnerProcess("cache", "ready"));
     expect(waiting).toEqual([["db"]]);
     expect(await settled()).toBe("pending");
-    runner.send(api("starting"), task("db", "ready"), task("cache", "ready"));
+    runner.send(api("starting"), runnerProcess("db", "ready"), runnerProcess("cache", "ready"));
     expect(await settled()).toBe("done");
   });
 
   it("start: fails at the limit, with the dependency that holds the process back", async () => {
-    const { runner, settled } = waitFor("start", "api", 50);
-    const api = task("api", "idle", { live: true, deps: ["db"] });
-    runner.send(api, task("db", "running"));
-    runner.send(api, task("db", "running"));
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    const { runner, settled } = waitFor("start", "api", { limitMs: 50 });
+    const api = runnerProcess("api", "idle", { live: true, deps: ["db"] });
+    runner.send(api, runnerProcess("db", "running"));
+    runner.send(api, runnerProcess("db", "running"));
+    await sleep(80);
     expect(await settled()).toEqual(
       new Error("'api' did not start within 0.05 s, because it waits for 'db'."),
     );
@@ -150,80 +160,94 @@ describe("controlAndWait", () => {
 
   it("stop: ends once the process is down, not while it stops", async () => {
     const { runner, settled } = waitFor("stop", "api");
-    runner.send(task("api", "ready"));
+    runner.send(runnerProcess("api", "ready"));
     // dekit marks a process that a stop unpinned as not live while it stops
-    runner.send(task("api", "stopping", { live: false }));
+    runner.send(runnerProcess("api", "stopping", { live: false }));
     expect(await settled()).toBe("pending");
-    runner.send(task("api", "idle"));
+    runner.send(runnerProcess("api", "idle"));
     expect(await settled()).toBe("done");
   });
 
   it("stop: ends at once for a process that does not run", async () => {
     const { runner, settled } = waitFor("stop", "api");
-    runner.send(task("api", "exited"));
+    runner.send(runnerProcess("api", "exited"));
     expect(await settled()).toBe("done");
   });
 
   it("stop: fails when the process starts again for one that needs it", async () => {
     const { runner, settled } = waitFor("stop", "db");
-    const api = task("api", "ready", { deps: ["db"] });
-    runner.send(task("db", "ready"), api);
-    runner.send(task("db", "stopping"), api);
-    runner.send(task("db", "starting"), api);
+    const api = runnerProcess("api", "ready", { deps: ["db"] });
+    runner.send(runnerProcess("db", "ready"), api);
+    runner.send(runnerProcess("db", "stopping"), api);
+    runner.send(runnerProcess("db", "starting"), api);
     expect(await settled()).toEqual(new Error("'db' started again, because 'api' needs it."));
   });
 
   it("stop: fails at the limit", async () => {
-    const { runner, settled } = waitFor("stop", "api", 50);
-    runner.send(task("api", "ready"));
-    runner.send(task("api", "stopping"));
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    const { runner, settled } = waitFor("stop", "api", { limitMs: 50 });
+    runner.send(runnerProcess("api", "ready"));
+    runner.send(runnerProcess("api", "stopping"));
+    await sleep(80);
     expect(await settled()).toEqual(new Error("'api' did not stop within 0.05 s."));
   });
 
   it("restart: ends once the new run starts, not on the old one", async () => {
     const { runner, settled } = waitFor("restart", "api");
-    runner.send(task("api", "ready"), task("web", "ready"));
-    runner.send(task("api", "ready"), task("web", "stopping"));
+    runner.send(runnerProcess("api", "ready"), runnerProcess("web", "ready"));
+    runner.send(runnerProcess("api", "ready"), runnerProcess("web", "stopping"));
     expect(await settled()).toBe("pending");
-    runner.send(task("api", "stopping"), task("web", "stopping"));
-    runner.send(task("api", "starting"), task("web", "stopping"));
+    runner.send(runnerProcess("api", "stopping"), runnerProcess("web", "stopping"));
+    runner.send(runnerProcess("api", "starting"), runnerProcess("web", "stopping"));
     expect(await settled()).toBe("done");
   });
 
   it("restart: ends once a process that did not run starts", async () => {
     const { runner, settled } = waitFor("restart", "api");
-    runner.send(task("api", "idle"));
-    runner.send(task("api", "starting"));
+    runner.send(runnerProcess("api", "idle"));
+    runner.send(runnerProcess("api", "starting"));
     expect(await settled()).toBe("done");
   });
 
+  it("start: names the dependency at once when the process waits already", async () => {
+    const { runner, waiting, settled } = waitFor("start", "api");
+    runner.send(
+      runnerProcess("api", "idle", { live: true, deps: ["db"] }),
+      runnerProcess("db", "running"),
+    );
+    expect(waiting).toEqual([["db"]]);
+    expect(await settled()).toBe("pending");
+  });
+
   it("fails with dekit's error when dekit does not answer the command", async () => {
-    const runner = fakeRunner({
-      onControl: () => {
-        throw new Error("Error: socket closed");
-      },
-    });
-    const wait = controlAndWait(runner, "restart", "web", {
-      name: "web",
-      limitMs: 5000,
-      onWaiting: () => {},
-    });
-    runner.send(task("web", "ready"));
-    await expect(wait).rejects.toThrow(
-      "muxa cannot reach the muxa that runs 'web': Error: socket closed",
+    const { runner, settled } = waitFor("restart", "web", { failControl: "Error: socket closed" });
+    runner.send(runnerProcess("web", "ready"));
+    expect(await settled()).toEqual(
+      new Error("muxa cannot reach the muxa that runs 'web': Error: socket closed"),
     );
     expect(runner.closed).toBe(true);
   });
 
   it("fails when the runner refuses the watch", async () => {
-    const runner = fakeRunner();
-    const wait = controlAndWait(runner, "stop", "web", {
-      name: "web",
-      limitMs: 5000,
-      onWaiting: () => {},
-    });
+    const { runner, settled } = waitFor("stop", "web");
     runner.refuse("dekit version");
-    await expect(wait).rejects.toThrow("muxa cannot reach the muxa that runs 'web': dekit version");
+    expect(await settled()).toEqual(
+      new Error("muxa cannot reach the muxa that runs 'web': dekit version"),
+    );
+  });
+
+  it("fails as unreachable, with no command sent, when the watch gets no processes in time", async () => {
+    const { runner, settled } = waitFor("stop", "web", { limitMs: 50 });
+    await sleep(80);
+    expect(await settled()).toEqual(new Error("muxa cannot reach the muxa that runs 'web'."));
+    expect(runner.commands).toEqual([]);
+  });
+
+  it("fails with no command sent when the runner no longer has the process", async () => {
+    const { runner, settled } = waitFor("start", "web");
+    runner.send(runnerProcess("api", "ready"));
+    expect(await settled()).toEqual(
+      new Error("No muxa in this directory runs 'web'. Start it with muxa first."),
+    );
+    expect(runner.commands).toEqual([]);
   });
 });
