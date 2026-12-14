@@ -1,16 +1,19 @@
 import { Tab as FumadocsTab, Tabs as FumadocsTabs } from "fumadocs-ui/components/tabs";
 import { type ComponentProps, createContext, use } from "react";
-import { packageManagerGroup } from "@/lib/package-manager";
+import { packageManagerGroup, usePackageManagerTabs } from "@/lib/package-manager";
 
 const InPackageManagerTabs = createContext(false);
 
-// A package-manager tab set shows no tab row: the switch in the top bar picks its tab. The class replaces Fumadocs' frame of a
-// tab set, so the block draws as any code block.
+// A package-manager tab set shows no tab row: the switch in the top bar picks its tab.
 export function Tabs(props: ComponentProps<typeof FumadocsTabs>) {
   if (props.groupId !== packageManagerGroup) return <FumadocsTabs {...props} />;
+  return <PackageManagerTabs {...props} />;
+}
+
+function PackageManagerTabs(props: ComponentProps<typeof FumadocsTabs>) {
   return (
     <InPackageManagerTabs value={true}>
-      <FumadocsTabs {...props} className="my-4 [&>[role=tablist]]:hidden" />
+      <FumadocsTabs {...props} {...usePackageManagerTabs()} className="[&>[role=tablist]]:hidden" />
     </InPackageManagerTabs>
   );
 }

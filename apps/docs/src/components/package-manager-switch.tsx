@@ -1,10 +1,7 @@
 import { Tabs, TabsList, TabsTrigger } from "fumadocs-ui/components/ui/tabs";
 import { ChevronDown } from "lucide-react";
-import { useRef, useState } from "react";
-import { packageManagerGroup, packageManagers, showPackageManager } from "@/lib/package-manager";
-
-const triggerClass =
-  "pm-tab flex h-7 items-center rounded-full px-2.5 text-xs font-medium text-fd-muted-foreground outline-hidden transition-colors hover:text-fd-foreground focus-visible:ring-2 focus-visible:ring-fd-ring";
+import { useRef } from "react";
+import { packageManagerGroup, packageManagers, usePackageManagerTabs } from "@/lib/package-manager";
 
 function Triggers() {
   return packageManagers.map(([value, label]) => (
@@ -12,8 +9,7 @@ function Triggers() {
       key={value}
       value={value}
       data-pm-tab={value}
-      onClick={() => showPackageManager(value)}
-      className={triggerClass}
+      className="pm-tab flex h-7 items-center rounded-full px-2.5 text-xs font-medium text-fd-muted-foreground outline-hidden transition-colors hover:text-fd-foreground focus-visible:ring-2 focus-visible:ring-fd-ring"
     >
       {label}
     </TabsTrigger>
@@ -23,7 +19,7 @@ function Triggers() {
 // The one control that picks the package manager: the docs' tab sets show no tab row of their own.
 export function PackageManagerSwitch({ className }: { className?: string }) {
   return (
-    <Tabs groupId={packageManagerGroup} persist defaultValue="bun" className={className}>
+    <Tabs groupId={packageManagerGroup} persist {...usePackageManagerTabs()} className={className}>
       <TabsList
         aria-label="Package manager"
         className="flex rounded-full border bg-fd-secondary p-0.5"
@@ -34,19 +30,18 @@ export function PackageManagerSwitch({ className }: { className?: string }) {
   );
 }
 
-// The phone's top bar has room for one name: the picked manager, which opens the phone's own list. A pick goes through the
-// group's hidden tabs, because only a tab click tells every tab set of the group and stores the pick.
+// The phone's sidebar drawer has room for one name in its top row: the picked manager, which opens the phone's own list.
+// A pick goes through the group's hidden tabs, because only a tab click tells every tab set of the group and stores the pick.
 export function PackageManagerSelect({ className }: { className?: string }) {
-  const [value, setValue] = useState("bun");
+  const state = usePackageManagerTabs();
   const tabs = useRef<HTMLDivElement>(null);
   return (
     <Tabs
       ref={tabs}
       groupId={packageManagerGroup}
       persist
-      value={value}
-      onValueChange={setValue}
-      className={`relative ${className ?? ""}`}
+      {...state}
+      className={`relative rounded-full has-[select:focus-visible]:ring-2 has-[select:focus-visible]:ring-fd-ring ${className ?? ""}`}
     >
       <TabsList className="hidden">
         <Triggers />
@@ -64,7 +59,7 @@ export function PackageManagerSelect({ className }: { className?: string }) {
       </span>
       <select
         aria-label="Package manager"
-        value={value}
+        value={state.value}
         onChange={(event) =>
           tabs.current
             ?.querySelector<HTMLButtonElement>(`[data-pm-tab="${event.target.value}"]`)

@@ -32,7 +32,7 @@ test("the package-manager switch picks the command of every tab set, on this pag
   await expect(firstCommand(page)).toContainText("pnpm add -g @den-ai/muxa");
 });
 
-// The built page holds Bun picked; React applies the stored pick only once its files load, so this run never loads them.
+// With no JavaScript loaded, only the script in <head> can show the pick
 test("a reload shows the stored package manager before the page's code runs", async ({ page }) => {
   await page.goto(url("/guides/installation"));
   await packageManagerSwitch(page).getByRole("tab", { name: "pnpm" }).click();

@@ -91,7 +91,7 @@ The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request th
 
 Each install command in `content/docs` sits in a Fumadocs tab set with `groupId="package-manager"`, one tab per manager. The docs show no tab row there: one switch picks the manager for every tab set and stores the pick.
 
-- On a wide screen the switch sits in the page's top bar, left of the GitHub icon (`Actions` in `src/lib/layout-slots.tsx`). On a phone it is a dropdown in the sidebar drawer, beside the light/dark toggle, in the slot Fumadocs draws only there (`ThemeSwitch` in the same file).
+- On a wide screen the switch sits in the page's top bar, left of the GitHub icon (`Actions` in `src/components/layout-slots.tsx`). On a phone it is a dropdown in the sidebar drawer, beside the light/dark toggle, in the slot Fumadocs draws only there (`ThemeSwitch` in the same file).
 - `src/components/package-manager-tabs.tsx` hides the tab row and keeps every manager's command in the built page.
 - The built page holds Bun picked, and Fumadocs reads the stored pick only once React runs. A script in `<head>` (`src/lib/package-manager.ts`) puts the stored pick on `<html>` before the page paints, and `src/styles/app.css` shows that manager's tab and commands, so a reload never shows Bun first.
 

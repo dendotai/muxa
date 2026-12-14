@@ -2,10 +2,10 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { DocsLayout } from "fumadocs-ui/layouts/spacious";
 import { DocsBody, DocsPage, MarkdownCopyButton } from "fumadocs-ui/layouts/spacious/page";
 import { Suspense, use } from "react";
+import { Actions, ThemeSwitch } from "@/components/layout-slots";
 import { useMDXComponents } from "@/components/mdx";
 import { agentFiles } from "@/lib/agent-files";
 import { baseOptions } from "@/lib/layout.shared";
-import { Actions, ThemeSwitch } from "@/lib/layout-slots";
 import { markdownCopyPath } from "@/lib/markdown-links";
 import { docs, source } from "@/lib/source";
 
