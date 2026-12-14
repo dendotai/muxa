@@ -51,7 +51,7 @@ async function main() {
             parsed.follow,
           );
         } else {
-          process.exitCode = controlProcess(commandContext(), parsed.verb, parsed.process);
+          process.exitCode = await controlProcess(commandContext(), parsed.verb, parsed.process);
         }
         break;
       case "migrate":

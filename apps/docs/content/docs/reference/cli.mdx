@@ -263,7 +263,7 @@ muxa start 'web (2)'
 ```
 
 - `<process>` takes the same names as [`muxa logs`](#logs).
-- On success, muxa prints what it did, such as `Restarted web`.
+- muxa prints what it did once the process is in that state, such as `Restarted web`. Each command waits at most 30 s ([Restart, stop, and start one process](/guides/restart-stop-start)).
 - The command stops with an error when no muxa in the directory runs the process, when two muxa in the directory run it, or when two processes of one muxa have the name. The error says what to do.
 
 ### `clean` [#clean]

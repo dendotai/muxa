@@ -28,28 +28,36 @@ export interface RunnerTaskHandlers {
 /**
  * Report every task of the runner each time one changes, through the `watch` request on
  * the runner's socket, as dekit's screen gets them (ADR 0011). The runner sends the full list first,
- * at each connect too, so a change during a reconnect is not lost.
+ * at each connect too, so a change during a reconnect is not lost. Returns the call that ends the watch.
  */
 export function watchRunnerTasks(
   socketOf: () => string | undefined,
   handlers: RunnerTaskHandlers,
-): void {
+): () => void {
   let refused = false;
+  let closed = false;
+  let conn: net.Socket | undefined;
+  let retry: NodeJS.Timeout | undefined;
+  const reconnect = () => {
+    if (!closed) retry = setTimeout(connect, RECONNECT_MS);
+  };
 
   const connect = () => {
     const socket = socketOf();
     if (!socket) {
-      setTimeout(connect, RECONNECT_MS);
+      reconnect();
       return;
     }
     const tasks = new Map<number, WatchedTask>();
     let requestId = 0;
     let buffer = Buffer.alloc(0);
-    const conn = net.connect(socket);
-    const send = (message: object) => conn.write(frame(message));
+    const current = net.connect(socket);
+    conn = current;
+    const send = (message: object) => current.write(frame(message));
     const watch = () => send({ type: "request", id: ++requestId, method: "watch" });
 
     const receive = (message: ControlMessage) => {
+      if (closed) return;
       if (message.type === "hello") watch();
       else if (message.type === "bye" && message.code === "upgrade") {
         // The runner hands this connection to its new image
@@ -62,10 +70,10 @@ export function watchRunnerTasks(
       }
     };
 
-    conn.on("connect", () =>
+    current.on("connect", () =>
       send({ type: "hello", protocol: PROTOCOL, version: "0", app: "muxad", features: [] }),
     );
-    conn.on("data", (chunk: Buffer) => {
+    current.on("data", (chunk: Buffer) => {
       buffer = Buffer.concat([buffer, chunk]);
       // A frame is a big-endian u32 length, then a kind byte and the payload it counts
       while (buffer.length >= 4 && buffer.length >= 4 + buffer.readUInt32BE(0)) {
@@ -83,12 +91,17 @@ export function watchRunnerTasks(
         receive(message);
       }
     });
-    conn.on("error", () => conn.destroy());
-    conn.on("close", () => {
-      if (!refused) setTimeout(connect, RECONNECT_MS);
+    current.on("error", () => current.destroy());
+    current.on("close", () => {
+      if (!refused) reconnect();
     });
   };
   connect();
+  return () => {
+    closed = true;
+    clearTimeout(retry);
+    conn?.destroy();
+  };
 }
 
 /** Apply a `watch` event; false for one that changes no task */
