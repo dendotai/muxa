@@ -5,6 +5,7 @@ import { Suspense, use } from "react";
 import { useMDXComponents } from "@/components/mdx";
 import { agentFiles } from "@/lib/agent-files";
 import { baseOptions } from "@/lib/layout.shared";
+import { Actions, ThemeSwitch } from "@/lib/layout-slots";
 import { markdownCopyPath } from "@/lib/markdown-links";
 import { docs, source } from "@/lib/source";
 
@@ -61,7 +62,11 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
 function Page() {
   const { path, markdownUrl } = Route.useLoaderData();
   return (
-    <DocsLayout {...baseOptions()} tree={source.getPageTree()}>
+    <DocsLayout
+      {...baseOptions()}
+      tree={source.getPageTree()}
+      slots={{ actions: Actions, themeSwitch: ThemeSwitch }}
+    >
       <Suspense>
         <Content path={path} markdownUrl={markdownUrl} />
       </Suspense>
