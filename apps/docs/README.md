@@ -13,7 +13,7 @@ The documentation site for muxa, built with [Fumadocs](https://fumadocs.dev/) on
 bun run dev      # build packages/muxa, then start the Vite dev server
 bun run build    # build packages/muxa, then prerender the site to dist/client
 bun run preview  # build, then serve dist/client with wrangler dev
-bun run e2e      # build, serve with wrangler dev, and check the site over HTTP
+bun run e2e      # build, serve with wrangler dev, and check the site over HTTP and in Chromium
 ```
 
 The unit tests of the app sit beside its files in `src/`. [docs/agents/testing.md](../../docs/agents/testing.md) says how the repo's tests run.
@@ -82,6 +82,18 @@ Agents read the docs as Markdown, through fumadocs' `llms()` in `src/lib/agent-f
 - An unknown path answers 404.
 
 The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes a path its `paths` list names.
+
+## The Browser Tests
+
+`e2e/browser/*.spec.ts` run in Chromium through Playwright (`playwright.config.ts`): `bun run e2e:browser` downloads Chromium, builds the site, and serves it with `wrangler dev` (`e2e/serve.ts`, which the HTTP test shares). They check that the package-manager switch picks the command of every code block, on the page, after a reload, on the next page, and from the drawer on a phone, and that a reload shows the stored pick before the page's code runs. The `docs site in Chromium` job of the `e2e` workflow runs them.
+
+## The Package-Manager Switch
+
+Each install command in `content/docs` sits in a Fumadocs tab set with `groupId="package-manager"`, one tab per manager. The docs show no tab row there: one switch picks the manager for every tab set and stores the pick.
+
+- On a wide screen the switch sits in the page's top bar, left of the GitHub icon (`Actions` in `src/components/layout-slots.tsx`). On a phone it is a dropdown in the sidebar drawer, beside the light/dark toggle, in the slot Fumadocs draws only there (`ThemeSwitch` in the same file).
+- `src/components/package-manager-tabs.tsx` hides the tab row and keeps every manager's command in the built page.
+- The built page holds Bun picked, and Fumadocs reads the stored pick only once React runs. A script in `<head>` (`src/lib/package-manager.ts`) puts the stored pick on `<html>` before the page paints, and `src/styles/app.css` shows that manager's tab and commands, so a reload never shows Bun first.
 
 ## The Link Check
 

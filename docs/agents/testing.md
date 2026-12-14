@@ -13,7 +13,7 @@ How muxa's tests are built, and the fixture monorepos they need.
 - `runInTerminal` opens its pseudo-terminal with `node-pty`.
 - Imports use `@/` for `packages/muxa/src/` and `@tests/` for `packages/muxa/tests/`.
 - A test of a file inside a directory module that `index.ts` does not export sits beside that file (`packages/muxa/src/migrate/convert.test.ts`), because the lint fails an import past `index.ts` from `packages/muxa/tests`. A test that only needs such a function to build its input passes plain values, and a test through the CLI checks the modules together.
-- The root `bun run test` does not run the docs site's HTTP test, `bun run e2e` in `apps/docs` ([apps/docs/README.md](../../apps/docs/README.md#the-http-test)).
+- The root `bun run test` does not run the docs site's HTTP test and browser tests, `bun run e2e` in `apps/docs` ([apps/docs/README.md](../../apps/docs/README.md#the-http-test), [the browser tests](../../apps/docs/README.md#the-browser-tests)).
 
 ## Test mode
 

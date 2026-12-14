@@ -2,6 +2,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { DocsLayout } from "fumadocs-ui/layouts/spacious";
 import { DocsBody, DocsPage, MarkdownCopyButton } from "fumadocs-ui/layouts/spacious/page";
 import { Suspense, use } from "react";
+import { Actions, ThemeSwitch } from "@/components/layout-slots";
 import { useMDXComponents } from "@/components/mdx";
 import { agentFiles } from "@/lib/agent-files";
 import { baseOptions } from "@/lib/layout.shared";
@@ -61,7 +62,11 @@ function Content({ path, markdownUrl }: { path: string; markdownUrl: string }) {
 function Page() {
   const { path, markdownUrl } = Route.useLoaderData();
   return (
-    <DocsLayout {...baseOptions()} tree={source.getPageTree()}>
+    <DocsLayout
+      {...baseOptions()}
+      tree={source.getPageTree()}
+      slots={{ actions: Actions, themeSwitch: ThemeSwitch }}
+    >
       <Suspense>
         <Content path={path} markdownUrl={markdownUrl} />
       </Suspense>

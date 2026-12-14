@@ -35,7 +35,7 @@ bun run muxa:local    # runs muxa from its TypeScript source, with no build
 Run them at the repo root:
 
 ```bash
-bun run test        # every test but the docs site's HTTP test, with coverage
+bun run test        # every test but the docs site's HTTP and browser tests, with coverage
 bun run build       # builds every workspace
 bun run check       # typecheck, lint and format
 bun run check:fix   # fixes what lint and format can fix

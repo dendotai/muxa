@@ -8,7 +8,9 @@
     "generate": "bun run --filter=@den-ai/muxa build && tsr generate && bun scripts/readme-header.ts",
     "build": "bun run generate && vite build",
     "preview": "bun run build && wrangler dev",
-    "e2e": "vitest run"
+    "e2e": "bun run e2e:http && bun run e2e:browser",
+    "e2e:http": "vitest run",
+    "e2e:browser": "playwright install chromium && playwright test"
   },
   "dependencies": {
     "@den-ai/muxa": "workspace:*",
@@ -33,6 +35,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "@xterm/headless": "6.0.0",
     "node-pty": "1.2.0-beta.19",
+    "playwright": "1.65.1",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.1",

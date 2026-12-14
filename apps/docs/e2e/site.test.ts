@@ -1,18 +1,15 @@
-// Builds the site, serves the staged files with Wrangler as the host does, and checks what a visitor gets over HTTP.
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
+// Checks what a visitor gets over HTTP from the built site, served as the host serves it.
 import { readFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { basePath, siteRoot } from "../base-path";
 import { contentPages as pages } from "../content-pages";
 import { markdownCopyPath } from "../src/lib/markdown-links";
+import { buildAndServe } from "./serve";
 
 const appDir = join(import.meta.dirname, "..");
 let origin = "";
-let wrangler: ChildProcess | undefined;
+let stop: (() => Promise<void>) | undefined;
 
 const pageUrls = pages.map((page) => page.url);
 const sections = ["Tutorial", "How-to guides", "Reference", "Explanation"];
@@ -28,73 +25,12 @@ function escapeHtml(text: string): string {
     .replaceAll("'", "&#x27;");
 }
 
-async function freePort(): Promise<number> {
-  const server = createServer().listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (address === null || typeof address === "string")
-    throw new Error("the port check got no TCP port");
-  const { port } = address;
-  server.close();
-  await once(server, "close");
-  return port;
-}
-
 beforeAll(async () => {
-  const build = spawnSync("bun", ["run", "build"], { cwd: appDir, stdio: "inherit" });
-  if (build.status !== 0) throw new Error(`the site build failed with exit code ${build.status}`);
-  const port = await freePort();
-  // wrangler's default inspector port is fixed (9229), so a second `wrangler dev` on the machine fails to bind it
-  const inspectorPort = await freePort();
-  origin = `http://127.0.0.1:${port}`;
-  let output = "";
-  let exitReason: string | undefined;
-  wrangler = spawn(
-    "bunx",
-    [
-      "wrangler",
-      "dev",
-      "--ip",
-      "127.0.0.1",
-      "--port",
-      String(port),
-      "--inspector-port",
-      String(inspectorPort),
-    ],
-    { cwd: appDir, stdio: ["ignore", "pipe", "pipe"] },
-  );
-  const tap = (chunk: Buffer) => {
-    output += chunk;
-    process.stderr.write(chunk);
-  };
-  wrangler.stdout?.on("data", tap);
-  wrangler.stderr?.on("data", tap);
-  wrangler.on("error", (error) => (exitReason = error.message));
-  wrangler.on(
-    "exit",
-    (code, signal) => (exitReason = signal ? `signal ${signal}` : `code ${code}`),
-  );
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    if (exitReason)
-      throw new Error(
-        `wrangler dev exited with ${exitReason} before it answered on ${origin}:\n${output}`,
-      );
-    const answered = await fetch(origin).then(
-      () => true,
-      () => false,
-    );
-    if (answered) return;
-    await sleep(250);
-  }
-  throw new Error(`wrangler dev did not answer on ${origin} within 30 s:\n${output}`);
+  ({ origin, stop } = await buildAndServe());
 }, 240_000);
 
 afterAll(async () => {
-  if (!wrangler || wrangler.exitCode !== null || wrangler.signalCode !== null) return;
-  const exited = once(wrangler, "exit");
-  wrangler.kill();
-  await exited;
+  await stop?.();
 });
 
 const get = (path: string) => fetch(`${origin}${path}`, { redirect: "manual" });

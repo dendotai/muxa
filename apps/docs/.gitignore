@@ -16,3 +16,4 @@ src/routeTree.gen.ts
 
 # The README header, which scripts/readme-header.ts writes
 /public/readme-header.svg
+/e2e/browser/test-results
