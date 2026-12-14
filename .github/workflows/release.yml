@@ -36,7 +36,7 @@ jobs:
 
       # Pushes the tag and writes the GitHub release; it publishes nothing.
       - name: Release
-        run: npx semantic-release@26.0.1
+        run: npx semantic-release@26.0.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
