@@ -417,3 +417,21 @@ describe("two processes with one name", () => {
     expect(dekit.calls).toEqual([]);
   });
 });
+
+describe("a start with no terminal on its input", () => {
+  it("stops on Stdin is not a tty before dekit starts or writes anything", async () => {
+    const { cwd } = projectDir();
+    const dekit = scriptedDekit();
+    const context = recordedContext(cwd, { dekit, interactive: false, testMode: false });
+    await expect(
+      runStart(parseStart(["-c", "sleep 30", "nap"]), {
+        ...context,
+        forceColor: undefined,
+        skipLogsLineQuestion: true,
+      }),
+    ).rejects.toThrow("Stdin is not a tty.");
+    expect(dekit.calls).toEqual([]);
+    expect(dekit.written.size).toBe(0);
+    expect(context.lines).toEqual([]);
+  });
+});

@@ -56,7 +56,7 @@ describe("A start in a directory whose runner runs", () => {
     ]);
   });
 
-  it("answers No to the question with no terminal on its input, and exits 1", async () => {
+  it("answers No to the question in test mode with no terminal on its input, and exits 1", async () => {
     const { cwd } = createProjectWithRunner();
     const result = await runMuxa(["-c", "sleep 60", "web"], { cwd });
     expect(result.code).toBe(1);

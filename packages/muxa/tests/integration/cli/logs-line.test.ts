@@ -115,7 +115,7 @@ describe("The question about a muxa logs line in CLAUDE.md", () => {
     expect(fs.readdirSync(cwd)).toEqual([]);
   });
 
-  it("does not ask, and stores nothing, with no terminal on muxa's input", async () => {
+  it("does not ask, and stores nothing, in test mode with no terminal on muxa's input", async () => {
     const cwd = project();
     const result = await runMuxa(["-c", "echo hi", "api"], { cwd });
     expect(result.code).toBe(0);

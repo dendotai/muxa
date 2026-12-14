@@ -27,7 +27,7 @@ muxa clean [-y]
 
 `muxa` with no arguments prints the help.
 
-A start needs a terminal on its input and a person to quit it: without one, it prints `Error: Stdin is not a tty.` and [exits with 1](/reference/exit-codes).
+A start needs a terminal on its input and a person to quit it: without one, it prints `Error: Stdin is not a tty.`, starts no process, and [exits with 1](/reference/exit-codes).
 
 ## Try a command
 
@@ -455,7 +455,7 @@ Every muxa in one directory shows one set of processes. A second muxa there open
 web already runs "bun dev" in this directory. Replace it with "bun start"? (y/N)
 ```
 
-`y` restarts `web` with the new command. `n` or `Enter` exits, and the processes run on. With no terminal on its input, muxa answers No and exits 1.
+`y` restarts `web` with the new command. `n` or `Enter` exits, and the processes run on.
 
 A quit that stops the processes, from any screen in the directory, stops all of them.
 
@@ -473,6 +473,6 @@ Add a line about `muxa logs` to CLAUDE.md? (y/N)
 For a process's output under muxa, run `muxa logs <process>`.
 ```
 
-`n` or `Enter` leaves `CLAUDE.md` as it is, and muxa stores the answer in `.muxa/claude-md-line-declined` and does not ask again. Delete that file to be asked again. With no terminal on its input, or in a directory with no `package.json`, `deno.json`, or `deno.jsonc`, muxa does not ask.
+`n` or `Enter` leaves `CLAUDE.md` as it is, and muxa stores the answer in `.muxa/claude-md-line-declined` and does not ask again. Delete that file to be asked again. In a directory with no `package.json`, `deno.json`, or `deno.jsonc`, muxa does not ask.
 
 Every question muxa asks takes the answer keys on [Keys](/reference/keys#questions).
