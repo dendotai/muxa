@@ -408,7 +408,7 @@ A process without a name in the command gets one:
 
 - A name cannot start with `-`.
 - A name over 200 characters shows in full, and its [log file](/reference/log-files#file-names) takes its first 200 characters.
-- When two processes have one name, given in the command or taken from a package, muxa asks `Continue with duplicate names? (y/N)`. `y` starts them with that name; `n` or `Enter` stops muxa.
+- When two processes have one name, given in the command or taken from a package, or a name equals the command of a process with no name, muxa asks `Continue with duplicate names? (y/N)`. `y` starts them with that name; `n` or `Enter` stops muxa.
 - Names that would give one log file get a [suffix](/reference/log-files#file-names) on all but one of them.
 
 ## Shell wrapping

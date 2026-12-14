@@ -56,7 +56,10 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
   // dekit checks this only at attach, after its up and reload started the processes
   if (!context.interactive && !context.testMode) throw new Error("Stdin is not a tty.");
 
-  const duplicates = duplicateNames(processes.map(({ name }) => name).filter((name) => name));
+  // Two commands with no name share a name too, which dekit numbers, so only a given name counts
+  const duplicates = duplicateNames(processes.map(({ typed }) => typed)).filter((typed) =>
+    processes.some(({ name }) => name === typed),
+  );
   if (duplicates.length > 0) {
     output.error(
       `Warning: Duplicate tab name${duplicates.length > 1 ? "s" : ""} detected: ${duplicates.join(", ")}`,
