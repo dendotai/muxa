@@ -120,6 +120,7 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
     endedBefore: parsed.killOthers ? plan.endedBefore : undefined,
     config: startLogFiles?.muxadConfig,
     runnerRuns: plan.joins,
+    screen: process.pid,
   });
   runner.start(plan, {
     layout,
@@ -134,6 +135,8 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
   } catch (error) {
     output.error(`Failed to start dekit: ${formatError(error)}`);
     return 1;
+  } finally {
+    muxad?.closeScreen();
   }
   const { leftRunning, stopError } = attached;
   if (leftRunning.length) {

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fixturesPath } from "@tests/helpers/constants";
 import {
   cleanupFixture,
@@ -191,7 +192,31 @@ describe("a second start in the same directory", () => {
     run.type("d");
     expect(await run.exited()).toBe(0);
     expect(run.output()).toContain("db and api keep running. Run muxa here to open them again.");
+    // Past muxad's screen check, which runs once per second
+    await sleep(2500);
     expect(runnerAt(root).runs()).toBe(true);
+  });
+
+  it("stops every process within a few seconds when its muxa is killed with no chance to clean up", async () => {
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
+    const root = path.join(fs.realpathSync(cwd), ".muxa", "runners", "dev");
+    const run = runInTerminal(["-c", "sleep 30", "web"], { cwd });
+    await run.waitFor(/web/);
+    run.kill("SIGKILL");
+    await waitUntil(() => !runnerAt(root).runs(), "the runner stops", 5000);
+  });
+
+  it("keeps the runner while another screen shows it, when one screen's muxa is killed", async () => {
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
+    const root = path.join(fs.realpathSync(cwd), ".muxa", "runners", "dev");
+    const first = runInTerminal(["-c", "sleep 30", "web"], { cwd });
+    await first.waitFor(/web/);
+    const second = runInTerminal(["-c", "sleep 30", "web"], { cwd });
+    await second.waitFor(/web/);
+    first.kill("SIGKILL");
+    await sleep(2500);
+    expect(runnerAt(root).runs()).toBe(true);
+    expect(await quit(second)).toBe(0);
   });
 
   it.each([

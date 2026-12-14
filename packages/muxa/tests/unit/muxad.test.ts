@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
@@ -202,6 +203,51 @@ describe("the log size limits", () => {
     expect(fs.statSync(web).size).toBe(ROTATION_SIZE);
   });
 });
+
+describe("the screen check", () => {
+  it("stops the runner within 1 s once the screen's muxa is gone, and asks again each 2 s", () => {
+    startMuxad(root, { runnerRuns: false, screen: endedPid() });
+    const runner = fakeRunner();
+    runMuxad(root, runner);
+
+    vi.advanceTimersByTime(1000);
+    expect(runner.stops).toBe(1);
+    vi.advanceTimersByTime(2000);
+    expect(runner.stops).toBe(2);
+  });
+
+  it("stops nothing while another screen's muxa runs", () => {
+    startMuxad(root, { runnerRuns: false, screen: process.pid });
+    startMuxad(root, { runnerRuns: true, screen: endedPid() });
+    const runner = fakeRunner();
+    runMuxad(root, runner);
+
+    vi.advanceTimersByTime(3000);
+    expect(runner.stops).toBe(0);
+  });
+
+  it("stops nothing after the screen closed, as Detach closes it", () => {
+    const pid = endedPid();
+    startMuxad(root, { runnerRuns: false, screen: pid }).closeScreen();
+    const runner = fakeRunner();
+    runMuxad(root, runner);
+
+    vi.advanceTimersByTime(3000);
+    expect(runner.stops).toBe(0);
+  });
+
+  it("stops nothing in a runner that no screen opened", () => {
+    startMuxad(root, { runnerRuns: false });
+    const runner = fakeRunner();
+    runMuxad(root, runner);
+
+    vi.advanceTimersByTime(3000);
+    expect(runner.stops).toBe(0);
+  });
+});
+
+/** The id of a process that has ended */
+const endedPid = () => spawnSync("true").pid as number;
 
 /** Half of `maxSizePerProcess`, where muxad rotates a log file */
 const ROTATION_SIZE = 1000;

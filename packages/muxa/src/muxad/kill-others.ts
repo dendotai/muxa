@@ -8,7 +8,7 @@ export type MuxadRunner = Pick<Runner, "watch" | "stop">;
 const CHECK_GAP_MS = 1000;
 
 /** dekit's own limit for the runner's answer to a quit */
-const STOP_AGAIN_MS = 2000;
+export const STOP_AGAIN_MS = 2000;
 
 /**
  * The first process that ended by itself and is not in `ignored`. dekit shows a stop that it was

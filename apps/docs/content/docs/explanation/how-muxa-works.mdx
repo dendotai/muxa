@@ -20,7 +20,7 @@ muxa (the screen)
 - **The runner** is dekit's program that holds every process of one directory. A directory has one runner, so a second muxa there shows the same processes ([A second muxa](/reference/cli#second-muxa)). The runner keeps running after the screen closes with Detach.
 - **The screen** is the muxa you started. It opens dekit's screen on the runner and waits until it closes.
 - **A process** is one command of yours, in a pseudo-terminal of its own ([Processes](/reference/cli#processes)).
-- **muxad** is a hidden task in the runner, not one of your processes, that runs muxa's own program. Once per second it checks the sizes of the log files and rotates them ([Size limits](/reference/log-files#size-limits)). With [`-k`](/reference/cli#kill-others), it watches for a process that exits and stops the others. It stops with the runner, and the process list does not show it.
+- **muxad** is a hidden task in the runner, not one of your processes, that runs muxa's own program. Once per second it checks the sizes of the log files and rotates them ([Size limits](/reference/log-files#size-limits)). With [`-k`](/reference/cli#kill-others), it watches for a process that exits and stops the others. It also stops the runner when the last open screen's muxa ends without Detach. It stops with the runner, and the process list does not show it.
 
 ## What a start does
 
@@ -62,6 +62,7 @@ The runner, not the screen, holds the processes. That is why:
 
 - A quit that stops the processes, from any screen in the directory, stops all of them ([A second muxa](/reference/cli#second-muxa)), and the runner with muxad ends.
 - `SIGINT`, `SIGTERM` or `SIGHUP` to the screen's muxa, such as a closed terminal, stops every process ([Exit codes](/reference/exit-codes)).
+- A screen's muxa that ends any other way, such as `SIGKILL` or a closed tab that sends no signal, stops every process within about a second, unless another screen shows the same processes.
 - A changed process list title starts a new runner. At the next start, muxa stops the runner under the old title, because its processes write the same log files.
 
 ## Why muxa writes its own log files
