@@ -53,7 +53,7 @@ Renovate keeps no record of the updates it proposed: each run proposes the newes
 
 ## Exact pins
 
-Every `dependencies` and `devDependencies` entry is an exact version. `@den-ai/muxa` is published to npm with one dependency, `@dekit/cli`: its build bundles every other package it runs, so an exact version forces no copy of those on its users, and the exact `@dekit/cli` gives its users the dekit version that muxa's tests ran on.
+Every `dependencies` and `devDependencies` entry is an exact version. `@den-ai/muxa` ships one runtime dependency, `@dekit/cli`, and bundles the rest ([docs/agents/implementation.md](../../docs/agents/implementation.md#dependencies)), so an exact version forces no copy of a bundled package on its users, and the exact `@dekit/cli` gives them the dekit version that muxa's tests ran on.
 
 ## Version pins with no update job
 
