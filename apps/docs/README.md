@@ -16,9 +16,11 @@ bun run preview  # build, then serve dist/client with wrangler dev
 bun run e2e      # build, serve with wrangler dev, and check the site over HTTP
 ```
 
+The unit tests of the app sit beside its files in `src/`. [docs/agents/testing.md](../../docs/agents/testing.md) says how the repo's tests run.
+
 ## Base Path
 
-The docs are served under `/muxa/docs`, set once in `base-path.ts`. The product page at `/muxa` is part of the den.ai site, not of this repo ([issue #102](https://github.com/dendotai/muxa/issues/102)).
+The docs are served under `/muxa/docs`, set once in `base-path.ts`.
 
 - `vite.config.ts` sets Vite's `base` from it, so every asset link carries the prefix.
 - The router and the search dialog read it as `import.meta.env.BASE_URL`.
@@ -61,6 +63,7 @@ Agents read the docs as Markdown, through fumadocs' `llms()` in `src/lib/agent-f
 - Each page has a Copy Markdown button above its title, which copies that Markdown copy.
 - fumadocs-mdx writes each page's Markdown from the same MDX (`includeProcessedMarkdown` in `src/lib/source.ts`). An MDX component shows in it in its Markdown form from `src/lib/markdown-components.tsx`, so a new component gets its Markdown form there too, or the copy shows its JSX tag and the HTTP test fails.
 - `src/routes/$.tsx` answers these paths before the page route, and `content-pages.ts` lists them for the prerender.
+- `src/lib/markdown-links.ts` turns a link in a Markdown copy into the link to the other page's Markdown copy.
 
 ## The HTTP Test
 
@@ -70,10 +73,12 @@ Agents read the docs as Markdown, through fumadocs' `llms()` in `src/lib/agent-f
 - Each page in `content/docs` answers 200 under `/muxa/docs`.
 - The search index answers and holds every page.
 - `llms.txt` lists every page, each page's Markdown copy answers with no MDX markup, and each page has its Copy Markdown button.
+- A link in a Markdown copy goes to the Markdown copy of the page it names.
+- `readme-header.svg` is served as an SVG image, and the Introduction page shows it.
 - The sidebar shows Tutorial, How-to guides, Reference and Explanation, in that order.
 - The Keys page holds the first frame of the simulated screen.
 - The Limitations page holds each heading of the repo's `docs/limitations.md`, which it includes at build time.
-- The CLI reference names every option of the options table that `@den-ai/muxa/parser` exports.
+- The CLI reference names every option of the options table that `@den-ai/muxa/parser` exports, with its details at the anchor its row links to.
 - An unknown path answers 404.
 
 The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes a path its `paths` list names.
@@ -82,25 +87,39 @@ The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request th
 
 The Keys reference shows a simulated muxa screen, so a reader tries each key on the page that lists it. It is a copy of the one on the product page at `den.ai/muxa`, which the den.ai site builds: its rules, its component and its styles. The docs keep their own copy, which runs one fixed command with three processes.
 
-- `src/simulated-screen/` holds the rules as plain TypeScript, with no React and no DOM: the colours and cells of the grid (`styled-text.ts`), the processes and what each prints (`sample-project.ts`), what each key and click does and the frame the screen shows (`screen.ts`), and a store of one screen's state (`store.ts`). The unit tests sit beside them.
+- `src/simulated-screen/` holds the rules as plain TypeScript, with no React and no DOM: the colours and cells of the grid (`styled-text.ts`), the processes and what each prints (`sample-project.ts`), what each key and click does and the frame the screen shows (`screen.ts`), and a store of one screen's state (`store.ts`).
 - `src/components/simulated-screen.tsx` draws a frame, sends keys, clicks, drags and the wheel, and writes the copied text to the clipboard. `src/styles/simulated-screen.css` holds its styles.
 - The docs draw the screen inside a terminal window of their own, with a title bar, which the den.ai page does not have.
 - The Keys tables have a column In the simulator (`src/components/in-simulator.tsx`): a check mark for a key the simulator has, an empty cell for one it lacks.
 - `src/real-muxa/screen.test.ts` starts the muxa that this repo builds in a pseudo-terminal and compares its screen with the simulated one, cell by cell; its first comment lists the parts it compares. A change to muxa's screen fails it until the copy follows.
-- The root `bun run test` runs these tests, in the `docs` project of the root `vitest.config.ts`.
 
 ## The Page Commands Test
 
-`src/page-commands.test.ts` reads each `muxa` command of the Tutorial, the How-to guides and the Explanation pages, in a `bash` block, a `package.json` script of a `json` block, or a table cell, and checks that `parseArguments` of `@den-ai/muxa/parser` accepts it, so a changed flag fails `bun run test` until the pages follow. It checks the words of a command, not what the processes do.
+`src/page-commands.test.ts` reads each `muxa` command of the Tutorial, the How-to guides and the Explanation pages, in a `bash` block, a `package.json` script of a `json` block, or a table cell, and checks that `parseArguments` of `@den-ai/muxa/parser` accepts it, so a changed flag fails `bun run test` until the pages follow. It reads the commands of the command explainers too. It checks the words of a command, not what the processes do.
+
+## The Command Explainer
+
+The CLI reference and the How-to guides show a muxa command that the reader edits, with the tabs it starts and what each word means (`src/components/command-explainer.tsx`).
+
+- `src/command-explainer/explain.ts` reads the command through `parseArguments` of `@den-ai/muxa/parser`, in the browser, so it accepts and rejects what muxa does.
+- `src/command-explainer/figure.ts` lays out the explained words, as the product page at `den.ai/muxa` does.
+
+## The README Header
+
+The root `README.md` and the Introduction page open with an animated SVG: a prompt types the README's example command, and the muxa screen starts each of its processes.
+
+- `scripts/readme-header.ts` writes it to `public/readme-header.svg` on each `generate`, so the site serves it at `/muxa/docs/readme-header.svg`. The README links that absolute URL, because npm resolves no relative image.
+- `src/readme-header/` holds its parts as plain TypeScript: the command and the processes it starts (`readme-command.ts`), the frames (`frames.ts`), and the SVG (`svg.ts`).
+- `src/readme-header/readme.test.ts` checks that the README, which is also the npm page, holds only what npm renders: no Mermaid block, GitHub alert, relative link, badge or emoji.
 
 ## Hosting
 
 - Decision: Fumadocs on TanStack Start, with every page prerendered to static files; Next.js is not used.
-- Decision: the site is at `den.ai/muxa` and the docs at `den.ai/muxa/docs`; `muxa-prod` claims those routes in `wrangler.jsonc`.
+- Decision: the docs are at `den.ai/muxa/docs`; `muxa-prod` claims only `den.ai/muxa/docs` and `den.ai/muxa/docs/*` in `wrangler.jsonc`. The product page at `den.ai/muxa` belongs to the den.ai site, not to this repo ([issue #102](https://github.com/dendotai/muxa/issues/102)).
   - These routes win over the den.ai main site's Worker, which holds the Custom Domain `den.ai` and the route `den.ai/*`: Cloudflare runs a route before a Custom Domain on the same hostname, and the more specific route first.
   - The workers.dev URL and preview URLs are off, so no second public copy exists.
-- Decision: the site deploys only from `main`, and pull requests get no preview deploy.
-  - The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) builds the site on each pull request and deploys on a push to `main` or a manual run on `main`.
+- Decision: the site deploys only from `main`, release or not, and pull requests get no preview deploy.
+  - The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) builds the site on each pull request into `dev` or `main` that changes a path its `paths` list names, and deploys on such a push to `main` or a manual run on `main`.
   - Its Cloudflare API token needs permission to claim routes on the `den.ai` zone.
 - Rejected: Next.js, `docs.den.ai`, PR previews.
 

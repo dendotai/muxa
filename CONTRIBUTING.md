@@ -1,98 +1,56 @@
 # Contributing to `muxa`
 
-Thank you for your interest in contributing to `muxa`! This guide will help you get started with development and explain how to submit your contributions.
+How to set up the repo, run its checks, and send a change. The docs for people who use muxa are at <https://den.ai/muxa/docs>.
 
 ## Prerequisites
 
-- Bun, the version in `packageManager` of the root `package.json` (required package manager)
-- Node.js >= 22.17 (for TypeScript tooling)
+- Bun, at the version that `packageManager` in the root `package.json` names.
+- Node, at the version in `.node-version`: the tests run on Node ([docs/agents/testing.md](docs/agents/testing.md)).
+
+[maintenance/updates/README.md](maintenance/updates/README.md) says how both versions are kept current.
 
 ## Getting Started
 
 ```bash
-# Clone the repository
 git clone https://github.com/dendotai/muxa.git
 cd muxa
-
-# Install dependencies (this also turns on the git hooks in .githooks/)
-bun install
-
-# Run muxa from source (without building)
-bun run muxa:local
+bun install           # also turns on the git hooks (checks/githooks/README.md)
+bun run muxa:local    # runs muxa from its TypeScript source, with no build
 ```
 
-## Project Structure
+## Repo Layout
 
-This is a monorepo with workspaces:
+- `packages/muxa`: the `@den-ai/muxa` package ([docs/agents/implementation.md](docs/agents/implementation.md)).
+- `apps/docs`: the docs site ([apps/docs/README.md](apps/docs/README.md)).
+- `checks/githooks`: the installer and test of the git hooks in `.githooks/` ([checks/githooks/README.md](checks/githooks/README.md)).
+- `maintenance/updates`: the dependency updates ([maintenance/updates/README.md](maintenance/updates/README.md)).
+- `release`: the scripts of the release workflow ([RELEASING.md](RELEASING.md)).
+- `docs/adr`: the architecture decisions ([docs/adr/README.md](docs/adr/README.md)).
+- `docs/agents`: the docs that coding agents read first.
+- `docs/limitations.md`: what muxa does not do, which the docs site's Limitations page includes.
+- `GLOSSARY.md`: the terms that code, issues and docs use.
 
-- `packages/muxa` - The main `muxa` package
-- `apps/docs` - Documentation app
+## Scripts
 
-## Development Workflow
-
-### Available Scripts
-
-#### Testing
+Run them at the repo root:
 
 ```bash
-bun run test            # Run all tests
+bun run test        # every test but the docs site's HTTP test, with coverage
+bun run build       # builds every workspace
+bun run check       # typecheck, lint and format
+bun run check:fix   # fixes what lint and format can fix
+bun run typecheck   # TypeScript
+bun run lint        # Biome, markdownlint, and each workspace's own lint
+bun run format      # Biome formatting
 ```
 
-#### Building
+## Making a Change
 
-```bash
-bun run build           # Build all packages
-```
+- Branch from `dev`.
+- Add or change the tests for the change ([docs/agents/testing.md](docs/agents/testing.md)), and run `bun run check` and `bun run test`.
+- Give each commit a conventional prefix (`feat:`, `fix:`, `docs:`, …). The prefix sets the next version ([RELEASING.md](RELEASING.md)).
+- Push the branch and open a pull request into `dev`.
 
-#### Code Quality
+## Questions
 
-```bash
-bun run check           # Run all checks (typecheck, lint, format)
-bun run check:fix       # Fix all auto-fixable issues
-
-# Individual checks:
-bun run typecheck       # Check TypeScript types
-bun run lint            # Run Biome and markdownlint
-bun run lint:fix        # Auto-fix lint issues
-bun run format          # Check Biome formatting
-bun run format:fix      # Auto-fix formatting
-```
-
-#### Development
-
-```bash
-bun run muxa:local      # Run muxa directly from TypeScript source (no build needed)
-                        # Use this when developing muxa itself to test changes instantly
-```
-
-## Making Changes
-
-1. Create a feature branch from `dev`
-2. Make your changes
-3. Write/update tests as needed
-4. Run `bun run check` to ensure code quality
-5. Fix issues that can be fixed automatically with `bun run check:fix`
-6. Add tests for your changes
-   - Write tests in the appropriate test directory under `packages/muxa/tests/`
-   - Follow existing test patterns (unit tests in `tests/unit/`, integration tests in `tests/integration/`)
-   - Ensure all tests pass with `bun run test`
-7. Commit your changes with a conventional prefix (`feat:`, `fix:`, `docs:`, …): the prefixes set the next version, and commitlint checks each commit
-8. Push your branch and create a pull request into `dev`
-
-## Releasing
-
-A merge from `dev` into `main` releases. [RELEASING.md](RELEASING.md) has the flow.
-
-## Code Style
-
-- We use Biome for linting and formatting
-- TypeScript for type safety
-- Follow existing code patterns and conventions
-- Keep commits focused and atomic
-
-## Questions?
-
-If you have questions or need help, feel free to:
-
-- Open an issue for bugs or feature requests
-- Check existing issues and PRs for similar topics
+Open an issue, after a search of the open and closed issues and pull requests.
