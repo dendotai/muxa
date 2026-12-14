@@ -130,7 +130,7 @@ export const dekitCommandLine = (args: string[]) =>
 export const stopRunner = (root: string) => ["-C", root, "runner", "stop"];
 
 /** A task state, as `dekit help cli/ls` lists them */
-type TaskState =
+export type TaskState =
   | "idle"
   | "starting"
   | "running"
@@ -160,6 +160,9 @@ export interface RunnerProcess {
   name: string;
   /** dekit runs it, or keeps it running, with no one acting: it waits on a dependency, or it restarts */
   live: boolean;
+  state: TaskState;
+  /** The task paths that must be ready before it starts */
+  deps?: string[];
   /** Set when it exited by itself: a stop that muxa or the user asked for leaves it idle */
   exit?: { code: number | null; signal: number | null };
 }
@@ -174,6 +177,8 @@ function processOf(task: DekitTaskState): RunnerProcess {
     taskPath: task.path,
     name,
     live: task.live === true,
+    state: task.state,
+    ...(task.spec.deps?.length && { deps: task.spec.deps }),
     ...(task.state === "exited" && {
       exit: { code: task.exit_code ?? null, signal: task.signal ?? null },
     }),
@@ -254,7 +259,8 @@ export interface Runner {
   control(verb: ControlVerb, taskPath: string): void;
   /** Stop the runner in a process group of its own, with no wait */
   stop(): void;
-  watch(handlers: RunnerWatchHandlers): void;
+  /** Report the processes at each change, until the returned call ends the watch */
+  watch(handlers: RunnerWatchHandlers): () => void;
 }
 
 export interface RunnerWatchHandlers {
@@ -446,7 +452,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
     },
 
     watch(handlers) {
-      watchRunnerTasks(() => status()?.socket, {
+      return watchRunnerTasks(() => status()?.socket, {
         onChange(changed) {
           // Leaves out muxad's own task and any other in a space of its own
           handlers.onChange(changed.filter((task) => !task.path.startsWith("@")).map(processOf));

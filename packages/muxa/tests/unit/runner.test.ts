@@ -340,9 +340,15 @@ describe("the processes of a runner", () => {
         ),
     });
     expect(openRunner(dirLayout(cwd), "dev", dekit).processes()).toEqual([
-      { taskPath: "db", name: "db", live: true },
-      { taskPath: "web", name: "db *", live: false },
-      { taskPath: "api", name: "api", live: false, exit: { code: 3, signal: null } },
+      { taskPath: "db", name: "db", live: true, state: "running" },
+      { taskPath: "web", name: "db *", live: false, state: "idle" },
+      {
+        taskPath: "api",
+        name: "api",
+        live: false,
+        state: "exited",
+        exit: { code: 3, signal: null },
+      },
     ]);
   });
 

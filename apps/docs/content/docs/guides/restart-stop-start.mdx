@@ -29,7 +29,9 @@ muxa stop api
 muxa start api
 ```
 
-muxa prints what it did, such as `Restarted api`. These commands work after you detach from the screen too, and from a script or a coding agent.
+muxa prints what it did once `api` is in that state, such as `Restarted api` once `api` runs again, so the next command of a script can count on it. These commands work after you detach from the screen too, and from a script or a coding agent.
+
+A process that waits for another one with [`--dep`](/reference/cli#dep) starts only once that one is ready, so `muxa start api` first prints `api waits for db`. Each command waits at most 30 s, then stops with an error that says why.
 
 ## A process with no name
 

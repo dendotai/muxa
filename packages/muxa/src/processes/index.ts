@@ -12,7 +12,7 @@ import { depEdges, rejectLoop } from "../wait-order";
 import { type CommandInPackage, packageCommands, type WorkspaceConfig } from "../workspace";
 import { type NamedProcess, nameProcesses } from "./names";
 
-export { controlProcess } from "./control";
+export { type ControlRunner, controlAndWait, controlProcess, findControlTarget } from "./control";
 export { duplicateNames, findProcess, possibleTaskPaths } from "./names";
 
 /** A process as muxa starts it: one task of dekit.yaml */

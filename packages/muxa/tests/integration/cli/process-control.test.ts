@@ -20,14 +20,16 @@ function createProject() {
   return cwd;
 }
 
-/** A runner in `.muxa/runners/<title>`, as a muxa there leaves it after Detach */
-function startRunner(cwd: string, tasks: Record<string, string>, title = "dev") {
+/** A runner in `.muxa/runners/<title>`, as a muxa there leaves it after Detach; a label gives `sleep 30` */
+function startRunner(cwd: string, tasks: Record<string, string | object>, title = "dev") {
   const root = path.join(cwd, ".muxa", "runners", title);
   fs.mkdirSync(root, { recursive: true });
   const specs = Object.fromEntries(
-    Object.entries(tasks).map(([taskPath, label]) => [
+    Object.entries(tasks).map(([taskPath, task]) => [
       taskPath,
-      { label, cmd: "sleep 30", cwd, autostart: true },
+      typeof task === "string"
+        ? { label: task, cmd: "sleep 30", cwd, autostart: true }
+        : { label: taskPath, cmd: "sleep 30", cwd, autostart: true, ...task },
     ]),
   );
   fs.writeFileSync(path.join(root, "dekit.yaml"), JSON.stringify({ tasks: specs }));
@@ -67,15 +69,62 @@ describe("muxa restart, stop, and start on a runner that runs", () => {
 
     const stopped = await runMuxa(["stop", "my web"], { cwd });
     expect(stopped).toMatchObject({ code: 0, stdout: "Stopped my web\n", stderr: "" });
-    await waitUntil(() => stateOf(root, "my-web") === "idle", "my web stops");
+    expect(stateOf(root, "my-web")).toBe("idle");
     expect(stateOf(root, "api")).toBe("ready");
 
     const started = await runMuxa(["start", "my web"], { cwd });
     expect(started).toMatchObject({ code: 0, stdout: "Started my web\n", stderr: "" });
-    await waitUntil(() => stateOf(root, "my-web") === "ready", "my web starts");
+    expect(stateOf(root, "my-web")).toBe("ready");
 
     const restarted = await runMuxa(["restart", "my web"], { cwd });
     expect(restarted).toMatchObject({ code: 0, stdout: "Restarted my web\n", stderr: "" });
+    expect(stateOf(root, "my-web")).toBe("ready");
+  });
+
+  it("print Stopped only once a process that takes 2 s to exit has exited", async () => {
+    const cwd = createProject();
+    const root = startRunner(cwd, {
+      slow: { cmd: ["sh", "-c", "trap 'sleep 2; exit 0' TERM; while :; do sleep 0.1; done"] },
+    });
+    await waitUntil(() => stateOf(root, "slow") === "ready", "slow runs");
+
+    const stopped = await runMuxa(["stop", "slow"], { cwd });
+    expect(stopped).toMatchObject({ code: 0, stdout: "Stopped slow\n", stderr: "" });
+    expect(stateOf(root, "slow")).toBe("idle");
+  });
+
+  it("print that a start waits for its dependency, then Started once the process runs", async () => {
+    const cwd = createProject();
+    const flag = path.join(cwd, "db-ready");
+    const root = startRunner(cwd, {
+      db: { ready: { file: flag } },
+      api: { deps: ["db"] },
+    });
+    await waitUntil(() => stateOf(root, "db") === "running", "db runs");
+    expect((await runMuxa(["stop", "api"], { cwd })).code).toBe(0);
+
+    const ready = setTimeout(() => fs.writeFileSync(flag, ""), 2000);
+    const started = await runMuxa(["start", "api"], { cwd });
+    clearTimeout(ready);
+    expect(started).toMatchObject({
+      code: 0,
+      stdout: "api waits for db\nStarted api\n",
+      stderr: "",
+    });
+    expect(stateOf(root, "api")).toBe("ready");
+  });
+
+  it("fail a stop of a process that another one needs, which dekit starts again", async () => {
+    const cwd = createProject();
+    const root = startRunner(cwd, { db: {}, api: { deps: ["db"] } });
+    await waitUntil(() => stateOf(root, "api") === "ready", "api runs");
+
+    const stopped = await runMuxa(["stop", "db"], { cwd });
+    expect(stopped).toMatchObject({
+      code: 1,
+      stdout: "",
+      stderr: "Error: 'db' started again, because 'api' needs it.\n",
+    });
   });
 
   it("take the second of two processes of one name as dekit numbers it", async () => {
