@@ -416,6 +416,28 @@ describe("two processes with one name", () => {
     expect(code).toBe(1);
     expect(dekit.calls).toEqual([]);
   });
+
+  it("asks when a name equals the command of a process with no name", async () => {
+    const { cwd } = projectDir();
+    const dekit = scriptedDekit();
+    const { code, lines } = await start(
+      cwd,
+      ["-c", "npm test", "-c", "echo hi", "npm test"],
+      dekit,
+      [false],
+    );
+    expect(lines).toEqual([
+      "error: Warning: Duplicate tab name detected: npm test",
+      "ask: Continue with duplicate names? (y/N)",
+    ]);
+    expect(code).toBe(1);
+  });
+
+  it("asks nothing for two commands with no name, which dekit numbers", async () => {
+    const { cwd } = projectDir();
+    const { lines } = await start(cwd, ["npm test", "npm test"], scriptedDekit());
+    expect(lines.filter((line) => line.startsWith("ask:"))).toEqual([]);
+  });
 });
 
 describe("a start with no terminal on its input", () => {
