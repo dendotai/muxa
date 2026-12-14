@@ -83,6 +83,10 @@ Agents read the docs as Markdown, through fumadocs' `llms()` in `src/lib/agent-f
 
 The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes a path its `paths` list names.
 
+## The Link Check
+
+The `links` job of the same workflow builds the site and runs lychee on every page of `dist/client` and on the root `README.md`. It fails on a link to a page or an anchor the build lacks, and on an outside link that does not answer. A README link to `https://den.ai/muxa/docs` is checked against the built pages, so a PR that moves a page fails before the deploy. The job's comments say how each lychee option maps a link to a built file.
+
 ## The Simulated Screen
 
 The Keys reference shows a simulated muxa screen, so a reader tries each key on the page that lists it. It is a copy of the one on the product page at `den.ai/muxa`, which the den.ai site builds: its rules, its component and its styles. The docs keep their own copy, which runs one fixed command with three processes.
@@ -110,7 +114,7 @@ The root `README.md` and the Introduction page open with an animated SVG: a prom
 
 - `scripts/readme-header.ts` writes it to `public/readme-header.svg` on each `generate`, so the site serves it at `/muxa/docs/readme-header.svg`. The README links that absolute URL, because npm resolves no relative image.
 - `src/readme-header/` holds its parts as plain TypeScript: the command and the processes it starts (`readme-command.ts`), the frames (`frames.ts`), and the SVG (`svg.ts`).
-- `src/readme-header/readme.test.ts` checks that the README, which is also the npm page, holds only what npm renders: no Mermaid block, GitHub alert, relative link, badge or emoji.
+- `src/readme-header/readme.test.ts` checks that the README, which is also the npm page, holds only what npm renders: no Mermaid block, GitHub alert, relative link or badge; `bun run lint` fails on an emoji in any Markdown file.
 
 ## Hosting
 

@@ -49,6 +49,15 @@
       "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
       "matchStrings": ["\\s+- (?<depName>ubuntu|macos)-(?<currentValue>\\d+(?:\\.\\d+)?)\\n"],
       "datasourceTemplate": "github-runners"
+    },
+    {
+      "customType": "regex",
+      "description": "The lychee version the `links` job in e2e.yml downloads, outside any package manager.",
+      "managerFilePatterns": ["/^\\.github/workflows/e2e\\.yml$/"],
+      "matchStrings": ["LYCHEE_VERSION: \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "lycheeverse/lychee",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^lychee-v(?<version>.+)$"
     }
   ]
 }
