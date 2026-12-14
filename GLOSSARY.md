@@ -50,6 +50,12 @@ The copy of `<process>.log` to `<process>.log.1`, after which muxa empties `<pro
 **Start line**:
 The line `=== muxa started <date time> ===` that opens a run in a log file.
 
+**Screen**:
+The process list that `muxa` shows in a terminal. Several screens can show one runner.
+
+**Detach**:
+The quit choice `d`, which closes the screen and leaves the processes running.
+
 **Open run**:
 A runner that runs. Its processes keep running after the screen closes with `d`.
 
