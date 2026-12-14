@@ -643,7 +643,8 @@ const unnamedCopyModeKeys: Key[] = [
 ];
 
 /** The keys the help line names now */
-function helpKeys(state: ScreenState): HelpKey[] {
+/** The keys the help line names, in the real muxa's order */
+export function helpKeys(state: ScreenState): HelpKey[] {
   if (state.prefixed) return leaderKeys;
   if (state.pane === "list") return listKeys;
   return copyOf(state) ? copyModeKeys : outputKeys;

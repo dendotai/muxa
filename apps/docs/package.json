@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun run generate && vite dev",
-    "generate": "bun run --filter=@den-ai/muxa build && tsr generate",
+    "generate": "bun run --filter=@den-ai/muxa build && tsr generate && bun scripts/readme-header.ts",
     "build": "bun run generate && vite build",
     "preview": "bun run build && wrangler dev",
     "e2e": "vitest run"
@@ -23,6 +23,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@fontsource-variable/geist-mono": "5.3.1",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-cli": "1.168.2",
     "@types/bun": "1.4.5",

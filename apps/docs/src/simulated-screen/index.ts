@@ -1,7 +1,14 @@
-export { sampleProject } from "./sample-project";
+export {
+  firstProcesses,
+  firstRequestLines,
+  runsApi,
+  sampleProject,
+  startLines,
+} from "./sample-project";
 export {
   act,
   frame,
+  helpKeys,
   initialScreen,
   keyAction,
   type ScreenAction,
@@ -9,4 +16,4 @@ export {
   selectedText,
 } from "./screen";
 export { createSimulatedScreen } from "./store";
-export { type Row, rowSlice, type Span } from "./styled-text";
+export { colors, type Row, rowSlice, type Span } from "./styled-text";
