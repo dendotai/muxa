@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
   "name": "muxa-prod",
-  "compatibility_date": "2026-12-03",
+  "compatibility_date": "2026-12-07",
   // The product page at `den.ai/muxa` belongs to the den.ai site. `den.ai/muxa/docs*` would also claim `den.ai/muxa/docsearch` and every other path that starts with `/muxa/docs`.
   "routes": [
     { "pattern": "den.ai/muxa/docs", "zone_name": "den.ai" },

@@ -39,7 +39,7 @@ jobs:
           - macos-26
         # The newest release of the oldest Node major that `engines.node` in packages/muxa/package.json accepts, and the Node of `.node-version`
         node-version:
-          - "22.23.5"
+          - "22.24.0"
           - ${{ needs.node-version.outputs.version }}
     env:
       # These checks give the same result on every platform and Node, so they run in one cell only
@@ -111,7 +111,7 @@ jobs:
       # On a pull_request run, semantic-release reads the branch from GitHub's variables as `refs/pull/<n>/merge`, a branch no config lists, and exits before it checks anything. With GITHUB_ACTIONS unset it reads the branch from git instead: the merge commit, checked out as a local branch with the PR head's name, which `--branches` makes the release branch for this run. The PR head on GitHub is an ancestor of the merge commit, so semantic-release reads the local branch as up to date.
       - run: |
           git checkout -B "$GITHUB_HEAD_REF"
-          env -u GITHUB_ACTIONS npx semantic-release@26.0.1 --dry-run --branches "$GITHUB_HEAD_REF"
+          env -u GITHUB_ACTIONS npx semantic-release@26.0.2 --dry-run --branches "$GITHUB_HEAD_REF"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
