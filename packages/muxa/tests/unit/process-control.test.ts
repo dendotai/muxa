@@ -81,12 +81,24 @@ describe("controlAndWait", () => {
   function waitFor(
     verb: "restart" | "stop" | "start",
     taskPath: string,
-    { limitMs = 5000, failControl }: { limitMs?: number; failControl?: string } = {},
+    {
+      limitMs = 5000,
+      failControl,
+      stopOutcome,
+      running,
+    }: {
+      limitMs?: number;
+      failControl?: string;
+      stopOutcome?: "down" | "needed" | "late" | Error;
+      running?: RunnerProcess[];
+    } = {},
   ) {
     const runner = fakeRunner({
       onControl: () => {
         if (failControl) throw new Error(failControl);
       },
+      stopOutcome,
+      running,
     });
     const waiting: string[][] = [];
     let outcome: "pending" | "done" | Error = "pending";
@@ -158,37 +170,28 @@ describe("controlAndWait", () => {
     expect(runner.closed).toBe(true);
   });
 
-  it("stop: ends once the process is down, not while it stops", async () => {
+  it("stop: ends once dekit's wait ends with the process down", async () => {
     const { runner, settled } = waitFor("stop", "api");
-    runner.send(runnerProcess("api", "ready"));
-    // dekit marks a process that a stop unpinned as not live while it stops
-    runner.send(runnerProcess("api", "stopping", { live: false }));
-    expect(await settled()).toBe("pending");
-    runner.send(runnerProcess("api", "idle"));
     expect(await settled()).toBe("done");
+    expect(runner.commands).toEqual(["stop api"]);
   });
 
-  it("stop: ends at once for a process that does not run", async () => {
-    const { runner, settled } = waitFor("stop", "api");
-    runner.send(runnerProcess("api", "exited"));
-    expect(await settled()).toBe("done");
-  });
-
-  it("stop: fails when the process starts again for one that needs it", async () => {
-    const { runner, settled } = waitFor("stop", "db");
-    const api = runnerProcess("api", "ready", { deps: ["db"] });
-    runner.send(runnerProcess("db", "ready"), api);
-    runner.send(runnerProcess("db", "stopping"), api);
-    runner.send(runnerProcess("db", "starting"), api);
+  it("stop: fails when the process runs on for one that needs it", async () => {
+    const running = [runnerProcess("db", "ready"), runnerProcess("api", "ready", { deps: ["db"] })];
+    const { settled } = waitFor("stop", "db", { stopOutcome: "needed", running });
     expect(await settled()).toEqual(new Error("'db' started again, because 'api' needs it."));
   });
 
   it("stop: fails at the limit", async () => {
-    const { runner, settled } = waitFor("stop", "api", { limitMs: 50 });
-    runner.send(runnerProcess("api", "ready"));
-    runner.send(runnerProcess("api", "stopping"));
-    await sleep(80);
+    const { settled } = waitFor("stop", "api", { limitMs: 50, stopOutcome: "late" });
     expect(await settled()).toEqual(new Error("'api' did not stop within 0.05 s."));
+  });
+
+  it("stop: fails as unreachable with dekit's error", async () => {
+    const { settled } = waitFor("stop", "api", { stopOutcome: new Error("Error: socket closed") });
+    expect(await settled()).toEqual(
+      new Error("muxa cannot reach the muxa that runs 'api': Error: socket closed"),
+    );
   });
 
   it("restart: ends once the new run starts, not on the old one", async () => {
@@ -236,7 +239,7 @@ describe("controlAndWait", () => {
   });
 
   it("fails when the runner refuses the watch", async () => {
-    const { runner, settled } = waitFor("stop", "web");
+    const { runner, settled } = waitFor("restart", "web");
     runner.refuse("dekit version");
     expect(await settled()).toEqual(
       new Error("muxa cannot reach the muxa that runs 'web': dekit version"),
@@ -244,7 +247,7 @@ describe("controlAndWait", () => {
   });
 
   it("fails as unreachable, with no command sent, when the watch gets no processes in time", async () => {
-    const { runner, settled } = waitFor("stop", "web", { limitMs: 50 });
+    const { runner, settled } = waitFor("restart", "web", { limitMs: 50 });
     await sleep(80);
     expect(await settled()).toEqual(new Error("muxa cannot reach the muxa that runs 'web'."));
     expect(runner.commands).toEqual([]);

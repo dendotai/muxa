@@ -13,6 +13,9 @@ import { watchRunnerTasks } from "./events";
 /** The tag of an added dependency's task, so muxa names it without the ` *` of its tab */
 const ADDED_DEPENDENCY_TAG = "added-dependency";
 
+/** The exit status of a dekit command whose `--wait-timeout` passed */
+const WAIT_TIMEOUT_STATUS = 124;
+
 /** The tab name of an added dependency ends with it */
 const ADDED_SUFFIX = " *";
 
@@ -256,7 +259,13 @@ export interface Runner {
   start(plan: StartPlan, options: StartOptions): void;
   /** Open the console; once it closes, stop the runner unless Detach left processes running */
   attach(): Promise<AttachResult>;
-  control(verb: ControlVerb, taskPath: string): void;
+  /** Restart or start the task, with no wait */
+  control(verb: Exclude<ControlVerb, "stop">, taskPath: string): void;
+  /**
+   * Stop the task and wait until it is down, up to `limitMs`: `needed` when a task that runs needs
+   * it, so it starts again at once, and `late` at the limit
+   */
+  stopAndWait(taskPath: string, limitMs: number): "down" | "needed" | "late";
   /** Stop the runner in a process group of its own, with no wait */
   stop(): void;
   /** Report the processes at each change, until the returned call ends the watch */
@@ -445,6 +454,17 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       if (result.error || result.status !== 0) {
         throw new Error(result.error?.message ?? (result.stderr || result.stdout).trim());
       }
+    },
+
+    stopAndWait(taskPath, limitMs) {
+      const wait = ["--wait", "--wait-timeout", `${limitMs}ms`];
+      const result = dekit.run(["-C", root, "stop", taskPath, ...wait]);
+      if (!result.error && result.status === 0) return "down";
+      if (result.status === WAIT_TIMEOUT_STATUS) return "late";
+      // dekit fails the wait at once when a task that runs needs this one, which then runs on
+      const live = readTasks()?.some((task) => task.path === taskPath && task.live);
+      if (!result.error && live) return "needed";
+      throw new Error(result.error?.message ?? (result.stderr || result.stdout).trim());
     },
 
     stop() {
