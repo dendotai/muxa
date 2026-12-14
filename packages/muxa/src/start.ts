@@ -53,6 +53,8 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
   // A missing Deno, an unknown --dep name, or a loop stops muxa here, before a question or a start
   const plan = runner.plan((running) => planProcesses(parsed, workspace, cwd, running), cwd);
   const { processes } = plan;
+  // dekit checks this only at attach, after its up and reload started the processes
+  if (!context.interactive && !context.testMode) throw new Error("Stdin is not a tty.");
 
   const duplicates = duplicateNames(processes.map(({ name }) => name).filter((name) => name));
   if (duplicates.length > 0) {
@@ -62,7 +64,7 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
     if (!(await ask("Continue with duplicate names?", { default: false }))) return 1;
   }
 
-  // No is the answer with no terminal on the input
+  // Only test mode gets here with no terminal on the input, and No is its answer
   const askReplace: Ask = context.interactive
     ? ask
     : async (question) => {
@@ -77,7 +79,7 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
   const started = new Set(plan.started);
   const startedProcesses = processes.filter(({ taskPath }) => started.has(taskPath));
 
-  // A script or CI job that starts muxa never waits on input
+  // A test-mode run with no terminal never waits on input
   if (context.interactive && !context.skipLogsLineQuestion) {
     try {
       await offerLogsLine(layout, ask);
