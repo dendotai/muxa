@@ -5,11 +5,14 @@ description: Run Docker Compose services with -d and Docker images with -i, besi
 
 # Run a database as a process
 
-A database, a cache or a queue runs as one more process, with its own log file, `muxa logs`, `muxa stop` and `muxa restart`. Take a service of your Compose file with [`-d`](/reference/cli#docker-compose), or an image with no Compose file with [`-i`](/reference/cli#image). Both need Docker running.
+A database in Docker can run as one more process, with its own tab and log file. Start Docker first. Then use one of these:
+
+- [`-d`](/reference/cli#docker-compose) for a service of your Compose file
+- [`-i`](/reference/cli#image) for an image, with no Compose file
 
 ## A service of your Compose file
 
-With this `compose.yaml` in the directory you run muxa from:
+This `compose.yaml` is in the directory you run muxa from:
 
 ```yaml
 services:
@@ -25,21 +28,21 @@ Start the service beside your app:
 
 <CommandExplainer command="muxa -d postgres db -s api dev api" />
 
-The output of `db` shows the container's output. A service that `postgres` depends on runs as a process of its own ([`-d`](/reference/cli#docker-compose)).
+If `postgres` depends on another service, muxa starts that service too, as its own process.
 
 ## An image with no Compose file
 
-Give `-i` the image, with its environment values before it:
+Write the environment values before the image:
 
 ```bash
 muxa -i POSTGRES_PASSWORD=password postgres:16 -s api dev api
 ```
 
-The process is named `postgres`. Its ports, its data, and its name are on [`-i`](/reference/cli#image).
+The process gets the name `postgres`. You can connect to it at `127.0.0.1:5432`. Its data stays between runs, in a [Docker volume](/reference/cli#image).
 
-## Start your app once the database is ready
+## Start your app when the database is ready
 
-Make `api` wait until the database takes connections ([Start processes in order](/guides/start-order)):
+Make `api` [wait](/guides/start-order) until the database accepts connections:
 
 ```bash
 muxa -i POSTGRES_PASSWORD=password postgres:16 db --ready tcp:5432 \
@@ -48,10 +51,10 @@ muxa -i POSTGRES_PASSWORD=password postgres:16 db --ready tcp:5432 \
 
 ## Read the database's output
 
-From another terminal in the same directory:
+In another terminal, in the same directory:
 
 ```bash
 muxa logs db
 ```
 
-The known gaps of [Compose services](/reference/limitations#docker-compose-services) and [images](/reference/limitations#docker-images) are on Limitations.
+[Limitations](/reference/limitations) lists what does not work with Compose services and images.

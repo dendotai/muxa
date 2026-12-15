@@ -5,7 +5,7 @@ description: Read muxa commands in your own program with @den-ai/muxa/parser
 
 # Parser API
 
-`@den-ai/muxa/parser` exports how muxa reads its command line, for a program that shows muxa commands without running them.
+Use `@den-ai/muxa/parser` in a program that reads or shows muxa commands. It does not run them.
 
 ```ts
 import { parseArguments, shellWords } from "@den-ai/muxa/parser";
@@ -14,17 +14,17 @@ const words = shellWords("muxa -s api dev -c 'docker compose up postgres' db");
 const result = parseArguments(words.slice(1));
 ```
 
-| Export           | What it is |
-| ---------------- | ---------- |
-| `shellWords`     | Splits a command into words as a shell does, with quotes, and expands nothing. |
-| `parseArguments` | Takes muxa's arguments without `muxa` and returns a `ParseResult`, what muxa would run. It throws a `ParseError` for arguments muxa rejects. |
-| `ParseResult`    | One of: `help`, `version`, `workspaces`, `clean`, a call of `logs`, `restart`, `stop` or `start` on one process, `migrate`, or a `StartCommand`, by its `kind`. |
-| `StartCommand`   | The processes of a start, as `ParsedCommand` values, and whether [`-k`](/reference/cli#kill-others) is on. |
-| `ParsedCommand`  | One process, by its `type`: `PlainCommand`, `ScriptCommand`, `PackageCommand`, `ComposeCommand`, or `ImageCommand`. Each has its `name`, its `deps` from `--dep`, and its `ready` check from `--ready`. |
-| `ReadyCheck`     | A `--ready` check; `readyCheckText` gives it back as typed. |
-| `typedCommand`   | A command as typed, from the form dekit runs it in. |
-| `imageTabName`   | The tab name muxa gives a Docker image: the last part of its name, with no tag or digest. |
-| `dependencyError` | The error muxa stops with for the [`--dep`](/reference/cli#dep) names of a list of processes: a name no process has, a name two have, or processes that wait on each other. `undefined` when they are right. |
-| `OPTIONS`        | Each option muxa reads, as `muxa --help` prints it: its `long` and `short` form, its `argument`, its `description`, and its `group`, the help section that lists it. `MuxaOption` is the type of one row, and `OptionName` the long name of any option. |
+| Export            | What it is |
+| ----------------- | ---------- |
+| `shellWords`      | Splits a command into words, as a shell does. It reads quotes, and does not expand variables or patterns. |
+| `parseArguments`  | Takes the arguments after `muxa`, and returns a `ParseResult`. If muxa does not accept the arguments, it throws a `ParseError`. |
+| `ParseResult`     | What muxa would do. Its `kind` is `start` (a `StartCommand`), `verb` (`logs`, `restart`, `stop`, or `start` for one process), `help`, `version`, `workspaces`, `clean`, or `migrate`. |
+| `StartCommand`    | The processes to start, as `ParsedCommand` values, and whether [`-k`](/reference/cli#kill-others) is on. |
+| `ParsedCommand`   | One process: a `PlainCommand`, `ScriptCommand`, `PackageCommand`, `ComposeCommand`, or `ImageCommand`. It has its `type`, `name`, `deps` (from `--dep`), and `ready` check (from `--ready`). |
+| `ReadyCheck`      | A `--ready` check. `readyCheckText` gives its text. |
+| `typedCommand`    | Gives the text of a command from a string, or from an array of words such as `["sh", "-c", "npm test"]`. |
+| `imageTabName`    | The tab name of a Docker image: the last part of its name, with no tag or digest. |
+| `dependencyError` | Checks the [`--dep`](/reference/cli#dep) names of a list of processes. It returns the error muxa would print, or `undefined` if there is none. |
+| `OPTIONS`         | All the options of muxa, with `long`, `short`, `argument`, `description`, and `group`. The type of one option is `MuxaOption`, and the type of its long name is `OptionName`. |
 
-The API follows semver: a change to its types is a major release.
+The API follows semver. A change to its types is a major release.

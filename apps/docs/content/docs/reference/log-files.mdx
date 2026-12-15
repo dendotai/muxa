@@ -5,59 +5,61 @@ description: Where muxa writes each process's output, and how it keeps the files
 
 # Log files
 
-muxa writes the output of every process to a file. A process that is not selected, and the lines that scrolled off the screen, are in its file too. [`muxa logs`](/reference/cli#logs) prints a process's output from it, also after muxa quit.
+muxa writes all the output of each process to a file. [`muxa logs`](/reference/cli#logs) prints it, also after you quit muxa.
 
 ## Where they go
 
-| Directory you run muxa from                          | Log directory                                                  |
-| ---------------------------------------------------- | -------------------------------------------------------------- |
-| Has a `package.json`, `deno.json`, or `deno.jsonc`   | `.muxa/logs/` beside that file                                 |
-| Has none of them                                     | `~/.local/state/muxa/logs/<directory path>/`, or under `$XDG_STATE_HOME` |
+| The directory you run muxa from                    | Log directory                                                  |
+| -------------------------------------------------- | -------------------------------------------------------------- |
+| Has a `package.json`, `deno.json`, or `deno.jsonc` | `.muxa/logs/` in the same directory                            |
+| Has none of them                                   | `~/.local/state/muxa/logs/<directory path>/`, or under `$XDG_STATE_HOME` |
 
-`.muxa/.gitignore` keeps `.muxa/` out of git; your own `.gitignore` stays as it is.
+Git ignores `.muxa/`. You do not have to change your `.gitignore`.
 
-In `<directory path>`, each `/`, `\`, `:`, `{` and `}` of the full path becomes `_`, the first `_` is dropped, and `-` with 8 characters of a hash of the path ends the name, so two paths never share it. A run in `/Users/me/Downloads` writes to `~/.local/state/muxa/logs/Users_me_Downloads-60946cae/`. A long path keeps only its last characters.
+`<directory path>` is the full path with `_` in place of `/`, and 8 characters at the end that make it unique. For `/Users/me/Downloads`, it is `Users_me_Downloads-60946cae`.
 
 ## File names
 
-A file is named after the [tab name](/reference/cli#tab-names) of its process, with `.log` at the end:
+The file has the [tab name](/reference/cli#tab-names) of the process and `.log`, as in `web.log`.
 
-- Every character outside `A-Z`, `a-z`, `0-9`, `-`, `_` and `.` becomes `_`: `backend:dev` writes `backend_dev.log`.
-- Dots at the ends and a `.log` ending are dropped: `.web` and `web.log` give `web`. A name with nothing left writes `task.log`.
-- A name over 200 characters takes its first 200.
+- Characters other than `A-Z`, `a-z`, `0-9`, `-`, `_`, and `.` become `_`: `backend:dev` writes to `backend_dev.log`.
+- Dots at the start and the end, and `.log` at the end, are removed: `.web` and `web.log` both give `web`.
+- A name longer than 200 characters is cut to 200.
 
-Names that differ only in these ways would give one file: in characters that become `_` (`a b`, `a/b`), in dots at the ends (`.web`, `web`), in a `.log` ending (`web.log`, `web`), or, on macOS, in case (`Web`, `web`). muxa then adds a suffix of 3 or more characters, made from the name, to the file of all but one of them: `.web` beside `web` writes `web-oyv.log`, and the process list still shows `.web`. The suffix is the same at each start. The name that equals its file name (`web`, in `web.log`) keeps the plain file, or else the first one.
+If two names give the same file, muxa adds some characters to one of them. With `.web` and `web`, `.web` writes to `web-oyv.log`. The process list still shows `.web`, and `muxa logs .web` finds the file.
 
-`processes.json`, in the log directory, holds the name and the file of each process, those of the last start first. A process of an earlier start stays in it until its file is gone, or a later process takes its name or its file.
+`processes.json` in the log directory lists the file of each process.
 
 ## Start line
 
-At each start, muxa adds a line with the local date, time, and time zone to the file of each process it starts:
+When you start processes with a muxa command, muxa writes a line with the local date and time to the file of each one:
 
 ```text
 === muxa started 2026-01-31 09:30:00+01:00 ===
 ```
 
-The lines after the last start line belong to the current run, and those above it to earlier runs. A process that runs on from an earlier start gets no new start line. muxa keeps the output of earlier runs until the files reach their size limits.
+The output of the last start is below the last of these lines. A process that already runs gets no new line. A restart with `r` or `muxa restart` also adds no line.
 
 ## Size limits
 
-Each process has two log files: `web.log`, which gets the new output, and `web.log.1`, which holds the output before it. `muxa logs web` reads both. The limits are the settings [`logs.maxSizePerProcess`](/reference/settings#logsmaxsizeperprocess) and [`logs.maxSizeTotal`](/reference/settings#logsmaxsizetotal).
+Each process has two files. `web.log` has the new output, and `web.log.1` has the output before it. `muxa logs web` reads both.
 
-Once per second while the processes run, muxa checks the sizes. When `web.log` reaches half of `maxSizePerProcess`, or half of `maxSizeTotal` if that is smaller, muxa replaces `web.log.1` with a copy of it and then empties `web.log`. The two files together stay near `maxSizePerProcess`.
+Two settings limit their size: [`logs.maxSizePerProcess`](/reference/settings#logsmaxsizeperprocess) and [`logs.maxSizeTotal`](/reference/settings#logsmaxsizetotal). muxa checks the sizes once per second.
 
-When the log files together reach `maxSizeTotal`, muxa frees space in this order, until they are under it:
+**One process.** When `web.log` reaches half of `maxSizePerProcess`, muxa moves its content to `web.log.1`, and the old content of `web.log.1` is deleted. If half of `maxSizeTotal` is smaller, muxa uses that limit.
 
-1. The log files of processes that muxa does not hold in this directory, oldest first. A `.log.1` file is deleted, and a `.log` file is emptied.
-2. The `.log.1` files of the processes muxa holds in this directory, the largest process first.
-3. The `.log` files of the processes muxa holds in this directory, emptied, the largest first.
+**All processes.** When all the log files together reach `maxSizeTotal`, muxa deletes output in this order until they are under the limit:
 
-A line that a process writes in the moment between the copy and the emptying is lost. Only a process that writes without a pause loses a few lines, and not at each rotation.
+1. The files of processes that are not in the process list now, the oldest first
+2. The `.log.1` files of the processes in the list, the process with the most output first
+3. The `.log` files of the processes in the list, the largest first
 
-When muxa cannot keep the files under their limits, for example on a full disk, the processes run on. If the last check failed, muxa prints a warning after you quit.
+A process that writes without a pause can lose a few lines when muxa moves the content.
 
-When muxa cannot write the files at start, it asks `Continue without log files?`.
+If muxa cannot keep the files under the limits, for example because the disk is full, the processes keep running. muxa prints a warning after you quit.
+
+If muxa cannot write the files at the start, it asks `Continue without log files?`.
 
 ## Log directory list [#log-directory-list]
 
-At each start, muxa adds the log directory to a list in `~/.local/state/muxa/log-directories` (`$XDG_STATE_HOME/muxa/log-directories` when set). [`muxa clean`](/reference/cli#clean) deletes the log files of every directory in it. A directory whose processes were last started by a muxa older than `clean` is not in the list.
+muxa keeps a list of all the log directories in `~/.local/state/muxa/log-directories`, or `$XDG_STATE_HOME/muxa/log-directories`. [`muxa clean`](/reference/cli#clean) deletes the log files in these directories.

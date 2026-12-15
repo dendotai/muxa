@@ -13,7 +13,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Run your entire dev stack in multiple virtual terminals with one concise command instead of long config files.",
+          "Run all the processes of your dev stack in one terminal, with one command and no config file.",
       },
     ],
     scripts: [{ children: storedPackageManagerScript }],

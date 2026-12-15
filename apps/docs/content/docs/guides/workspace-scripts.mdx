@@ -5,7 +5,7 @@ description: Start the scripts of your workspace packages by package and script 
 
 # Run workspace scripts in a monorepo
 
-In a monorepo, muxa runs a `package.json` script of a workspace package by the package's name and the script's name, with the package manager of the workspace. This guide uses a monorepo whose root `package.json` has `"workspaces": ["packages/*"]`, and two packages, each with a `dev` script:
+This guide uses a monorepo with two packages. The root `package.json` has `"workspaces": ["packages/*"]`, and each package has a `dev` script:
 
 ```text
 shop/
@@ -15,11 +15,11 @@ shop/
     └── web/   @shop/web
 ```
 
-Bun, pnpm, npm, Yarn and Deno workspaces all work ([Workspaces](/reference/cli#workspace-patterns)).
+muxa works with Bun, pnpm, npm, Yarn, and Deno workspaces. It uses the [package manager of the workspace](/reference/cli#package-manager) to run the scripts.
 
 ## See the packages muxa finds
 
-Run muxa from the directory that holds the workspace configuration, here `shop`:
+Go to the directory that has the [workspace configuration](/reference/cli#workspace-patterns), here `shop`. Then run:
 
 ```bash
 muxa workspaces
@@ -34,17 +34,17 @@ Found 3 workspaces (using npm workspaces):
 
 ## Start a script of each package
 
-Give [`-s`](/reference/cli#script) the package, then the script:
+After [`-s`](/reference/cli#script), write the package, then the script:
 
 <CommandExplainer command="muxa -s api dev -s web dev" />
 
-The tabs are named `api:dev` and `web:dev` ([Tab names](/reference/cli#tab-names)). A name after the script names the tab:
+The tabs get the names `api:dev` and `web:dev`. To choose the name of a tab, write it after the script:
 
 ```bash
 muxa -s api dev api -s web dev web
 ```
 
-A package is named by its `name`, its path, or its directory name. These three start the same script ([Package resolution](/reference/cli#package-resolution)):
+You can write a package as its name, its path, or its directory name. These three commands start the same script:
 
 ```bash
 muxa -s @shop/api dev
@@ -52,11 +52,9 @@ muxa -s packages/api dev
 muxa -s api dev
 ```
 
-muxa runs each script with the [package manager of the workspace](/reference/cli#package-manager).
-
 ## Run a command in a package's directory
 
-For a command that is not a script, or a script with arguments, give [`-w`](/reference/cli#workspace) the package, then the command:
+Use [`-w`](/reference/cli#workspace) for a command that is not a script, or for a script with arguments. Write the package, then the command:
 
 ```bash
 muxa -s api dev api -w web 'npx vite --port 5174' web
@@ -64,7 +62,7 @@ muxa -s api dev api -w web 'npx vite --port 5174' web
 
 ## Add a process outside the packages
 
-Give [`-c`](/reference/cli#command) the command:
+Use [`-c`](/reference/cli#command):
 
 ```bash
 muxa -s api dev api -s web dev web -c 'npx tsc --watch' types
@@ -72,7 +70,7 @@ muxa -s api dev api -s web dev web -c 'npx tsc --watch' types
 
 ## Put the command in a script
 
-Save the command as the root `dev` script, so `npm run dev` starts every process:
+Save the command as the root `dev` script. `npm run dev` then starts all the processes:
 
 ```json
 {
@@ -82,13 +80,15 @@ Save the command as the root `dev` script, so `npm run dev` starts every process
 }
 ```
 
-`muxa migrate` turns a script that runs `concurrently` or `npm-run-all` into a muxa command ([`migrate`](/reference/cli#migrate)).
+If the script uses `concurrently` or `npm-run-all` now, [`muxa migrate`](/reference/cli#migrate) changes it to a muxa command.
 
 ## When muxa does not find a package or a script
 
-- `Package 'x' not found in workspace`: run `muxa workspaces` to see the packages muxa finds. Check that a workspace pattern matches the package's directory, and that its `package.json` has a `name`.
-- `Ambiguous package identifier`: two packages have the directory name. Use the package's name or path, as the error lists them.
-- `No workspace configuration found`: run muxa from the directory that holds the workspace configuration.
-- `Script 'x' not found`: check the script against the list in the error. For a command that is not a script, use `-w` or `-c`.
-- `Nested muxa execution detected`: a script that muxa runs starts muxa itself ([`MUXA_RUNNING`](/reference/environment-variables)). Put that script's processes in the first muxa command.
-- The script runs with the wrong package manager: run the command with `MUXA_DEBUG=1 MUXA_TEST_MODE=true` to see the package manager muxa detected ([Debugging](/reference/environment-variables#debugging)), and delete the lockfiles of package managers you no longer use.
+| Error or problem | What to do |
+| ---------------- | ---------- |
+| `Package 'x' not found in workspace` | Run `muxa workspaces` to see the packages muxa finds. Make sure that a workspace pattern matches the directory of the package, and that its `package.json` has a `name`. |
+| `Ambiguous package identifier` | Two packages have the same directory name. Use the name or the path from the list in the error. |
+| `No workspace configuration found` | Run muxa from the directory that has the workspace configuration. |
+| `Script 'x' not found` | Use a script from the list in the error. For a command that is not a script, use `-w` or `-c`. |
+| `Nested muxa execution detected` | A script that muxa runs starts muxa again. Put the processes of that script in the first muxa command. |
+| The script runs with the wrong package manager | Delete the lockfiles of the package managers you no longer use. To see which one muxa found, use [`MUXA_DEBUG`](/reference/environment-variables#debugging). |

@@ -1,7 +1,7 @@
 {
   "name": "@den-ai/muxa",
   "version": "0.0.0",
-  "description": "Run your entire dev stack in multiple virtual terminals with one concise command instead of long config files. Built-in monorepo support, preserved interactivity, and clean output.",
+  "description": "Run all the processes of your dev stack in one terminal, with one command and no config file.",
   "type": "module",
   "bin": {
     "muxa": "dist/index.js"
