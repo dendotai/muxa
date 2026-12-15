@@ -57,3 +57,14 @@ test("every enabled button shows the pointer cursor", async ({ page }) => {
     );
   expect(arrows).toEqual([]);
 });
+
+test("no page is wider than a phone's screen", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  const wide: string[] = [];
+  for (const { url: path } of pages) {
+    await page.goto(url(path), { waitUntil: "networkidle" });
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    if (width > 375) wide.push(`${path}: ${width} px`);
+  }
+  expect(wide).toEqual([]);
+});

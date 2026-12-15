@@ -1,4 +1,8 @@
 import { type MuxaOption, OPTIONS } from "@den-ai/muxa/parser";
+import defaultMdxComponents from "fumadocs-ui/mdx";
+
+// Scrolls inside its own box when it is wider than the screen
+const Table = defaultMdxComponents.table;
 
 /** The heading of each option's details on the CLI reference sets this id by hand (`[#dep]`); the e2e test checks that each one exists */
 const optionAnchor = (option: MuxaOption) => option.long.slice(2);
@@ -6,7 +10,7 @@ const optionAnchor = (option: MuxaOption) => option.long.slice(2);
 /** The rows of one `muxa --help` section, so the page and the help text never drift */
 export function OptionsTable({ group }: { group: MuxaOption["group"] }) {
   return (
-    <table>
+    <Table>
       <thead>
         <tr>
           <th>Option</th>
@@ -33,6 +37,6 @@ export function OptionsTable({ group }: { group: MuxaOption["group"] }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }
