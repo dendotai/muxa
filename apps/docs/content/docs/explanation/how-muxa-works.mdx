@@ -5,38 +5,33 @@ description: What happens when you start muxa, when its processes stop, and wher
 
 # How muxa works
 
-muxa makes one process from each part of your command. It shows all the processes on one screen.
-
 ## What happens when you start muxa
 
-1. muxa reads your command and the [Settings](/reference/settings).
-2. For `-s` and `-w`, muxa finds the [packages](/reference/cli#package-resolution) and the [package manager](/reference/cli#package-manager).
-3. If two processes have the same name, muxa asks you before it continues.
-4. If a name already runs a different command, muxa asks you before it replaces that command.
-5. muxa starts the processes. A process with [`--dep`](/reference/cli#dep) starts when the processes it names are [ready](/reference/cli#ready).
-6. muxa opens the screen.
-
-muxa writes the output of each process to a [log file](/reference/log-files).
+1. muxa reads your command and [settings](/reference/settings).
+2. For `-s` and `-w`, it finds the [packages](/reference/cli#package-resolution) and the [package manager](/reference/cli#package-manager).
+3. It asks before it goes on if two processes share a name, or if a name is already running a different command.
+4. It starts the processes. Those with [`--dep`](/reference/cli#dep) wait until the processes they name are [ready](/reference/cli#ready).
+5. It opens the screen, and saves each process's output to a [log file](/reference/log-files).
 
 ## When the processes stop
 
-| When | Processes |
+| When | What happens to the processes |
 | ---- | --------- |
-| You press `q`, then `x` | All stop. |
-| You press `q`, then `d` ([Detach](/reference/keys#quit-menu)) | All keep running. To open the screen again, run `muxa` in the same directory. |
-| You close the terminal | All stop. |
-| muxa gets `SIGINT`, `SIGTERM`, or `SIGHUP` | All stop. |
-| muxa is killed with `SIGKILL` | All stop after about 1 second. If another screen is open in the directory, they keep running. |
-| One process exits | The others keep running. With [`-k`](/reference/cli#kill-others), they stop. |
-| You change the [process list title](/reference/settings#processlisttitle) and start muxa again | The ones under the old title stop. |
+| You press `q`, then `x` | They all stop. |
+| You press `q`, then `d` ([Detach](/reference/keys#quit-menu)) | They keep running. Run `muxa` in the same directory to open the screen again. |
+| You close the terminal | They all stop. |
+| muxa gets `SIGINT`, `SIGTERM`, or `SIGHUP` | They all stop. |
+| muxa is killed with `SIGKILL` | They all stop within about a second, unless another screen is open in the directory. |
+| One process exits | The others keep running, unless you use [`-k`](/reference/cli#kill-others). |
+| You change the [process list title](/reference/settings#processlisttitle) and start muxa again | The old ones stop. |
 
 ## One directory, one set of processes
 
-All muxa commands in one directory use the same processes:
+Every muxa command in a directory works with the same set of processes:
 
-- A [second muxa](/reference/cli#second-muxa) shows the processes that run, and starts the new ones.
-- If you quit in one screen, the processes stop in all screens.
-- [`muxa logs`](/reference/cli#logs) and [`restart`, `stop`, and `start`](/reference/cli#restart-stop-start) work from another terminal, also after Detach.
+- A [second muxa](/reference/cli#second-muxa) shows what's already running and adds any new processes.
+- Quitting in one screen stops the processes in all of them.
+- [`muxa logs`](/reference/cli#logs), and [`restart`, `stop`, and `start`](/reference/cli#restart-stop-start), work from any other terminal, even after you detach.
 
 ```bash
 # In another terminal, in the same directory
@@ -46,22 +41,19 @@ muxa restart api
 
 ## Where muxa keeps its files
 
-If the directory has a `package.json`, `deno.json`, or `deno.jsonc`, muxa keeps its files in `.muxa/`. Git ignores this directory.
+In a directory with a `package.json`, `deno.json`, or `deno.jsonc`, muxa keeps its files in `.muxa/`, which Git ignores:
 
-| Path | What is in it |
+| Path | What it holds |
 | ---- | ------------- |
-| `.muxa/logs/` | The [log files](/reference/log-files) of the processes |
-| `.muxa/runners/` | Data for muxa only. Do not change these files. |
-| `.muxa/claude-md-line-declined` | Your answer No to the [`muxa logs` line in CLAUDE.md](/reference/cli#claude-md-line). If you delete this file, muxa asks again. |
+| `.muxa/logs/` | Your processes' [log files](/reference/log-files) |
+| `.muxa/runners/` | muxa's own state. Don't edit it. |
+| `.muxa/claude-md-line-declined` | A marker that you said no to the [`muxa logs` line in CLAUDE.md](/reference/cli#claude-md-line). Delete it, and muxa asks again. |
 
-If the directory has none of these three project files:
+Anywhere else, it keeps them in [`~/.local/state/muxa/`](/reference/log-files#where-they-go) and reads its settings from [`~/.config/muxa/settings.json`](/reference/settings#where-muxa-reads-them).
 
-- muxa keeps its files in [`~/.local/state/muxa/`](/reference/log-files#where-they-go).
-- muxa reads its Settings from [`~/.config/muxa/settings.json`](/reference/settings#where-muxa-reads-them).
+`~/.local/state/muxa/` also holds the [list of log directories](/reference/log-files#log-directory-list) that `muxa clean` uses.
 
-muxa also keeps a [list of all log directories](/reference/log-files#log-directory-list) in `~/.local/state/muxa/`, for `muxa clean`.
-
-muxa changes your own files only after you say yes:
+muxa edits your own files only after you say yes:
 
 - `CLAUDE.md`, to add the `muxa logs` line
 - `package.json`, when you run [`muxa migrate`](/reference/cli#migrate)

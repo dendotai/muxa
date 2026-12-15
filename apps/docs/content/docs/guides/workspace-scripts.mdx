@@ -1,6 +1,6 @@
 ---
 title: Run workspace scripts in a monorepo
-description: Start the scripts of your workspace packages by package and script name
+description: Start your packages' scripts by package and script name
 ---
 
 # Run workspace scripts in a monorepo
@@ -15,11 +15,11 @@ shop/
     └── web/   @shop/web
 ```
 
-muxa works with Bun, pnpm, npm, Yarn, and Deno workspaces. It uses the [package manager of the workspace](/reference/cli#package-manager) to run the scripts.
+muxa works with Bun, pnpm, npm, Yarn, and Deno workspaces, and runs scripts with [whichever one you use](/reference/cli#package-manager).
 
 ## See the packages muxa finds
 
-Go to the directory that has the [workspace configuration](/reference/cli#workspace-patterns), here `shop`. Then run:
+In the directory with the [workspace configuration](/reference/cli#workspace-patterns) (here, `shop`), run:
 
 ```bash
 muxa workspaces
@@ -34,17 +34,17 @@ Found 3 workspaces (using npm workspaces):
 
 ## Start a script of each package
 
-After [`-s`](/reference/cli#script), write the package, then the script:
+Use [`-s`](/reference/cli#script) with the package, then the script:
 
 <CommandExplainer command="muxa -s api dev -s web dev" />
 
-The tabs get the names `api:dev` and `web:dev`. To choose the name of a tab, write it after the script:
+The tabs are named `api:dev` and `web:dev`. To pick your own name, add it after the script:
 
 ```bash
 muxa -s api dev api -s web dev web
 ```
 
-You can write a package as its name, its path, or its directory name. These three commands start the same script:
+You can refer to a package by its name, its path, or its directory name. These three commands do the same thing:
 
 ```bash
 muxa -s @shop/api dev
@@ -54,7 +54,7 @@ muxa -s api dev
 
 ## Run a command in a package's directory
 
-Use [`-w`](/reference/cli#workspace) for a command that is not a script, or for a script with arguments. Write the package, then the command:
+To run something that isn't a script, or to pass arguments to a script, use [`-w`](/reference/cli#workspace) with the package, then the command:
 
 ```bash
 muxa -s api dev api -w web 'npx vite --port 5174' web
@@ -70,7 +70,7 @@ muxa -s api dev api -s web dev web -c 'npx tsc --watch' types
 
 ## Put the command in a script
 
-Save the command as the root `dev` script. `npm run dev` then starts all the processes:
+Save the command as the root `dev` script, and `npm run dev` starts everything:
 
 ```json
 {
@@ -80,15 +80,15 @@ Save the command as the root `dev` script. `npm run dev` then starts all the pro
 }
 ```
 
-If the script uses `concurrently` or `npm-run-all` now, [`muxa migrate`](/reference/cli#migrate) changes it to a muxa command.
+If that script already uses `concurrently` or `npm-run-all`, [`muxa migrate`](/reference/cli#migrate) converts it for you.
 
 ## When muxa does not find a package or a script
 
 | Error or problem | What to do |
 | ---------------- | ---------- |
-| `Package 'x' not found in workspace` | Run `muxa workspaces` to see the packages muxa finds. Make sure that a workspace pattern matches the directory of the package, and that its `package.json` has a `name`. |
-| `Ambiguous package identifier` | Two packages have the same directory name. Use the name or the path from the list in the error. |
-| `No workspace configuration found` | Run muxa from the directory that has the workspace configuration. |
-| `Script 'x' not found` | Use a script from the list in the error. For a command that is not a script, use `-w` or `-c`. |
-| `Nested muxa execution detected` | A script that muxa runs starts muxa again. Put the processes of that script in the first muxa command. |
-| The script runs with the wrong package manager | Delete the lockfiles of the package managers you no longer use. To see the command that muxa would run, add [`--dry-run`](/reference/cli#dry-run). |
+| `Package 'x' not found in workspace` | Run `muxa workspaces` to see what muxa finds. The package's directory must match a workspace pattern, and its `package.json` needs a `name`. |
+| `Ambiguous package identifier` | Two packages have the same directory name. Use the full name or the path, both listed in the error. |
+| `No workspace configuration found` | Run muxa from the directory with the workspace configuration. |
+| `Script 'x' not found` | The error lists the package's scripts. For a command that isn't a script, use `-w` or `-c`. |
+| `Nested muxa execution detected` | One of your scripts runs muxa itself. Move that script's processes into the outer muxa command. |
+| The script runs with the wrong package manager | Delete lockfiles left over from other package managers. [`--dry-run`](/reference/cli#dry-run) shows the command muxa would run. |

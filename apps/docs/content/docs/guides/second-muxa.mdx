@@ -1,42 +1,42 @@
 ---
 title: Run a second muxa in one directory
-description: Open the running processes from a second terminal, add processes, and answer the Replace question
+description: Open your running processes in a second terminal, add a process, or change its command
 ---
 
 # Run a second muxa in one directory
 
-All muxa screens in one directory show the same processes. You can open a second screen, and add processes from it.
+Every muxa screen in a directory shows the same processes, so you can open a second one or add processes from another terminal.
 
 ## Open the running processes again
 
-In the first terminal:
+Start muxa in one terminal:
 
 <CommandExplainer command="muxa -s api dev api -s web dev web" />
 
-In a second terminal, in the same directory, run `muxa` with no arguments:
+In a second terminal in the same directory, run `muxa` without arguments:
 
 ```bash
 muxa
 ```
 
-The screen opens and shows `api` and `web`. They do not restart.
+You see the same `api` and `web`. Nothing restarts.
 
 ## Add a process
 
-In the second terminal, add a process with a new name:
+From the second terminal, start just the new process:
 
 ```bash
-muxa -s api dev api -s web dev web -c 'npx tsc --watch' types
+muxa -c 'npx tsc --watch' types
 ```
 
-muxa starts `types`. `api` and `web` keep running.
+`types` joins `api` and `web`, which keep running.
 
 ## Change the command of a process
 
-If you use a name that already runs a different command, muxa asks you first:
+If the name is already running a different command, muxa asks before it replaces it:
 
 ```bash
-muxa -s api dev api -s web start web
+muxa -s web start web
 ```
 
 ```text
@@ -44,10 +44,10 @@ web already runs "npm run dev" in this directory. Replace it with "npm run start
 ```
 
 - `y` restarts `web` with `npm run start`.
-- `n` or `Enter` exits. `web` keeps its old command.
+- `n` or `Enter` leaves `web` as it is, and muxa exits.
 
 ## Close a screen and keep the processes
 
-Press `q`, then `d`. The screen closes, and the processes keep running. To open the screen again, run `muxa`.
+Press `q`, then `d`. The processes keep running, and `muxa` opens the screen again.
 
-If you press `q`, then `x` in one screen, all the processes stop in all the screens.
+Quitting with `q`, then `x` stops the processes in every screen, not just the one you're in.

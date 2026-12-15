@@ -1,15 +1,15 @@
 ---
 title: Settings
-description: Each setting of muxa, its default, and where muxa reads it
+description: What you can configure, the defaults, and where muxa looks
 ---
 
 # Settings
 
-Settings change how muxa shows processes, and how much of their output it keeps. All settings are optional.
+Every setting is optional.
 
 ## Where muxa reads them
 
-muxa looks in the directory you run it from, not in parent directories. It reads the first of these files that exists:
+muxa looks in the current directory, not in parent directories, and reads the first of these that exists:
 
 1. `package.json`, under the `muxa` key
 2. `deno.json` or `deno.jsonc`, under the `muxa` key
@@ -27,33 +27,33 @@ muxa looks in the directory you run it from, not in parent directories. It reads
 }
 ```
 
-If the directory has none of these files, muxa reads `~/.config/muxa/settings.json`, or `$XDG_CONFIG_HOME/muxa/settings.json`. This file has the same keys, with no `muxa` key around them.
+In a directory with none of these files, muxa reads `~/.config/muxa/settings.json` (or `$XDG_CONFIG_HOME/muxa/settings.json`). The keys are the same, but at the top level, without `muxa` around them.
 
-If a key or a value is wrong, muxa starts nothing and prints an error with the name of the key.
+An unknown key or an invalid value is an error, and nothing starts.
 
 ## Keys
 
 | Key                                                | Value                     | Default                                                    |
 | -------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
 | [`mouseScrollSpeed`](#mousescrollspeed)            | Whole number of 1 or more | `5`                                                        |
-| [`processListTitle`](#processlisttitle)            | Text that is not empty    | The `name` in `package.json`, `deno.json`, or `deno.jsonc`. With no `name`, the name of the directory. |
-| [`logs.maxSizePerProcess`](#logsmaxsizeperprocess) | Size                      | `"100MB"`. In a directory without a project file: `"50MB"`. |
-| [`logs.maxSizeTotal`](#logsmaxsizetotal)           | Size                      | `"500MB"`. In a directory without a project file: `"200MB"`. |
+| [`processListTitle`](#processlisttitle)            | Non-empty text            | The project's `name`, or the directory name if it has none |
+| [`logs.maxSizePerProcess`](#logsmaxsizeperprocess) | Size                      | `"100MB"`, or `"50MB"` without a project file              |
+| [`logs.maxSizeTotal`](#logsmaxsizetotal)           | Size                      | `"500MB"`, or `"200MB"` without a project file             |
 
-A size is a number and `KB`, `MB`, or `GB`, such as `500MB` or `1.5 GB`. 1 MB is 1024 KB.
+A project file is a `package.json`, `deno.json`, or `deno.jsonc`. A size is a number with `KB`, `MB`, or `GB`, such as `500MB` or `1.5 GB`. 1 MB is 1024 KB.
 
 ### `mouseScrollSpeed`
 
-The number of lines that the output scrolls for each step of the mouse wheel or touchpad.
+How many lines the output scrolls per step of the mouse wheel or touchpad.
 
 ### `processListTitle`
 
-The title above the process list. If you change it while processes run, the next start stops them and starts your command under the new title.
+The title above the process list. If you change it while processes are running, the next start stops them all and starts only the processes in its own command.
 
 ### `logs.maxSizePerProcess`
 
-The [limit](/reference/log-files#size-limits) for the log files of one process.
+The [most](/reference/log-files#size-limits) that one process's log files can take up.
 
 ### `logs.maxSizeTotal`
 
-The [limit](/reference/log-files#size-limits) for the log files of all the processes in the directory. All directories without a project file share one limit. A project file is a `package.json`, `deno.json`, or `deno.jsonc`.
+The [most](/reference/log-files#size-limits) that all the log files in the directory can take up together. Directories without a project file share a single limit.

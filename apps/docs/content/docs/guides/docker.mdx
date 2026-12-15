@@ -5,14 +5,14 @@ description: Run Docker Compose services with -d and Docker images with -i, besi
 
 # Run a database as a process
 
-A database in Docker can run as one more process, with its own tab and log file. Start Docker first. Then use one of these:
+A database in Docker can run alongside your app, with its own tab and log file. Docker has to be running. Use:
 
-- [`-d`](/reference/cli#docker-compose) for a service of your Compose file
-- [`-i`](/reference/cli#image) for an image, with no Compose file
+- [`-d`](/reference/cli#docker-compose) for a service from your Compose file
+- [`-i`](/reference/cli#image) for an image, without a Compose file
 
-## A service of your Compose file
+## A service from your Compose file
 
-This `compose.yaml` is in the directory you run muxa from:
+Say the directory you run muxa from has this `compose.yaml`:
 
 ```yaml
 services:
@@ -24,21 +24,21 @@ services:
       - "5432:5432"
 ```
 
-Start the service beside your app:
+Start the service together with your app:
 
 <CommandExplainer command="muxa -d postgres db -s api dev api" />
 
-If `postgres` depends on another service, muxa starts that service too, as its own process.
+If `postgres` depends on another service, muxa starts that one too, in its own tab.
 
-## An image with no Compose file
+## An image without a Compose file
 
-Write the environment values before the image:
+Environment variables go before the image:
 
 ```bash
 muxa -i POSTGRES_PASSWORD=password postgres:16 -s api dev api
 ```
 
-The process gets the name `postgres`. You can connect to it at `127.0.0.1:5432`. Its data stays between runs, in a [Docker volume](/reference/cli#image).
+The tab is named `postgres`, and the database listens on `127.0.0.1:5432`. A [Docker volume](/reference/cli#image) keeps its data between runs.
 
 ## Start your app when the database is ready
 
@@ -51,10 +51,10 @@ muxa -i POSTGRES_PASSWORD=password postgres:16 db --ready tcp:5432 \
 
 ## Read the database's output
 
-In another terminal, in the same directory:
+In another terminal in the same directory:
 
 ```bash
 muxa logs db
 ```
 
-[Limitations](/reference/limitations) lists what does not work with Compose services and images.
+See [Limitations](/reference/limitations) for what doesn't work with Compose services and images.

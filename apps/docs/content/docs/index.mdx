@@ -19,13 +19,13 @@ muxa -s api dev -s web dev -c "docker compose up postgres" db
 
 ## What muxa does
 
-- **One terminal per process.** Colors, prompts, QR codes, and keyboard shortcuts work as they do without muxa.
-- **Monorepo scripts.** [`-s`](/reference/cli#script) runs the script of a package in an npm, Yarn, pnpm, Bun, or Deno workspace.
+- **One terminal per process.** Colors, prompts, QR codes, and keyboard shortcuts work just as they do without muxa.
+- **Monorepo scripts.** [`-s`](/reference/cli#script) runs a package's script in an npm, Yarn, pnpm, Bun, or Deno workspace.
 - **Start order.** A process can [wait until another one is ready](/guides/start-order).
-- **Docker.** A [Compose service or an image](/guides/docker) runs as one more process.
-- **Log files.** [`muxa logs`](/reference/cli#logs) prints the output of a process from another terminal, also after you quit muxa.
+- **Docker.** A [Compose service or an image](/guides/docker) runs alongside your other processes.
+- **Log files.** [`muxa logs`](/reference/cli#logs) prints a process's output from another terminal, even after you quit muxa.
 
-The [comparison](/explanation/comparison) shows how muxa differs from concurrently, mprocs, Turborepo, and other tools.
+See how muxa [compares](/explanation/comparison) with concurrently, mprocs, Turborepo, and other tools.
 
 ## Examples
 
@@ -57,7 +57,7 @@ The [comparison](/explanation/comparison) shows how muxa differs from concurrent
 
 - [Tutorial](/tutorial): install muxa and run three processes.
 - [How-to guides](/guides/installation): do one task.
-- [How muxa works](/explanation/how-muxa-works): when the processes stop, and where muxa keeps its files.
+- [How muxa works](/explanation/how-muxa-works): when processes stop, and where muxa keeps its files.
 
 ## Contributing
 

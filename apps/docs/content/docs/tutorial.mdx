@@ -5,7 +5,7 @@ description: Install muxa and run three processes in one screen
 
 # Your first run
 
-This tutorial takes about ten minutes. You need Node.js 22.17 or later.
+You need Node.js 22.17 or later, on macOS or Linux.
 
 ## Install muxa
 
@@ -47,15 +47,11 @@ Check that your shell finds it:
 muxa --version
 ```
 
-If the shell does not find it, see [Install muxa](/guides/installation#the-shell-does-not-find-muxa).
+If you get `command not found`, see [Install muxa](/guides/installation#the-shell-does-not-find-muxa).
 
-## Make three programs
+## Create three programs
 
-Make a directory with three programs in it:
-
-- `api`: a server.
-- `web`: a server that calls `api`.
-- `jobs`: a program that prints a line every two seconds.
+Paste this into your terminal. It creates a directory with three small programs: `api` is a server, `web` is a server that calls `api`, and `jobs` prints a line every two seconds.
 
 ```bash
 mkdir muxa-tutorial && cd muxa-tutorial
@@ -86,52 +82,55 @@ END
 
 ## Start them
 
-Give each program to muxa with [`-c`](/reference/cli#command). After the command, write a name for its tab:
+Pass each command with [`-c`](/reference/cli#command), followed by a name for its tab:
 
 ```bash
 muxa -c 'node api.js' api -c 'node web.js' web -c 'node jobs.js' jobs
 ```
 
-Put each command in single quotes, so that your shell gives it to muxa as one word.
-
-The muxa screen opens. The process list on the left shows `api`, `web`, and `jobs`. The right side shows the output of the selected process: `api listening on http://localhost:4000`.
+The muxa screen opens with `api`, `web`, and `jobs` in the process list on the left. On the right is the output of the selected process: `api listening on http://localhost:4000`.
 
 ## Move between the processes
 
 1. Press `j` to select `web`.
-2. Press `j` again to select `jobs`. Its output gets a new line every two seconds.
+2. Press `j` again to select `jobs`. A new line appears every two seconds.
 3. Press `k` to go back up.
 
-You can also click a name to select it. [Keys](/reference/keys) lists all the keys.
+You can also click a name to select it. See [Keys](/reference/keys) for the rest.
+
+## Type into a process
+
+To answer a prompt or use a tool's own shortcuts, such as Vite's, click the output. Every key now goes to the process, including `q` and `r`.
+
+To get back to the process list, press `Ctrl+A`, then `Tab`. The same keys switch to the output again.
 
 ## Restart one process
 
 1. Open http://localhost:4001 in a browser. It shows `shop: 3 products`.
-2. Select `api` in muxa. Its output shows `GET /products`, the call that `web` made.
-3. Press `r`. muxa restarts `api`, and its output shows `api listening on http://localhost:4000` again.
+2. Select `api` in muxa. Its output shows `GET /products`, the request from `web`.
+3. Press `r`. `api` restarts and prints `api listening on http://localhost:4000` again.
 
 `web` and `jobs` keep running.
 
 ## Read a process's output from another terminal
 
-Open a second terminal in the `muxa-tutorial` directory. Print the output of `jobs` with [`muxa logs`](/reference/cli#logs):
+Open a second terminal in the `muxa-tutorial` directory and print the output of `jobs` with [`muxa logs`](/reference/cli#logs):
 
 ```bash
 muxa logs jobs
 ```
 
-To also print each new line, add [`-f`](/reference/cli#follow). Press `Ctrl+C` to stop:
+Add [`-f`](/reference/cli#follow) to keep following the output, and press `Ctrl+C` to stop:
 
 ```bash
 muxa logs jobs -f
 ```
 
-`muxa logs` also works after you quit muxa.
+`muxa logs` still works after you quit muxa.
 
 ## Quit
 
-1. In the muxa screen, press `q`. The quit menu opens.
-2. Press `x`. muxa stops all the processes and exits.
+In the muxa screen, press `q` to open the quit menu, then `x`. muxa stops all three processes and exits.
 
 ## Next steps
 
