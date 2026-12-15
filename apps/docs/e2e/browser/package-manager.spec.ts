@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "playwright/test";
 import { basePath } from "../../base-path";
+import { contentPages as pages } from "../../content-pages";
+import { hasCommand } from "../../src/lib/package-manager-commands";
 
 const origin = process.env.BROWSER_E2E_ORIGIN;
 const url = (path: string) => `${origin}${basePath}${path}`;
@@ -26,13 +28,13 @@ test("the package-manager switch picks the command of every tab set, on this pag
     "aria-selected",
     "true",
   );
-  await expect(firstCommand(page)).toContainText("bun add -g @den-ai/muxa");
+  await expect(firstCommand(page)).toContainText("bun add -d @den-ai/muxa");
 
   await pickPackageManager(page, "pnpm", "pnpm");
-  await expect(firstCommand(page)).toContainText("pnpm add -g @den-ai/muxa");
+  await expect(firstCommand(page)).toContainText("pnpm add -D @den-ai/muxa");
 
   await page.reload();
-  await expect(firstCommand(page)).toContainText("pnpm add -g @den-ai/muxa");
+  await expect(firstCommand(page)).toContainText("pnpm add -D @den-ai/muxa");
   await expect(packageManagerSwitch(page).getByRole("tab", { name: "pnpm" })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -48,7 +50,7 @@ test("a reload shows the stored package manager before the page's code runs", as
   await pickPackageManager(page, "pnpm", "pnpm");
   await page.route("**/*.js", (route) => route.abort());
   await page.reload();
-  await expect(firstCommand(page)).toContainText("pnpm add -g @den-ai/muxa");
+  await expect(firstCommand(page)).toContainText("pnpm add -D @den-ai/muxa");
   await expect(page.locator("#nd-page pre:visible", { hasText: "bun add" })).toHaveCount(0);
   // The picked tab is the one drawn raised, with a shadow
   await expect(packageManagerSwitch(page).locator('[data-pm-tab="bun"]')).toHaveCSS(
@@ -73,6 +75,37 @@ test.describe("on a phone", () => {
       await expect(dropdown).toBeVisible({ timeout: 500 });
     }).toPass();
     await dropdown.selectOption("yarn");
-    await expect(firstCommand(page)).toContainText("yarn global add @den-ai/muxa");
+    await expect(firstCommand(page)).toContainText("yarn add -D @den-ai/muxa");
   });
+});
+
+test("the switch picks the command in a sentence", async ({ page }) => {
+  await page.goto(url("/explanation/comparison"));
+  const sentence = page.locator("#nd-page p", { hasText: "it can't run a local command" });
+  await expect(sentence.getByText("bun run dev", { exact: true })).toBeVisible();
+  await pickPackageManager(page, "Yarn", "yarn");
+  await expect(sentence.getByText("yarn run dev", { exact: true })).toBeVisible();
+  await expect(sentence.getByText("bun run dev", { exact: true })).toBeHidden();
+});
+
+test("no page shows an npm command while another package manager is picked", async ({ page }) => {
+  const left: string[] = [];
+  for (const { url: path } of pages) {
+    await page.goto(url(path));
+    const codes = await page
+      .locator("#nd-page code:visible")
+      .evaluateAll((elements) => elements.map((element) => element.textContent ?? ""));
+    left.push(...codes.filter(hasCommand).map((code) => `${path}: ${code}`));
+  }
+  expect(left).toEqual([]);
+});
+
+test("the copy button copies the picked command alone", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(url("/guides/installation"));
+  await pickPackageManager(page, "pnpm", "pnpm");
+  await page.locator("#nd-page figure:visible").first().getByRole("button").click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe("pnpm add -D @den-ai/muxa");
 });

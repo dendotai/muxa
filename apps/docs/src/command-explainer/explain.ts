@@ -50,20 +50,20 @@ const optionOf = (word: string) =>
  */
 const FLAG_TEXTS: Partial<Record<MuxaOption["long"], string>> = {
   "--command": "Runs any command",
-  "--script": "Runs a script of a package",
-  "--workspace": "Runs any command in the directory of a package",
+  "--script": "Runs a package's script",
+  "--workspace": "Runs any command in a package's directory",
   "--docker-compose": "Runs a Compose service",
   "--image": "Runs a Docker image",
   "--kill-others": "Stops every process when one exits",
-  "--dry-run": "Shows what would start, and starts nothing",
+  "--dry-run": "Shows what would start, without starting it",
   "--dep": "Starts the process once another one is ready",
-  "--ready": "Says when the process is ready",
+  "--ready": "Sets when the process counts as ready",
 };
 
 const flagText = (option: MuxaOption) => FLAG_TEXTS[option.long] ?? option.description;
 
 const VERB_TEXTS: Record<Verb, string> = {
-  logs: "Prints the output of a process",
+  logs: "Prints a process's output",
   restart: "Restarts a process",
   stop: "Stops a process",
   start: "Starts a stopped process",
@@ -131,7 +131,7 @@ export function explain(command: string): Explanation {
 
   const does =
     args.length === 0
-      ? "Opens the screen of the processes that run, or prints the help"
+      ? "Opens the screen of the running processes, or prints the help if there are none"
       : whatItDoes(parsed);
   const subcommand = parsed.kind === "verb" ? VERB_TEXTS[parsed.verb] : does;
   return {
@@ -222,7 +222,7 @@ function partMeanings(process: ParsedCommand): [string, WordKind][] {
 function readyMeaning(check: ReadyCheck): string {
   if ("tcp" in check) return `Ready when port ${check.tcp} answers`;
   if ("http" in check) return `Ready when ${check.http} answers with 2xx or 3xx`;
-  if ("log" in check) return `Ready when a line of output holds ${check.log}`;
+  if ("log" in check) return `Ready when a line of output contains ${check.log}`;
   if ("cmd" in check) return "Ready when the command exits with 0";
   return `Ready when ${check.file} exists`;
 }
@@ -282,16 +282,16 @@ function whatItDoes(parsed: Exclude<ParseResult, { kind: "start" }>): string {
     case "workspaces":
       return "Lists the packages of the workspace";
     case "clean":
-      return "Deletes the log files of every directory where muxa ran";
+      return "Deletes the log files from every directory where muxa ran";
     case "migrate":
       return parsed.dryRun
         ? "Lists the scripts that muxa migrate would replace"
-        : "Replaces the scripts that start several processes";
+        : "Converts scripts that run several processes to muxa commands";
     case "verb":
       switch (parsed.verb) {
         case "logs":
           return parsed.follow
-            ? `Prints the output of ${parsed.process}, and goes on as it writes`
+            ? `Prints the output of ${parsed.process} and keeps following it`
             : `Prints the output of ${parsed.process}`;
         case "restart":
           return `Restarts ${parsed.process}`;

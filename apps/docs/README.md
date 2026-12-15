@@ -86,14 +86,18 @@ The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request th
 
 ## The Browser Tests
 
-`e2e/browser/*.spec.ts` run in Chromium through Playwright (`playwright.config.ts`): `bun run e2e:browser` downloads Chromium, builds the site, and serves it with `wrangler dev` (`e2e/serve.ts`, which the HTTP test shares). They check that the package-manager switch picks the command of every code block, on the page, after a reload, on the next page, and from the drawer on a phone, and that a reload shows the stored pick before the page's code runs. The `docs site in Chromium` job of the `e2e` workflow runs them.
+`e2e/browser/*.spec.ts` run in Chromium through Playwright (`playwright.config.ts`): `bun run e2e:browser` downloads Chromium, builds the site, and serves it with `wrangler dev` (`e2e/serve.ts`, which the HTTP test shares). They check that the package-manager switch picks every command, in a code block and in a sentence, on the page, after a reload, on the next page, and from the drawer on a phone, and that a reload shows the stored pick before the page's code runs. The `docs site in Chromium` job of the `e2e` workflow runs them.
 
 ## The Package-Manager Switch
 
-Each install command in `content/docs` sits in a Fumadocs tab set with `groupId="package-manager"`, one tab per manager. The docs show no tab row there: one switch picks the manager for every tab set and stores the pick.
+One switch picks the package manager of every command on the docs, in a code block, a table and a sentence, and stores the pick.
+
+- A page holds the npm form alone (`npm run dev`, `npx vite`, `npm install -D …`). `src/lib/remark-package-manager-commands.ts`, which `source.config.ts` adds to the Markdown build, writes it once per package manager, and `src/lib/package-manager-commands.ts` holds what each one calls a command. A text that tells of npm itself keeps its form with a placeholder: `npm run <script>`.
+- Text that differs by more than the command takes a `<PackageManagerTabs>` with one `<Tab>` per manager in the page, as in Install muxa.
+- The Markdown copies have no switch, so they show the npm form.
 
 - On a wide screen the switch sits in the page's top bar, left of the GitHub icon (`Actions` in `src/components/layout-slots.tsx`). On a phone it is a dropdown in the sidebar drawer, beside the light/dark toggle, in the slot Fumadocs draws only there (`ThemeSwitch` in the same file).
-- `src/components/package-manager-tabs.tsx` hides the tab row and keeps every manager's command in the built page.
+- `src/components/package-manager-tabs.tsx` draws a command block as a Fumadocs tab set with no tab row, and keeps every manager's command in the built page.
 - The built page holds Bun picked, and Fumadocs reads the stored pick only once React runs. A script in `<head>` (`src/lib/package-manager.ts`) puts the stored pick on `<html>` before the page paints, and `src/styles/app.css` shows that manager's tab and commands, so a reload never shows Bun first.
 
 ## The Link Check

@@ -146,7 +146,7 @@ describe("the built site", () => {
     async (url) => {
       const html = await (await get(`${basePath}${url}`)).text();
       expect(html).toContain('aria-label="A muxa command to explain"');
-      expect(html).toContain("Runs a script of a package.");
+      expect(html).toContain(escapeHtml("Runs a package's script."));
     },
   );
 

@@ -19,7 +19,7 @@ const tabNames = (command: string) => {
 
 describe("a start", () => {
   test("--dry-run belongs to no process, in any place", () => {
-    const flag = ["--dry-run", "Shows what would start, and starts nothing"];
+    const flag = ["--dry-run", "Shows what would start, without starting it"];
     expect(meanings("muxa --dry-run 'npm test'")[1]).toEqual(flag);
     expect(meanings("muxa -c 'npm test' web --dry-run")).toEqual([
       ["muxa", ""],
@@ -33,7 +33,7 @@ describe("a start", () => {
   test("each word of a process gets its meaning, and the option's text from muxa --help", () => {
     expect(meanings("muxa -s backend dev api -c 'docker compose up' db")).toEqual([
       ["muxa", ""],
-      ["-s", "Runs a script of a package"],
+      ["-s", "Runs a package's script"],
       ["backend", "The package"],
       ["dev", "The script"],
       ["api", "The tab name"],
@@ -68,13 +68,13 @@ describe("a start", () => {
     const command =
       "muxa -d postgres db --ready tcp:5432 -s backend dev api --dep db --ready http://localhost:3000/health";
     expect(meanings(command).slice(4, 6)).toEqual([
-      ["--ready", "Says when the process is ready"],
+      ["--ready", "Sets when the process counts as ready"],
       ["tcp:5432", "Ready when port 5432 answers"],
     ]);
     expect(meanings(command).slice(10)).toEqual([
       ["--dep", "Starts the process once another one is ready"],
       ["db", "The tab it waits for"],
-      ["--ready", "Says when the process is ready"],
+      ["--ready", "Sets when the process counts as ready"],
       [
         "http://localhost:3000/health",
         "Ready when http://localhost:3000/health answers with 2xx or 3xx",
@@ -103,17 +103,17 @@ describe("a start", () => {
 
 describe("a command that starts nothing", () => {
   test.each([
-    ["muxa logs web -f", "Prints the output of web, and goes on as it writes"],
+    ["muxa logs web -f", "Prints the output of web and keeps following it"],
     ["muxa logs web", "Prints the output of web"],
     ["muxa restart web", "Restarts web"],
     ["muxa stop web", "Stops web"],
     ["muxa start web", "Starts web"],
     ["muxa ws", "Lists the packages of the workspace"],
-    ["muxa clean -y", "Deletes the log files of every directory where muxa ran"],
+    ["muxa clean -y", "Deletes the log files from every directory where muxa ran"],
     ["muxa check", "Lists the scripts that muxa migrate would replace"],
-    ["muxa migrate", "Replaces the scripts that start several processes"],
+    ["muxa migrate", "Converts scripts that run several processes to muxa commands"],
     ["muxa --help", "Prints the help"],
-    ["muxa", "Opens the screen of the processes that run, or prints the help"],
+    ["muxa", "Opens the screen of the running processes, or prints the help if there are none"],
     ["muxa -V", "Prints the version"],
   ])("%s: %s", (command, does) => {
     expect(explain(command)).toMatchObject({ kind: "other", does });
@@ -122,7 +122,7 @@ describe("a command that starts nothing", () => {
   test("its words get their meanings", () => {
     expect(meanings("muxa logs web -f")).toEqual([
       ["muxa", ""],
-      ["logs", "Prints the output of a process"],
+      ["logs", "Prints a process's output"],
       ["web", "The tab name"],
       ["-f", help("--follow")],
     ]);

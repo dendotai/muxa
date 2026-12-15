@@ -1,11 +1,11 @@
 ---
 title: Environment variables
-description: The variables muxa sets for its processes, and those it reads
+description: The variables muxa sets for your processes, and the ones it reads
 ---
 
 # Environment variables
 
-Each process gets all the environment variables of muxa. You can set a variable for one process, or for all of them:
+Every process inherits muxa's environment. Set a variable for one process, or for all of them:
 
 ```bash
 # For one process
@@ -19,29 +19,29 @@ DEBUG=app:* muxa -c 'npm run dev' app
 
 | Variable       | Value |
 | -------------- | ----- |
-| `FORCE_COLOR`  | `1`, so that tools keep their colors. If you set it yourself, muxa keeps your value. If a tool ignores it, use the color flag of that tool. |
-| `MUXA_RUNNING` | `1`. If this variable is set, muxa starts no processes, so a script that muxa runs cannot start muxa again. `muxa logs` still works. |
+| `FORCE_COLOR`  | `1`, so that tools print colors. If you set it yourself, your value wins. |
+| `MUXA_RUNNING` | `1`. While it is set, muxa refuses to start processes, so a script can't start muxa inside muxa. `muxa logs`, `restart`, `stop`, and `start` still work. |
 
 ## Variables that you set
 
 | Variable          | Effect |
 | ----------------- | ------ |
-| `MUXA_DEBUG`      | With `1`, muxa prints [what it finds and runs](#debugging). |
-| `XDG_STATE_HOME`  | The directory for muxa's [log directory list](/reference/log-files#log-directory-list), and for its files in a directory without a project file. The default is `~/.local/state`. Use an absolute path. |
-| `XDG_CONFIG_HOME` | The directory of [`muxa/settings.json`](/reference/settings#where-muxa-reads-them). The default is `~/.config`. Use an absolute path. |
-| `PATH`            | muxa looks here for the [package manager](/reference/cli#package-manager). |
+| `MUXA_DEBUG`      | Set it to `1` to print [what muxa finds](#debugging). |
+| `XDG_STATE_HOME`  | Where muxa keeps its [list of log directories](/reference/log-files#log-directory-list), and its log files for directories without a `package.json`, `deno.json`, or `deno.jsonc`. Defaults to `~/.local/state`. Must be an absolute path. |
+| `XDG_CONFIG_HOME` | Where muxa looks for [`muxa/settings.json`](/reference/settings#where-muxa-reads-them). Defaults to `~/.config`. Must be an absolute path. |
+| `PATH`            | Where muxa looks for your [package manager](/reference/cli#package-manager). |
 
 ## Debugging
 
-To see what a command would start, use [`--dry-run`](/reference/cli#dry-run). It starts nothing.
+To see what a command would start, use [`--dry-run`](/reference/cli#dry-run).
 
-To see what muxa finds and runs during a start, set `MUXA_DEBUG`:
+To see what muxa finds during a real start, set `MUXA_DEBUG`:
 
 ```bash
 MUXA_DEBUG=1 muxa -s frontend dev
 ```
 
-muxa prints these lines before it opens the screen. You can read them after you quit:
+muxa prints the details, then opens the screen on top of them. You see them again when you quit:
 
 ```text
 [muxa debug] Found 5 workspace packages

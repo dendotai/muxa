@@ -1,30 +1,29 @@
 ---
 title: Keys
-description: Every key of the muxa screen, and the answers to its questions
+description: Every key on the muxa screen and in its prompts
 ---
 
 # Keys
 
-This is a simulator. Click it, or press `Tab` until it has focus, then try the keys:
+Click the simulator below, or `Tab` to it, and try the keys. The tables mark the ones it supports.
 
 <SimulatedScreen />
 
-In the tables below, the column In the simulator shows which keys work here.
-
 ## Process list
 
-These keys work when the process list has focus.
+While the process list has focus:
 
 | Key                                | Effect                                            | <InSimulatorHeader /> |
 | ---------------------------------- | ------------------------------------------------- | :-------------------: |
-| `j`, `Down`, `k`, `Up`, or a click | Select the next or the previous process           | <InSimulator has />   |
+| `j`, `Down`, `k`, `Up`             | Select the next or the previous process           | <InSimulator has />   |
+| A click                            | Select that process                               | <InSimulator has />   |
 | `Alt+1` ... `Alt+8`                | Select the first to the eighth process            | <InSimulator />       |
 | `h`, `Left`, `l`, `Right`          | Collapse or expand a group of the list            | <InSimulator />       |
 | `H`, `L`                           | Collapse or expand every group                    | <InSimulator />       |
 | `s`, `x`, `r`                      | Start, stop, restart the selected process         | <InSimulator has />   |
 | `X`, `R`                           | Kill the selected process, or restart it by force | <InSimulator />       |
 | `a`, `C`, `d`, `e`                 | Add, duplicate, remove, edit a process            | <InSimulator />       |
-| `Space`, or a right click          | The menu of the selected process                  | <InSimulator />       |
+| `Space`, or a right click          | Open the selected process's menu                  | <InSimulator />       |
 | `K`, `J`                           | Move the selected process up or down in its group | <InSimulator />       |
 | `y`                                | Copy the command of the selected process          | <InSimulator />       |
 | `Ctrl+C`                           | Send `Ctrl+C` to the selected process             | <InSimulator />       |
@@ -33,17 +32,17 @@ These keys work when the process list has focus.
 | `Page Up`, `Page Down`             | Scroll the output a screen up or down             | <InSimulator has />   |
 | `End`                              | Scroll the output to the bottom                   | <InSimulator has />   |
 | `z`                                | Show only the output                              | <InSimulator has />   |
-| `v`                                | [Copy mode](#copy-mode)                           | <InSimulator has />   |
-| `p`                                | All commands                                      | <InSimulator />       |
-| `P`                                | The processes of other directories                | <InSimulator />       |
+| `v`                                | Enter [copy mode](#copy-mode)                     | <InSimulator has />   |
+| `p`                                | Show all commands                                 | <InSimulator />       |
+| `P`                                | Show the processes of other directories           | <InSimulator />       |
 | `?`                                | Show or hide the list of keys                     | <InSimulator />       |
-| `q`, `Q`                           | The [quit menu](#quit-menu)                       | `q` only              |
+| `q`, `Q`                           | Open the [quit menu](#quit-menu)                  | `q` only              |
 
-The mouse wheel scrolls the output by [`mouseScrollSpeed`](/reference/settings#mousescrollspeed) lines.
+The mouse wheel scrolls the output. [`mouseScrollSpeed`](/reference/settings#mousescrollspeed) sets how fast.
 
 ## Output
 
-When the output has focus, all keys go to the process, except `Ctrl+A` and the key after it.
+While the output has focus, every key goes to the process, except `Ctrl+A` and the key you press after it. Click the output to focus it, or use `Ctrl+A`, then `Tab`.
 
 | Key                          | Effect                                                                                | <InSimulatorHeader /> |
 | ---------------------------- | ------------------------------------------------------------------------------------- | :-------------------: |
@@ -52,56 +51,56 @@ When the output has focus, all keys go to the process, except `Ctrl+A` and the k
 | `Ctrl+A`, then `j` or `k`    | Select the next or the previous process                                               | <InSimulator has />   |
 | `Ctrl+A`, then `1` ... `9`   | Select the first to the ninth process                                                 | <InSimulator />       |
 | `Ctrl+A`, then `z`           | Show only the output, or the list again                                               | <InSimulator has />   |
-| `Ctrl+A`, then `[`           | [Copy mode](#copy-mode)                                                               | <InSimulator has />   |
-| `Ctrl+A`, then `:`           | All commands                                                                          | <InSimulator />       |
-| `Ctrl+A`, then `s`           | The processes of other directories                                                    | <InSimulator />       |
+| `Ctrl+A`, then `[`           | Enter [copy mode](#copy-mode)                                                         | <InSimulator has />   |
+| `Ctrl+A`, then `:`           | Show all commands                                                                     | <InSimulator />       |
+| `Ctrl+A`, then `s`           | Show the processes of other directories                                               | <InSimulator />       |
 | `Ctrl+A`, then `?`           | Show or hide the list of keys                                                         | <InSimulator />       |
 | `Ctrl+A`, then `d`           | Detach                                                                                | <InSimulator has />   |
-| `Ctrl+A`, then `q`           | The [quit menu](#quit-menu)                                                           | <InSimulator has />   |
-| `Ctrl+A`, then `t` and a key | The key of the process list for the selected process, as `Ctrl+A` `t` `r` restarts it | <InSimulator />       |
+| `Ctrl+A`, then `q`           | Open the [quit menu](#quit-menu)                                                      | <InSimulator has />   |
+| `Ctrl+A`, then `t` and a key | Use a process list key on the selected process: `Ctrl+A`, `t`, `r` restarts it        | <InSimulator />       |
 | `Ctrl+A`, then `Ctrl+A`      | Send `Ctrl+A` to the process                                                          | <InSimulator />       |
 
-To give the output focus, you can also click it. The `Ctrl+A` keys also work when the process list has focus.
+The `Ctrl+A` keys work from the process list too.
 
 ## Copy mode
 
 | Key                            | Effect                       | <InSimulatorHeader /> |
 | ------------------------------ | ---------------------------- | :-------------------: |
 | `h`, `j`, `k`, `l`, the arrows | Move                         | <InSimulator has />   |
-| `v`                            | Set the end of the selection | <InSimulator has />   |
+| `v`                            | Start selecting from here    | <InSimulator has />   |
 | `c`                            | Copy the selection           | <InSimulator has />   |
 | `Esc`                          | Leave copy mode              | <InSimulator has />   |
 
-The scroll keys of the process list also work in copy mode.
+The scroll keys work in copy mode too.
 
 ## Quit menu
 
 | Key after `q` | Effect                                                           | <InSimulatorHeader /> |
 | ------------- | ---------------------------------------------------------------- | :-------------------: |
-| `x` or `s`    | Quit: stop every process and exit                                | <InSimulator has />   |
+| `x`           | Quit: stop every process and exit                                | <InSimulator has />   |
+| `s`           | Save and quit: the same, but the next start in this directory brings these processes back too | <InSimulator has /> |
 | `d`           | Detach: exit and leave every process running                     | <InSimulator has />   |
 | `r`           | Switch project: open the screen of another directory             | <InSimulator />       |
 
-After Detach, muxa prints the names of the processes that keep running. To open the screen again, run `muxa` in the same directory. [`muxa logs`](/reference/cli#logs) also works while no screen is open.
+When you detach, muxa prints which processes are still running. Run `muxa` in the same directory to open the screen again.
 
 ## Your own keys
 
-To change a key, edit the `keymap` in `~/.config/dekit/config.yaml`. This is the config file of dekit, which muxa uses for its screen. For the names of the keys, run `npx @dekit/cli help config/user`.
+muxa's screen is [dekit](https://github.com/pvolok/dekit), so you change keys in dekit's config: the `keymap` in `~/.config/dekit/config.yaml`. Run `npx @dekit/cli help config/user` for the format.
 
-If you use a non-Latin layout, the keys work by their place on a US keyboard: `я` is `z` on a Russian layout. Your terminal must support the kitty keyboard protocol.
+On a non-Latin layout, keys work by their position on a US keyboard, so `я` on a Russian layout acts as `z`. This needs a terminal that supports the kitty keyboard protocol.
 
 ## Questions
 
-muxa asks a question before it does something that you may not want, such as `Continue with duplicate names? (y/N)`. `Enter` gives the answer with the capital letter.
+muxa sometimes asks before it acts, as in `Continue with duplicate names? (y/N)`:
 
 | Key              | Answer                                         |
 | ---------------- | ---------------------------------------------- |
 | `y`              | Yes                                            |
 | `n`              | No                                             |
-| `Enter` | The capital letter of `(y/N)` or `(Y/n)`       |
-| `Ctrl+C`         | Stops muxa with [130](/reference/exit-codes)   |
+| `Enter`          | The default, which is the capital letter       |
+| `Ctrl+C`         | Exits with [130](/reference/exit-codes)        |
 | Any other key    | Prints `Press y or n.` and asks again          |
 
-`y` and `n` also work on a non-Latin keyboard layout, by their place on the keyboard: `н` and `т` on a Russian layout. This works for the default layouts of Arabic, Armenian, Belarusian, Georgian, Greek, Hebrew, Russian, and Ukrainian. On another layout, muxa prints `Press y or n. A non-Latin layout types another letter, so switch to a Latin layout.`
+On a non-Latin layout, the keys in the same position work, such as `н` and `т` on a Russian layout. muxa knows the default Arabic, Armenian, Belarusian, Georgian, Greek, Hebrew, Russian, and Ukrainian layouts. On any other, it asks you to switch to a Latin one.
 
-Without a terminal, muxa reads a line: `y`, `yes`, `n`, or `no`. An empty line gives the answer with the capital letter.
