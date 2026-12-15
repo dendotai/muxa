@@ -11,6 +11,9 @@ concurrency:
   group: ci-${{ (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && github.sha || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # A matrix cannot read a file, so this job reads `.node-version` for the `test` matrix, whose check names then show the version
   node-version:
