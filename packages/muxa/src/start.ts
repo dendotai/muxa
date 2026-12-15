@@ -1,11 +1,11 @@
 import type { CommandContext } from "./command-context";
 import type { DirLayout } from "./dir-layout";
 import { dirLayout } from "./dir-layout";
-import { openStartLogFiles, type StartLogFiles } from "./log-dir";
+import { openStartLogFiles, type StartedProcess, type StartLogFiles } from "./log-dir";
 import { offerLogsLine } from "./logs";
-import { type MuxadHandle, type MuxadStart, startMuxad } from "./muxad";
+import { type MuxadStart, type MuxadStartHandle, startMuxad } from "./muxad";
 import type { StartCommand } from "./parser";
-import { duplicateNames, type Process, planProcesses } from "./processes";
+import { duplicateNames, planProcesses } from "./processes";
 import { openRunner, type Runner, type StartPlan } from "./runner";
 import { showScreen } from "./screen";
 import {
@@ -32,12 +32,13 @@ export interface StartFiles {
   /** The log files of the processes that start, or none after a warning */
   openLogFiles(
     layout: DirLayout,
-    started: Process[],
+    started: StartedProcess[],
     limits: LogLimits,
     output: Output,
+    beside?: string[],
   ): StartLogFiles | undefined;
   /** muxad's files in the runner root, and its first log-limits check */
-  startMuxad(root: string, start: MuxadStart): MuxadHandle | undefined;
+  startMuxad(root: string, start: MuxadStart): MuxadStartHandle | undefined;
 }
 
 export const realStartFiles: StartFiles = { openLogFiles: openStartLogFiles, startMuxad };
@@ -82,7 +83,7 @@ export function planStart(
   const processListTitle = resolveProcessListTitle(cwd, settings);
 
   const runner = openRunner(layout, processListTitle, dekit);
-  const plan = runner.plan((running) => planProcesses(parsed, workspace, cwd, running), cwd);
+  const plan = runner.plan((others) => planProcesses(parsed, workspace, cwd, others), cwd);
 
   // Two commands with no name share a name too, which dekit numbers, so only a given name counts
   const names = duplicateNames(plan.processes.map(({ typed }) => typed)).filter((typed) =>
@@ -101,7 +102,7 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
 
   // An error of the plan stops muxa here, before a question or a start
   const { layout, settings, runner, plan, duplicates } = planStart(parsed, context);
-  // dekit checks this only at attach, after its up and reload started the processes. A test-mode
+  // dekit checks this only at attach, after the Runner started the processes. A test-mode
   // run reads each answer from its input, and an input that ended answers No.
   if (!context.interactive && !context.testMode) throw new Error("Stdin is not a tty.");
 
@@ -151,6 +152,17 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
       logFileOf: startLogFiles?.logFileOf,
       env: processEnv,
       mouseScrollSpeed: settings.mouseScrollSpeed,
+      onSaved(saved) {
+        if (!startLogFiles) return;
+        const savedLogFiles = context.startFiles.openLogFiles(
+          layout,
+          saved.map(({ name, taskPath }) => ({ typed: name, taskPath })),
+          limits,
+          output,
+          plan.started.map(({ taskPath }) => taskPath),
+        );
+        if (savedLogFiles) muxad?.addLogFiles(savedLogFiles.muxadConfig);
+      },
     });
   } catch (error) {
     // Else muxad stops a runner that a Detach left running

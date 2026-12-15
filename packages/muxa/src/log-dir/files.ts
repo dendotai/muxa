@@ -19,6 +19,13 @@ interface ProcessesFileEntry {
   file: string;
 }
 
+/** A process of a start, as `startRun` takes it */
+export interface StartedProcess {
+  /** The name as typed, or the command */
+  typed: string;
+  taskPath: string;
+}
+
 /** A process of `processes.json`, as `findProcess` takes it */
 export interface LoggedProcess {
   name: string;
@@ -63,11 +70,13 @@ export function listLogFiles(dir: string): LogDirFile[] {
 
 /**
  * Start a run in the log file of each process: a start line, after the output of earlier runs.
- * `started` are in the order dekit gets them. Returns the paths of the log files.
+ * `started` are in the order dekit gets them. `processes.json` keeps the process at each task path
+ * of `beside`, also when it has the name of a started one. Returns the paths of the log files.
  */
 export function startRun(
   layout: DirLayout,
-  started: { typed: string; taskPath: string }[],
+  started: StartedProcess[],
+  beside: string[] = [],
 ): string[] {
   const dir = layout.logDir;
   ensureMuxaDir(layout);
@@ -77,14 +86,17 @@ export function startRun(
     ({ typed, taskPath }): ProcessesFileEntry => ({ name: typed, file: taskLogFile(taskPath) }),
   );
   const earlier = readProcesses(dir)
-    .map(({ name, taskPath }): ProcessesFileEntry => ({ name, file: taskLogFile(taskPath) }))
+    .map(({ name, taskPath }) => ({ name, taskPath, file: taskLogFile(taskPath) }))
     .filter(
       (old) =>
         logFileExists(path.join(dir, old.file)) &&
         !processes.some(
-          ({ name, file }) => name === old.name || fileKey(file) === fileKey(old.file),
+          ({ name, file }) =>
+            (name === old.name && !beside.includes(old.taskPath)) ||
+            fileKey(file) === fileKey(old.file),
         ),
-    );
+    )
+    .map(({ name, file }): ProcessesFileEntry => ({ name, file }));
   const startLine = `=== muxa started ${localDateTime(new Date())} ===\n`;
   const opened: number[] = [];
   try {

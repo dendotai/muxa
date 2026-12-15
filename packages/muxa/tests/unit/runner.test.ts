@@ -84,7 +84,7 @@ describe("the runner root", () => {
 describe("a start", () => {
   const options = (cwd: string) => ({ layout: dirLayout(cwd), env: { MUXA_RUNNING: "1" } });
 
-  it("writes dekit.yaml with muxad, then runs up and reload", () => {
+  it("writes dekit.yaml with muxad, then starts the runner and its processes", () => {
     const cwd = startedDir();
     const dekit = scriptedDekit();
     const runner = openRunner(dirLayout(cwd), "dev", dekit);
@@ -95,7 +95,34 @@ describe("a start", () => {
     const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
     expect(Object.keys(config.tasks)).toEqual(["web"]);
     expect(config.on_init.commands[1].target).toBe("@muxa/muxad");
-    expect(dekit.calls).toEqual(["up", "reload --yes"]);
+    expect(dekit.calls).toEqual(["runner start", "reload --yes", "up"]);
+  });
+
+  it("keeps the saved processes beside its own after Save and quit, each with the command typed last", () => {
+    const cwd = startedDir("dev");
+    const saved = (name: string, cmd: string) => ({
+      path: name,
+      state: "idle",
+      spec: { label: name, cmd, cwd, autostart: true },
+    });
+    const dekit = scriptedDekit({
+      // dekit gives the saved tasks only once the runner runs
+      read: (command) =>
+        command === "ls --json" && dekit.calls.includes("runner start")
+          ? lsJson(saved("api", "echo 1"), saved("web", "echo 2"))
+          : undefined,
+    });
+    const runner = openRunner(dirLayout(cwd), "dev", dekit);
+    runner.start(
+      runner.plan(() => [processOf("web", "echo 3"), processOf("other", "echo 4")], cwd),
+      options(cwd),
+    );
+    const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
+    expect(
+      Object.entries<DekitTask>(config.tasks).map(([name, { cmd }]) => `${name}: ${cmd}`),
+    ).toEqual(["api: echo 1", "web: echo 3", "other: echo 4"]);
+    // The reload comes before `up`, so no process starts with its saved command
+    expect(dekit.calls).toEqual(["ls --json", "runner start", "ls --json", "reload --yes", "up"]);
   });
 
   it("gives dekit a cmd: ready check with a shell's syntax through sh -c, and one without as typed", () => {

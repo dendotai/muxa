@@ -113,5 +113,11 @@ it("starts the runner with no question when it does not run", async () => {
   const { cwd } = createProjectWithRunner({ running: false });
   const result = await runMuxa(["-c", "sleep 60", "web"], { cwd });
   expect(result.code).toBe(0);
-  expect(executed(result.stdout)).toEqual(["up", "reload --yes", "console", "runner stop"]);
+  expect(executed(result.stdout)).toEqual([
+    "runner start",
+    "reload --yes",
+    "up",
+    "console",
+    "runner stop",
+  ]);
 });
