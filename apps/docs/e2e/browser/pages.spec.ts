@@ -68,3 +68,38 @@ test("no page is wider than a phone's screen", async ({ page }) => {
   }
   expect(wide).toEqual([]);
 });
+
+// A break at a space or a hyphen cuts the box of `128 + N` or `--version` in two
+for (const width of [375, 800, 1280]) {
+  test(`no line breaks inside short code at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const broken: string[] = [];
+    for (const { url: path } of pages) {
+      await page.goto(url(path));
+      const texts = await page.locator("#nd-page :not(pre) > code").evaluateAll((codes) =>
+        codes
+          .filter((code) => (code.textContent ?? "").length <= 30)
+          .filter((code) => code.getClientRects().length > 1)
+          .map((code) => code.textContent),
+      );
+      for (const text of texts) broken.push(`${path}: ${text}`);
+    }
+    expect(broken).toEqual([]);
+  });
+}
+
+test("every table fits a laptop's screen with no scroll", async ({ page }) => {
+  const wide: string[] = [];
+  for (const { url: path } of pages) {
+    await page.goto(url(path));
+    const headers = await page
+      .locator("#nd-page table")
+      .evaluateAll((tables) =>
+        tables
+          .filter((table) => table.scrollWidth > (table.parentElement?.clientWidth ?? 0))
+          .map((table) => table.querySelector("tr")?.textContent),
+      );
+    for (const header of headers) wide.push(`${path}: ${header}`);
+  }
+  expect(wide).toEqual([]);
+});

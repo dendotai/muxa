@@ -1,5 +1,6 @@
 import { type MuxaOption, OPTIONS } from "@den-ai/muxa/parser";
 import defaultMdxComponents from "fumadocs-ui/mdx";
+import { InlineCode } from "./inline-code";
 
 // Scrolls inside its own box when it is wider than the screen
 const Table = defaultMdxComponents.table;
@@ -22,17 +23,16 @@ export function OptionsTable({ group }: { group: MuxaOption["group"] }) {
         {OPTIONS.filter((option) => option.group === group).map((option) => (
           <tr key={option.long}>
             <td>
-              {/* A narrow column wraps between the two forms, never inside `--command` */}
               <a href={`#${optionAnchor(option)}`}>
                 {option.short ? (
                   <>
-                    <code className="whitespace-nowrap">{option.short}</code>,{" "}
+                    <InlineCode>{option.short}</InlineCode>,{" "}
                   </>
                 ) : null}
-                <code className="whitespace-nowrap">{option.long}</code>
+                <InlineCode>{option.long}</InlineCode>
               </a>
             </td>
-            <td>{option.argument ? <code>{option.argument}</code> : null}</td>
+            <td>{option.argument ? <InlineCode>{option.argument}</InlineCode> : null}</td>
             <td>{option.description}</td>
           </tr>
         ))}

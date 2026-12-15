@@ -16,15 +16,16 @@ description: Every code muxa exits with, and when
 | `1`         | The screen did not open (`Failed to start dekit`). |
 | `N`         | With [`-k`](/reference/cli#kill-others): the exit code of the process that ended. For `-d` and `-i`, it is the exit code of the container. |
 | `128 + N`   | With `-k`: signal number `N` stopped the process. |
+| `129`       | `SIGHUP` (a closed terminal) stopped muxa at a question. |
 | `130`       | You pressed `Ctrl+C` at a question. |
-| `129`, `143` | `SIGHUP` (a closed terminal) or `SIGTERM` stopped muxa at a question. |
+| `143`       | `SIGTERM` stopped muxa at a question. |
 
 ## Other commands
 
 | Command | `0` | `1` |
 | ------- | --- | --- |
-| `muxa`, `--help`, `--version` | Always | |
-| `workspaces` | Always, also when it finds no package | |
+| `muxa`, `--help`, `--version` | Always | Never |
+| `workspaces` | Always, also when it finds no package | Never |
 | `logs` | It printed the output | There is no log file for the process, or two processes have the name |
 | `restart`, `stop`, `start` | The process is in the new state | muxa did not find the process, found two with the name, or the process did not reach the state in 30 seconds |
 | `clean` | It deleted the files, or found none | You answered No, or there is no terminal and no `-y` |

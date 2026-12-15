@@ -14,11 +14,11 @@ muxa is for local development: dev servers, watchers, and databases that run at 
 | Start order by readiness | Yes            | No              | No           | No            | No             | Containers only             | Partly   |
 | Docker as a process      | Yes            | No              | No           | No            | No             | Containers only             | No       |
 | Log file per process     | Yes            | No              | No           | Yes           | Not documented | No                          | Yes      |
-| Restart one process      | Keys, commands | No              | No           | Keys, `--ctl` | No             | Commands                    | Commands |
+| Restart one process      | Yes            | No              | No           | Yes           | No             | Yes                         | Yes      |
 | Own terminal per process | Yes            | No              | No           | Yes           | Partly         | Partly                      | No       |
 | Workspace scripts        | Yes            | No              | No           | No            | Yes            | No                          | No       |
 | Needs a config file      | No             | No              | No           | No            | Yes            | Yes                         | No       |
-| Stop all on one exit     | `-k`           | `--kill-others` | `--race`     | No            | Not documented | `--abort-on-container-exit` | No       |
+| Stop all on one exit     | Yes            | Yes             | Yes          | No            | Not documented | Yes                         | No       |
 
 ### Start order by readiness
 
@@ -43,6 +43,7 @@ muxa is for local development: dev servers, watchers, and databases that run at 
 
 - **muxa**: `r`, `x`, and `s` on the [screen](/reference/keys), or [`muxa restart`, `stop`, and `start`](/guides/restart-stop-start) from another terminal.
 - **mprocs**: the same keys. `mprocs --ctl` works only with its server option on.
+- **Docker Compose and PM2**: commands only.
 - **concurrently**: `--restart-tries` restarts only a process that failed.
 
 ### Own terminal per process
@@ -56,6 +57,13 @@ muxa is for local development: dev servers, watchers, and databases that run at 
 - **muxa**: [`-s`](/reference/cli#script) runs the script of a package, with npm, Yarn, pnpm, Bun, or Deno. The lockfile tells muxa which one.
 - **`npm:` in concurrently, and npm-run-all2**: run only the scripts of the current `package.json`.
 - **Turborepo**: `--filter` picks the packages. The tasks come from `turbo.json`.
+
+### Stop all on one exit
+
+- **muxa**: [`-k`](/reference/cli#kill-others)
+- **concurrently**: `--kill-others`
+- **npm-run-all2**: `--race`
+- **Docker Compose**: `--abort-on-container-exit`
 
 ## concurrently
 
