@@ -70,16 +70,18 @@ describe("CLI > muxa logs -f", () => {
       { logs: { maxSizePerProcess: "600KB" } },
     );
     const KEPT = `${"k".repeat(98)}\r\n`.repeat(4000);
-    const run = followLogs(["web", "-f"], cwd);
+    const run = followLogs(["web", "-f"], cwd, { debug: true });
     await run.waitFor("1\n");
     run.stopReading();
     append(FILLER);
+    // muxa writes until the pipe is full, and waits for its reader
+    await run.waitForUnread();
     await sleep(NEXT_LOOK_MS);
     await rotate(log);
-    await sleep(NEXT_LOOK_MS);
+    await run.waitForError("rotation 1 found");
     append(KEPT);
     await rotate(log);
-    await sleep(NEXT_LOOK_MS);
+    await run.waitForError("rotation 2 found");
     append("2\r\n");
     run.readAgain();
     await run.waitFor("2\n", 10_000);
@@ -87,7 +89,8 @@ describe("CLI > muxa logs -f", () => {
     const output = run.output();
     expect(output.endsWith(`${asPrinted(KEPT)}2\n`)).toBe(true);
     expect(output).not.toContain(asPrinted(FILLER));
-    expect(await run.errors()).toMatch(
+    const errors = (await run.errors()).replace(/^\[muxa debug\].*\n/gm, "");
+    expect(errors).toMatch(
       /^muxa: \d+\.\d KB of web's output was lost while the reader stopped\n$/,
     );
   });
