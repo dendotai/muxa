@@ -8,7 +8,7 @@ import { offerLogsLine } from "./logs";
 import { type EndedProcess, type MuxadHandle, type MuxadStart, startMuxad } from "./muxad";
 import type { StartCommand } from "./parser";
 import { duplicateNames, type Process, planProcesses } from "./processes";
-import { type AttachResult, openRunner } from "./runner";
+import { type AttachResult, openRunner, type Runner, type StartPlan } from "./runner";
 import {
   type LogLimits,
   readSettings,
@@ -54,10 +54,23 @@ export function checkNestedExecution(): void {
   }
 }
 
-/** Start the processes of `parsed` in the runner of the directory, and return muxa's exit code */
-export async function runStart(parsed: StartCommand, context: StartContext): Promise<number> {
-  const { cwd, ask, output } = context;
+interface PlannedStart {
+  layout: DirLayout;
+  settings: ReturnType<typeof readSettings>;
+  runner: Runner;
+  plan: StartPlan;
+  /** The warning for processes with one name */
+  duplicates?: string;
+}
 
+/**
+ * What a start of `parsed` would do. It writes and starts nothing. Throws on a missing Deno, an
+ * unknown `--dep` name, or a loop.
+ */
+export function planStart(
+  parsed: StartCommand,
+  { cwd, output, dekit }: Pick<CommandContext, "cwd" | "output" | "dekit">,
+): PlannedStart {
   const workspace = discoverWorkspaces(cwd);
   debugLog(`Found ${uniquePackages(workspace).length} workspace packages`);
 
@@ -69,25 +82,32 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
   const settings = readSettings(layout);
   const processListTitle = resolveProcessListTitle(cwd, settings);
 
-  const processEnv: { MUXA_RUNNING: "1"; FORCE_COLOR?: "1" } = { MUXA_RUNNING: "1" };
-  if (!context.forceColor) processEnv.FORCE_COLOR = "1";
-
-  const runner = openRunner(layout, processListTitle, context.dekit);
-  // A missing Deno, an unknown --dep name, or a loop stops muxa here, before a question or a start
+  const runner = openRunner(layout, processListTitle, dekit);
   const plan = runner.plan((running) => planProcesses(parsed, workspace, cwd, running), cwd);
-  const { processes } = plan;
+
+  // Two commands with no name share a name too, which dekit numbers, so only a given name counts
+  const names = duplicateNames(plan.processes.map(({ typed }) => typed)).filter((typed) =>
+    plan.processes.some(({ name }) => name === typed),
+  );
+  const duplicates =
+    names.length > 0
+      ? `Warning: Duplicate tab name${names.length > 1 ? "s" : ""} detected: ${names.join(", ")}`
+      : undefined;
+  return { layout, settings, runner, plan, duplicates };
+}
+
+/** Start the processes of `parsed` in the runner of the directory, and return muxa's exit code */
+export async function runStart(parsed: StartCommand, context: StartContext): Promise<number> {
+  const { ask, output } = context;
+
+  // An error of the plan stops muxa here, before a question or a start
+  const { layout, settings, runner, plan, duplicates } = planStart(parsed, context);
   // dekit checks this only at attach, after its up and reload started the processes. A test-mode
   // run reads each answer from its input, and an input that ended answers No.
   if (!context.interactive && !context.testMode) throw new Error("Stdin is not a tty.");
 
-  // Two commands with no name share a name too, which dekit numbers, so only a given name counts
-  const duplicates = duplicateNames(processes.map(({ typed }) => typed)).filter((typed) =>
-    processes.some(({ name }) => name === typed),
-  );
-  if (duplicates.length > 0) {
-    output.error(
-      `Warning: Duplicate tab name${duplicates.length > 1 ? "s" : ""} detected: ${duplicates.join(", ")}`,
-    );
+  if (duplicates) {
+    output.error(duplicates);
     if (!(await ask("Continue with duplicate names?", { default: false }))) return 1;
   }
 
@@ -112,6 +132,9 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
   if (!startLogFiles) {
     if (!(await ask("Continue without log files?", { default: false }))) return 1;
   }
+
+  const processEnv: { MUXA_RUNNING: "1"; FORCE_COLOR?: "1" } = { MUXA_RUNNING: "1" };
+  if (!context.forceColor) processEnv.FORCE_COLOR = "1";
 
   // Before muxad's first check, which can rotate the log files the old title's processes write
   runner.stopOtherTitles();

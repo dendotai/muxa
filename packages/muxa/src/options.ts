@@ -74,7 +74,8 @@ const OPTION_ROWS = [
   },
   {
     long: "--dry-run",
-    description: "With migrate: list the scripts and change nothing",
+    description:
+      "Show what the command would start, and start nothing; with migrate: list the scripts and change nothing",
     group: "other",
   },
   {

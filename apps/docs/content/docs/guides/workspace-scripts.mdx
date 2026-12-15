@@ -91,4 +91,4 @@ If the script uses `concurrently` or `npm-run-all` now, [`muxa migrate`](/refere
 | `No workspace configuration found` | Run muxa from the directory that has the workspace configuration. |
 | `Script 'x' not found` | Use a script from the list in the error. For a command that is not a script, use `-w` or `-c`. |
 | `Nested muxa execution detected` | A script that muxa runs starts muxa again. Put the processes of that script in the first muxa command. |
-| The script runs with the wrong package manager | Delete the lockfiles of the package managers you no longer use. To see which one muxa found, use [`MUXA_DEBUG`](/reference/environment-variables#debugging). |
+| The script runs with the wrong package manager | Delete the lockfiles of the package managers you no longer use. To see the command that muxa would run, add [`--dry-run`](/reference/cli#dry-run). |

@@ -18,6 +18,18 @@ const tabNames = (command: string) => {
 };
 
 describe("a start", () => {
+  test("--dry-run belongs to no process, in any place", () => {
+    const flag = ["--dry-run", "Shows what would start, and starts nothing"];
+    expect(meanings("muxa --dry-run 'npm test'")[1]).toEqual(flag);
+    expect(meanings("muxa -c 'npm test' web --dry-run")).toEqual([
+      ["muxa", ""],
+      ["-c", "Runs any command"],
+      ["npm test", "The command"],
+      ["web", "The tab name"],
+      flag,
+    ]);
+  });
+
   test("each word of a process gets its meaning, and the option's text from muxa --help", () => {
     expect(meanings("muxa -s backend dev api -c 'docker compose up' db")).toEqual([
       ["muxa", ""],

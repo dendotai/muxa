@@ -17,6 +17,7 @@ muxa -w <package> <command> [name] [-w ...]
 muxa -d <service> [name] [-d ...]
 muxa -i [KEY=value ...] <image> [name] [-i ...]
 muxa -k <command> [<command> ...]
+muxa --dry-run <any of these>
 muxa workspaces
 muxa migrate [--dry-run] [--yes]
 muxa check
@@ -216,7 +217,32 @@ With [`muxa logs`](#logs), keep printing new output until you press `Ctrl+C`. Wr
 
 ### `--dry-run` [#dry-run]
 
-With [`muxa migrate`](#migrate), list the scripts and their muxa commands, and change nothing. `muxa check` does the same.
+Show what a command would start, and start nothing. You can write it before, between, or after the processes, in both modes.
+
+```bash
+muxa --dry-run -d postgres db --ready tcp:5432 -s api dev api --dep db
+```
+
+```text
+muxa would start 2 processes:
+
+db
+  service:    postgres (Docker Compose)
+  directory:  .
+  ready when: tcp:5432
+
+api
+  command:    npm run dev
+  directory:  packages/api
+  waits for:  db
+```
+
+- If muxa already runs in the directory, you also see which processes keep running, and which command a new one replaces.
+- It asks no question and writes no file.
+- It needs no terminal, so you can use it in a script or in CI.
+- If the command is wrong, muxa prints the same error as a start, and exits with 1.
+
+With [`muxa migrate`](#migrate), it lists the scripts and their muxa commands, and changes nothing. `muxa check` does the same.
 
 ### `-y, --yes` [#yes]
 

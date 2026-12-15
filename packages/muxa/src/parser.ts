@@ -94,6 +94,8 @@ export interface StartCommand {
   commands: ParsedCommand[];
   /** When one process exits, muxa stops every process (`-k`) */
   killOthers: boolean;
+  /** Print what would start, and start nothing */
+  dryRun: boolean;
 }
 
 /** The one command a command line gives, chosen by its first word */
@@ -188,9 +190,9 @@ export function parseArguments(argv: string[]): ParseResult {
   return start.commands.length > 0 ? start : { kind: "help" };
 }
 
-/** A command line with no reserved first word: its processes and `-k` */
+/** A command line with no reserved first word: its processes, `-k` and `--dry-run` */
 function parseProcesses(argv: string[]): StartCommand {
-  const result: StartCommand = { kind: "start", commands: [], killOthers: false };
+  const result: StartCommand = { kind: "start", commands: [], killOthers: false, dryRun: false };
 
   let i = 0;
   let inAdvancedMode = false;
@@ -213,6 +215,12 @@ function parseProcesses(argv: string[]): StartCommand {
 
     if (option === "--kill-others") {
       result.killOthers = true;
+      i++;
+      continue;
+    }
+
+    if (option === "--dry-run") {
+      result.dryRun = true;
       i++;
       continue;
     }
@@ -291,6 +299,9 @@ function parseProcesses(argv: string[]): StartCommand {
 
   if (result.killOthers && result.commands.length === 0) {
     throw new ParseError("-k needs at least one process to run");
+  }
+  if (result.dryRun && result.commands.length === 0) {
+    throw new ParseError("--dry-run needs at least one process to run");
   }
 
   return result;
