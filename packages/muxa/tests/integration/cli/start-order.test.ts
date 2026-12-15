@@ -1,4 +1,6 @@
 import * as fs from "node:fs";
+import * as path from "node:path";
+import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { withFakeDocker } from "@tests/helpers/fake-docker";
 import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
 import { dekitTasksOf, runMuxa } from "@tests/helpers/muxa-runner";
@@ -6,6 +8,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const healthy = (service: string) => ({
   cmd: ["sh", "-c", `[ "$(docker compose ps --format '{{.Health}}' ${service})" = healthy ]`],
+});
+
+/** muxa's own program, which dekit runs for a `tcp:` check */
+const tcpCheck = (target: string) => ({
+  cmd: [muxaRuntime, path.resolve(muxaPath), "--tcp-ready-check", target],
 });
 
 describe("--dep and --ready, start order between processes", () => {
@@ -47,7 +54,7 @@ describe("--dep and --ready, start order between processes", () => {
 
     expect(result.stderr).toBe("");
     expect(dekitTasksOf(result.stdout)).toEqual([
-      expect.objectContaining({ label: "db", ready: { tcp: "5432" } }),
+      expect.objectContaining({ label: "db", ready: tcpCheck("5432") }),
       expect.objectContaining({
         label: "api",
         deps: ["db"],
@@ -130,7 +137,7 @@ describe("--dep and --ready, start order between processes", () => {
       );
 
       const [dbTask] = dekitTasksOf(result.stdout) ?? [];
-      expect(dbTask?.ready).toEqual({ tcp: "5432" });
+      expect(dbTask?.ready).toEqual(tcpCheck("5432"));
     });
 
     it("stops on --ready for a service that its dependents wait to end", async () => {

@@ -7,6 +7,7 @@ import { type DirLayout, ensureMuxaDir } from "../dir-layout";
 import { type ReadyCheck, readyCheckText } from "../parser";
 import type { Process } from "../processes";
 import { type DekitCommand, dekitCommand, sameDekitCommand, typedCommand } from "../shell";
+import { tcpReadyCheck, typedTcpCheck } from "../tcp-ready";
 import { debugLog, formatError, shellExitCode } from "../utils";
 import { watchRunnerTasks } from "./events";
 
@@ -390,7 +391,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
         ...rest,
         cwd: layout.cwd,
         // Also with no log files, so a later start with -k finds muxad in the runner
-        muxad: { cmd: [process.execPath, path.resolve(process.argv[1] ?? "")], cwd: root },
+        muxad: { cmd: muxaProgram(), cwd: root },
       });
       if (plan.joins) config.tasks = mergeTasks(plan.runnerTasks, config.tasks);
       const reload = ["-C", root, "reload", "--yes"];
@@ -507,8 +508,15 @@ function rootsIn(parent: string): string[] {
     .filter((dir) => fs.existsSync(path.join(dir, "dekit.yaml")));
 }
 
-/** dekit runs a `cmd` ready check as it runs a task's `cmd`, with no shell */
+/** How dekit starts muxa's own program */
+const muxaProgram = () => [process.execPath, path.resolve(process.argv[1] ?? "")];
+
+/**
+ * The check as dekit.yaml has it. dekit runs a `cmd` one as it runs a task's `cmd`, with no shell.
+ * A `tcp` one becomes a `cmd` that starts muxa's own program.
+ */
 function dekitReadyCheck(check: ReadyCheck): ReadyCheck {
+  if ("tcp" in check) return tcpReadyCheck(muxaProgram(), check.tcp);
   return "cmd" in check && typeof check.cmd === "string" ? { cmd: dekitCommand(check.cmd) } : check;
 }
 
@@ -643,7 +651,7 @@ function flagsOf({ spec, names }: TaskSide): { ready: string; deps: string; depP
   // The order of `--dep` changes no start order
   const depPaths = [...(spec.deps ?? [])].sort();
   return {
-    ready: spec.ready ? `--ready ${readyCheckText(spec.ready)}` : "",
+    ready: spec.ready ? `--ready ${readyCheckText(typedTcpCheck(spec.ready))}` : "",
     // Two processes can share a tab name, so only the task paths tell their deps apart
     depPaths: depPaths.join("\n"),
     deps: depPaths.map((taskPath) => `--dep ${names.get(taskPath) ?? taskPath}`).join(" "),

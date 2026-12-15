@@ -42,7 +42,26 @@ The tab is named `postgres`, and the database listens on `127.0.0.1:5432`. A [Do
 
 ## Start your app when the database is ready
 
-Make `api` [wait](/guides/start-order) until the database accepts connections:
+`api` can [wait](/guides/start-order) until the database accepts connections.
+
+For a Compose service, add a healthcheck to the service in `compose.yaml`:
+
+```yaml
+    healthcheck:
+      test: pg_isready -h localhost -U postgres
+      interval: 1s
+      retries: 30
+```
+
+`--dep` then waits until Docker reports the service healthy:
+
+```bash
+muxa -d postgres db -s api dev api --dep db
+```
+
+Keep `-h localhost`: without it, the check can pass while Postgres is still setting up a new database.
+
+An image has no Compose file, so give it a check with [`--ready`](/reference/cli#ready):
 
 ```bash
 muxa -i POSTGRES_PASSWORD=password postgres:16 db --ready tcp:5432 \

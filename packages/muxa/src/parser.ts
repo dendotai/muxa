@@ -378,14 +378,29 @@ export function readyCheckText(check: ReadyCheck): string {
   return `file:${check.file}`;
 }
 
-/** A `--ready` value, in the forms of dekit's ready checks (`dekit help config/tasks`) */
+/** The server of a `tcp` ready check; with no host, `localhost` */
+export interface TcpTarget {
+  host?: string;
+  port: number;
+}
+
+/** `<port>`, `<host>:<port>` or `[<IPv6 address>]:<port>`, or undefined for any other text */
+export function tcpTarget(text: string): TcpTarget | undefined {
+  const [, ipv6, name, digits] = /^(?:(?:\[([^\]]+)\]|([^:[\]]+)):)?(\d+)$/.exec(text) ?? [];
+  const port = Number(digits);
+  if (!(port >= 1 && port <= 65535)) return undefined;
+  const host = ipv6 ?? name;
+  return { ...(host && { host }), port };
+}
+
+/** A `--ready` value, in the forms that the error below lists */
 function parseReadyCheck(value: string): ReadyCheck {
   if (value.startsWith("http://") && value !== "http://") return { http: value };
   const separator = value.indexOf(":");
   const kind = value.slice(0, separator);
   const rest = value.slice(separator + 1);
   if (separator > 0 && rest) {
-    if (kind === "tcp") return { tcp: rest };
+    if (kind === "tcp" && tcpTarget(rest)) return { tcp: rest };
     if (kind === "log") return { log: rest };
     if (kind === "cmd") return { cmd: rest };
     if (kind === "file") return { file: rest };
