@@ -1,7 +1,7 @@
 // Command line argument parser for muxa
 
-import { type OptionName, optionOf } from "./options";
-import { quotedWord, shellWords, shellWrapped } from "./shell";
+import { type OptionName, optionOf } from "./options.js";
+import { quotedWord, shellWords, shellWrapped } from "./shell.js";
 
 /** The one check of a task's `ready`, as `dekit help config/tasks` lists them, less `sd_notify` */
 export type ReadyCheck =
