@@ -1,0 +1,59 @@
+import { expect, type Page, test } from "playwright/test";
+import { basePath } from "../../base-path";
+import { contentPages as pages } from "../../content-pages";
+
+const origin = process.env.BROWSER_E2E_ORIGIN;
+const url = (path: string) => `${origin}${basePath}${path}`;
+
+const sidebarLinks = (page: Page) => page.locator("aside a");
+
+// A hydration mismatch only logs to the console, and the page still shows the server's HTML
+function recordErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+}
+
+for (const { url: path, title } of pages) {
+  test(`${basePath}${path} hydrates with no error, and its sidebar lists every page`, async ({
+    page,
+  }) => {
+    const errors = recordErrors(page);
+    await page.goto(url(path), { waitUntil: "networkidle" });
+    await expect(page).toHaveTitle(`${title} | muxa`);
+    for (const each of pages) {
+      await expect(sidebarLinks(page).filter({ hasText: each.title }).first()).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("a click in the sidebar opens the page with its title and its sidebar", async ({ page }) => {
+  const errors = recordErrors(page);
+  const target = pages.find(({ url: path }) => path !== "/");
+  if (!target) throw new Error("the docs have no page besides the Introduction");
+  await page.goto(url("/"), { waitUntil: "networkidle" });
+  await sidebarLinks(page).filter({ hasText: target.title }).first().click();
+  await expect(page).toHaveURL(url(target.url));
+  await expect(page).toHaveTitle(`${target.title} | muxa`);
+  await expect(page.locator("#nd-page h1")).toBeVisible();
+  for (const each of pages) {
+    await expect(sidebarLinks(page).filter({ hasText: each.title }).first()).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("every enabled button shows the pointer cursor", async ({ page }) => {
+  await page.goto(url("/"), { waitUntil: "networkidle" });
+  const arrows = await page
+    .locator("button:visible:not(:disabled)")
+    .evaluateAll((buttons) =>
+      buttons
+        .filter((button) => getComputedStyle(button).cursor !== "pointer")
+        .map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim()),
+    );
+  expect(arrows).toEqual([]);
+});

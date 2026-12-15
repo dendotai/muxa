@@ -48,6 +48,12 @@
     /* biome-ignore lint/complexity/noImportantStyles: the picked command is a tab React has not made active yet, which the `[hidden]` rule hides with !important */
     display: block !important;
   }
+
+  /* Tailwind v4 gives buttons the arrow cursor; its upgrade guide's rule brings the pointer back (https://tailwindcss.com/docs/upgrade-guide). */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 /* Fumadocs draws a code block's `pre` as wide as its longest line, in a box that scrolls

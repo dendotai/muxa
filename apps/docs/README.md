@@ -34,6 +34,7 @@ The docs are served under `/muxa/docs`, set once in `base-path.ts`.
 
 - Each page is a full HTML file with its content and plain links, so it reads and navigates with JavaScript off. With JavaScript on, the page hydrates, and a click loads only the next page's content chunk. TanStack Start's SPA mode, which ships one empty shell, is not used.
 - The docs page loader in `src/routes/$.tsx` runs in the browser too, with no server function, because TanStack Start's static server functions fetch their data from `/__tsr/` at the host root, outside the base path ([TanStack/router#6152](https://github.com/TanStack/router/issues/6152)).
+- Fumadocs MDX reads frontmatter and meta files on the server only, so the build gives the browser the sidebar tree and each page's title and description as the module `virtual:page-data` (`page-data.ts`). The browser loads each page's content through `docs.client()`.
 - `src/routes/__root.tsx` imports the stylesheet as a side effect, because the `app.css?url` link in the prerendered HTML names a file the client build never writes.
 - A link in the content to a page that does not exist fails the build.
 
