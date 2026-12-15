@@ -25,7 +25,7 @@ muxa restart|stop|start <process>
 muxa clean [-y]
 ```
 
-Without arguments, `muxa` opens the screen of the processes already running in this directory, or prints the help if there are none.
+Without arguments, `muxa` opens the screen of the processes already running in this directory, or prints the help if there are none. It also prints the help without a terminal, or inside a process that muxa runs.
 
 Starting processes needs a terminal. Without one, as in CI, muxa prints `Error: Stdin is not a tty.` and [exits with 1](/reference/exit-codes).
 
@@ -232,7 +232,7 @@ api
   waits for:  db
 ```
 
-- If muxa is already running in the directory, you also see which processes would keep running and which commands would be replaced.
+- If muxa is already running in the directory, you also see which processes in your command are already running and which commands would be replaced. After [Save and quit](/reference/keys#quit-menu), the saved processes that a real start brings back aren't listed.
 - It never prompts, writes no files, and doesn't need a terminal, so it works in scripts and CI.
 - An invalid command fails with the same error as a real start, and exit code 1.
 
@@ -299,6 +299,7 @@ muxa start 'web (2)'
 
 - `<process>` takes the same names as [`muxa logs`](#logs).
 - The command returns once it's done, and prints a line such as `Restarted web`. It fails if that takes more than 30 seconds.
+- `muxa stop db` also fails if a running process needs `db`, because `db` then starts again.
 
 ### `clean` [#clean]
 
@@ -505,7 +506,7 @@ muxa -s backend dev
 
 Every muxa screen in a directory shows the same processes. `muxa` without arguments opens another screen and starts nothing. If `web` is running, `muxa -s api dev api` in another terminal adds `api` and shows both.
 
-If a name is already running a different command, muxa asks before it replaces it:
+If a name is already running with a different command, directory, `--dep`, or `--ready`, muxa asks before it replaces it:
 
 ```text
 web already runs "bun dev" in this directory. Replace it with "bun start"? (y/N)
