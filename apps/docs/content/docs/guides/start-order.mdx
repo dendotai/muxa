@@ -51,6 +51,6 @@ muxa -d postgres db --ready tcp:5432 \
      -s api dev api --dep db --dep cache
 ```
 
-## Start a stopped process that waits
+## Start a stopped process and its dependencies
 
 Select `web` and press `s`, or run `muxa start web`. If the processes it depends on are stopped, muxa starts them first and waits until they are ready.

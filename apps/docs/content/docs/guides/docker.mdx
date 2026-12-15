@@ -38,7 +38,7 @@ Environment variables go before the image:
 muxa -i POSTGRES_PASSWORD=password postgres:16 -s api dev api
 ```
 
-The tab is named `postgres`, and the database listens on `127.0.0.1:5432`. A [Docker volume](/reference/cli#image) keeps its data between runs.
+The tab is named `postgres`, and the database listens on `127.0.0.1:5432`. A [Docker volume](/reference/cli#image) keeps its data between runs. Its name includes the tab name, so if you rename the tab, the database starts empty.
 
 ## Start your app when the database is ready
 

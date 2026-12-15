@@ -9,7 +9,7 @@ Install muxa globally to use it in any directory, or in a project so that everyo
 
 ## Requirements
 
-- Node.js 22.17 or later, or Bun. If you only have Bun, run muxa from a `package.json` script with `bun run`, or with `bunx`.
+- Node.js 22.17 or later, or Bun, even in a Deno workspace. With Bun but no Node.js, the plain `muxa` command doesn't work: use `bunx`, or run muxa from a `package.json` script with `bun run`.
 - macOS or Linux, on x64 or arm64. On Windows, use WSL.
 
 ## Globally
@@ -39,7 +39,7 @@ Install muxa globally to use it in any directory, or in a project so that everyo
   <Tab value="Yarn">
 
     ```bash
-    # Yarn 1; Yarn 2 and later has no global install
+    # Yarn 1 only: Yarn 2 and later have no global installs
     yarn global add @den-ai/muxa
     ```
 

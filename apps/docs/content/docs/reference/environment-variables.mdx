@@ -20,7 +20,7 @@ DEBUG=app:* muxa -c 'npm run dev' app
 | Variable       | Value |
 | -------------- | ----- |
 | `FORCE_COLOR`  | `1`, so that tools print colors. If you set it yourself, your value wins. |
-| `MUXA_RUNNING` | `1`. While it is set, muxa refuses to start processes, so a script can't start muxa inside muxa. `muxa logs` still works. |
+| `MUXA_RUNNING` | `1`. While it is set, muxa refuses to start processes, so a script can't start muxa inside muxa. `muxa logs`, `restart`, `stop`, and `start` still work. |
 
 ## Variables that you set
 
@@ -41,7 +41,7 @@ To see what muxa finds during a real start, set `MUXA_DEBUG`:
 MUXA_DEBUG=1 muxa -s frontend dev
 ```
 
-muxa prints the details before it opens the screen, so you can read them after you quit:
+muxa prints the details, then opens the screen on top of them. You see them again when you quit:
 
 ```text
 [muxa debug] Found 5 workspace packages

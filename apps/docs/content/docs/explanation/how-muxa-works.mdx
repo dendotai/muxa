@@ -9,7 +9,7 @@ description: What happens when you start muxa, when its processes stop, and wher
 
 1. muxa reads your command and [settings](/reference/settings).
 2. For `-s` and `-w`, it finds the [packages](/reference/cli#package-resolution) and the [package manager](/reference/cli#package-manager).
-3. It asks before it goes on if two processes share a name, or if a name is already running a different command.
+3. It asks for confirmation if two processes share a name, or if a name is already running a different command.
 4. It starts the processes. Those with [`--dep`](/reference/cli#dep) wait until the processes they name are [ready](/reference/cli#ready).
 5. It opens the screen, and saves each process's output to a [log file](/reference/log-files).
 
@@ -18,6 +18,7 @@ description: What happens when you start muxa, when its processes stop, and wher
 | When | What happens to the processes |
 | ---- | --------- |
 | You press `q`, then `x` | They all stop. |
+| You press `q`, then `s` | They all stop, and the next start in the directory brings them back too. |
 | You press `q`, then `d` ([Detach](/reference/keys#quit-menu)) | They keep running. Run `muxa` in the same directory to open the screen again. |
 | You close the terminal | They all stop. |
 | muxa gets `SIGINT`, `SIGTERM`, or `SIGHUP` | They all stop. |

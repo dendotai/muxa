@@ -32,7 +32,7 @@ Found 3 workspaces (using npm workspaces):
   @shop/web   packages/web
 ```
 
-## Start a script of each package
+## Start a script in each package
 
 Use [`-s`](/reference/cli#script) with the package, then the script:
 
@@ -58,6 +58,7 @@ To run something that isn't a script, or to pass arguments to a script, use [`-w
 
 ```bash
 muxa -s api dev api -w web 'npx vite --port 5174' web
+muxa -s api dev api -w web 'npm run dev -- --port 5174' web
 ```
 
 ## Add a process outside the packages

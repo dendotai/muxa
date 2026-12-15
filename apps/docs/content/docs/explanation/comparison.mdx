@@ -27,7 +27,7 @@ dekit, the next version of mprocs, has [its own section](#mprocs-and-dekit).
 - **muxa**: [`--dep`](/reference/cli#dep) waits for a [`--ready`](/reference/cli#ready) check: a port, a URL, a log line, a command, or a file.
 - **Turborepo**: `dependsOn` waits for a task to finish, so nothing can depend on a dev server that keeps running.
 - **Docker Compose**: waits for a container's healthcheck.
-- **PM2**: with `wait_ready`, an app reports when it is ready. PM2's docs don't mention a way to make another app wait for it.
+- **PM2**: with `wait_ready`, an app reports when it is ready. PM2 has no documented way to make another app wait for it.
 
 ### Docker as a process
 
@@ -161,7 +161,7 @@ muxa -s web dev -s api dev
 
 ## Docker Compose
 
-[Docker Compose](https://docs.docker.com/compose/) runs containers and waits for their healthchecks, but it can't run a local command such as `npm run dev`. muxa runs both side by side, and can hold a command back until a service is ready:
+[Docker Compose](https://docs.docker.com/compose/) runs containers and waits for their healthchecks, but it can't run a local command such as `npm run dev`. muxa runs both side by side, and can hold a command back until a service passes its healthcheck:
 
 ```bash
 muxa -d postgres db -s api dev --dep db

@@ -14,7 +14,7 @@ muxa saves everything a process prints to a file. [`muxa logs`](/reference/cli#l
 | has a `package.json`, `deno.json`, or `deno.jsonc` | `.muxa/logs/` in that directory                                |
 | has none of them                                   | `~/.local/state/muxa/logs/<directory path>/`, or under `$XDG_STATE_HOME` |
 
-Git ignores `.muxa/` without any change to your `.gitignore`.
+`.muxa/` contains its own `.gitignore`, so you don't need to add it to yours.
 
 `<directory path>` is the full path with `_` instead of `/`, plus 8 characters that keep it unique: `Users_me_Downloads-60946cae` for `/Users/me/Downloads`.
 

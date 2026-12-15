@@ -41,7 +41,7 @@ Edit the command to see what each word means and which processes it starts.
 
 <OptionsTable group="adds-process" />
 
-### Options of the process before them
+### Options for the preceding process
 
 <OptionsTable group="of-process" />
 
@@ -94,12 +94,12 @@ muxa -s . dev
 muxa -s backend dev api-server
 ```
 
-muxa runs the script with the [workspace's package manager](#package-manager). npm, pnpm, and Bun run its `pre` and `post` scripts too; Yarn 2 and later doesn't.
+muxa runs the script with the [workspace's package manager](#package-manager). npm, pnpm, Bun, and Yarn 1 run its `pre` and `post` scripts too. Yarn 2 and later don't.
 
 `-s` can't pass arguments to the script. Use `-w` for that:
 
 ```bash
-muxa -w frontend 'npm run build --ignore-scripts'
+muxa -w frontend 'npm run build -- --mode staging'
 ```
 
 ### `-w, --workspace` [#workspace]
@@ -159,12 +159,12 @@ See also the [limitations of images](/reference/limitations#docker-images).
 When any process exits, whatever its exit code, stop all the others and exit with [that process's code](/reference/exit-codes). `-k` works in both modes and can go anywhere in the command.
 
 ```bash
-muxa -k 'npm run server' 'npm run e2e'
+muxa -k -c 'npm run server' server -c 'npm run e2e' e2e
 ```
 
 - muxa tells you which process ended: `e2e exited with code 1, so muxa stopped every process.`
 - Stopping a process yourself, with `x` or `muxa stop`, doesn't stop the others.
-- `-k` covers every process in the directory, and keeps working after you detach. Each time you start muxa there, with or without `-k`, you turn it on or off for all of them.
+- `-k` covers every process in the directory, and keeps working after you detach. The latest start in the directory decides: with `-k` it is on for all of them, without it off.
 - Processes that had already exited when you turned `-k` on don't count.
 
 ### `--dep` [#dep]
@@ -351,8 +351,8 @@ A pattern such as `run-p dev:*` expands to the scripts that match today. If you 
 
 **What it asks and warns about:**
 
-- It warns you if a CI workflow or a git hook runs the script, because muxa needs a terminal and would fail there.
-- If `package.json` has changes that git can't restore, it offers to save a copy as `package.json.bak`.
+- It warns you if a CI workflow or a Git hook runs the script, because muxa needs a terminal and would fail there.
+- If `package.json` has uncommitted changes or isn't tracked by Git, it offers to save a copy as `package.json.bak`.
 - If `@den-ai/muxa` isn't in `devDependencies`, it offers to add it.
 
 ## Reserved words
@@ -512,7 +512,7 @@ web already runs "bun dev" in this directory. Replace it with "bun start"? (y/N)
 
 Press `y` to restart `web` with the new command, or `n` to leave it running and exit.
 
-Quitting with `q`, then `x` stops the processes in every screen.
+If you quit with `q`, then `x`, the processes stop in every screen.
 
 ### The `muxa logs` line in CLAUDE.md [#claude-md-line]
 
