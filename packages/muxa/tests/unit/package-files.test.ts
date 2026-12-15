@@ -26,10 +26,13 @@ test("the npm package holds only what a user of the CLI and of its parser needs"
     "README.md",
     "dist/exports/parser.d.ts",
     "dist/exports/parser.js",
+    "dist/image-name.d.ts",
     "dist/index.js",
+    "dist/list-text.d.ts",
     "dist/options.d.ts",
     "dist/parser.d.ts",
     "dist/shell.d.ts",
+    "dist/wait-order.d.ts",
     "package.json",
   ]);
 });

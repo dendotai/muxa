@@ -1,6 +1,6 @@
 // No Node.js import: `@den-ai/muxa/parser` exports `dependencyError`, and a browser loads that export
 
-import { listText } from "./list-text";
+import { listText } from "./list-text.js";
 
 /** A process as `--dep` names it: its name as typed, or its command, and the names it waits for */
 export interface Waiting {
