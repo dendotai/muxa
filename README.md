@@ -14,9 +14,20 @@ muxa -s api dev -s web dev -c "docker compose up postgres" db
 
 ## Install
 
+Add muxa to your project:
+
 ```sh
-npm install -g @den-ai/muxa
+npm install -D @den-ai/muxa
+npx muxa 'npm run dev' 'npm run test:watch'
 ```
+
+Or try it without installing:
+
+```sh
+npx @den-ai/muxa 'npm run dev' 'npm run test:watch'
+```
+
+You need Node.js 22.17 or later, on macOS or Linux. [Install muxa](https://den.ai/muxa/docs/guides/installation) has the commands for Bun, pnpm, and Yarn, and the global install.
 
 ## Docs
 

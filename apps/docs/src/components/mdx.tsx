@@ -4,7 +4,7 @@ import { CommandExplainer } from "./command-explainer";
 import { InSimulator, InSimulatorHeader } from "./in-simulator";
 import { InlineCode } from "./inline-code";
 import { OptionsTable } from "./options-table";
-import { Tab, Tabs } from "./package-manager-tabs";
+import { PackageManagerCode, PackageManagerTabs, Tab, Tabs } from "./package-manager-tabs";
 import { SimulatedScreen } from "./simulated-screen";
 
 export function useMDXComponents(components?: MDXComponents) {
@@ -15,6 +15,8 @@ export function useMDXComponents(components?: MDXComponents) {
     InSimulator,
     InSimulatorHeader,
     OptionsTable,
+    PackageManagerCode,
+    PackageManagerTabs,
     SimulatedScreen,
     Tab,
     Tabs,

@@ -318,7 +318,7 @@ Delete 12.6 MB of log files? (y/N)
 Convert the `package.json` scripts that run several processes at once into muxa commands. Run it next to the `package.json`. For each script, muxa shows the new command and offers to try it:
 
 ```text
-$ npx @den-ai/muxa migrate
+$ muxa migrate
 "dev": "concurrently -n web,api 'npm run web' 'npm run api'"
      → "muxa -c 'npm run web' web -c 'npm run api' api"
 Try it now? (Y/n)

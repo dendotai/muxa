@@ -9,37 +9,11 @@ You need Node.js 22.17 or later, on macOS or Linux.
 
 ## Install muxa
 
-<Tabs groupId="package-manager" persist items={["Bun", "pnpm", "npm", "Yarn"]}>
-  <Tab value="Bun">
+Install muxa globally, because the tutorial runs outside a project:
 
-    ```bash
-    bun add -g @den-ai/muxa
-    ```
-
-  </Tab>
-  <Tab value="pnpm">
-
-    ```bash
-    pnpm add -g @den-ai/muxa
-    ```
-
-  </Tab>
-  <Tab value="npm">
-
-    ```bash
-    npm install -g @den-ai/muxa
-    ```
-
-  </Tab>
-  <Tab value="Yarn">
-
-    ```bash
-    # Yarn 1 only: Yarn 2 and later have no global installs
-    yarn global add @den-ai/muxa
-    ```
-
-  </Tab>
-</Tabs>
+```bash
+npm install -g @den-ai/muxa
+```
 
 Check that your shell finds it:
 
@@ -48,6 +22,12 @@ muxa --version
 ```
 
 If you get `command not found`, see [Install muxa](/guides/installation#the-shell-does-not-find-muxa).
+
+If you don't want a global install, skip it and type this wherever the tutorial says `muxa`:
+
+```bash
+npx @den-ai/muxa
+```
 
 ## Create three programs
 

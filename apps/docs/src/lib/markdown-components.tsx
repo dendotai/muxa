@@ -1,8 +1,9 @@
 import { asMarkdown } from "fumadocs-core/server";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { OptionsTable, type OptionsTableProps } from "@/components/options-table";
+import type { PackageManagerCode, TabProps } from "@/components/package-manager-tabs";
 
 /** A component's Markdown form: the copy shows a component that never calls `asMarkdown()` as its JSX tag */
 const markdownForm =
@@ -26,12 +27,20 @@ export const markdownComponents = {
     OptionsTable({ group, elements: { Table: "table", Code: "code" } }),
   ),
   Tabs: markdownForm(({ children }: { children: ReactNode }) => children),
-  Tab: markdownForm(({ value, children }: { value: string; children: ReactNode }) => (
-    <>
-      <p>
-        <strong>{value}</strong>
-      </p>
-      {children}
-    </>
+  PackageManagerTabs: markdownForm(({ children }: { children: ReactNode }) => children),
+  // The copy has no switch, so a command that the build wrote for each package manager shows its npm form alone
+  PackageManagerCode: markdownForm(({ npm }: ComponentProps<typeof PackageManagerCode>) => (
+    <code>{npm}</code>
   )),
+  Tab: markdownForm(({ value, commandOf, children }: TabProps) => {
+    if (commandOf) return commandOf === "npm" ? children : null;
+    return (
+      <>
+        <p>
+          <strong>{value}</strong>
+        </p>
+        {children}
+      </>
+    );
+  }),
 } satisfies MDXComponents;

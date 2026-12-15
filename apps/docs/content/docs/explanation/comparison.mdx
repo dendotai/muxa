@@ -97,7 +97,11 @@ With muxa, you name the package, and each server gets its own terminal:
 
 ### Move from concurrently
 
-Run `npx @den-ai/muxa migrate`. It converts each script that runs several processes, and lets you try the new command before it changes anything ([`migrate`](/reference/cli#migrate)).
+[`muxa migrate`](/reference/cli#migrate) converts each script that runs several processes, and lets you try the new command before it changes anything:
+
+```bash
+npx @den-ai/muxa migrate
+```
 
 To convert a script by hand:
 

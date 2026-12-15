@@ -55,39 +55,20 @@ See how muxa [compares](/explanation/comparison) with concurrently, mprocs, Turb
 
 ## Install
 
-<Tabs groupId="package-manager" persist items={["Bun", "pnpm", "npm", "Yarn"]}>
-  <Tab value="Bun">
+Add muxa to your project:
 
-    ```bash
-    bun add -g @den-ai/muxa
-    ```
+```bash
+npm install -D @den-ai/muxa
+npx muxa 'npm run dev' 'npm run test:watch'
+```
 
-  </Tab>
-  <Tab value="pnpm">
+Or try it without installing:
 
-    ```bash
-    pnpm add -g @den-ai/muxa
-    ```
+```bash
+npx @den-ai/muxa 'npm run dev' 'npm run test:watch'
+```
 
-  </Tab>
-  <Tab value="npm">
-
-    ```bash
-    npm install -g @den-ai/muxa
-    ```
-
-  </Tab>
-  <Tab value="Yarn">
-
-    ```bash
-    # Yarn 1 only: Yarn 2 and later have no global installs
-    yarn global add @den-ai/muxa
-    ```
-
-  </Tab>
-</Tabs>
-
-You need Node.js 22.17 or later, on macOS or Linux. You can also [install it in a project or run it without installing](/guides/installation).
+You need Node.js 22.17 or later, on macOS or Linux. You can also [install it globally](/guides/installation#globally).
 
 ## Where to start
 
