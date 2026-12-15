@@ -48,12 +48,7 @@ const OPTION_ROWS = [
       "Run a Docker image. Publishes its ports on 127.0.0.1 and keeps its data between runs",
     group: "adds-process",
   },
-  {
-    long: "--kill-others",
-    short: "-k",
-    description: "When one process exits, stop the others and exit with its code",
-    group: "adds-process",
-  },
+
   {
     long: "--dep",
     argument: "<tab name>",
@@ -66,6 +61,12 @@ const OPTION_ROWS = [
     description:
       "When this process counts as ready: tcp:<port>, http://<url>, log:<text>, cmd:<command>, or file:<path>. Default: as soon as it starts",
     group: "of-process",
+  },
+  {
+    long: "--kill-others",
+    short: "-k",
+    description: "When one process exits, stop the others and exit with its code",
+    group: "other",
   },
   {
     long: "--follow",
@@ -111,7 +112,7 @@ export const optionOf = (word: string): OptionName | undefined => OPTION_OF_WORD
 /** `--help` lists the groups in this order */
 const GROUP_HEADINGS: [MuxaOption["group"], string][] = [
   ["adds-process", "Options:"],
-  ["of-process", "Options of the process before them:"],
+  ["of-process", "Options for the preceding process:"],
   ["other", "Other options:"],
 ];
 
