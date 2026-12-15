@@ -113,7 +113,7 @@ describe("a command that starts nothing", () => {
     ["muxa check", "Lists the scripts that muxa migrate would replace"],
     ["muxa migrate", "Replaces the scripts that start several processes"],
     ["muxa --help", "Prints the help"],
-    ["muxa", "Prints the help"],
+    ["muxa", "Opens the screen of the processes that run, or prints the help"],
     ["muxa -V", "Prints the version"],
   ])("%s: %s", (command, does) => {
     expect(explain(command)).toMatchObject({ kind: "other", does });

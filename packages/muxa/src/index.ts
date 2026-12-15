@@ -11,6 +11,7 @@ import { optionsHelp } from "./options";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./processes";
 import { MUXAD_ENV, realDekit, runnerAt } from "./runner";
+import { openRunningScreen } from "./screen";
 import { checkNestedExecution, realStartFiles, runStart } from "./start";
 import { testModeDekit, testModeStartFiles } from "./test-mode";
 import { formatError } from "./utils";
@@ -28,10 +29,13 @@ async function main() {
     const parsed = parseArguments(process.argv.slice(2));
 
     switch (parsed.kind) {
-      case "help":
-        showHelp();
-        process.exit(0);
+      case "help": {
+        const code =
+          process.argv.length === 2 ? await openRunningScreen(commandContext()) : undefined;
+        if (code === undefined) showHelp();
+        process.exit(code ?? 0);
         break;
+      }
       case "version":
         console.log(VERSION);
         process.exit(0);
@@ -105,6 +109,7 @@ function showHelp() {
   console.log(`muxa ${VERSION} - Run multiple processes with monorepo awareness
 
 Usage:
+  muxa                                  Open the screen of the processes that run here
   muxa [commands...]                    Run commands in parallel
   muxa -c <command> [name] ...          Run arbitrary commands
   muxa -s <package> <script> [name] ... Run package.json scripts

@@ -1,21 +1,20 @@
-import * as os from "node:os";
 import type { CommandContext } from "./command-context";
 import type { DirLayout } from "./dir-layout";
 import { dirLayout } from "./dir-layout";
-import { listText } from "./list-text";
 import { openStartLogFiles, type StartLogFiles } from "./log-dir";
 import { offerLogsLine } from "./logs";
-import { type EndedProcess, type MuxadHandle, type MuxadStart, startMuxad } from "./muxad";
+import { type MuxadHandle, type MuxadStart, startMuxad } from "./muxad";
 import type { StartCommand } from "./parser";
 import { duplicateNames, type Process, planProcesses } from "./processes";
-import { type AttachResult, openRunner, type Runner, type StartPlan } from "./runner";
+import { openRunner, type Runner, type StartPlan } from "./runner";
+import { showScreen } from "./screen";
 import {
   type LogLimits,
   readSettings,
   resolveLogLimits,
   resolveProcessListTitle,
 } from "./settings";
-import { debugLog, formatError, type Output, shellExitCode } from "./utils";
+import { debugLog, formatError, type Output } from "./utils";
 import { discoverWorkspaces, startWarning, uniquePackages } from "./workspace";
 
 /** What only a start reads */
@@ -146,7 +145,6 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
     screenPid: process.pid,
   });
 
-  let attached: AttachResult;
   try {
     runner.start(plan, {
       layout,
@@ -154,49 +152,10 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
       env: processEnv,
       mouseScrollSpeed: settings.mouseScrollSpeed,
     });
-    try {
-      attached = await runner.attach();
-    } catch (error) {
-      output.error(`Failed to start dekit: ${formatError(error)}`);
-      return 1;
-    }
-  } finally {
-    // Also after a failed start, else muxad stops a runner that a Detach left running
+  } catch (error) {
+    // Else muxad stops a runner that a Detach left running
     muxad?.closeScreen();
+    throw error;
   }
-  const { leftRunning, stopError } = attached;
-  if (leftRunning.length) {
-    const verb = leftRunning.length === 1 ? "keeps" : "keep";
-    output.log(`${listText(leftRunning)} ${verb} running. Run muxa here to open them again.`);
-  }
-  if (stopError) output.error(`Warning: ${stopError}`);
-  const { ended, watchError, logLimitsError } = muxad?.reports() ?? {};
-  if (logLimitsError) {
-    output.error(
-      `Warning: muxa cannot keep the log files in ${layout.shortLogDir} under their size limits: ${logLimitsError}`,
-    );
-  }
-  if (watchError) output.error(`Warning: muxa -k cannot watch the processes: ${watchError}`);
-  if (ended) {
-    const report = reportEndedProcess(ended);
-    output.log(report.message);
-    return report.code;
-  }
-  return attached.code;
-}
-
-/** What the screen's muxa prints after muxad stopped the runner, and the code muxa exits with */
-function reportEndedProcess({ name, exitCode, signal }: EndedProcess): {
-  message: string;
-  code: number;
-} {
-  const code = shellExitCode(exitCode, signal);
-  if (!signal) {
-    return { message: `${name} exited with code ${code}, so muxa stopped every process.`, code };
-  }
-  const signalName = Object.entries(os.constants.signals).find(([, n]) => n === signal)?.[0];
-  return {
-    message: `${name} stopped on ${signalName ?? `signal ${signal}`}, so muxa stopped every process.`,
-    code,
-  };
+  return showScreen(runner, muxad, layout, output);
 }

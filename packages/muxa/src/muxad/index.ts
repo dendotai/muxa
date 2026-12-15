@@ -5,6 +5,7 @@ import {
   type MuxadReports,
   type MuxadStart,
   prepareStart,
+  readKillOthers,
 } from "./files";
 import { type MuxadRunner, watchExits } from "./kill-others";
 import { removeScreen, screenChecker, writeScreen } from "./screens";
@@ -43,6 +44,22 @@ export function startMuxad(root: string, start: MuxadStart): MuxadHandle {
         killOthers: start.endedBefore !== undefined,
         hasLogFiles: start.config !== undefined,
         firstCheckError,
+      }),
+  };
+}
+
+/**
+ * For a screen that opens on the processes of an earlier start: add its record beside the other
+ * screens', and leave what that start told muxad as it is
+ */
+export function joinMuxad(root: string, screenPid: number): MuxadHandle {
+  writeScreen(root, screenPid);
+  return {
+    closeScreen: () => removeScreen(root, screenPid),
+    reports: () =>
+      collectReports(root, {
+        killOthers: readKillOthers(root) !== undefined,
+        hasLogFiles: true,
       }),
   };
 }

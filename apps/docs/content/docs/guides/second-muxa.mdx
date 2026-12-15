@@ -13,7 +13,13 @@ In the first terminal:
 
 <CommandExplainer command="muxa -s api dev api -s web dev web" />
 
-In a second terminal, in the same directory, run the same command. The screen opens and shows `api` and `web`. They do not restart.
+In a second terminal, in the same directory, run `muxa` with no arguments:
+
+```bash
+muxa
+```
+
+The screen opens and shows `api` and `web`. They do not restart.
 
 ## Add a process
 
@@ -42,6 +48,6 @@ web already runs "npm run dev" in this directory. Replace it with "npm run start
 
 ## Close a screen and keep the processes
 
-Press `q`, then `d`. The screen closes, and the processes keep running. To open the screen again, run the same command again.
+Press `q`, then `d`. The screen closes, and the processes keep running. To open the screen again, run `muxa`.
 
 If you press `q`, then `x` in one screen, all the processes stop in all the screens.
