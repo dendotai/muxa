@@ -98,9 +98,7 @@ function Rows({
  */
 export function CommandExplainer({ command }: { command: string }) {
   const [text, setText] = useState(command);
-  // The word under the pointer wins over the word at the cursor
   const [pointed, setPointed] = useState<number>();
-  const [atCursor, setAtCursor] = useState<number>();
   // A selector takes the id unquoted, because the server writes a quote in a style element as an entity
   const id = `x${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const result = explain(text);
@@ -116,21 +114,10 @@ export function CommandExplainer({ command }: { command: string }) {
     result.kind === "error"
       ? ""
       : `${narrow ? `@container (min-width: ${narrow.width}ch) { ${scope} .explained-figure, ${scope} .word-list { ${room(narrow)} --narrow-display: block; } }` : ""} @container (min-width: ${figure.width}ch) { ${scope} .explained-figure, ${scope} .word-list { ${room(figure)} --wide-display: block; --narrow-display: none; } }`;
-  const active = pointed ?? atCursor;
   const lit =
-    active !== undefined && shown.has(active)
-      ? ` ${scope} [data-word]:not([data-word="${active}"]) { opacity: 0.3; } ${scope} .word-text[data-word="${active}"], ${scope} li[data-word="${active}"] .word-text { color: var(--color-fd-foreground); }`
+    pointed !== undefined && shown.has(pointed)
+      ? ` ${scope} [data-word]:not([data-word="${pointed}"]) { opacity: 0.3; } ${scope} .word-text[data-word="${pointed}"], ${scope} li[data-word="${pointed}"] .word-text { color: var(--color-fd-foreground); }`
       : "";
-
-  /** The explained word that holds the cursor, when it is not in a selection */
-  const cursorWord = (field: HTMLTextAreaElement) => {
-    if (field.selectionStart !== field.selectionEnd) return undefined;
-    const at = field.selectionStart;
-    const index = words.findIndex(
-      (word) => word.start <= at && at <= word.start + word.typed.length,
-    );
-    return index >= 0 && shown.has(index) ? index : undefined;
-  };
 
   return (
     <section className="explained not-prose" data-explainer={id}>
@@ -160,8 +147,6 @@ export function CommandExplainer({ command }: { command: string }) {
                   // The command is one line
                   if (event.key === "Enter") event.preventDefault();
                 }}
-                onSelect={(event) => setAtCursor(cursorWord(event.currentTarget))}
-                onBlur={() => setAtCursor(undefined)}
                 // The words lie under the field, so the pointer finds its word by place
                 onPointerMove={(event) => {
                   const under = document
