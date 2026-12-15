@@ -1,8 +1,8 @@
 import { asMarkdown } from "fumadocs-core/server";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
-import type { ComponentProps, ReactNode } from "react";
-import { OptionsTable } from "@/components/options-table";
+import type { ReactNode } from "react";
+import { OptionsTable, type OptionsTableProps } from "@/components/options-table";
 
 /** A component's Markdown form: the copy shows a component that never calls `asMarkdown()` as its JSX tag */
 const markdownForm =
@@ -22,7 +22,9 @@ export const markdownComponents = {
   ),
   InSimulator: markdownForm(({ has = false }: { has?: boolean }) => (has ? "Yes" : "No")),
   InSimulatorHeader: markdownForm(() => "In the simulator"),
-  OptionsTable: markdownForm((props: ComponentProps<typeof OptionsTable>) => OptionsTable(props)),
+  OptionsTable: markdownForm(({ group }: OptionsTableProps) =>
+    OptionsTable({ group, elements: { Table: "table", Code: "code" } }),
+  ),
   Tabs: markdownForm(({ children }: { children: ReactNode }) => children),
   Tab: markdownForm(({ value, children }: { value: string; children: ReactNode }) => (
     <>

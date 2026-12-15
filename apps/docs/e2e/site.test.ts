@@ -128,6 +128,15 @@ describe("the built site", () => {
     }
   });
 
+  test("the Markdown copy of the CLI reference holds the options as a table", async () => {
+    const markdown = await (await get(`${basePath}/reference/cli.md`)).text();
+    const { OPTIONS } = await import("@den-ai/muxa/parser");
+    const rows = markdown.split("\n").filter((line) => line.startsWith("|"));
+    for (const { long } of OPTIONS) {
+      expect(rows.some((row) => row.includes(`\`${long}\`](#${long.slice(2)}`))).toBe(true);
+    }
+  });
+
   // Installation runs muxa only as `muxa --version` and through a package runner, and the explainer would only say "Prints the version"
   test.each([
     "/reference/cli",
