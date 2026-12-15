@@ -394,6 +394,7 @@ describe("--dep and --ready", () => {
   it("reads each form of a ready check", () => {
     const readyOf = (check: string) => parseStart(["-c", "x", "--ready", check]).commands[0]?.ready;
     expect(readyOf("tcp:db:5432")).toEqual({ tcp: "db:5432" });
+    expect(readyOf("tcp:[::1]:5432")).toEqual({ tcp: "[::1]:5432" });
     expect(readyOf("log:Listening on: 3000")).toEqual({ log: "Listening on: 3000" });
     expect(readyOf("cmd:pg_isready -h localhost")).toEqual({ cmd: "pg_isready -h localhost" });
     expect(readyOf("file:tmp/ready")).toEqual({ file: "tmp/ready" });
@@ -413,6 +414,15 @@ describe("--dep and --ready", () => {
       "Unknown ready check 'https://localhost'",
     );
   });
+
+  it.each(["db", "0", "65536", "db:", "::1:5432"])(
+    "rejects tcp:%s, which names no port",
+    (target) => {
+      expect(() => parseArguments(["-c", "x", "--ready", `tcp:${target}`])).toThrow(
+        `Unknown ready check 'tcp:${target}'. Use tcp:<port>`,
+      );
+    },
+  );
 
   it("needs a value", () => {
     expect(() => parseArguments(["-c", "x", "--dep"])).toThrow("Option --dep requires a tab name");

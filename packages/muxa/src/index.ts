@@ -13,6 +13,7 @@ import { controlProcess } from "./processes";
 import { MUXAD_ENV, realDekit, runnerAt } from "./runner";
 import { openRunningScreen } from "./screen";
 import { checkNestedExecution, realStartFiles, runStart } from "./start";
+import { TCP_READY_OPTION, tcpAnswers } from "./tcp-ready";
 import { testModeDekit, testModeStartFiles } from "./test-mode";
 import { formatError } from "./utils";
 import { discoverWorkspaces, formatWorkspaceList } from "./workspace";
@@ -24,6 +25,11 @@ async function main() {
       // dekit starts muxad in the runner root
       runMuxad(process.cwd(), runnerAt(process.cwd()));
       return;
+    }
+
+    if (process.argv[2] === TCP_READY_OPTION) {
+      // A first argument, not a variable as for muxad: a ready check in dekit.yaml takes no `env`
+      process.exit((await tcpAnswers(process.argv[3] ?? "")) ? 0 : 1);
     }
 
     const parsed = parseArguments(process.argv.slice(2));

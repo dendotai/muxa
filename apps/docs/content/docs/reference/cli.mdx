@@ -186,15 +186,16 @@ muxa -d postgres db --ready tcp:5432 \
 
 Define when a process counts as ready, so that the processes waiting for it with [`--dep`](#dep) can start. `--ready` goes after the arguments of the process and takes one check:
 
-| Check                                | Ready when                                    |
-| ------------------------------------ | --------------------------------------------- |
-| `tcp:<port>` or `tcp:<host>:<port>`  | A connection succeeds                         |
-| `http://<url>`                       | The URL answers with 2xx or 3xx               |
-| `log:<text>`                         | A line of output contains the text            |
-| `cmd:<command>`                      | The command exits with 0                      |
-| `file:<path>`                        | The file exists                               |
+| Check                                | Ready when                                      |
+| ------------------------------------ | ----------------------------------------------- |
+| `tcp:<port>` or `tcp:<host>:<port>`  | The port accepts a connection and keeps it open |
+| `http://<url>`                       | The URL answers with 2xx or 3xx                 |
+| `log:<text>`                         | A line of output contains the text              |
+| `cmd:<command>`                      | The command exits with 0                        |
+| `file:<path>`                        | The file exists                                 |
 
 - Without `--ready`, a process is ready as soon as it starts. A [Compose service](#docker-compose) uses its healthcheck instead, if it has one.
+- A server that closes every connection without sending anything never passes `tcp:`. Use `log:` or `cmd:` for it.
 - `https://` URLs aren't supported.
 - `cmd:` accepts [shell syntax](#shell-wrapping).
 - A Compose service that other services wait on to finish (`condition: service_completed_successfully`) can't have `--ready`.

@@ -185,6 +185,22 @@ describe("a second start", () => {
     expect(code).toBe(0);
   });
 
+  it("asks nothing for the same tcp: check, and names it as typed in the replace question", async () => {
+    const { cwd, root } = projectDir();
+    // As `dekit ls` gives the check of a start by another installation of muxa
+    const cmd = ["/old/node", "/old/muxa/dist/index.js", "--tcp-ready-check", "80"];
+    const asksFor = async (check: string) => {
+      const dekit = runningWeb(cwd, root, { ready: { cmd } });
+      const { lines } = await start(cwd, ["-c", "echo 1", "web", "--ready", check], dekit, [false]);
+      return lines.filter((line) => line.startsWith("ask:"));
+    };
+    expect(await asksFor("tcp:80")).toEqual([]);
+    expect((await asksFor("tcp:81"))[0]).toBe(
+      'ask: web already runs "echo 1 --ready tcp:80" in this directory. ' +
+        'Replace it with "echo 1 --ready tcp:81"? (y/N)',
+    );
+  });
+
   it("asks nothing for the same cmd: check with quotes, which dekit runs through sh -c", async () => {
     const { cwd, root } = projectDir();
     const dekit = runningWeb(cwd, root, { ready: { cmd: ["sh", "-c", "test -n 'a b'"] } });
