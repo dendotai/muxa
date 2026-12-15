@@ -33,7 +33,9 @@ DEBUG=app:* muxa -c 'npm run dev' app
 
 ## Debugging
 
-To see what muxa finds and runs, set `MUXA_DEBUG`:
+To see what a command would start, use [`--dry-run`](/reference/cli#dry-run). It starts nothing.
+
+To see what muxa finds and runs during a start, set `MUXA_DEBUG`:
 
 ```bash
 MUXA_DEBUG=1 muxa -s frontend dev

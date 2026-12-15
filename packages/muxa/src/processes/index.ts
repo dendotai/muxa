@@ -37,6 +37,8 @@ export interface Process {
    * a process waits on the service (ADR 0013)
    */
   ownReadyCheck?: true;
+  /** The image of `-i` or the Compose service that it runs, whose `command` muxa makes */
+  container?: { image: string } | { service: string };
   /** A Compose service that no `-d` names: a named Compose service needs it */
   added: boolean;
   /** A Compose service that must complete successfully: its dependents wait for it to end */
@@ -50,6 +52,7 @@ interface Planned {
   dir?: string;
   deps: string[];
   ready?: ReadyCheck;
+  container?: Process["container"];
   compose?: ComposeProcess;
 }
 
@@ -90,6 +93,7 @@ export function planProcesses(
   const fromCompose = (composed: ComposeProcess, name?: string): Planned => ({
     name: name ?? composed.service,
     command: composeCommand(composed.service),
+    container: { service: composed.service },
     deps: [],
     compose: composed,
   });
@@ -138,10 +142,10 @@ function planCommand(
   switch (cmd.type) {
     case "image": {
       const name = cmd.name || imageTabName(cmd.image);
-      return withCommand(
-        imageCommand(cmd.image, cmd.env, volumePrefix(cwd, name, cmd.image)),
-        name,
-      );
+      return {
+        ...withCommand(imageCommand(cmd.image, cmd.env, volumePrefix(cwd, name, cmd.image)), name),
+        container: { image: cmd.image },
+      };
     }
     case "command":
       return withCommand(cmd.command, cmd.name || "");

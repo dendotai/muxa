@@ -25,6 +25,7 @@ description: Every code muxa exits with, and when
 | Command | `0` | `1` |
 | ------- | --- | --- |
 | `muxa`, `--help`, `--version` | Always | Never |
+| `--dry-run` with processes | It printed what would start | The command is wrong |
 | `workspaces` | Always, also when it finds no package | Never |
 | `logs` | It printed the output | There is no log file for the process, or two processes have the name |
 | `restart`, `stop`, `start` | The process is in the new state | muxa did not find the process, found two with the name, or the process did not reach the state in 30 seconds |

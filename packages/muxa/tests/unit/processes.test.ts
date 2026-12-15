@@ -17,6 +17,7 @@ const startOf = (commands: ParsedCommand[]): StartCommand => ({
   kind: "start",
   commands,
   killOthers: false,
+  dryRun: false,
 });
 
 describe("planProcesses", () => {

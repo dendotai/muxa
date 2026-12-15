@@ -55,6 +55,7 @@ const FLAG_TEXTS: Partial<Record<MuxaOption["long"], string>> = {
   "--docker-compose": "Runs a Compose service",
   "--image": "Runs a Docker image",
   "--kill-others": "Stops every process when one exits",
+  "--dry-run": "Shows what would start, and starts nothing",
   "--dep": "Starts the process once another one is ready",
   "--ready": "Says when the process is ready",
 };
@@ -137,6 +138,8 @@ export function explain(command: string): Explanation {
       { meaning: "", kind: "program" },
       ...args.map((text, i): Meaning => {
         const option = optionOf(text);
+        if (option?.long === "--dry-run")
+          return { meaning: "Changes nothing", kind: "flag", group: 0 };
         if (option) return { meaning: flagText(option), kind: "flag", group: 0 };
         if (i === 0) return { meaning: subcommand, kind: "flag", group: 0 };
         return { meaning: "The tab name", kind: "tab-name", group: 0 };
@@ -159,7 +162,7 @@ function startMeanings(args: string[], commands: ParsedCommand[]): Meaning[] {
   while (meanings.length < args.length) {
     const option = optionOf(args[meanings.length] ?? "");
     group++;
-    if (option?.long === "--kill-others") {
+    if (option?.long === "--kill-others" || option?.long === "--dry-run") {
       take(flagText(option), "flag");
     } else if (option?.long === "--dep") {
       take(flagText(option), "flag");

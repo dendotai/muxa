@@ -140,6 +140,7 @@ describe("Parser", () => {
         kind: "start",
         commands: [{ command: "cmd1", type: "command" }],
         killOthers: false,
+        dryRun: false,
       });
     });
 
@@ -507,8 +508,32 @@ describe("--help and --version", () => {
   });
 });
 
-describe("--yes and --dry-run", () => {
-  it("stop a call that runs processes", () => {
+describe("--dry-run of a start", () => {
+  it("is read before, between, and after the processes, in both modes", () => {
+    for (const args of [
+      ["--dry-run", "cmd1", "cmd2"],
+      ["cmd1", "--dry-run", "cmd2"],
+      ["-c", "cmd1", "-c", "cmd2", "--dry-run"],
+    ]) {
+      const result = parseStart(args);
+      expect(result.dryRun).toBe(true);
+      expect(result.commands.map((command) => "command" in command && command.command)).toEqual([
+        "cmd1",
+        "cmd2",
+      ]);
+    }
+    expect(parseStart(["cmd1"]).dryRun).toBe(false);
+  });
+
+  it("needs a process", () => {
+    expect(() => parseArguments(["--dry-run"])).toThrow(
+      "--dry-run needs at least one process to run",
+    );
+  });
+});
+
+describe("--yes", () => {
+  it("stops a call that runs processes", () => {
     for (const flag of ["--yes", "-y"]) {
       expect(() => parseArguments(["npm run dev", flag])).toThrow(
         `Option ${flag} works only with muxa migrate and muxa clean`,
@@ -517,9 +542,6 @@ describe("--yes and --dry-run", () => {
         `Option ${flag} works only with muxa migrate and muxa clean`,
       );
     }
-    expect(() => parseArguments(["--dry-run", "npm run dev"])).toThrow(
-      "Option --dry-run works only with muxa migrate",
-    );
   });
 });
 
