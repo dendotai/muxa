@@ -27,7 +27,7 @@ bun run muxa:local    # runs muxa from its TypeScript source, with no build
 - `release`: the scripts of the release workflow ([RELEASING.md](RELEASING.md)).
 - `docs/adr`: the architecture decisions ([docs/adr/README.md](docs/adr/README.md)).
 - `docs/agents`: the docs that coding agents read first.
-- `docs/limitations.md`: what muxa does not do, which the docs site's Limitations page includes.
+- `docs/limitations.md`: what muxa does not do, which the docs site's Limitations page includes. A fix deletes its entry.
 - `GLOSSARY.md`: the terms that code, issues and docs use.
 
 ## Scripts

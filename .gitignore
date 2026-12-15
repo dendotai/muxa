@@ -27,3 +27,6 @@ packages/muxa/LICENSE.md
 
 # Claude Code worktree checkouts (EnterWorktree) — throwaway, one per agent session
 .claude/worktrees/
+
+# Files a failed browser test leaves, which lint:md reads by this file alone
+apps/docs/e2e/browser/test-results/

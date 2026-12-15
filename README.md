@@ -1,6 +1,6 @@
 # muxa
 
-Run your entire dev stack in multiple virtual terminals with one concise command instead of long config files. Built-in monorepo support, preserved interactivity, and clean output.
+Run all the processes of your dev stack in one terminal, with one command and no config file.
 
 <p align="center"><img src="https://den.ai/muxa/docs/readme-header.svg" alt="A terminal runs muxa, which starts three processes: api:dev, web:dev and db"></p>
 

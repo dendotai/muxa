@@ -55,7 +55,7 @@ describe("Monorepo Workflows", () => {
         ["-s", "backend", "dev", "-s", "frontend", "start", "-s", "shared", "watch"],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -71,7 +71,7 @@ describe("Monorepo Workflows", () => {
         ["-s", "backend", "test", "-s", "frontend", "test", "-s", "shared", "test"],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -84,7 +84,7 @@ describe("Monorepo Workflows", () => {
         ["-s", "shared", "build", "-s", "backend", "build", "-s", "frontend", "build"],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -111,7 +111,7 @@ describe("Monorepo Workflows", () => {
         ],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -143,7 +143,7 @@ describe("Monorepo Workflows", () => {
         ],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -181,7 +181,7 @@ describe("Monorepo Workflows", () => {
         ],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -213,7 +213,7 @@ describe("Monorepo Workflows", () => {
         ],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -253,7 +253,7 @@ describe("Monorepo Workflows", () => {
         ],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -290,7 +290,7 @@ describe("Monorepo Workflows", () => {
         ],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -329,7 +329,7 @@ describe("Monorepo Workflows", () => {
         ],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -368,7 +368,7 @@ describe("Monorepo Workflows", () => {
         ],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -389,7 +389,7 @@ describe("Monorepo Workflows", () => {
     it("should work with npm workspaces", async () => {
       const result = await runMuxa(["-s", "backend", "dev", "-s", "frontend", "start"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);

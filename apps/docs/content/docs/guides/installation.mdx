@@ -5,14 +5,12 @@ description: Install muxa globally or in a project, and fix a shell that does no
 
 # Install muxa
 
-Install muxa globally, to run it in any directory, or in a project, so everyone on the team runs one version.
+To run muxa in any directory, install it globally. To give everyone on your team the same version, install it in the project.
 
 ## Requirements
 
-- Node.js 22.17 or later. Without Node.js, muxa runs through Bun: from a `package.json` script with `bun run`, or with `bunx`.
-- macOS or Linux, on x64 or arm64. On Windows, muxa runs in WSL (Windows Subsystem for Linux), because it runs commands with `sh`.
-
-muxa installs dekit, the program that draws its screen, as a dependency.
+- Node.js 22.17 or later, or Bun. Without Node.js, start muxa from a `package.json` script with `bun run`, or use `bunx`.
+- macOS or Linux, on x64 or arm64. On Windows, use muxa in WSL (Windows Subsystem for Linux).
 
 ## Globally
 
@@ -56,7 +54,7 @@ muxa --version
 
 ## In a project
 
-As a dev dependency, everyone on the team runs the same version, and `package.json` scripts can call `muxa`:
+Install muxa as a dev dependency. Your `package.json` scripts can then use `muxa`:
 
 <Tabs groupId="package-manager" persist items={["Bun", "pnpm", "npm", "Yarn"]}>
   <Tab value="Bun">
@@ -89,7 +87,7 @@ As a dev dependency, everyone on the team runs the same version, and `package.js
   </Tab>
 </Tabs>
 
-`muxa migrate` replaces the scripts of your `package.json` that start several processes with muxa commands ([`migrate`](/reference/cli#migrate)).
+If your scripts use `concurrently` or `npm-run-all`, [`muxa migrate`](/reference/cli#migrate) changes them to muxa commands.
 
 ## Without installing
 
@@ -127,7 +125,7 @@ As a dev dependency, everyone on the team runs the same version, and `package.js
 
 ## The shell does not find muxa
 
-When `muxa --version` prints `command not found`, the global bin directory of your package manager is not in your `PATH`. Add it in your shell profile (`~/.zshrc`, `~/.bashrc`):
+If `muxa --version` prints `command not found`, your `PATH` does not have the global bin directory of your package manager. Add this line to `~/.zshrc` or `~/.bashrc`:
 
 <Tabs groupId="package-manager" persist items={["Bun", "pnpm", "npm", "Yarn"]}>
   <Tab value="Bun">
@@ -162,4 +160,9 @@ When `muxa --version` prints `command not found`, the global bin directory of yo
 
 ## A global install fails with a permission error
 
-The global directory of npm belongs to another user, often after an install with `sudo`. Set npm's global directory to one you own, or install Node.js with a version manager such as nvm, fnm or Volta. Do not install with `sudo`: the files it writes then block later installs.
+The global directory of npm belongs to another user, often because of an earlier install with `sudo`. Do one of these:
+
+- Install Node.js with a version manager, such as nvm, fnm, or Volta.
+- Set the global directory of npm to a directory you own.
+
+Do not install with `sudo`. The files it writes block later installs.

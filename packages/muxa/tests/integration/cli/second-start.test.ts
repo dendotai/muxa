@@ -8,7 +8,7 @@ import { waitUntil } from "@tests/helpers/wait-until";
 import { afterEach, describe, expect, it } from "vitest";
 import { dekitBinaryPath } from "@/dekit";
 
-const TERMINAL_ENV = { MUXA_TEST_MODE: "true" };
+const TERMINAL_ENV = { MUXA_TEST_MODE: "1" };
 const QUESTION = 'web already runs "sleep 30" in this directory. Replace it with "sleep 60"?';
 
 let toDelete: string[] = [];

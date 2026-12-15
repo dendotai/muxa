@@ -5,16 +5,14 @@ description: Each setting of muxa, its default, and where muxa reads it
 
 # Settings
 
-Settings change how muxa shows processes and how much of their output it keeps, never what runs. All are optional.
+Settings change how muxa shows processes, and how much of their output it keeps. All settings are optional.
 
 ## Where muxa reads them
 
-muxa reads the first of these that exists in the directory you run it from, and does not look in parent directories:
+muxa looks in the directory you run it from, not in parent directories. It reads the first of these files that exists:
 
-| Source                     | Where the settings sit       |
-| -------------------------- | ---------------------------- |
-| `package.json`             | Under the `muxa` key         |
-| `deno.json` or `deno.jsonc` | Under the `muxa` key; the file may hold comments |
+1. `package.json`, under the `muxa` key
+2. `deno.json` or `deno.jsonc`, under the `muxa` key
 
 ```json
 {
@@ -29,33 +27,33 @@ muxa reads the first of these that exists in the directory you run it from, and 
 }
 ```
 
-In a directory with none of these files, muxa reads the same keys from `~/.config/muxa/settings.json` (or `$XDG_CONFIG_HOME/muxa/settings.json`), with no `muxa` key around them. A directory with one of the files never reads it.
+If the directory has none of these files, muxa reads `~/.config/muxa/settings.json`, or `$XDG_CONFIG_HOME/muxa/settings.json`. This file has the same keys, with no `muxa` key around them.
 
-An unknown key or a bad value stops muxa before any process starts, with an error that names the key; for an unknown key, it also lists the known ones.
+If a key or a value is wrong, muxa starts nothing and prints an error with the name of the key.
 
 ## Keys
 
-| Key                                               | Value                     | Default                                                    |
-| ------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
-| [`mouseScrollSpeed`](#mousescrollspeed)           | Whole number of 1 or more | `5`, dekit's own default                                   |
-| [`processListTitle`](#processlisttitle)           | Non-empty string          | `name` in `package.json`, else in `deno.json` or `deno.jsonc`, else the directory name |
-| [`logs.maxSizePerProcess`](#logsmaxsizeperprocess) | Size                      | `"100MB"`; `"50MB"` from `settings.json`                   |
-| [`logs.maxSizeTotal`](#logsmaxsizetotal)           | Size                      | `"500MB"`; `"200MB"` from `settings.json`, for all such directories together |
+| Key                                                | Value                     | Default                                                    |
+| -------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
+| [`mouseScrollSpeed`](#mousescrollspeed)            | Whole number of 1 or more | `5`                                                        |
+| [`processListTitle`](#processlisttitle)            | Text that is not empty    | The `name` in `package.json`, `deno.json`, or `deno.jsonc`. With no `name`, the name of the directory. |
+| [`logs.maxSizePerProcess`](#logsmaxsizeperprocess) | Size                      | `"100MB"`. In a directory without a project file: `"50MB"`. |
+| [`logs.maxSizeTotal`](#logsmaxsizetotal)           | Size                      | `"500MB"`. In a directory without a project file: `"200MB"`. |
 
-A size is a number, decimals allowed, then `KB`, `MB`, or `GB` in any case, with or without a space: `500MB`, `1.5 GB`. 1 MB is 1024 KB.
+A size is a number and `KB`, `MB`, or `GB`, such as `500MB` or `1.5 GB`. 1 MB is 1024 KB.
 
 ### `mouseScrollSpeed`
 
-Lines to scroll per mouse or touchpad scroll event. When it is set, muxa writes it as `mouse_scroll_speed` for every process in the `dekit.yaml` it writes; your dekit config (`~/.config/dekit/config.yaml`) still applies for anything muxa does not set.
+The number of lines that the output scrolls for each step of the mouse wheel or touchpad.
 
 ### `processListTitle`
 
-The heading above the process list. It also names the runner that holds the processes, so a changed title starts a new runner. At the next start, muxa stops the runner under the old title in this directory with every process it holds, then starts the processes of the command under the new title.
+The title above the process list. If you change it while processes run, the next start stops them and starts your command under the new title.
 
 ### `logs.maxSizePerProcess`
 
-The limit for the log files of one process. How muxa keeps it: [Size limits](/reference/log-files#size-limits).
+The [limit](/reference/log-files#size-limits) for the log files of one process.
 
 ### `logs.maxSizeTotal`
 
-The limit for the log files of all processes in the directory. How muxa keeps it: [Size limits](/reference/log-files#size-limits).
+The [limit](/reference/log-files#size-limits) for the log files of all the processes in the directory. All directories without a project file share one limit. A project file is a `package.json`, `deno.json`, or `deno.jsonc`.

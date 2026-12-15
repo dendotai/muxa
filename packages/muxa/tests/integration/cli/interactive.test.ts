@@ -14,7 +14,7 @@ const duplicateArgs = ["-c", "echo 1", "name", "-c", "echo 2", "name"];
 
 // A terminal sends each key as the user presses it, so the prompt answers on the first y or n
 function promptInTerminal(args: string[] = duplicateArgs) {
-  return runInTerminal(args, { cwd, env: { MUXA_TEST_MODE: "true" } });
+  return runInTerminal(args, { cwd, env: { MUXA_TEST_MODE: "1" } });
 }
 
 // A pipe sends whole lines, so the prompt reads words and asks again on anything else
@@ -22,7 +22,7 @@ function promptOverPipe(args: string[] = duplicateArgs) {
   const proc = spawn(muxaRuntime, [muxaPath, ...args], {
     stdio: ["pipe", "pipe", "pipe"],
     cwd,
-    env: { ...process.env, MUXA_TEST_MODE: "true" },
+    env: { ...process.env, MUXA_TEST_MODE: "1" },
   });
   return new StdinSimulator(proc);
 }

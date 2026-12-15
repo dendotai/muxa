@@ -5,15 +5,17 @@ description: Act on one process of a running muxa, from its screen or from anoth
 
 # Restart, stop, and start one process
 
-Restart a server after a change to its config, or stop one you do not need, while the other processes run on.
+You can restart, stop, or start one process. The other processes keep running.
 
 ## From the muxa screen
 
-Select the process in the process list, then press a key ([Keys](/reference/keys#process-list)):
+Select the process in the process list. Then press a key:
 
 - `r` restarts it.
-- `x` stops it. Its output stays readable.
+- `x` stops it. You can still read its output.
 - `s` starts it again.
+
+[Keys](/reference/keys#process-list) lists all the keys.
 
 ## From another terminal
 
@@ -21,7 +23,7 @@ Start muxa:
 
 <CommandExplainer command="muxa -s api dev api -s web dev web" />
 
-In another terminal in the same directory, act on `api` ([`restart`, `stop`, `start`](/reference/cli#restart-stop-start)):
+In another terminal, in the same directory, use [`restart`, `stop`, or `start`](/reference/cli#restart-stop-start):
 
 ```bash
 muxa restart api
@@ -29,13 +31,15 @@ muxa stop api
 muxa start api
 ```
 
-muxa prints what it did once `api` is in that state, such as `Restarted api` once `api` runs again, so the next command of a script can count on it. These commands work after you detach from the screen too, and from a script or a coding agent.
+These commands also work after you detach, and in a script.
 
-A process that waits for another one with [`--dep`](/reference/cli#dep) starts only once that one is ready, so `muxa start api` first prints `api waits for db`. Each command waits at most 30 s, then stops with an error that says why.
+Each command waits until it is done, then prints a line, such as `Restarted api`. After 30 seconds it stops with an error that tells you why.
+
+If `api` waits for `db` with [`--dep`](/reference/cli#dep), and `db` is not ready, `muxa start api` first prints `api waits for db`.
 
 ## A process with no name
 
-Name the process by its command, as the process list shows it:
+Use its command as the name:
 
 ```bash
 muxa 'npm run dev'

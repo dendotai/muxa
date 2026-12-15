@@ -6,7 +6,7 @@ How muxa's tests are built, and the fixture monorepos they need.
 
 - The integration tests start the built `packages/muxa/dist/index.js`, not the source, so `packages/muxa/tests/global-setup.ts` runs `bun run build` in `packages/muxa` once before each test run.
 - Each test file runs with its own temporary `XDG_STATE_HOME` (`packages/muxa/tests/own-state-dir.ts`), so the muxa processes it starts keep their list of Log directories out of the developer's. A test that needs another one sets it itself. The global setup fails the run when a test directory still lands in the developer's list.
-- The tests run with Vitest on Node, not `bun test`. `bun run test` at the repo root runs every test of `packages/muxa`, the docs app's unit tests in `apps/docs/src` ([apps/docs/README.md](../../apps/docs/README.md) says what each checks), `checks/`, `maintenance/` and `release/` (the projects in `vitest.config.ts`) and writes branch coverage to `coverage/`; `bun run test` in `packages/muxa` runs muxa's tests alone, with `MUXA_TEST_MODE=true`.
+- The tests run with Vitest on Node, not `bun test`. `bun run test` at the repo root runs every test of `packages/muxa`, the docs app's unit tests in `apps/docs/src` ([apps/docs/README.md](../../apps/docs/README.md) says what each checks), `checks/`, `maintenance/` and `release/` (the projects in `vitest.config.ts`) and writes branch coverage to `coverage/`; `bun run test` in `packages/muxa` runs muxa's tests alone, with `MUXA_TEST_MODE=1`.
 - The tests use Node's APIs, never Bun's (`Bun.spawn`, `Bun.sleep`), because Vitest runs them on Node.
 - The integration tests start muxa with the Node that runs the tests (`muxaRuntime` in `packages/muxa/tests/helpers/constants.ts`). Coverage counts those muxa processes too: the build writes a source map, and `coverage.autoAttachSubprocess` reads it, so the report shows `src/` files.
   - Each such process writes its coverage file as it exits, and Vitest parses every file once a worker's test files end, so `packages/muxa/tests/wait-for-coverage-files.ts` waits after each integration test file, up to 5 s, until each file there parses. A process that starts its file after that wait can still fail the run.
@@ -17,7 +17,7 @@ How muxa's tests are built, and the fixture monorepos they need.
 
 ## Test mode
 
-With `MUXA_TEST_MODE=true`, a start prints the `dekit.yaml` it would write and each `dekit` command it would run, starts no dekit, and writes no file:
+With `MUXA_TEST_MODE=1`, a start prints the `dekit.yaml` it would write and each `dekit` command it would run, starts no dekit, and writes no file:
 
 ```text
 Would write /…/.muxa/runners/basic-npm-monorepo/dekit.yaml:

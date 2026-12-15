@@ -5,29 +5,31 @@ description: Let a coding agent read each process's output with muxa logs, and r
 
 # Give a coding agent your processes' output
 
-A coding agent such as Claude Code reads a process's output with [`muxa logs`](/reference/cli#logs), as it runs any shell command. muxa writes each process's output to a [log file](/reference/log-files), so the agent reads it while muxa runs and after it quit.
+A coding agent, such as Claude Code, can read the output of each process with [`muxa logs`](/reference/cli#logs). This works while muxa runs and after you quit it.
 
 ## Tell the agent about `muxa logs`
 
-At start, muxa asks once, unless `CLAUDE.md` or `AGENTS.md` already mentions `muxa logs`:
+When you start muxa in a project, it asks you once:
 
 ```text
 Add a line about `muxa logs` to CLAUDE.md? (y/N)
 ```
 
-Press `y`. muxa adds a line to the end of `CLAUDE.md`, which Claude Code reads at the start of each session ([the question](/reference/cli#claude-md-line)). For another agent, copy the line into the file it reads, such as `AGENTS.md`:
+Press `y`. muxa [adds a line](/reference/cli#claude-md-line) to the end of `CLAUDE.md`, which Claude Code reads at the start of each session. For another agent, copy the line into the file that agent reads, such as `AGENTS.md`:
 
 ```text
 For a process's output under muxa, run `muxa logs <process>`.
 ```
 
+If `CLAUDE.md` or `AGENTS.md` already has `muxa logs` in it, muxa does not ask.
+
 ## Let the agent read a process
 
-Start your processes with tab names the agent can type:
+Give your processes short names:
 
 <CommandExplainer command="muxa -s api dev api -s web dev web" />
 
-The agent runs, in the same directory:
+In the same directory, the agent runs:
 
 ```bash
 muxa logs api
@@ -36,20 +38,20 @@ muxa logs web | grep -i error
 
 ## Run the agent as a process
 
-An agent that muxa runs reads its neighbours the same way:
+An agent that runs in muxa can read the other processes in the same way:
 
 ```bash
 muxa -s api dev api -s web dev web -c claude agent
 ```
 
-An agent started with `-w` runs in its package's directory, so it runs `muxa logs` from the directory of the muxa command ([`muxa logs`](/reference/cli#logs)).
+If you start the agent with `-w`, it runs in the directory of its package. It must then go to the directory of the muxa command before it runs `muxa logs`.
 
 ## Let the agent restart a process
 
-The agent restarts, stops or starts a process with the commands of [Restart, stop, and start one process](/guides/restart-stop-start):
+The agent can also [restart, stop, or start a process](/guides/restart-stop-start):
 
 ```bash
 muxa restart api
 ```
 
-Claude Code asks your permission before each one, as for any shell command.
+Claude Code asks for your permission before it runs the command, unless you already allowed it.

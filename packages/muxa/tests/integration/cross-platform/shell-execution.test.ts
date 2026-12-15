@@ -29,7 +29,7 @@ describe("Shell Execution", () => {
     it("should verify sh -c works on current platform", async () => {
       const result = await runMuxa(["-c", "echo $SHELL"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -42,7 +42,7 @@ describe("Shell Execution", () => {
       for (const op of operators) {
         const result = await runMuxa(["-c", `echo test ${op} echo done`], {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         });
 
         expect(result.code).toBe(0);
@@ -55,7 +55,7 @@ describe("Shell Execution", () => {
     it("should preserve quotes in shell commands", async () => {
       const result = await runMuxa(["-c", `echo "hello world"`], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -69,7 +69,7 @@ describe("Shell Execution", () => {
         it("should support bash-style command substitution", async () => {
           const result = await runMuxa(["-c", "echo $(date +%Y)"], {
             cwd: fixtureDir,
-            env: { MUXA_TEST_MODE: "true" },
+            env: { MUXA_TEST_MODE: "1" },
           });
 
           expect(result.code).toBe(0);
@@ -79,7 +79,7 @@ describe("Shell Execution", () => {
         it("should support tilde expansion", async () => {
           const result = await runMuxa(["-c", "echo ~/test"], {
             cwd: fixtureDir,
-            env: { MUXA_TEST_MODE: "true" },
+            env: { MUXA_TEST_MODE: "1" },
           });
 
           expect(result.code).toBe(0);
@@ -89,7 +89,7 @@ describe("Shell Execution", () => {
         it("should handle environment variable expansion", async () => {
           const result = await runMuxa(["-c", "echo $HOME"], {
             cwd: fixtureDir,
-            env: { MUXA_TEST_MODE: "true" },
+            env: { MUXA_TEST_MODE: "1" },
           });
 
           expect(result.code).toBe(0);
@@ -103,7 +103,7 @@ describe("Shell Execution", () => {
     it("should handle commands with special characters", async () => {
       const result = await runMuxa(["-c", "echo 'test & echo gotcha'"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -114,7 +114,7 @@ describe("Shell Execution", () => {
     it("should handle commands with semicolons safely", async () => {
       const result = await runMuxa(["-c", "echo 'test; rm -rf /'"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -126,7 +126,7 @@ describe("Shell Execution", () => {
     it("should not wrap simple npm scripts in sh -c", async () => {
       const result = await runMuxa(["-s", "backend", "dev"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -136,7 +136,7 @@ describe("Shell Execution", () => {
     it("should handle missing sh gracefully", async () => {
       // This test would need to mock a system without sh
       // For now, just verify the command generation
-      const result = await runMuxa(["dev"], { cwd: fixtureDir, env: { MUXA_TEST_MODE: "true" } });
+      const result = await runMuxa(["dev"], { cwd: fixtureDir, env: { MUXA_TEST_MODE: "1" } });
 
       expect(result.code).toBe(0);
     });
@@ -148,7 +148,7 @@ describe("Shell Execution", () => {
 
       const result = await runMuxa(commands, {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -162,7 +162,7 @@ describe("Shell Execution", () => {
     it("should normalize command paths", async () => {
       const result = await runMuxa(["-c", "./scripts/test.sh"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -174,7 +174,7 @@ describe("Shell Execution", () => {
     it("should handle empty commands gracefully", async () => {
       const result = await runMuxa(["-c", ""], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       // Empty commands should be rejected
@@ -185,7 +185,7 @@ describe("Shell Execution", () => {
       const longCommand = `echo ${"a".repeat(1000)}`;
       const result = await runMuxa(["-c", longCommand], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -195,7 +195,7 @@ describe("Shell Execution", () => {
     it("should handle Unicode in commands", async () => {
       const result = await runMuxa(["-c", "echo '你好世界'"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);

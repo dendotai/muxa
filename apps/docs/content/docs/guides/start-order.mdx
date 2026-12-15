@@ -5,21 +5,24 @@ description: Start a process once another is ready, with --dep and --ready
 
 # Start processes in order
 
-muxa starts every process at once. When `web` needs `api`, and `api` needs a database, make each wait on the one before it: [`--dep`](/reference/cli#dep) names the process to wait on, and [`--ready`](/reference/cli#ready) says when a process counts as ready.
+muxa starts all the processes at the same time. To make one process wait for another, use two options:
 
-This guide uses a monorepo with an `api` package that listens on port 3000 and answers `/health`, a `web` package, and a `postgres` service in its `compose.yaml`.
+- [`--dep`](/reference/cli#dep) names the process to wait for.
+- [`--ready`](/reference/cli#ready) tells muxa when that process is ready.
+
+This guide uses a monorepo with an `api` package, a `web` package, and a `postgres` service in `compose.yaml`. `api` listens on port 3000 and answers `/health`.
 
 ## Wait for a port
 
-Start `api` once the database takes connections on port 5432:
+Start `api` when the database accepts connections on port 5432:
 
 <CommandExplainer command="muxa -d postgres db --ready tcp:5432 -s api dev api --dep db" />
 
-`db` starts first, and `api` starts once a connection to port 5432 succeeds.
+Write `--dep` and `--ready` after the name of the process they belong to.
 
 ## Chain three processes
 
-Give `api` a check of its own, and make `web` wait on it:
+Give `api` its own check, and make `web` wait for it:
 
 ```bash
 muxa -d postgres db --ready tcp:5432 \
@@ -27,22 +30,20 @@ muxa -d postgres db --ready tcp:5432 \
      -s web dev web --dep api
 ```
 
-Give each process a name, and put its `--dep` and `--ready` after it.
-
 ## Pick a check
 
-A check is a port, a URL, a line of output, a command, or a file. A line of output, and a command that exits with 0:
+A check can be a port, a URL, a line of output, a command, or a file. Here `api` is ready when its output has the text `listening`, or when the command exits with 0:
 
 ```bash
 muxa -s api dev api --ready log:listening -s web dev web --dep api
 muxa -s api dev api --ready cmd:'curl -fs localhost:3000/health' -s web dev web --dep api
 ```
 
-Each check, and when it passes, is in the [`--ready` table](/reference/cli#ready).
+The [`--ready` table](/reference/cli#ready) lists all the checks.
 
-## Wait on several processes
+## Wait for several processes
 
-Give `--dep` once per process to wait on:
+Use one `--dep` for each process:
 
 ```bash
 muxa -d postgres db --ready tcp:5432 \
@@ -52,4 +53,4 @@ muxa -d postgres db --ready tcp:5432 \
 
 ## Start a process that waits
 
-Select `web` and press `s`, or run `muxa start web`: muxa starts the processes `web` waits on too, each after its own check.
+Select `web` and press `s`, or run `muxa start web`. muxa also starts the processes that `web` waits for, and waits for each check.

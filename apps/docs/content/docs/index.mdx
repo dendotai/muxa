@@ -1,11 +1,11 @@
 ---
 title: Introduction
-description: Run your entire dev stack in multiple virtual terminals with one concise command
+description: Run all the processes of your dev stack in one terminal, with one command and no config file
 ---
 
 # muxa
 
-Run your entire dev stack in multiple virtual terminals with one concise command instead of long config files. Built-in monorepo support, preserved interactivity, and clean output.
+Run all the processes of your dev stack in one terminal, with one command and no config file.
 
 <img src="/muxa/docs/readme-header.svg" alt="A terminal runs muxa, which starts three processes: api:dev, web:dev and db" style={{ display: "block", margin: "0 auto" }} />
 
@@ -17,27 +17,22 @@ concurrently -n "api,web,db" "npm run dev --workspace=api" "npm run dev --worksp
 muxa -s api dev -s web dev -c "docker compose up postgres" db
 ```
 
-## Why muxa?
+## What muxa does
 
-When developing in a monorepo with multiple services, you need to run multiple processes simultaneously. While `concurrently` provides a simple CLI interface, it has output formatting issues and loses interactive features. `mprocs` handles output better but requires complex shell syntax or configuration files.
+- **One terminal per process.** Colors, prompts, QR codes, and keyboard shortcuts work as they do without muxa.
+- **Monorepo scripts.** [`-s`](/reference/cli#script) runs the script of a package in an npm, Yarn, pnpm, Bun, or Deno workspace.
+- **Start order.** A process can [wait until another one is ready](/guides/start-order).
+- **Docker.** A [Compose service or an image](/guides/docker) runs as one more process.
+- **Log files.** [`muxa logs`](/reference/cli#logs) prints the output of a process from another terminal, also after you quit muxa.
 
-`muxa` combines the best of both worlds:
+The [comparison](/explanation/comparison) shows how muxa differs from concurrently, mprocs, Turborepo, and other tools.
 
-- **Simple CLI interface** like concurrently
-- **Superior output handling** from dekit, the next version of mprocs
-- **Built-in workspace support** for monorepos
-- **Preserves rich interactive features** (Expo QR codes, Vite shortcuts, etc.)
-- **No configuration files required**
+## Examples
 
-## Quick Example
-
-Run multiple commands in parallel:
-
-<Tabs items={["Basic", "Workspace", "Mixed"]}>
-  <Tab value="Basic">
+<Tabs items={["Commands", "Workspace", "Mixed"]}>
+  <Tab value="Commands">
 
     ```bash
-    # Run multiple commands
     muxa 'npm run dev' 'npm run test:watch'
     ```
 
@@ -45,7 +40,6 @@ Run multiple commands in parallel:
   <Tab value="Workspace">
 
     ```bash
-    # Run scripts in specific packages
     muxa -s backend dev -s frontend start
     ```
 
@@ -53,33 +47,21 @@ Run multiple commands in parallel:
   <Tab value="Mixed">
 
     ```bash
-    # Mix workspace scripts and regular commands
-    muxa -s backend dev -c 'docker-compose up' db
+    muxa -s backend dev -c 'docker compose up' db
     ```
 
   </Tab>
 </Tabs>
 
-## Features
-
-- **Zero config** - Works out of the box
-- **Monorepo native** - Understands your workspace structure
-- **Smart detection** - Auto-detects bun, pnpm, npm, yarn and Deno
-- **Interactive** - Preserves all terminal features
-- **Clean output** - Beautiful, organized terminal UI
-- **Fast** - Minimal overhead, powered by dekit
-
 ## Where to start
 
-Start with the [tutorial](/tutorial), or go to the [how-to guides](/guides/installation) for one task. [How muxa works](/explanation/how-muxa-works) explains what runs in the background, and the [comparison](/explanation/comparison) sets muxa beside other tools.
-
-## What's Planned
-
-Planned work lives in the [open issues](https://github.com/dendotai/muxa/issues).
+- [Tutorial](/tutorial): install muxa and run three processes.
+- [How-to guides](/guides/installation): do one task.
+- [How muxa works](/explanation/how-muxa-works): when the processes stop, and where muxa keeps its files.
 
 ## Contributing
 
-Contributions are welcome! Please check out the [GitHub repository](https://github.com/dendotai/muxa).
+Planned work is in the [open issues](https://github.com/dendotai/muxa/issues). Pull requests are welcome on [GitHub](https://github.com/dendotai/muxa).
 
 ## License
 

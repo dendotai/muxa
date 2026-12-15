@@ -145,3 +145,4 @@ The root `README.md` and the Introduction page open with an animated SVG: a prom
 - Create a new `.mdx` file in `content/docs/`.
 - Add frontmatter with `title` and `description`.
 - Add the page name to `pages` in the `meta.json` of its directory: `content/docs/meta.json` lists the sections and their pages, `content/docs/guides/meta.json` the How-to guides, and `content/docs/reference/meta.json` the Reference pages.
+- Nothing checks the format of the `.mdx` pages, because Biome has no MDX handler yet ([biomejs/biome#13137](https://github.com/biomejs/biome/issues/13137)). A Biome release that handles `.mdx` closes the gap.

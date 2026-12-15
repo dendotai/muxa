@@ -28,7 +28,7 @@ function project(files: Record<string, string> = {}): string {
 const read = (dir: string, name: string) => fs.readFileSync(path.join(dir, name), "utf8");
 
 // Test mode prints the dekit command in place of the screen; the terminal runner skips the question unless asked
-function start(cwd: string, env: Record<string, string> = { MUXA_TEST_MODE: "true" }) {
+function start(cwd: string, env: Record<string, string> = { MUXA_TEST_MODE: "1" }) {
   return runInTerminal(["-c", "echo hi", "api"], {
     cwd,
     env: { ...env, MUXA_TEST_SKIP_LOGS_LINE_QUESTION: "" },
