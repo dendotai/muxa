@@ -5,7 +5,10 @@ description: Act on one process of a running muxa, from its screen or from anoth
 
 # Restart, stop, and start one process
 
-You can restart, stop, or start one process. The other processes keep running.
+The other processes keep running, unless they wait for this one with [`--dep`](/reference/cli#dep). If `api` waits for `db`:
+
+- When you restart `db`, `api` restarts too.
+- When you stop `db` while `api` runs, both start again. To keep `db` stopped, stop `api` first.
 
 ## From the muxa screen
 
