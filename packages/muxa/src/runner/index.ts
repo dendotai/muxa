@@ -2,10 +2,11 @@ import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { parse as parseYaml } from "yaml";
 import { dekitBinaryPath } from "../dekit";
 import { type DirLayout, ensureMuxaDir } from "../dir-layout";
 import { type ReadyCheck, readyCheckText } from "../parser";
-import type { Process } from "../processes";
+import type { NamedProcess, Process } from "../processes";
 import { type DekitCommand, dekitCommand, sameDekitCommand, typedCommand } from "../shell";
 import { tcpReadyCheck, typedTcpCheck } from "../tcp-ready";
 import { debugLog, formatError, shellExitCode } from "../utils";
@@ -174,15 +175,17 @@ export interface RunnerProcess {
   exit?: { code: number | null; signal: number | null };
 }
 
+/** The name as typed of the task at `taskPath` */
+function nameOf(taskPath: string, { label = taskPath, tags }: Partial<DekitTask>): string {
+  return tags?.includes(ADDED_DEPENDENCY_TAG) && label.endsWith(ADDED_SUFFIX)
+    ? label.slice(0, -ADDED_SUFFIX.length)
+    : label;
+}
+
 function processOf(task: DekitTaskState): RunnerProcess {
-  const label = task.spec.label ?? task.path;
-  const name =
-    task.spec.tags?.includes(ADDED_DEPENDENCY_TAG) && label.endsWith(ADDED_SUFFIX)
-      ? label.slice(0, -ADDED_SUFFIX.length)
-      : label;
   return {
     taskPath: task.path,
-    name,
+    name: nameOf(task.path, task.spec),
     live: task.live === true,
     state: task.state,
     ...(task.spec.deps?.length && { deps: task.spec.deps }),
@@ -213,7 +216,10 @@ export interface StartPlan {
   joins: boolean;
   /** For the replace question; a Yes restarts each */
   changed: TaskChange[];
-  /** The processes that start or restart, which get a Start line: every process, when the start does not join */
+  /**
+   * The processes of this start that start or restart, which get a Start line: each of them, when
+   * the start does not join. The saved processes are not known yet
+   */
   started: Process[];
   /** The task paths that exited before this start and do not start again, which `-k` leaves out */
   endedBefore: string[];
@@ -229,6 +235,8 @@ export interface StartOptions {
   /** The variables of every process */
   env: Record<string, string>;
   mouseScrollSpeed?: number;
+  /** Gets the saved processes with a log file that this start does not name, before they start */
+  onSaved?: (saved: NamedProcess[]) => void;
 }
 
 /** What is left after the screen closed */
@@ -251,15 +259,16 @@ export interface Runner {
   runs(): boolean;
   /**
    * Sort the processes against the runner's tasks: the same command runs on, or starts again when
-   * it ended. `processesBeside` names the processes of this start beside the ones that run.
+   * it ended. `processesBeside` names the processes of this start beside the ones that run, or
+   * beside the ones of the last start, which can be saved.
    */
-  plan(processesBeside: (running: RunnerProcess[]) => Process[], cwd: string): StartPlan;
+  plan(processesBeside: (others: NamedProcess[]) => Process[], cwd: string): StartPlan;
   /**
    * Stop each runner of the directory under another title: a change of the title moves the root,
    * and the runner under the old one would keep running the same processes
    */
   stopOtherTitles(): void;
-  /** Write dekit.yaml, then start the plan's processes */
+  /** Write dekit.yaml, then start the plan's processes and the saved ones */
   start(plan: StartPlan, options: StartOptions): void;
   /** Open the console; once it closes, stop the runner unless Detach left processes running */
   attach(): Promise<AttachResult>;
@@ -311,6 +320,21 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       return undefined;
     }
   };
+  /** The processes that the last start wrote into dekit.yaml, or none when it is missing or broken */
+  const lastProcesses = (): NamedProcess[] => {
+    try {
+      const { tasks } = parseYaml(fs.readFileSync(configFile, "utf8")) as Pick<
+        DekitConfig,
+        "tasks"
+      >;
+      return Object.entries(tasks).map(([taskPath, task]) => ({
+        name: nameOf(taskPath, task),
+        taskPath,
+      }));
+    } catch {
+      return [];
+    }
+  };
   const status = (): { status?: unknown; socket?: string } | undefined => {
     const result = dekit.read(["-C", root, "runner", "status", "--json"]);
     if (result.status !== 0) return undefined;
@@ -340,8 +364,9 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
 
     plan(processesBeside, cwd) {
       const running = readTasks();
+      // dekit tells which processes Save and quit kept only once the runner runs
       const processes = processesBeside(
-        (running ?? []).filter((task) => !task.path.startsWith("@")).map(processOf),
+        running?.filter((task) => !task.path.startsWith("@")).map(processOf) ?? lastProcesses(),
       );
       const plan: StartPlan = {
         joins: running !== undefined,
@@ -386,31 +411,47 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
     },
 
     start(plan, options) {
-      const { layout, ...rest } = options;
+      const { layout, onSaved, ...rest } = options;
       const config = buildDekitConfig(plan.processes, {
         ...rest,
         cwd: layout.cwd,
         // Also with no log files, so a later start with -k finds muxad in the runner
         muxad: { cmd: muxaProgram(), cwd: root },
       });
-      if (plan.joins) config.tasks = mergeTasks(plan.runnerTasks, config.tasks);
-      const reload = ["-C", root, "reload", "--yes"];
-      const restarts = new Set(plan.changed.map(({ taskPath }) => taskPath));
-      // `up` would start again a process of an earlier start that ended, and a reload adds a new one idle
-      const startCommands = plan.joins
-        ? [
-            reload,
-            ...plan.started
-              .map(({ taskPath }) => taskPath)
-              .filter((task) => !restarts.has(task))
-              .map((task) => ["-C", root, "start", task]),
-            ...[...restarts].map((task) => ["-C", root, "restart", task]),
-          ]
-        : [["-C", root, "up"], reload];
-      for (const args of startCommands) debugLog(`Executing: ${dekitCommandLine(args)}`);
+      const change = (...command: string[]) => {
+        const args = ["-C", root, ...command];
+        debugLog(`Executing: ${dekitCommandLine(args)}`);
+        run(args);
+      };
+      const write = () => dekit.writeConfig(configFile, toYaml(config), layout);
 
-      dekit.writeConfig(configFile, toYaml(config), layout);
-      for (const args of startCommands) run(args);
+      if (plan.joins) {
+        config.tasks = mergeTasks(plan.runnerTasks, config.tasks);
+        write();
+        change("reload", "--yes");
+        // `up` would start again a process of an earlier start that ended, and a reload adds a new one idle
+        const restarts = new Set(plan.changed.map(({ taskPath }) => taskPath));
+        for (const { taskPath } of plan.started) {
+          if (!restarts.has(taskPath)) change("start", taskPath);
+        }
+        for (const taskPath of restarts) change("restart", taskPath);
+        return;
+      }
+
+      write();
+      // After Save and quit, dekit brings the saved tasks back idle and leaves dekit.yaml unread
+      change("runner", "start");
+      const held = readTasks() ?? [];
+      const saved = held.filter((task) => !(task.path in config.tasks));
+      if (saved.length > 0) {
+        // The reload removes an idle task that dekit.yaml lacks
+        config.tasks = mergeTasks(held, config.tasks);
+        write();
+        onSaved?.(saved.filter((task) => task.spec.log).map(processOf));
+      }
+      // Before `up`, because a process that runs keeps its old command until a restart
+      change("reload", "--yes");
+      change("up");
     },
 
     async attach() {

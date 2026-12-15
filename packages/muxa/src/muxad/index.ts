@@ -2,10 +2,12 @@ import * as fs from "node:fs";
 import {
   collectReports,
   logLimitsChecker,
+  type MuxadConfig,
   type MuxadReports,
   type MuxadStart,
   prepareStart,
   readKillOthers,
+  writeMuxadConfig,
 } from "./files";
 import { type MuxadRunner, watchExits } from "./kill-others";
 import { removeScreen, screenChecker, writeScreen } from "./screens";
@@ -15,7 +17,7 @@ export type { MuxadRunner } from "./kill-others";
 
 const CHECK_INTERVAL_MS = 1000;
 
-/** One start's side of the files it shares with muxad */
+/** One screen's side of the files it shares with muxad */
 export interface MuxadHandle {
   /**
    * After the screen closes: what muxad reported during this start's run. After the stop, so
@@ -26,16 +28,23 @@ export interface MuxadHandle {
   closeScreen(): void;
 }
 
+/** The handle of a start, whose saved processes are known only once the runner runs */
+export interface MuxadStartHandle extends MuxadHandle {
+  /** Limit the log files of `config` too, beside the ones of the start */
+  addLogFiles(config: MuxadConfig): void;
+}
+
 /**
  * Before dekit starts the tasks of a start, in the runner root: tell muxad about the start and its screen, remove
  * what muxad reported for an earlier one, and check the log sizes once, when a rotation loses no line
  */
-export function startMuxad(root: string, start: MuxadStart): MuxadHandle {
+export function startMuxad(root: string, start: MuxadStart): MuxadStartHandle {
   fs.mkdirSync(root, { recursive: true });
   const firstCheckError = prepareStart(root, start);
   const { screenPid } = start;
   if (screenPid !== undefined) writeScreen(root, screenPid);
   return {
+    addLogFiles: (config) => writeMuxadConfig(root, config, true),
     closeScreen: () => {
       if (screenPid !== undefined) removeScreen(root, screenPid);
     },

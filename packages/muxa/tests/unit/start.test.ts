@@ -312,6 +312,70 @@ describe("a second start", () => {
   });
 });
 
+describe("a start after Save and quit", () => {
+  it("opens a run in the log file of each saved process, and keeps the file under the size limits", async () => {
+    const { cwd, root } = projectDir();
+    fs.writeFileSync(path.join(root, "dekit.yaml"), "tasks: {}\n");
+    const logFile = (name: string) => path.join(cwd, ".muxa", "logs", `${name}.log`);
+    const dekit = scriptedDekit({
+      read: (command) => {
+        if (command !== "ls --json") return statusJson(false);
+        if (!dekit.calls.includes("runner start")) return undefined;
+        const spec = { label: "api", cmd: "echo 1", cwd, log: { file: logFile("api") } };
+        return lsJson({ path: "api", state: "idle", spec });
+      },
+    });
+    const { code } = await start(cwd, ["-c", "echo 2", "web"], dekit);
+    expect(code).toBe(0);
+    for (const name of ["web", "api"]) {
+      expect(fs.readFileSync(logFile(name), "utf8")).toMatch(/^=== muxa started .* ===\n$/);
+    }
+    const { logFiles } = JSON.parse(fs.readFileSync(path.join(root, "muxad.json"), "utf8"));
+    expect(logFiles).toEqual([logFile("web"), logFile("api")]);
+  });
+
+  /** A directory where Save and quit kept a process of each name, at the task path of the same index */
+  const savedDir = (saved: { label: string; taskPath: string }[]) => {
+    const { cwd, root } = projectDir();
+    const logDir = path.join(cwd, ".muxa", "logs");
+    const tasks = saved.map(({ label, taskPath }) => ({
+      path: taskPath,
+      state: "idle",
+      spec: { label, cmd: "echo 1", cwd, log: { file: path.join(logDir, `${taskPath}.log`) } },
+    }));
+    const byPath = Object.fromEntries(tasks.map((task) => [task.path, task.spec]));
+    fs.writeFileSync(path.join(root, "dekit.yaml"), JSON.stringify({ tasks: byPath }));
+    const dekit = scriptedDekit({
+      read: (command) => {
+        if (command !== "ls --json") return statusJson(false);
+        return dekit.calls.includes("runner start") ? lsJson(...tasks) : undefined;
+      },
+    });
+    return { cwd, root, logDir, dekit };
+  };
+
+  it("gives a new name that would share the task path of a saved process its own", async () => {
+    const { cwd, root, dekit } = savedDir([{ label: "a b", taskPath: "a_b" }]);
+    await start(cwd, ["-c", "echo 2", "a/b"], dekit);
+    const tasks = writtenConfig(dekit, root).tasks as Record<string, { label: string }>;
+    expect(Object.values(tasks).map(({ label }) => label)).toEqual(["a b", "a/b"]);
+    expect(tasks.a_b?.label).toBe("a b");
+  });
+
+  it("keeps the log file of a process listed beside a saved one of the same name", async () => {
+    const { cwd, logDir, dekit } = savedDir([
+      { label: "web", taskPath: "web" },
+      { label: "web", taskPath: "web__2_" },
+    ]);
+    await start(cwd, ["-c", "echo 2", "web"], dekit);
+    const listed = JSON.parse(fs.readFileSync(path.join(logDir, "processes.json"), "utf8"));
+    expect(listed.map(({ file }: { file: string }) => file).sort()).toEqual([
+      "web.log",
+      "web__2_.log",
+    ]);
+  });
+});
+
 describe("a Log directory muxa cannot write", () => {
   const unwritable = () => {
     const dir = projectDir();
@@ -335,7 +399,13 @@ describe("a Log directory muxa cannot write", () => {
     const dekit = stopped();
     const { code } = await start(cwd, ["-c", "echo 1", "web"], dekit, [true]);
     expect(code).toBe(0);
-    expect(dekit.calls).toEqual(["up", "reload --yes", "console", "runner status --json"]);
+    expect(dekit.calls).toEqual([
+      "runner start",
+      "reload --yes",
+      "up",
+      "console",
+      "runner status --json",
+    ]);
     expect(writtenConfig(dekit, root).tasks.web.log).toBeUndefined();
   });
 });
@@ -440,7 +510,13 @@ describe("test mode", () => {
     const dekit = scriptedDekit({ read: () => statusJson(false) });
     await start(cwd, ["-k", "-c", "echo 1", "web"], dekit, [], true);
     expect(fs.readdirSync(root)).toEqual([]);
-    expect(dekit.calls).toEqual(["up", "reload --yes", "console", "runner status --json"]);
+    expect(dekit.calls).toEqual([
+      "runner start",
+      "reload --yes",
+      "up",
+      "console",
+      "runner status --json",
+    ]);
   });
 });
 

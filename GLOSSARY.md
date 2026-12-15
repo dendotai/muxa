@@ -56,6 +56,12 @@ The process list that `muxa` shows in a terminal. Several screens can show one r
 **Detach**:
 The quit choice `d`, which closes the screen and leaves the processes running.
 
+**Save and quit**:
+The quit choice `s`, which stops every process and brings them back on the next start.
+
+**Saved process**:
+A process that Save and quit stopped, until the next start brings it back.
+
 **Open run**:
 A runner that runs. Its processes keep running after the screen closes with Detach.
 

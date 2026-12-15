@@ -262,4 +262,25 @@ describe("a second start in the same directory", () => {
       expect(runnerAt(root).runs()).toBe(false);
     },
   );
+
+  it("starts its own processes and the saved ones after Save and quit", async () => {
+    const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
+    // Lengths no other test sleeps. `dekit ls` shows a new command while the old one runs, so the
+    // test looks at the processes themselves
+    const runs = (seconds: number) => spawnSync("pgrep", ["-f", `^sleep ${seconds}$`]).status === 0;
+    const first = runInTerminal(["-c", "sleep 3661", "web", "-c", "sleep 3662", "api"], { cwd });
+    await waitUntil(() => runs(3661) && runs(3662), "web and api run", 5000);
+    first.type("q");
+    await first.waitFor(/Save and quit/);
+    first.type("s");
+    expect(await first.exited()).toBe(0);
+
+    const second = runInTerminal(["-c", "sleep 3663", "web", "-c", "sleep 3664", "other"], { cwd });
+    await waitUntil(() => runs(3664), "the new process runs", 5000);
+    await waitUntil(() => runs(3663), "web runs its new command", 5000);
+    await waitUntil(() => runs(3662), "the saved process runs", 5000);
+    expect(runs(3661)).toBe(false);
+    expect(second.output()).not.toContain("Replace it");
+    expect(await quit(second)).toBe(0);
+  });
 });

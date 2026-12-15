@@ -13,7 +13,7 @@ import { type CommandInPackage, packageCommands, type WorkspaceConfig } from "..
 import { type NamedProcess, nameProcesses } from "./names";
 
 export { type ControlRunner, controlAndWait, controlProcess, findControlTarget } from "./control";
-export { duplicateNames, findProcess, possibleTaskPaths } from "./names";
+export { duplicateNames, findProcess, type NamedProcess, possibleTaskPaths } from "./names";
 
 /** A process as muxa starts it: one task of dekit.yaml */
 export interface Process {
