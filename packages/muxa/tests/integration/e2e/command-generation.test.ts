@@ -50,7 +50,7 @@ describe("E2E: Command Generation and Validation", () => {
     it("should validate script commands exist", async () => {
       const result = await runMuxa(["-s", "backend", "nonexistent"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);
@@ -60,7 +60,7 @@ describe("E2E: Command Generation and Validation", () => {
     it("should validate workspace exists", async () => {
       const result = await runMuxa(["-s", "nonexistent", "test"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);
@@ -70,7 +70,7 @@ describe("E2E: Command Generation and Validation", () => {
     it("should handle duplicate process names", async () => {
       const result = await runMuxa(["-c", "echo test", "same", "-c", "echo test2", "same"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       // Should either fail or warn about duplicates
@@ -96,7 +96,7 @@ describe("E2E: Command Generation and Validation", () => {
         ],
         {
           cwd: fixtureDir,
-          env: { MUXA_TEST_MODE: "true" },
+          env: { MUXA_TEST_MODE: "1" },
         },
       );
 
@@ -113,7 +113,7 @@ describe("E2E: Command Generation and Validation", () => {
     it("should show help", async () => {
       const result = await runMuxa(["--help"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -126,7 +126,7 @@ describe("E2E: Command Generation and Validation", () => {
     it("should show version", async () => {
       const result = await runMuxa(["--version"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -138,7 +138,7 @@ describe("E2E: Command Generation and Validation", () => {
     it("should list workspaces", async () => {
       const result = await runMuxa(["workspaces"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -153,7 +153,7 @@ describe("E2E: Command Generation and Validation", () => {
     it("should detect nested execution", async () => {
       const result = await runMuxa(["-c", "echo test"], {
         cwd: fixtureDir,
-        env: { MUXA_RUNNING: "1", MUXA_TEST_MODE: "true" },
+        env: { MUXA_RUNNING: "1", MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);

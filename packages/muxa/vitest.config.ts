@@ -22,6 +22,6 @@ export default defineConfig({
     // Each worker keeps its module cache across files: the fastest setting that passed every run
     isolate: false,
     // Test mode prints what muxa would start in place of starting dekit
-    env: { MUXA_TEST_MODE: "true" },
+    env: { MUXA_TEST_MODE: "1" },
   },
 });

@@ -92,7 +92,7 @@ function commandContext(): CommandContext {
     output: console,
     interactive: process.stdin.isTTY === true,
     dekit: realDekit(),
-    testMode: process.env.MUXA_TEST_MODE === "true",
+    testMode: Boolean(process.env.MUXA_TEST_MODE),
   };
 }
 

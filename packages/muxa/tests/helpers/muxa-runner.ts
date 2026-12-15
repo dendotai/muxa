@@ -26,8 +26,8 @@ export function runMuxa(
     const timeout = options?.timeout || DEFAULT_TIMEOUT;
     // Always ensure MUXA_TEST_MODE is set
     const env = options?.env
-      ? { ...process.env, ...options.env, MUXA_TEST_MODE: "true" }
-      : { ...process.env, MUXA_TEST_MODE: "true" };
+      ? { ...process.env, ...options.env, MUXA_TEST_MODE: "1" }
+      : { ...process.env, MUXA_TEST_MODE: "1" };
 
     const proc = spawn(muxaRuntime, [muxaPath, ...args], {
       env,

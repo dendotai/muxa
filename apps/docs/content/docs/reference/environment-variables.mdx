@@ -26,29 +26,23 @@ DEBUG=app:* muxa -c 'npm run dev' app
 
 | Variable          | Effect |
 | ----------------- | ------ |
-| `MUXA_DEBUG`      | With any value, muxa prints what it finds and does on stderr. |
-| `MUXA_TEST_MODE`  | With `true`, muxa prints what it would start, and starts nothing. |
+| `MUXA_DEBUG`      | With `1`, muxa prints [what it finds and runs](#debugging). |
 | `XDG_STATE_HOME`  | The directory for muxa's [log directory list](/reference/log-files#log-directory-list), and for its files in a directory without a project file. The default is `~/.local/state`. Use an absolute path. |
 | `XDG_CONFIG_HOME` | The directory of [`muxa/settings.json`](/reference/settings#where-muxa-reads-them). The default is `~/.config`. Use an absolute path. |
 | `PATH`            | muxa looks here for the [package manager](/reference/cli#package-manager). |
 
 ## Debugging
 
-To see how muxa reads your command without starting it, set both variables:
+To see what muxa finds and runs, set `MUXA_DEBUG`:
 
 ```bash
-MUXA_DEBUG=1 MUXA_TEST_MODE=true muxa -s frontend dev
+MUXA_DEBUG=1 muxa -s frontend dev
 ```
 
-The output shows the package manager, and the command and directory of each process:
+muxa prints these lines before it opens the screen. You can read them after you quit:
 
 ```text
 [muxa debug] Found 5 workspace packages
 [muxa debug] Detected package manager: npm
-...
-  "frontend_dev":
-    "label": "frontend:dev"
-    "cmd": "npm run dev"
-    "cwd": "/path/to/apps/frontend"
 ...
 ```
