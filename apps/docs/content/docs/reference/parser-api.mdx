@@ -18,8 +18,8 @@ const result = parseArguments(words.slice(1));
 | ----------------- | ---------- |
 | `shellWords`      | Splits a command into words the way a shell does. It handles quotes, but doesn't expand variables or globs. |
 | `parseArguments`  | Takes the arguments after `muxa` and returns a `ParseResult`. Throws a `ParseError` if muxa would reject them. |
-| `ParseResult`     | What muxa would do. Its `kind` is `start` (a `StartCommand`), `verb` (`logs`, `restart`, `stop`, or `start` for one process), `help`, `version`, `workspaces`, `clean`, or `migrate`. |
-| `StartCommand`    | The processes to start, as `ParsedCommand` values, and whether [`-k`](/reference/cli#kill-others) is on. |
+| `ParseResult`     | What muxa would do. Its `kind` is `start` (a `StartCommand`), `verb` (`logs`, `restart`, `stop`, or `start` for one process), `help`, `version`, `workspaces`, `clean`, or `migrate`. No arguments give `help` too, although `muxa` opens the screen if processes are running. |
+| `StartCommand`    | The processes to start, as `ParsedCommand` values, and whether [`-k`](/reference/cli#kill-others) and [`--dry-run`](/reference/cli#dry-run) are on. |
 | `ParsedCommand`   | One process: a `PlainCommand`, `ScriptCommand`, `PackageCommand`, `ComposeCommand`, or `ImageCommand`. Each has a `type`, and optionally a `name`, `deps` (from `--dep`), and a `ready` check (from `--ready`). |
 | `ReadyCheck`      | A `--ready` check. `readyCheckText` turns it back into text. |
 | `typedCommand`    | Turns a command back into the text a user typed. Takes a string, or an array such as `["sh", "-c", "npm test"]`. |
