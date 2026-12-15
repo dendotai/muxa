@@ -1,0 +1,119 @@
+---
+title: Your first run
+description: Install muxa and run three processes in one screen
+---
+
+# Your first run
+
+You need Node.js 22.17 or later, on macOS or Linux.
+
+## Install muxa
+
+Install muxa globally, because the tutorial runs outside a project:
+
+```bash
+npm install -g @den-ai/muxa
+```
+
+Check that your shell finds it:
+
+```bash
+muxa --version
+```
+
+If you get `command not found`, see [Install muxa](/guides/installation#the-shell-does-not-find-muxa).
+
+If you don't want a global install, skip it and type this wherever the tutorial says `muxa`:
+
+```bash
+npx @den-ai/muxa
+```
+
+## Create three programs
+
+Paste this into your terminal. It creates a directory with three small programs: `api` is a server, `web` is a server that calls `api`, and `jobs` prints a line every two seconds.
+
+```bash
+mkdir muxa-tutorial && cd muxa-tutorial
+
+cat > api.js <<'END'
+require("node:http")
+  .createServer((request, response) => {
+    console.log(`GET ${request.url}`);
+    response.end("3 products\n");
+  })
+  .listen(4000, () => console.log("api listening on http://localhost:4000"));
+END
+
+cat > web.js <<'END'
+require("node:http")
+  .createServer(async (request, response) => {
+    const products = await fetch("http://localhost:4000/products").then((r) => r.text());
+    response.end(`shop: ${products}`);
+  })
+  .listen(4001, () => console.log("web listening on http://localhost:4001"));
+END
+
+cat > jobs.js <<'END'
+let job = 0;
+setInterval(() => console.log(`job ${++job} done`), 2000);
+END
+```
+
+## Start them
+
+Pass each command with [`-c`](/reference/cli#command), followed by a name for its tab:
+
+```bash
+muxa -c 'node api.js' api -c 'node web.js' web -c 'node jobs.js' jobs
+```
+
+The muxa screen opens with `api`, `web`, and `jobs` in the process list on the left. On the right is the output of the selected process: `api listening on http://localhost:4000`.
+
+## Move between the processes
+
+1. Press `j` to select `web`.
+2. Press `j` again to select `jobs`. A new line appears every two seconds.
+3. Press `k` to go back up.
+
+You can also click a name to select it. See [Keys](/reference/keys) for the rest.
+
+## Type into a process
+
+To answer a prompt or use a tool's own shortcuts, such as Vite's, click the output. Every key except `Ctrl+A` now goes to the process, including `q` and `r`.
+
+To get back to the process list, press `Ctrl+A`, then `Tab`. The same keys switch to the output again.
+
+## Restart one process
+
+1. Open http://localhost:4001 in a browser. It shows `shop: 3 products`.
+2. Select `api` in muxa. Its output shows `GET /products`, the request from `web`.
+3. Press `r`. `api` restarts and prints `api listening on http://localhost:4000` again.
+
+`web` and `jobs` keep running.
+
+## Read a process's output from another terminal
+
+Open a second terminal in the `muxa-tutorial` directory and print the output of `jobs` with [`muxa logs`](/reference/cli#logs):
+
+```bash
+muxa logs jobs
+```
+
+Add [`-f`](/reference/cli#follow) to keep following the output, and press `Ctrl+C` to stop:
+
+```bash
+muxa logs jobs -f
+```
+
+`muxa logs` still works after you quit muxa.
+
+## Quit
+
+In the muxa screen, press `q` to open the quit menu, then `x`. muxa stops all three processes and exits.
+
+## Next steps
+
+- [Run workspace scripts in a monorepo](/guides/workspace-scripts)
+- [Start processes in order](/guides/start-order)
+- [Restart, stop, and start one process](/guides/restart-stop-start)

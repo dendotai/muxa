@@ -1,7 +1,7 @@
 // Command line argument parser for muxa
 
-import { type OptionName, optionOf } from "./options";
-import { quotedWord, shellWords, shellWrapped } from "./shell";
+import { type OptionName, optionOf } from "./options.js";
+import { quotedWord, shellWords, shellWrapped } from "./shell.js";
 
 /** The one check of a task's `ready`, as `dekit help config/tasks` lists them, less `sd_notify` */
 export type ReadyCheck =
@@ -94,6 +94,8 @@ export interface StartCommand {
   commands: ParsedCommand[];
   /** When one process exits, muxa stops every process (`-k`) */
   killOthers: boolean;
+  /** Print what would start, and start nothing */
+  dryRun: boolean;
 }
 
 /** The one command a command line gives, chosen by its first word */
@@ -188,9 +190,9 @@ export function parseArguments(argv: string[]): ParseResult {
   return start.commands.length > 0 ? start : { kind: "help" };
 }
 
-/** A command line with no reserved first word: its processes and `-k` */
+/** A command line with no reserved first word: its processes, `-k` and `--dry-run` */
 function parseProcesses(argv: string[]): StartCommand {
-  const result: StartCommand = { kind: "start", commands: [], killOthers: false };
+  const result: StartCommand = { kind: "start", commands: [], killOthers: false, dryRun: false };
 
   let i = 0;
   let inAdvancedMode = false;
@@ -213,6 +215,12 @@ function parseProcesses(argv: string[]): StartCommand {
 
     if (option === "--kill-others") {
       result.killOthers = true;
+      i++;
+      continue;
+    }
+
+    if (option === "--dry-run") {
+      result.dryRun = true;
       i++;
       continue;
     }
@@ -292,6 +300,9 @@ function parseProcesses(argv: string[]): StartCommand {
   if (result.killOthers && result.commands.length === 0) {
     throw new ParseError("-k needs at least one process to run");
   }
+  if (result.dryRun && result.commands.length === 0) {
+    throw new ParseError("--dry-run needs at least one process to run");
+  }
 
   return result;
 }
@@ -367,14 +378,29 @@ export function readyCheckText(check: ReadyCheck): string {
   return `file:${check.file}`;
 }
 
-/** A `--ready` value, in the forms of dekit's ready checks (`dekit help config/tasks`) */
+/** The server of a `tcp` ready check; with no host, `localhost` */
+export interface TcpTarget {
+  host?: string;
+  port: number;
+}
+
+/** `<port>`, `<host>:<port>` or `[<IPv6 address>]:<port>`, or undefined for any other text */
+export function tcpTarget(text: string): TcpTarget | undefined {
+  const [, ipv6, name, digits] = /^(?:(?:\[([^\]]+)\]|([^:[\]]+)):)?(\d+)$/.exec(text) ?? [];
+  const port = Number(digits);
+  if (!(port >= 1 && port <= 65535)) return undefined;
+  const host = ipv6 ?? name;
+  return { ...(host && { host }), port };
+}
+
+/** A `--ready` value, in the forms that the error below lists */
 function parseReadyCheck(value: string): ReadyCheck {
   if (value.startsWith("http://") && value !== "http://") return { http: value };
   const separator = value.indexOf(":");
   const kind = value.slice(0, separator);
   const rest = value.slice(separator + 1);
   if (separator > 0 && rest) {
-    if (kind === "tcp") return { tcp: rest };
+    if (kind === "tcp" && tcpTarget(rest)) return { tcp: rest };
     if (kind === "log") return { log: rest };
     if (kind === "cmd") return { cmd: rest };
     if (kind === "file") return { file: rest };

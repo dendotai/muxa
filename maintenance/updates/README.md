@@ -13,6 +13,7 @@ Each update PR runs every check in `.github/workflows/ci.yml` on the new version
 - Every dependency stays at an exact version (`:pinAllExceptPeerDependencies`), so what runs is what the PR tested.
 - Every `uses:` keeps its full commit SHA, and Renovate updates the SHA and the `# vX.Y.Z` comment together.
 - Every update, majors included, arrives in one PR a week (`group:all`), so a week's updates take one check run and one merge. Separate PRs all change `package.json`, `bun.lock` or a workflow, so the merge of one puts the others in conflict, and each PR after the first runs its checks two times. A major that needs a code change holds back the other updates until its fix is in the PR ("An update PR with hand commits" below).
+- Renovate proposes a version only once it is 5 days old (`minimumReleaseAge`), so malware scanners get time to flag a bad release and npm's 72-hour unpublish window has closed. A `[SECURITY]` update skips the wait, because Renovate's `vulnerabilityAlerts` defaults set `minimumReleaseAge` to null. Own packages (`@den-ai/**`) skip it too: they publish from their own CI through npm trusted publishing, so a stolen npm token cannot publish them.
 - Renovate keeps no Dependency Dashboard issue (`dependencyDashboard` off).
 - Bun's version is `packageManager` in the root `package.json`. `oven-sh/setup-bun` reads it in every workflow, and Renovate bumps it like a dependency.
 - Node's version is `.node-version`. `actions/setup-node` reads it in every workflow, and Renovate bumps it.
@@ -20,6 +21,7 @@ Each update PR runs every check in `.github/workflows/ci.yml` on the new version
 - A rule keeps the matrix's oldest Node on its major (`allowedVersions: "<23"`), so the run keeps testing what `engines.node` promises. A release that raises `engines.node` moves that line and that rule together.
 - Every update PR that bumps `wrangler` or `@cloudflare/vite-plugin` runs `maintenance/updates/compatibility-date.mjs`, which writes the date of the `workerd` version in `bun.lock` into `compatibility_date` in `apps/docs/wrangler.jsonc` (`1.20260625.1` → `2026-06-25`). Local `wrangler` falls back to the newest date its runtime supports, so this keeps prod on the date the PR's checks ran. A hand bump of either package that leaves the date behind is fixed by the next update PR. Renovate runs only the commands that `RENOVATE_ALLOWED_COMMANDS` in `.github/workflows/renovate.yml` matches, so a new task command adds its pattern there.
 - `semantic-release` runs through `npx`, outside `package.json`, so a rule finds `semantic-release@<version>` in the workflows and bumps every line together. The `semantic-release-dry-run` job in `ci.yml` runs that version with `--dry-run` on each PR, so a version that cannot load the release config fails its update PR, not the next release.
+- lychee comes as its author's prebuilt binary from its GitHub release, outside any package manager, so a rule reads `LYCHEE_VERSION` in `e2e.yml` and bumps it from the `lychee-v<version>` release tags. The bump changes `e2e.yml`, so its update PR runs the `links` job on the new version.
 
 ## The weekly PR across runs
 
@@ -53,7 +55,7 @@ Renovate keeps no record of the updates it proposed: each run proposes the newes
 
 ## Exact pins
 
-Every `dependencies` and `devDependencies` entry is an exact version. `@den-ai/muxa` is published to npm with one dependency, `@dekit/cli`: its build bundles every other package it runs, so an exact version forces no copy of those on its users, and the exact `@dekit/cli` gives its users the dekit version that muxa's tests ran on.
+Every `dependencies` and `devDependencies` entry is an exact version. `@den-ai/muxa` ships one runtime dependency, `@dekit/cli`, and bundles the rest ([docs/agents/implementation.md](../../docs/agents/implementation.md#dependencies)), so an exact version forces no copy of a bundled package on its users, and the exact `@dekit/cli` gives them the dekit version that muxa's tests ran on.
 
 ## Version pins with no update job
 

@@ -34,10 +34,6 @@ export function formatError(error: unknown): string {
   return String(error);
 }
 
-export function listText(items: string[]): string {
-  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-}
-
 /** The directory of an XDG variable; the XDG spec has programs ignore a relative one */
 export function xdgHome(value: string | undefined, defaultInHome: string): string {
   return value && path.isAbsolute(value) ? value : path.join(os.homedir(), defaultInHome);

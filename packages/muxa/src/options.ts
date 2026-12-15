@@ -16,71 +16,74 @@ const OPTION_ROWS = [
     long: "--command",
     short: "-c",
     argument: "<command> [name]",
-    description: "Run arbitrary command",
+    description: "Run any command",
     group: "adds-process",
   },
   {
     long: "--script",
     short: "-s",
     argument: "<package> <script> [name]",
-    description: "Run package.json script in workspace",
+    description: "Run a script from a package's package.json",
     group: "adds-process",
   },
   {
     long: "--workspace",
     short: "-w",
     argument: "<package> <command> [name]",
-    description: "Run command in workspace directory",
+    description: "Run any command in a package's directory",
     group: "adds-process",
   },
   {
     long: "--docker-compose",
     short: "-d",
     argument: "<service> [name]",
-    description: "Run a service of the directory's Docker Compose file, and the services it needs",
+    description: "Run a service from the Docker Compose file, with the services it depends on",
     group: "adds-process",
   },
   {
     long: "--image",
     short: "-i",
     argument: "[KEY=value ...] <image> [name]",
-    description: "Run a Docker image, with its ports on 127.0.0.1 and its data kept between runs",
+    description:
+      "Run a Docker image. Publishes its ports on 127.0.0.1 and keeps its data between runs",
     group: "adds-process",
   },
-  {
-    long: "--kill-others",
-    short: "-k",
-    description: "When one process exits, stop every process and exit with its code",
-    group: "adds-process",
-  },
+
   {
     long: "--dep",
     argument: "<tab name>",
-    description: "Start after that process is ready; it starts too. Give it once per process",
+    description: "Start once that process is ready. Repeat it to wait for several",
     group: "of-process",
   },
   {
     long: "--ready",
     argument: "<check>",
     description:
-      "When this process is ready: tcp:<port>, http://<url>, log:<text>, cmd:<command>, or file:<path>. With none, once it starts",
+      "When this process counts as ready: tcp:<port>, http://<url>, log:<text>, cmd:<command>, or file:<path>. Default: as soon as it starts",
     group: "of-process",
+  },
+  {
+    long: "--kill-others",
+    short: "-k",
+    description: "When one process exits, stop the others and exit with its code",
+    group: "other",
   },
   {
     long: "--follow",
     short: "-f",
-    description: "With logs: print new output until Ctrl-C",
+    description: "With logs: keep printing new output until Ctrl+C",
     group: "other",
   },
   {
     long: "--dry-run",
-    description: "With migrate: list the scripts and change nothing",
+    description:
+      "Show what the command would start, without starting it. With migrate: only list the scripts",
     group: "other",
   },
   {
     long: "--yes",
     short: "-y",
-    description: "With clean: delete with no question; with migrate: replace with no question",
+    description: "With clean and migrate: skip the confirmation",
     group: "other",
   },
   { long: "--help", short: "-h", description: "Show help", group: "other" },
@@ -109,7 +112,7 @@ export const optionOf = (word: string): OptionName | undefined => OPTION_OF_WORD
 /** `--help` lists the groups in this order */
 const GROUP_HEADINGS: [MuxaOption["group"], string][] = [
   ["adds-process", "Options:"],
-  ["of-process", "Options of the process before them:"],
+  ["of-process", "Options for the preceding process:"],
   ["other", "Other options:"],
 ];
 

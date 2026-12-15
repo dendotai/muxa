@@ -1,0 +1,61 @@
+---
+title: Log files
+description: Where muxa saves each process's output, and how big the files get
+---
+
+# Log files
+
+muxa saves everything a process prints to a file. [`muxa logs`](/reference/cli#logs) reads it back, even after you quit muxa.
+
+## Where they go
+
+| If the current directory                           | Log directory                                                  |
+| -------------------------------------------------- | -------------------------------------------------------------- |
+| has a `package.json`, `deno.json`, or `deno.jsonc` | `.muxa/logs/` in that directory                                |
+| has none of them                                   | `~/.local/state/muxa/logs/<directory path>/`, or under `$XDG_STATE_HOME` |
+
+`.muxa/` contains its own `.gitignore`, so you don't need to add it to yours.
+
+`<directory path>` is the full path with `_` instead of `/`, plus 8 characters that keep it unique: `Users_me_Downloads-60946cae` for `/Users/me/Downloads`.
+
+## File names
+
+Each file is named after the process's [tab name](/reference/cli#tab-names): `web` writes to `web.log`.
+
+- Characters other than `A-Z`, `a-z`, `0-9`, `-`, `_`, and `.` become `_`, so `backend:dev` writes to `backend_dev.log`.
+- Leading and trailing dots and a trailing `.log` are removed, so `.web` and `web.log` both become `web`.
+- Names are cut at 200 characters.
+
+If two names end up the same, muxa adds a suffix to one of them: with both `.web` and `web`, `.web` writes to `web-oyv.log`. You still use the tab name with `muxa logs`.
+
+`processes.json` in the log directory maps each process to its file.
+
+## Start line
+
+When a command such as `muxa -s web dev` starts a process, muxa first writes a line with your local time to its file:
+
+```text
+=== muxa started 2026-01-31 09:30:00+01:00 ===
+```
+
+`muxa logs` prints what comes after the last of these lines. Restarting a process from the screen or with `muxa restart` doesn't add one, so you still see the output from before the restart.
+
+## Size limits
+
+Two settings cap the log files: [`logs.maxSizePerProcess`](/reference/settings#logsmaxsizeperprocess) and [`logs.maxSizeTotal`](/reference/settings#logsmaxsizetotal). muxa checks them once a second.
+
+**Per process.** A process has up to two files: `web.log` with the latest output, and `web.log.1` with the output before that. When `web.log` reaches half of `maxSizePerProcess` (or half of `maxSizeTotal`, if that is smaller), it replaces `web.log.1` and starts over. `muxa logs web` reads both.
+
+**In total.** When all the files together reach `maxSizeTotal`, muxa frees space in this order:
+
+1. Files of processes that aren't in the process list anymore, oldest first
+2. `.log.1` files, starting with the process that has the most output
+3. `.log` files, largest first
+
+A process that prints nonstop can lose a few lines when its file starts over.
+
+If muxa can't enforce the limits, for example because the disk is full, your processes keep running and muxa warns you after you quit. If it can't write log files at all, it asks `Continue without log files?` before it starts.
+
+## Log directory list [#log-directory-list]
+
+muxa remembers every log directory in `~/.local/state/muxa/log-directories` (or `$XDG_STATE_HOME/muxa/log-directories`), so that [`muxa clean`](/reference/cli#clean) can find them all.

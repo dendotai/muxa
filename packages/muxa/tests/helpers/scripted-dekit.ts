@@ -11,8 +11,8 @@ export interface ScriptedDekit extends Dekit {
 interface Script {
   /** The output of a command that reads; undefined fails it */
   read?: (command: string) => string | undefined;
-  /** The error a command that changes something fails with; undefined succeeds */
-  fail?: (command: string) => string | undefined;
+  /** How a command that changes something fails: its stderr, with status 1, or its result; undefined succeeds */
+  fail?: (command: string) => string | DekitResult | undefined;
   /** What the console does before it exits, such as a signal to muxa */
   onAttach?: () => void;
   /** How the console ends; by default with code 0 */
@@ -42,7 +42,8 @@ export function scriptedDekit({ read, fail, onAttach, exit }: Script = {}): Scri
     run(args) {
       const command = record(args);
       const error = fail?.(command);
-      return error === undefined ? ok("") : failed(error);
+      if (error === undefined) return ok("");
+      return typeof error === "string" ? failed(error) : error;
     },
     spawn(args) {
       record(args);

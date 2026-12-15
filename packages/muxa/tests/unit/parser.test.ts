@@ -140,6 +140,7 @@ describe("Parser", () => {
         kind: "start",
         commands: [{ command: "cmd1", type: "command" }],
         killOthers: false,
+        dryRun: false,
       });
     });
 
@@ -393,6 +394,7 @@ describe("--dep and --ready", () => {
   it("reads each form of a ready check", () => {
     const readyOf = (check: string) => parseStart(["-c", "x", "--ready", check]).commands[0]?.ready;
     expect(readyOf("tcp:db:5432")).toEqual({ tcp: "db:5432" });
+    expect(readyOf("tcp:[::1]:5432")).toEqual({ tcp: "[::1]:5432" });
     expect(readyOf("log:Listening on: 3000")).toEqual({ log: "Listening on: 3000" });
     expect(readyOf("cmd:pg_isready -h localhost")).toEqual({ cmd: "pg_isready -h localhost" });
     expect(readyOf("file:tmp/ready")).toEqual({ file: "tmp/ready" });
@@ -412,6 +414,15 @@ describe("--dep and --ready", () => {
       "Unknown ready check 'https://localhost'",
     );
   });
+
+  it.each(["db", "0", "65536", "db:", "::1:5432"])(
+    "rejects tcp:%s, which names no port",
+    (target) => {
+      expect(() => parseArguments(["-c", "x", "--ready", `tcp:${target}`])).toThrow(
+        `Unknown ready check 'tcp:${target}'. Use tcp:<port>`,
+      );
+    },
+  );
 
   it("needs a value", () => {
     expect(() => parseArguments(["-c", "x", "--dep"])).toThrow("Option --dep requires a tab name");
@@ -507,8 +518,32 @@ describe("--help and --version", () => {
   });
 });
 
-describe("--yes and --dry-run", () => {
-  it("stop a call that runs processes", () => {
+describe("--dry-run of a start", () => {
+  it("is read before, between, and after the processes, in both modes", () => {
+    for (const args of [
+      ["--dry-run", "cmd1", "cmd2"],
+      ["cmd1", "--dry-run", "cmd2"],
+      ["-c", "cmd1", "-c", "cmd2", "--dry-run"],
+    ]) {
+      const result = parseStart(args);
+      expect(result.dryRun).toBe(true);
+      expect(result.commands.map((command) => "command" in command && command.command)).toEqual([
+        "cmd1",
+        "cmd2",
+      ]);
+    }
+    expect(parseStart(["cmd1"]).dryRun).toBe(false);
+  });
+
+  it("needs a process", () => {
+    expect(() => parseArguments(["--dry-run"])).toThrow(
+      "--dry-run needs at least one process to run",
+    );
+  });
+});
+
+describe("--yes", () => {
+  it("stops a call that runs processes", () => {
     for (const flag of ["--yes", "-y"]) {
       expect(() => parseArguments(["npm run dev", flag])).toThrow(
         `Option ${flag} works only with muxa migrate and muxa clean`,
@@ -517,9 +552,6 @@ describe("--yes and --dry-run", () => {
         `Option ${flag} works only with muxa migrate and muxa clean`,
       );
     }
-    expect(() => parseArguments(["--dry-run", "npm run dev"])).toThrow(
-      "Option --dry-run works only with muxa migrate",
-    );
   });
 });
 

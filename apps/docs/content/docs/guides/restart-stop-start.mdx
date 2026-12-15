@@ -1,0 +1,52 @@
+---
+title: Restart, stop, and start one process
+description: Control a single process from the muxa screen or from another terminal
+---
+
+# Restart, stop, and start one process
+
+The other processes keep running, unless they wait for this one with [`--dep`](/reference/cli#dep). If `api` waits for `db`:
+
+- When you restart `db`, `api` restarts too.
+- When you stop `db` while `api` runs, both start again. To keep `db` stopped, stop `api` first.
+
+## From the muxa screen
+
+Select the process in the list, then press:
+
+- `r` to restart it
+- `x` to stop it (its output stays on screen)
+- `s` to start it again
+
+See [Keys](/reference/keys#process-list) for the rest.
+
+## From another terminal
+
+Say you started muxa with:
+
+<CommandExplainer command="muxa -s api dev api -s web dev web" />
+
+In another terminal in the same directory, use [`restart`, `stop`, or `start`](/reference/cli#restart-stop-start):
+
+```bash
+muxa restart api
+muxa stop api
+muxa start api
+```
+
+You can use them in scripts. They still work after you [detach](/reference/keys#quit-menu) and close the screen.
+
+Each command returns once the process has restarted, stopped, or started, and prints a line such as `Restarted api`. If that takes more than 30 seconds, it fails with an error.
+
+`muxa stop db` also fails if a running process needs `db`, because `db` then starts again.
+
+If `api` has to wait for `db`, `muxa start api` prints `api waits for db` in the meantime.
+
+## A process without a name
+
+Use its command instead:
+
+```bash
+muxa 'npm run dev'
+muxa restart 'npm run dev'
+```

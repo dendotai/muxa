@@ -4,10 +4,10 @@ import { type DirLayout, fileKey } from "../dir-layout";
 import { findProcess, possibleTaskPaths } from "../processes";
 import { listLogFiles, logFileExists, readProcesses, taskLogFile } from "./files";
 
-export { startRun } from "./files";
+export { type StartedProcess, startRun } from "./files";
 export { logLimitsCheck } from "./limits";
 export { type CurrentRun, readCurrentRun } from "./read";
-export { openStartLogFiles, type StartLogFiles } from "./start";
+export { openStartLogFiles, type StartLogFiles, unwrittenStartLogFiles } from "./start";
 
 /**
  * The full path of the log file of the process with this name, or with this command and no name,

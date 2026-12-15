@@ -1,0 +1,79 @@
+---
+title: Run a database as a process
+description: Run Docker Compose services with -d and Docker images with -i, beside your other processes
+---
+
+# Run a database as a process
+
+A database in Docker can run alongside your app, with its own tab and log file. Docker has to be running. Use:
+
+- [`-d`](/reference/cli#docker-compose) for a service from your Compose file
+- [`-i`](/reference/cli#image) for an image, without a Compose file
+
+## A service from your Compose file
+
+Say the directory you run muxa from has this `compose.yaml`:
+
+```yaml
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+```
+
+Start the service together with your app:
+
+<CommandExplainer command="muxa -d postgres db -s api dev api" />
+
+If `postgres` depends on another service, muxa starts that one too, in its own tab.
+
+## An image without a Compose file
+
+Environment variables go before the image:
+
+```bash
+muxa -i POSTGRES_PASSWORD=password postgres:16 -s api dev api
+```
+
+The tab is named `postgres`, and the database listens on `127.0.0.1:5432`. A [Docker volume](/reference/cli#image) keeps its data between runs. Its name includes the tab name, so if you rename the tab, the database starts empty.
+
+## Start your app when the database is ready
+
+`api` can [wait](/guides/start-order) until the database accepts connections.
+
+For a Compose service, add a healthcheck to the service in `compose.yaml`:
+
+```yaml
+    healthcheck:
+      test: pg_isready -h localhost -U postgres
+      interval: 1s
+      retries: 30
+```
+
+`--dep` then waits until Docker reports the service healthy:
+
+```bash
+muxa -d postgres db -s api dev api --dep db
+```
+
+Keep `-h localhost`: without it, the check can pass while Postgres is still setting up a new database.
+
+An image has no Compose file, so give it a check with [`--ready`](/reference/cli#ready):
+
+```bash
+muxa -i POSTGRES_PASSWORD=password postgres:16 db --ready tcp:5432 \
+     -s api dev api --dep db
+```
+
+## Read the database's output
+
+In another terminal in the same directory:
+
+```bash
+muxa logs db
+```
+
+See [Limitations](/reference/limitations) for what doesn't work with Compose services and images.

@@ -1,16 +1,14 @@
 {
-  "title": "Documentation",
+  "title": "muxa",
   "pages": [
     "index",
-    "---Getting Started---",
-    "installation",
-    "getting-started",
-    "usage",
+    "---Tutorial---",
+    "tutorial",
+    "---How-to guides---",
+    "...guides",
     "---Reference---",
-    "cli-reference",
-    "configuration",
-    "---Learn More---",
-    "architecture",
-    "comparison"
+    "...reference",
+    "---Explanation---",
+    "...explanation"
   ]
 }

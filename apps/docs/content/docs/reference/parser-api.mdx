@@ -1,0 +1,30 @@
+---
+title: Parser API
+description: Parse muxa commands in your own code with @den-ai/muxa/parser
+---
+
+# Parser API
+
+`@den-ai/muxa/parser` is the parser muxa itself uses, for tools that read or display muxa commands. It never runs them.
+
+```ts
+import { parseArguments, shellWords } from "@den-ai/muxa/parser";
+
+const words = shellWords("muxa -s api dev -c 'docker compose up postgres' db");
+const result = parseArguments(words.slice(1));
+```
+
+| Export            | What it is |
+| ----------------- | ---------- |
+| `shellWords`      | Splits a command into words the way a shell does. It handles quotes, but doesn't expand variables or globs. |
+| `parseArguments`  | Takes the arguments after `muxa` and returns a `ParseResult`. Throws a `ParseError` if muxa would reject them. |
+| `ParseResult`     | What muxa would do. Its `kind` is `start` (a `StartCommand`), `verb` (`logs`, `restart`, `stop`, or `start` for one process), `help`, `version`, `workspaces`, `clean`, or `migrate`. No arguments give `help` too, although `muxa` opens the screen if processes are running. |
+| `StartCommand`    | The processes to start, as `ParsedCommand` values, and whether [`-k`](/reference/cli#kill-others) and [`--dry-run`](/reference/cli#dry-run) are on. |
+| `ParsedCommand`   | One process: a `PlainCommand`, `ScriptCommand`, `PackageCommand`, `ComposeCommand`, or `ImageCommand`. Each has a `type`, and optionally a `name`, `deps` (from `--dep`), and a `ready` check (from `--ready`). |
+| `ReadyCheck`      | A `--ready` check. `readyCheckText` turns it back into text. |
+| `typedCommand`    | Turns a command back into the text a user typed. Takes a string, or an array such as `["sh", "-c", "npm test"]`. |
+| `imageTabName`    | The default tab name for a Docker image: `postgres` for `postgres:16`. |
+| `dependencyError` | Checks the [`--dep`](/reference/cli#dep) names of a list of processes. Returns the error muxa would print, or `undefined`. |
+| `OPTIONS`         | Every muxa option, with `long`, `short`, `argument`, `description`, and `group`. `MuxaOption` is the type of one option, and `OptionName` the type of its long name. |
+
+The API follows semver: a breaking change to its types means a major release.

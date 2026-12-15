@@ -1,0 +1,12 @@
+{
+  "title": "How-to guides",
+  "pages": [
+    "installation",
+    "workspace-scripts",
+    "start-order",
+    "docker",
+    "logs-for-agents",
+    "second-muxa",
+    "restart-stop-start"
+  ]
+}

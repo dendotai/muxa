@@ -1,0 +1,57 @@
+---
+title: Give a coding agent your processes' output
+description: Let a coding agent read each process's output and restart processes
+---
+
+# Give a coding agent your processes' output
+
+A coding agent such as Claude Code can read what your processes print with [`muxa logs`](/reference/cli#logs), while muxa is running and after you quit it.
+
+## Tell the agent about `muxa logs`
+
+The first time you start muxa in a project, it asks:
+
+```text
+Add a line about `muxa logs` to CLAUDE.md? (y/N)
+```
+
+Press `y`, and muxa [adds a line](/reference/cli#claude-md-line) to the end of `CLAUDE.md`, which Claude Code reads at the start of every session. For other agents, copy that line into the file they read, such as `AGENTS.md`:
+
+```text
+For a process's output under muxa, run `muxa logs <process>`.
+```
+
+muxa doesn't ask if `CLAUDE.md` or `AGENTS.md` already mentions `muxa logs`.
+
+## Let the agent read a process
+
+Short names make the commands easier for the agent to guess:
+
+<CommandExplainer command="muxa -s api dev api -s web dev web" />
+
+In the same directory, the agent can now run:
+
+```bash
+muxa logs api
+muxa logs web | grep -i error
+```
+
+## Run the agent as a process
+
+An agent that runs inside muxa can read the other processes the same way:
+
+```bash
+muxa -s api dev api -s web dev web -c claude agent
+```
+
+If you start the agent with `-w`, it runs in that package's directory, and has to `cd` back to where you ran muxa before it can use `muxa logs`.
+
+## Let the agent restart a process
+
+The agent can [restart, stop, or start a process](/guides/restart-stop-start) too:
+
+```bash
+muxa restart api
+```
+
+Claude Code asks for permission before it runs this, unless you have already allowed it.

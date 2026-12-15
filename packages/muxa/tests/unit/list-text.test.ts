@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listText } from "@/utils";
+import { listText } from "@/list-text";
 
 describe("listText", () => {
   it.each([

@@ -1,26 +1,24 @@
 # Limitations
 
-Gaps muxa accepts, each with its reason. A fix deletes its entry.
-
 ## Docker Compose services
 
-- A Compose tab shows no Compose colours, because muxa passes `--ansi never` to keep the log file plain.
+- Docker Compose's own messages have no colors, because muxa runs Compose with `--ansi never`.
 
 ## Docker images
 
-- Two versions of one image cannot run at once (`muxa -i redis:6 -i redis:7 redis7`): each gets its own volumes, but the second container fails with `port is already allocated`, because muxa maps each `EXPOSE` port to the same host port, so the app finds the service at its usual port.
+- You can't run two versions of one image at once, as in `muxa -i redis:6 -i redis:7 redis7`. Both publish the same port, so the second container fails with `port is already allocated`.
 
-## Format checks
+## Save and quit
 
-- Nothing checks the format of the `.mdx` pages in `apps/docs/content/`, because Biome has no MDX handler yet. Biome tracks MDX support in [biomejs/biome#13137](https://github.com/biomejs/biome/issues/13137); a Biome release that handles `.mdx` closes the gap.
+- If dekit fails partway through the start after Save and quit, the next start may not bring the saved processes back, because dekit drops what it saved once its runner starts. Only a forced error has caused this, so muxa doesn't save them again. Name the processes in the next `muxa` command to start them.
 
 ## Workspace patterns
 
-muxa reads the workspace patterns of every package manager with one glob matcher, so a rare config can list other packages than the package manager does. One matcher per package manager would copy each one's rules for configs that nobody has reported.
+muxa reads workspace patterns the same way for every package manager. In a few edge cases, it finds different packages than yours does:
 
-- A directory that a `!` pattern leaves out and a later pattern names again: npm, Yarn 1 and Bun list it; muxa, pnpm and Yarn Berry leave it out.
-- Yarn 1 reads no `!` pattern, so it leaves nothing out; muxa does.
-- Under `**`, muxa skips only `node_modules`. pnpm also skips `bower_components`, Yarn Berry `.yarn`, and Bun `CMakeFiles`.
-- Under `**`, muxa does not go into a symlinked directory. pnpm, Yarn Berry and Bun do.
-- Yarn 1 skips a package with no `version`; muxa lists it.
-- In a Deno `workspace`, muxa also reads `**` and `{a,b}`, which Deno does not.
+- **A `!` pattern excludes a directory, and a later pattern includes it again.** npm, Yarn 1, and Bun include it. muxa, pnpm, and Yarn Berry leave it out.
+- **A `!` pattern with Yarn 1.** Yarn 1 ignores it. muxa excludes the directory.
+- **Directories that `**` skips.** muxa skips only `node_modules`. pnpm skips `bower_components` too, Yarn Berry skips `.yarn`, and Bun skips `CMakeFiles`.
+- **`**` and symlinks.** muxa doesn't follow symlinked directories. pnpm, Yarn Berry, and Bun do.
+- **A package without a `version`.** Yarn 1 skips it. muxa includes it.
+- **`**` and `{a,b}` in a Deno `workspace`.** muxa supports them. Deno doesn't.

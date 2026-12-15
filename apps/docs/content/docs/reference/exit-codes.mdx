@@ -1,0 +1,40 @@
+---
+title: Exit codes
+description: What each exit code means
+---
+
+# Exit codes
+
+## When muxa runs processes
+
+| Code        | When |
+| ----------- | ---- |
+| `0`         | You quit muxa, even if a process failed. |
+| `0`         | `SIGINT`, `SIGTERM`, or `SIGHUP` stopped muxa while its screen was open. |
+| `1`         | Something was wrong before any process started: a bad argument, an unknown package or script, an invalid setting, no terminal, or muxa inside muxa. |
+| `1`         | You answered no when muxa asked about duplicate names, replacing a command, or continuing without log files. |
+| `1`         | The screen didn't open (`Failed to start dekit`). |
+| `N`         | With [`-k`](/reference/cli#kill-others), the exit code of the process that ended. For `-d` and `-i`, that is the container's exit code. |
+| `128 + N`   | With `-k`, the process was killed by signal `N`. |
+| `129`       | `SIGHUP` (a closed terminal) stopped muxa at a prompt. |
+| `130`       | You pressed `Ctrl+C` at a prompt. |
+| `143`       | `SIGTERM` stopped muxa at a prompt. |
+
+## Other commands
+
+| Command | `0` | `1` |
+| ------- | --- | --- |
+| `--help`, `--version` | Always | Never |
+| `muxa` | You quit the screen, or it printed the help | The screen didn't open |
+| `--dry-run` with processes | It printed what would start | The command is invalid |
+| `workspaces` | Always, even if it finds no packages | Never |
+| `logs` | It printed the output | The process has no log file, or two processes share the name |
+| `restart`, `stop`, `start` | It worked | The process isn't running under muxa, two processes share the name, it took more than 30 seconds, or a stopped process started again because another one needs it |
+| `clean` | It deleted the files, or there were none | You answered no, or there is no terminal and no `-y` |
+| `migrate`, `check` | It went through every script | There is no `package.json`, or `migrate` has no terminal and neither `--yes` nor `--dry-run` |
+
+If the running processes were started with `-k` and one of them ends, `muxa` without arguments exits with the code of that process.
+
+`logs -f` exits with `130` when you press `Ctrl+C`, and with `0` when the program it pipes to exits.
+
+There is no "unknown command" error: `muxa foo` runs the program `foo`.

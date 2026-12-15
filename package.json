@@ -8,10 +8,11 @@
   ],
   "scripts": {
     "typecheck": "bun run --filter=@muxa/docs generate && tsc --build --noEmit",
-    "lint": "biome check --error-on-warnings . && bun run lint:md && bun run --filter='*' --if-present lint",
+    "lint": "biome check --error-on-warnings . && bun run lint:md && bun run lint:emoji && bun run --filter='*' --if-present lint",
     "lint:fix": "biome check --write . && bun run lint:md:fix && bun run --filter='*' --if-present lint:fix",
     "lint:md": "markdownlint '**/*.md' --ignore-path .gitignore",
     "lint:md:fix": "markdownlint '**/*.md' --ignore-path .gitignore --fix",
+    "lint:emoji": "bun checks/emoji/check-emoji.mjs",
     "format": "biome format .",
     "format:fix": "biome format --write .",
     "check": "bun run typecheck && bun run lint && bun run format",
@@ -26,6 +27,7 @@
     "githook:pre-push": "bun run typecheck && bun run test"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
     "@biomejs/biome": "2.6.10",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",

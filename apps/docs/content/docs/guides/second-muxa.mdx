@@ -1,0 +1,53 @@
+---
+title: Run a second muxa in one directory
+description: Open your running processes in a second terminal, add a process, or change its command
+---
+
+# Run a second muxa in one directory
+
+Every muxa screen in a directory shows the same processes, so you can open a second one or add processes from another terminal.
+
+## Open the running processes again
+
+Start muxa in one terminal:
+
+<CommandExplainer command="muxa -s api dev api -s web dev web" />
+
+In a second terminal in the same directory, run `muxa` without arguments:
+
+```bash
+muxa
+```
+
+You see the same `api` and `web`. Nothing restarts.
+
+## Add a process
+
+From the second terminal, start just the new process:
+
+```bash
+muxa -c 'npx tsc --watch' types
+```
+
+`types` joins `api` and `web`, which keep running.
+
+## Change the command of a process
+
+If the name is already running a different command, muxa asks before it replaces it:
+
+```bash
+muxa -s web start web
+```
+
+```text
+web already runs "npm run dev" in this directory. Replace it with "npm run start"? (y/N)
+```
+
+- `y` restarts `web` with `npm run start`.
+- `n` or `Enter` leaves `web` as it is, and muxa exits.
+
+## Close a screen and keep the processes
+
+Press `q`, then `d`. The processes keep running, and `muxa` opens the screen again.
+
+If you quit with `q`, then `x`, the processes stop in every screen, not just the one you're in.

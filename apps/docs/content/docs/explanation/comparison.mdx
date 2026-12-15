@@ -1,0 +1,176 @@
+---
+title: Comparison
+description: How muxa compares with concurrently, npm-run-all2, mprocs, dekit, Turborepo, Docker Compose, and PM2
+---
+
+# Comparison
+
+muxa is for local development, where dev servers, watchers, and databases run side by side. The other tools here run several processes too, but most were built for a different job.
+
+## At a glance
+
+| Feature                  | muxa | concurrently | npm-run-all2 | mprocs   | Turborepo    | Docker Compose  | PM2    |
+| ------------------------ | ---- | ------------ | ------------ | -------- | ------------ | --------------- | ------ |
+| Start order by readiness | Yes  | No           | No           | No       | No           | Containers only | Partly |
+| Docker as a process      | Yes  | No           | No           | No       | No           | Containers only | No     |
+| Log file per process     | Yes  | No           | No           | Optional | Cached tasks | No              | Yes    |
+| Restart one process      | Yes  | No           | No           | Yes      | On changes   | Yes             | Yes    |
+| Own terminal per process | Yes  | No           | No           | Yes      | Partly       | Partly          | No     |
+| Workspace scripts        | Yes  | No           | No           | No       | Yes          | No              | No     |
+| Needs a config file      | No   | No           | No           | No       | Yes          | Yes             | No     |
+| Stop all on one exit     | Yes  | Yes          | Yes          | No       | On failure   | Yes             | No     |
+
+dekit, the next version of mprocs, has [its own section](#mprocs-and-dekit).
+
+### Start order by readiness
+
+- **muxa**: [`--dep`](/reference/cli#dep) waits for a [`--ready`](/reference/cli#ready) check: a port, a URL, a log line, a command, or a file.
+- **Turborepo**: `dependsOn` waits for a task to finish, so nothing can depend on a dev server that keeps running.
+- **Docker Compose**: waits for a container's healthcheck.
+- **PM2**: with `wait_ready`, an app reports when it is ready. PM2 has no documented way to make another app wait for it.
+
+### Docker as a process
+
+- **muxa**: [`-d`](/reference/cli#docker-compose) runs a service from your Compose file, and [`-i`](/reference/cli#image) runs an image.
+- **Docker Compose**: runs containers and nothing else.
+- **The other tools**: run whatever `docker` command you write yourself.
+
+### Log file per process
+
+- **muxa**: always writes one, and [`muxa logs`](/reference/cli#logs) reads it, even after you quit.
+- **concurrently and npm-run-all2**: print everything to the terminal in one stream.
+- **mprocs**: writes one if you set `log` or `proc_log` in its config.
+- **Turborepo**: writes one for each task it caches. Dev servers usually have caching off, so they get none.
+- **Docker Compose**: no file in your project, but `docker compose logs` shows the output of existing containers.
+
+### Restart one process
+
+- **muxa**: press `r`, `x`, or `s` on the [screen](/reference/keys), or run [`muxa restart`, `stop`, or `start`](/guides/restart-stop-start) in another terminal.
+- **mprocs**: the same keys. Controlling it from another terminal needs its `server` option.
+- **Turborepo**: `turbo watch` restarts tasks when files change. Dev servers also need `interruptible` in `turbo.json`.
+- **Docker Compose and PM2**: commands only.
+- **concurrently**: `--restart-tries` restarts a process only after it fails.
+
+### Own terminal per process
+
+- **muxa**: Vite's shortcuts, Expo's QR code, and prompts all work, and you can type into the selected process.
+- **concurrently**: with `--handle-input`, your input goes to the first process, or to the one you name in front of it, as in `server:rs`.
+- **Turborepo**: its terminal UI lets you type into long-running tasks.
+
+### Workspace scripts
+
+- **muxa**: [`-s`](/reference/cli#script) runs a package's script with npm, Yarn, pnpm, Bun, or Deno, whichever your lockfile points to.
+- **concurrently and npm-run-all2**: have no option for packages. You write the `cd` or your package manager's workspace flag yourself.
+- **Turborepo**: `--filter` picks the packages, and `turbo.json` defines the tasks.
+
+### Stop all on one exit
+
+- **muxa**: [`-k`](/reference/cli#kill-others)
+- **concurrently**: `--kill-others`
+- **npm-run-all2**: stops everything when a script fails. `--race` does it when one succeeds too.
+- **Turborepo**: stops everything when a task fails, unless you pass `--continue`.
+- **Docker Compose**: `--abort-on-container-exit`
+
+## concurrently
+
+[concurrently](https://github.com/open-cli-tools/concurrently) runs several commands and mixes their output into one stream, with a prefix on each line. That works well for a CI step or a short script that needs no input.
+
+In a monorepo, you spell out each directory, and the servers share one terminal:
+
+```json
+{
+  "scripts": {
+    "dev": "concurrently 'cd apps/web && npm run dev' 'cd apps/mobile && npx expo start' 'cd apps/api && npm run dev'"
+  }
+}
+```
+
+With muxa, you name the package, and each server gets its own terminal:
+
+```json
+{
+  "scripts": {
+    "dev": "muxa -s web dev -w mobile 'npx expo start' -s api dev"
+  }
+}
+```
+
+### Move from concurrently
+
+[`muxa migrate`](/reference/cli#migrate) converts each script that runs several processes, and lets you try the new command before it changes anything:
+
+```bash
+npx @den-ai/muxa migrate
+```
+
+To convert a script by hand:
+
+| concurrently                                                                                  | muxa                                                     | Notes                                                                        |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `concurrently 'npm run dev' 'npm test'`                                                       | `muxa 'npm run dev' 'npm test'`                          | Replace `concurrently` with `muxa`.                                          |
+| `concurrently -n "web,api" "npm run web" "npm run api"`                                       | `muxa -c 'npm run web' web -c 'npm run api' api`         | Write each tab name after its command.                                       |
+| `concurrently "cd apps/web && npm start" "cd apps/api && npm start"`                          | `muxa -w apps/web 'npm start' -w apps/api 'npm start'`   | `-w` runs a command in a package's directory.                                |
+| `concurrently -n "api,web" "cd packages/api && npm run dev" "cd packages/web && npm run dev"` | `muxa -s api dev api -s web dev web`                     | `-s` runs a package's script.                                                |
+| `concurrently "npm:dev:*"`                                                                    | `muxa -c 'npm run dev:web' web -c 'npm run dev:api' api` | muxa has no patterns, so list the scripts. `migrate` does it for you.        |
+| `concurrently --kill-others "npm start" "npm test"`                                           | `muxa -k 'npm start' 'npm test'`                         | muxa exits with the code of the process that ended.                          |
+
+## npm-run-all2
+
+[npm-run-all2](https://github.com/bcomnes/npm-run-all2) is the maintained fork of npm-run-all. It runs scripts from one `package.json`, in parallel or in sequence, and can select them with a pattern.
+
+Use it for builds, where each step waits for the previous one to finish. Use muxa for processes that keep running:
+
+```bash
+# npm-run-all2
+npm-run-all --parallel dev:web dev:api
+
+# muxa
+muxa -c 'npm run dev:web' web -c 'npm run dev:api' api
+```
+
+## mprocs and dekit
+
+[mprocs](https://github.com/pvolok/mprocs) runs commands from the command line or a config file, each in its own terminal. [dekit](https://github.com/pvolok/dekit) is its next version, and adds start order and readiness checks in its config file, plus commands such as `dekit logs` and `dekit restart`.
+
+muxa is built on dekit: it runs your processes and draws the screen. On top of it, muxa adds:
+
+- start order and readiness checks on the command line, without a config file
+- workspace packages, run with the right package manager
+- Compose services and Docker images as processes
+- log files for every process by default, with a size limit, readable after you quit
+- a prompt before a second start replaces a running command
+
+```yaml
+# mprocs.yaml
+procs:
+  api:
+    cmd: cd packages/api && npm run dev
+  web:
+    cmd: cd packages/web && npm run dev
+```
+
+```bash
+# muxa
+muxa -s api dev -s web dev
+```
+
+## Turborepo
+
+[Turborepo](https://turborepo.dev/) runs a monorepo's tasks in dependency order and caches the results. Use it for builds, tests, and CI, and muxa for dev servers that have to wait for a port or a database:
+
+```bash
+turbo run build
+muxa -s web dev -s api dev
+```
+
+## Docker Compose
+
+[Docker Compose](https://docs.docker.com/compose/) runs containers and waits for their healthchecks, but it can't run a local command such as `npm run dev`. muxa runs both side by side, and can hold a command back until a service passes its healthcheck:
+
+```bash
+muxa -d postgres db -s api dev --dep db
+```
+
+## PM2
+
+[PM2](https://pm2.keymetrics.io/) keeps apps running in production: in the background, restarted when they crash, with their logs in files. muxa is for the processes you watch while you develop. You can type into them, and they stop when you quit.

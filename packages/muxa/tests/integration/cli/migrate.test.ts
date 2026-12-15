@@ -48,7 +48,7 @@ describe("muxa migrate", () => {
   it("runs the muxa command on a yes to the try, and replaces the script on a yes", async () => {
     const dir = project({ "package.json": packageJson(scripts) });
     // In test mode the muxa that the try starts prints its dekit.yaml and exits
-    const run = runInTerminal(["migrate"], { cwd: dir, env: { MUXA_TEST_MODE: "true" } });
+    const run = runInTerminal(["migrate"], { cwd: dir, env: { MUXA_TEST_MODE: "1" } });
 
     await run.waitFor(/Try it now\? \(Y\/n\) $/);
     run.type("y");

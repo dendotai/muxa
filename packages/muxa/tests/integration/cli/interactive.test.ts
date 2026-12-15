@@ -1,17 +1,20 @@
 import { spawn } from "node:child_process";
+import * as fs from "node:fs";
 import * as path from "node:path";
+import { text as streamText } from "node:stream/consumers";
 import { fixturesPath, muxaPath, muxaRuntime } from "@tests/helpers/constants";
+import { createRootDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { processesOf } from "@tests/helpers/muxa-runner";
 import { StdinSimulator } from "@tests/helpers/stdin-simulator";
 import { runInTerminal } from "@tests/helpers/terminal-runner";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 const cwd = path.join(fixturesPath, "basic-npm");
 const duplicateArgs = ["-c", "echo 1", "name", "-c", "echo 2", "name"];
 
 // A terminal sends each key as the user presses it, so the prompt answers on the first y or n
 function promptInTerminal(args: string[] = duplicateArgs) {
-  return runInTerminal(args, { cwd, env: { MUXA_TEST_MODE: "true" } });
+  return runInTerminal(args, { cwd, env: { MUXA_TEST_MODE: "1" } });
 }
 
 // A pipe sends whole lines, so the prompt reads words and asks again on anything else
@@ -19,7 +22,7 @@ function promptOverPipe(args: string[] = duplicateArgs) {
   const proc = spawn(muxaRuntime, [muxaPath, ...args], {
     stdio: ["pipe", "pipe", "pipe"],
     cwd,
-    env: { ...process.env, MUXA_TEST_MODE: "true" },
+    env: { ...process.env, MUXA_TEST_MODE: "1" },
   });
   return new StdinSimulator(proc);
 }
@@ -158,4 +161,30 @@ describe("Duplicate process names over a pipe", () => {
       expect(await simulator.waitForExit(timeout)).toBe(1);
     });
   }
+});
+
+describe("A start with no terminal on its input", () => {
+  afterEach(deleteCreatedDirs);
+
+  it("prints Stdin is not a tty, exits with 1, and starts no runner", async () => {
+    const dir = createRootDir();
+    const env: NodeJS.ProcessEnv = { ...process.env, MUXA_DEBUG: "1" };
+    delete env.MUXA_TEST_MODE;
+    delete env.MUXA_RUNNING;
+    const proc = spawn(muxaRuntime, [muxaPath, "-c", "sleep 30", "nap"], {
+      cwd: dir,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const [stdout, stderr, code] = await Promise.all([
+      streamText(proc.stdout),
+      streamText(proc.stderr),
+      new Promise((resolve) => proc.on("exit", resolve)),
+    ]);
+    expect(code).toBe(1);
+    expect(stderr).toContain("Error: Stdin is not a tty.");
+    expect(stderr).not.toMatch(/Executing: dekit .*'(up|reload)'/);
+    expect(stdout).toBe("");
+    expect(fs.existsSync(path.join(dir, ".muxa", "runners"))).toBe(false);
+  });
 });

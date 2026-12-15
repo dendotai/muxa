@@ -3,6 +3,7 @@ import { confirm } from "@den-ai/yeah-no";
 import { version as VERSION } from "../package.json";
 import { runClean } from "./clean";
 import type { CommandContext } from "./command-context";
+import { runDryRun } from "./dry-run";
 import { printLog, stdoutLogOutput } from "./logs";
 import { runMigrate } from "./migrate";
 import { runMuxad } from "./muxad";
@@ -10,8 +11,10 @@ import { optionsHelp } from "./options";
 import { parseArguments, RESERVED_WORDS } from "./parser";
 import { controlProcess } from "./processes";
 import { MUXAD_ENV, realDekit, runnerAt } from "./runner";
-import { checkNestedExecution, runStart } from "./start";
-import { testModeDekit } from "./test-mode";
+import { openRunningScreen } from "./screen";
+import { checkNestedExecution, realStartFiles, runStart } from "./start";
+import { TCP_READY_OPTION, tcpAnswers } from "./tcp-ready";
+import { testModeDekit, testModeStartFiles } from "./test-mode";
 import { formatError } from "./utils";
 import { discoverWorkspaces, formatWorkspaceList } from "./workspace";
 
@@ -24,13 +27,21 @@ async function main() {
       return;
     }
 
+    if (process.argv[2] === TCP_READY_OPTION) {
+      // A first argument, not a variable as for muxad: a ready check in dekit.yaml takes no `env`
+      process.exit((await tcpAnswers(process.argv[3] ?? "")) ? 0 : 1);
+    }
+
     const parsed = parseArguments(process.argv.slice(2));
 
     switch (parsed.kind) {
-      case "help":
-        showHelp();
-        process.exit(0);
+      case "help": {
+        const code =
+          process.argv.length === 2 ? await openRunningScreen(commandContext()) : undefined;
+        if (code === undefined) showHelp();
+        process.exit(code ?? 0);
         break;
+      }
       case "version":
         console.log(VERSION);
         process.exit(0);
@@ -39,7 +50,7 @@ async function main() {
         console.log(formatWorkspaceList(discoverWorkspaces()));
         process.exit(0);
         break;
-      // clean, verb and migrate set exitCode, not exit(), so the process ends once its output reaches a pipe
+      // clean, verb, migrate and a dry run set exitCode, not exit(), so the process ends once its output reaches a pipe
       case "clean":
         process.exitCode = await runClean(commandContext(), parsed.yes);
         break;
@@ -51,7 +62,7 @@ async function main() {
             parsed.follow,
           );
         } else {
-          process.exitCode = controlProcess(commandContext(), parsed.verb, parsed.process);
+          process.exitCode = await controlProcess(commandContext(), parsed.verb, parsed.process);
         }
         break;
       case "migrate":
@@ -62,6 +73,10 @@ async function main() {
         break;
       case "start": {
         const context = commandContext();
+        if (parsed.dryRun) {
+          process.exitCode = runDryRun(parsed, context);
+          break;
+        }
         // After the commands that start nothing: an agent that muxa runs as a process reads the other processes with `muxa logs`
         checkNestedExecution();
         process.exit(
@@ -69,8 +84,11 @@ async function main() {
             ...context,
             // Only a start gets test mode's dekit, so muxa restart, stop, and start act on the runner
             dekit: context.testMode ? testModeDekit(context.output) : context.dekit,
+            startFiles: context.testMode ? testModeStartFiles : realStartFiles,
             forceColor: process.env.FORCE_COLOR,
-            skipLogsLineQuestion: Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION),
+            // A No would write the declined file into the test's directory
+            skipLogsLineQuestion:
+              Boolean(process.env.MUXA_TEST_SKIP_LOGS_LINE_QUESTION) || !context.interactive,
           }),
         );
       }
@@ -89,7 +107,7 @@ function commandContext(): CommandContext {
     output: console,
     interactive: process.stdin.isTTY === true,
     dekit: realDekit(),
-    testMode: process.env.MUXA_TEST_MODE === "true",
+    testMode: Boolean(process.env.MUXA_TEST_MODE),
   };
 }
 
@@ -97,6 +115,7 @@ function showHelp() {
   console.log(`muxa ${VERSION} - Run multiple processes with monorepo awareness
 
 Usage:
+  muxa                                  Open the screen of the processes that run here
   muxa [commands...]                    Run commands in parallel
   muxa -c <command> [name] ...          Run arbitrary commands
   muxa -s <package> <script> [name] ... Run package.json scripts
@@ -104,6 +123,7 @@ Usage:
   muxa -d <service> [name] ...          Run Docker Compose services
   muxa -i [KEY=value ...] <image> [name] ...
                                         Run Docker images
+  muxa --dry-run <any of these>         Show what would start, and start nothing
   muxa workspaces                       List all workspace packages
   muxa migrate [--dry-run] [--yes]      Try muxa in place of each parallel script, then replace it
   muxa check                            List the scripts muxa migrate replaces

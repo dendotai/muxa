@@ -43,6 +43,8 @@ export interface MuxadStart {
   /** With log files: what muxad limits */
   config?: MuxadConfig;
   runnerRuns: boolean;
+  /** The process id of the muxa whose screen opens after this start */
+  screenPid?: number;
 }
 
 /** What muxad reported during one start's run */
@@ -143,11 +145,11 @@ function configCheck({ logDir, logFiles, limits }: MuxadConfig): () => void {
 }
 
 /**
- * With `runnerRuns`, the log files of the earlier starts stay in the checks: a start passes only the
- * log files of the processes it starts.
+ * With `keepListed`, the log files already in the file stay in the checks: a start that joins a
+ * runner, and one that brings back saved processes, pass only the log files they open.
  */
-function writeMuxadConfig(root: string, config: MuxadConfig, runnerRuns: boolean): void {
-  if (runnerRuns) {
+export function writeMuxadConfig(root: string, config: MuxadConfig, keepListed: boolean): void {
+  if (keepListed) {
     const content = readFile(root, CONFIG_FILE);
     let earlier: string[] = [];
     try {

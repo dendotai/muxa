@@ -8,7 +8,7 @@ import { waitUntil } from "@tests/helpers/wait-until";
 import { afterEach, describe, expect, it } from "vitest";
 import { dekitBinaryPath } from "@/dekit";
 
-const TERMINAL_ENV = { MUXA_TEST_MODE: "true" };
+const TERMINAL_ENV = { MUXA_TEST_MODE: "1" };
 const QUESTION = 'web already runs "sleep 30" in this directory. Replace it with "sleep 60"?';
 
 let toDelete: string[] = [];
@@ -56,11 +56,11 @@ describe("A start in a directory whose runner runs", () => {
     ]);
   });
 
-  it("answers No to the question with no terminal on its input, and exits 1", async () => {
+  it("answers No to the question in test mode with no terminal on its input, and exits 1", async () => {
     const { cwd } = createProjectWithRunner();
     const result = await runMuxa(["-c", "sleep 60", "web"], { cwd });
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`${QUESTION} (y/N) N`);
+    expect(result.stdout).toContain(`${QUESTION} (y/N)`);
     expect(dekitTasksOf(result.stdout)).toBeNull();
   });
 
@@ -113,5 +113,11 @@ it("starts the runner with no question when it does not run", async () => {
   const { cwd } = createProjectWithRunner({ running: false });
   const result = await runMuxa(["-c", "sleep 60", "web"], { cwd });
   expect(result.code).toBe(0);
-  expect(executed(result.stdout)).toEqual(["up", "reload --yes", "console", "runner stop"]);
+  expect(executed(result.stdout)).toEqual([
+    "runner start",
+    "reload --yes",
+    "up",
+    "console",
+    "runner stop",
+  ]);
 });

@@ -4,24 +4,28 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev",
-    "generate": "tsr generate",
+    "dev": "bun run generate && vite dev",
+    "generate": "bun run --filter=@den-ai/muxa build && tsr generate && bun scripts/readme-header.ts",
     "build": "bun run generate && vite build",
     "preview": "bun run build && wrangler dev",
-    "e2e": "vitest run"
+    "e2e": "bun run e2e:http && bun run e2e:browser",
+    "e2e:http": "vitest run",
+    "e2e:browser": "playwright install chromium && playwright test"
   },
   "dependencies": {
+    "@den-ai/muxa": "workspace:*",
     "@fontsource-variable/inter": "5.3.1",
     "@tanstack/react-router": "1.171.0",
     "@tanstack/react-start": "1.170.1",
-    "fumadocs-core": "16.20.0",
-    "fumadocs-mdx": "16.0.0",
-    "fumadocs-ui": "npm:@fumadocs/base-ui@16.20.0",
-    "lucide-react": "1.88.0",
+    "fumadocs-core": "16.20.2",
+    "fumadocs-mdx": "16.1.0",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.20.2",
+    "lucide-react": "1.89.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@fontsource-variable/geist-mono": "5.3.1",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-cli": "1.168.2",
     "@types/bun": "1.4.5",
@@ -29,9 +33,12 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "@xterm/headless": "6.0.0",
+    "node-pty": "1.2.0-beta.19",
+    "playwright": "1.65.2",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
-    "vite": "8.4.1",
-    "wrangler": "4.171.1"
+    "vite": "8.4.2",
+    "wrangler": "4.172.1"
   }
 }

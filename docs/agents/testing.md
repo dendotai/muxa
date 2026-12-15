@@ -6,18 +6,18 @@ How muxa's tests are built, and the fixture monorepos they need.
 
 - The integration tests start the built `packages/muxa/dist/index.js`, not the source, so `packages/muxa/tests/global-setup.ts` runs `bun run build` in `packages/muxa` once before each test run.
 - Each test file runs with its own temporary `XDG_STATE_HOME` (`packages/muxa/tests/own-state-dir.ts`), so the muxa processes it starts keep their list of Log directories out of the developer's. A test that needs another one sets it itself. The global setup fails the run when a test directory still lands in the developer's list.
-- The tests run with Vitest on Node, not `bun test`. `bun run test` at the repo root runs every test of `packages/muxa`, `checks/`, `maintenance/` and `release/` (the projects in `vitest.config.ts`) and writes branch coverage to `coverage/`; `bun run test` in `packages/muxa` runs muxa's tests alone, with `MUXA_TEST_MODE=true`.
+- The tests run with Vitest on Node, not `bun test`. `bun run test` at the repo root runs every test of `packages/muxa`, the docs app's unit tests in `apps/docs/src` ([apps/docs/README.md](../../apps/docs/README.md) says what each checks), `checks/`, `maintenance/` and `release/` (the projects in `vitest.config.ts`) and writes branch coverage to `coverage/`; `bun run test` in `packages/muxa` runs muxa's tests alone, with `MUXA_TEST_MODE=1`.
 - The tests use Node's APIs, never Bun's (`Bun.spawn`, `Bun.sleep`), because Vitest runs them on Node.
 - The integration tests start muxa with the Node that runs the tests (`muxaRuntime` in `packages/muxa/tests/helpers/constants.ts`). Coverage counts those muxa processes too: the build writes a source map, and `coverage.autoAttachSubprocess` reads it, so the report shows `src/` files.
   - Each such process writes its coverage file as it exits, and Vitest parses every file once a worker's test files end, so `packages/muxa/tests/wait-for-coverage-files.ts` waits after each integration test file, up to 5 s, until each file there parses. A process that starts its file after that wait can still fail the run.
 - `runInTerminal` opens its pseudo-terminal with `node-pty`.
 - Imports use `@/` for `packages/muxa/src/` and `@tests/` for `packages/muxa/tests/`.
 - A test of a file inside a directory module that `index.ts` does not export sits beside that file (`packages/muxa/src/migrate/convert.test.ts`), because the lint fails an import past `index.ts` from `packages/muxa/tests`. A test that only needs such a function to build its input passes plain values, and a test through the CLI checks the modules together.
-- `bun run e2e` in `apps/docs` runs Vitest with `apps/docs/vitest.config.ts`: it builds the docs site, serves it with `wrangler dev`, and checks it over HTTP; the root `bun run test` does not run it, and the `e2e` workflow runs it on each pull request that changes `apps/docs/`.
+- The root `bun run test` does not run the docs site's HTTP test and browser tests, `bun run e2e` in `apps/docs` ([apps/docs/README.md](../../apps/docs/README.md#the-http-test), [the browser tests](../../apps/docs/README.md#the-browser-tests)).
 
 ## Test mode
 
-With `MUXA_TEST_MODE=true`, a start prints the `dekit.yaml` it would write and each `dekit` command it would run, starts no dekit, and writes no file:
+With `MUXA_TEST_MODE=1`, a start prints the `dekit.yaml` it would write and each `dekit` command it would run, starts no dekit, and writes no file:
 
 ```text
 Would write /…/.muxa/runners/basic-npm-monorepo/dekit.yaml:
@@ -46,8 +46,9 @@ Would write /…/.muxa/runners/basic-npm-monorepo/dekit.yaml:
         "cwd": "/…/.muxa/runners/basic-npm-monorepo"
         "env":
           "MUXA_MUXAD": "1"
-Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'up'
+Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'runner' 'start'
 Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'reload' '--yes'
+Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'up'
 Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo'
 Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'runner' 'stop'
 ```
@@ -59,12 +60,13 @@ Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'runner' 'stop
   - A test of a name, a command, or a directory reads them here, so a change to how muxa starts dekit changes only the helper.
 - `processesOf` in `packages/muxa/tests/helpers/muxa-runner.ts` reads the same processes from the printed `dekit.yaml` of a CLI run, and `dekitConfigOf` or `dekitTasksOf` the tasks themselves (the shell wrapping, the log field, `mouse_scroll_speed`).
 - `runMuxa` in `packages/muxa/tests/helpers/muxa-runner.ts` starts muxa in test mode and returns its output.
-- `scriptedDekit` in `packages/muxa/tests/helpers/scripted-dekit.ts` is a `Dekit` for unit tests: it records each dekit command and answers from the test, so a test of the Runner module (`packages/muxa/tests/unit/runner.test.ts`), of `restart`, `stop`, and `start`, or of a start through `runStart` (`packages/muxa/tests/unit/start.test.ts`) needs no dekit binary and no terminal.
-- `recordedContext` in `packages/muxa/tests/helpers/command-context.ts` is a command context for unit tests: it answers each question from the test, records each line and question in order, and holds a `scriptedDekit`. The unit tests of `muxa clean`, `muxa migrate`, `muxa logs`, `restart`, `stop`, `start`, and a start use it (`muxa logs` with a `LogOutput` of its own in place of stdout); their CLI suites keep only the cases that need a real terminal, the real exit, or a real Runner.
-- `fakeRunner` in `packages/muxa/tests/helpers/fake-runner.ts` is the runner muxad gets in a unit test: its `watch` sends the task changes the test gives, and it counts its stops. The muxad tests (`packages/muxa/tests/unit/muxad.test.ts`) run `runMuxad` with it under Vitest's fake timers; `packages/muxa/tests/integration/e2e/dekit-kill-others.test.ts` is the one `-k` test with real dekit.
+- `scriptedDekit` in `packages/muxa/tests/helpers/scripted-dekit.ts` is a `Dekit` for unit tests: it records each dekit command and answers from the test, so a test of the Runner module (`packages/muxa/tests/unit/runner.test.ts`), of how `restart`, `stop`, and `start` find a process, or of a start through `runStart` (`packages/muxa/tests/unit/start.test.ts`) needs no dekit binary and no terminal.
+- `recordedContext` in `packages/muxa/tests/helpers/command-context.ts` is a command context for unit tests: it answers each question from the test, records each line and question in order, and holds a `scriptedDekit`. The unit tests of `muxa clean`, `muxa migrate`, `muxa logs`, and a start use it (`muxa logs` with a `LogOutput` of its own in place of stdout); their CLI suites keep only the cases that need a real terminal, the real exit, or a real Runner.
+- `fakeRunner` in `packages/muxa/tests/helpers/fake-runner.ts` is the runner muxad and `controlAndWait` get in a unit test: its `watch` sends the task changes the test gives, its `stopAndWait` ends as the test's `stopOutcome` says, and it records each command, whether the watch ended, and its stops. The tests of how `restart` and `start` wait for the state (`packages/muxa/tests/unit/process-control.test.ts`) send it each state of the process; `stop` waits through dekit's `stop --wait`, which `packages/muxa/tests/integration/cli/process-control.test.ts` runs. The muxad tests (`packages/muxa/tests/unit/muxad.test.ts`) run `runMuxad` with it under Vitest's fake timers; `packages/muxa/tests/integration/e2e/dekit-kill-others.test.ts` is the one `-k` test with real dekit.
 - Test mode still asks a runner that runs in the directory for its tasks (`dekit ls`), and `restart`, `stop`, and `start` act on it, so a test can start a runner with `dekit up` and drive it through `runMuxa`.
 - `runInTerminal` in `packages/muxa/tests/helpers/terminal-runner.ts` starts muxa in a pseudo-terminal with `MUXA_TEST_MODE` unset, so muxa starts the real dekit; use it for a test that needs a TTY or a keypress.
   - A runner outlives a muxa that a test kills, so `cleanupFixture` stops each runner whose root is inside the directory it deletes.
+  - A test run that is killed skips that cleanup, so the global setup stops, with SIGTERM, each runner in the temporary directory that started more than an hour earlier.
   - It sets `MUXA_TEST_SKIP_LOGS_LINE_QUESTION=1`, so muxa skips the question about a `muxa logs` line in `CLAUDE.md`; a test of that question passes the variable as `""`.
 - `followLogs` in `packages/muxa/tests/helpers/follow-runner.ts` starts `muxa logs … -f` with its output in a pipe. `stopReading` and `readAgain` stop and restart the reading of the pipe while muxa runs, as a pager does; `pause` and `resume` stop muxa itself with `SIGSTOP`.
 

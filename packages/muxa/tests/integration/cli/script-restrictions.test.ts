@@ -38,7 +38,7 @@ describe("Script Restrictions", () => {
 
   describe("Script argument validation", () => {
     it("should reject -s without package name", async () => {
-      const result = await runMuxa(["-s"], { cwd: fixtureDir, env: { MUXA_TEST_MODE: "true" } });
+      const result = await runMuxa(["-s"], { cwd: fixtureDir, env: { MUXA_TEST_MODE: "1" } });
 
       expect(result.code).not.toBe(0);
       expect(result.stderr).toContain("Option -s requires a package identifier");
@@ -47,7 +47,7 @@ describe("Script Restrictions", () => {
     it("should reject -s with only package name", async () => {
       const result = await runMuxa(["-s", "backend"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);
@@ -57,7 +57,7 @@ describe("Script Restrictions", () => {
     it("should reject -s with empty script name", async () => {
       const result = await runMuxa(["-s", "backend", ""], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);
@@ -67,7 +67,7 @@ describe("Script Restrictions", () => {
     it("should reject -s with non-existent package", async () => {
       const result = await runMuxa(["-s", "nonexistent", "dev"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);
@@ -77,7 +77,7 @@ describe("Script Restrictions", () => {
     it("should reject -s with non-existent script", async () => {
       const result = await runMuxa(["-s", "backend", "nonexistent"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);
@@ -88,7 +88,7 @@ describe("Script Restrictions", () => {
     it("should handle multiple -s flags correctly", async () => {
       const result = await runMuxa(["-s", "backend", "dev", "-s", "frontend", "start"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -100,7 +100,7 @@ describe("Script Restrictions", () => {
     it("should provide helpful error for typos in script names", async () => {
       const result = await runMuxa(["-s", "backend", "dev-server"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);
@@ -112,7 +112,7 @@ describe("Script Restrictions", () => {
     it("should list available packages when package not found", async () => {
       const result = await runMuxa(["-s", "back-end", "dev"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);
@@ -125,7 +125,7 @@ describe("Script Restrictions", () => {
       // This would need a fixture with a package.json that has no scripts
       const result = await runMuxa(["-s", "shared", "build"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);
@@ -135,7 +135,7 @@ describe("Script Restrictions", () => {
     it("should provide clear error for workspace root scripts", async () => {
       const result = await runMuxa(["-s", ".", "build"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       // This should either work or provide a clear message
@@ -149,7 +149,7 @@ describe("Script Restrictions", () => {
     it("should handle scripts with special characters", async () => {
       const result = await runMuxa(["-s", "backend", "test:unit"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       // Script doesn't exist, so it should fail
@@ -160,7 +160,7 @@ describe("Script Restrictions", () => {
     it("should handle scripts with spaces (if quoted properly)", async () => {
       const result = await runMuxa(["-s", "backend", "my script"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       // Should fail with appropriate error
@@ -171,7 +171,7 @@ describe("Script Restrictions", () => {
     it("should reject script names that look like flags", async () => {
       const result = await runMuxa(["-s", "backend", "--dev"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);
@@ -183,7 +183,7 @@ describe("Script Restrictions", () => {
     it("should allow mixing -s with -c", async () => {
       const result = await runMuxa(["-s", "backend", "dev", "-c", "echo test"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -193,7 +193,7 @@ describe("Script Restrictions", () => {
     it("should allow mixing -s with -w", async () => {
       const result = await runMuxa(["-s", "backend", "dev", "-w", "frontend", "npm start"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -203,7 +203,7 @@ describe("Script Restrictions", () => {
     it("should validate each -s independently", async () => {
       const result = await runMuxa(
         ["-s", "backend", "dev", "-s", "nonexistent", "build", "-s", "frontend", "start"],
-        { cwd: fixtureDir, env: { MUXA_TEST_MODE: "true" } },
+        { cwd: fixtureDir, env: { MUXA_TEST_MODE: "1" } },
       );
 
       expect(result.code).not.toBe(0);
@@ -226,7 +226,7 @@ describe("Script Restrictions", () => {
 
       const result = await runMuxa(["-s", "backend", "dev"], {
         cwd: npmFixture,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       cleanupFixture(npmFixture);
@@ -273,7 +273,7 @@ describe("Script Restrictions", () => {
 
       const result = await runMuxa(["-s", "backend", "dev"], {
         cwd: bunFixture,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       cleanupFixture(bunFixture);
@@ -287,7 +287,7 @@ describe("Script Restrictions", () => {
     it("should resolve scripts from workspace package.json", async () => {
       const result = await runMuxa(["-s", "backend", "dev"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).toBe(0);
@@ -299,7 +299,7 @@ describe("Script Restrictions", () => {
     it("should handle nested workspace paths", async () => {
       const result = await runMuxa(["-s", "shared", "build"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       // Should work if shared package exists
@@ -315,7 +315,7 @@ describe("Script Restrictions", () => {
     it("should provide script name suggestions", async () => {
       const result = await runMuxa(["-s", "backend", "develop"], {
         cwd: fixtureDir,
-        env: { MUXA_TEST_MODE: "true" },
+        env: { MUXA_TEST_MODE: "1" },
       });
 
       expect(result.code).not.toBe(0);

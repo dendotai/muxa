@@ -84,7 +84,7 @@ describe("the runner root", () => {
 describe("a start", () => {
   const options = (cwd: string) => ({ layout: dirLayout(cwd), env: { MUXA_RUNNING: "1" } });
 
-  it("writes dekit.yaml with muxad, then runs up and reload", () => {
+  it("writes dekit.yaml with muxad, then starts the runner and its processes", () => {
     const cwd = startedDir();
     const dekit = scriptedDekit();
     const runner = openRunner(dirLayout(cwd), "dev", dekit);
@@ -95,7 +95,34 @@ describe("a start", () => {
     const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
     expect(Object.keys(config.tasks)).toEqual(["web"]);
     expect(config.on_init.commands[1].target).toBe("@muxa/muxad");
-    expect(dekit.calls).toEqual(["up", "reload --yes"]);
+    expect(dekit.calls).toEqual(["runner start", "reload --yes", "up"]);
+  });
+
+  it("keeps the saved processes beside its own after Save and quit, each with the command typed last", () => {
+    const cwd = startedDir("dev");
+    const saved = (name: string, cmd: string) => ({
+      path: name,
+      state: "idle",
+      spec: { label: name, cmd, cwd, autostart: true },
+    });
+    const dekit = scriptedDekit({
+      // dekit gives the saved tasks only once the runner runs
+      read: (command) =>
+        command === "ls --json" && dekit.calls.includes("runner start")
+          ? lsJson(saved("api", "echo 1"), saved("web", "echo 2"))
+          : undefined,
+    });
+    const runner = openRunner(dirLayout(cwd), "dev", dekit);
+    runner.start(
+      runner.plan(() => [processOf("web", "echo 3"), processOf("other", "echo 4")], cwd),
+      options(cwd),
+    );
+    const config = parseYaml(dekit.written.get(path.join(runner.root, "dekit.yaml")) ?? "");
+    expect(
+      Object.entries<DekitTask>(config.tasks).map(([name, { cmd }]) => `${name}: ${cmd}`),
+    ).toEqual(["api: echo 1", "web: echo 3", "other: echo 4"]);
+    // The reload comes before `up`, so no process starts with its saved command
+    expect(dekit.calls).toEqual(["ls --json", "runner start", "ls --json", "reload --yes", "up"]);
   });
 
   it("gives dekit a cmd: ready check with a shell's syntax through sh -c, and one without as typed", () => {
@@ -234,7 +261,7 @@ describe("a start plan", () => {
   const parts = ({ joins, changed, started, endedBefore }: StartPlan) => ({
     joins,
     changed,
-    started,
+    started: started.map(({ taskPath }) => taskPath),
     endedBefore,
   });
 
@@ -340,9 +367,15 @@ describe("the processes of a runner", () => {
         ),
     });
     expect(openRunner(dirLayout(cwd), "dev", dekit).processes()).toEqual([
-      { taskPath: "db", name: "db", live: true },
-      { taskPath: "web", name: "db *", live: false },
-      { taskPath: "api", name: "api", live: false, exit: { code: 3, signal: null } },
+      { taskPath: "db", name: "db", live: true, state: "running" },
+      { taskPath: "web", name: "db *", live: false, state: "idle" },
+      {
+        taskPath: "api",
+        name: "api",
+        live: false,
+        state: "exited",
+        exit: { code: 3, signal: null },
+      },
     ]);
   });
 
@@ -460,5 +493,43 @@ describe("a process control", () => {
       "Error: socket closed",
     );
     expect(dekit.calls).toEqual(["restart web"]);
+  });
+
+  describe("a stop with a wait", () => {
+    // `ls --json` reads only a root with a dekit.yaml
+    const root = () => path.join(startedDir("dev"), ".muxa", "runners", "dev");
+    const stopWeb = "stop web --wait --wait-timeout 30000ms";
+
+    it("waits through dekit's own wait, and gives down", () => {
+      const dekit = scriptedDekit();
+      expect(runnerAt(root(), dekit).stopAndWait("web", 30_000)).toBe("down");
+      expect(dekit.calls).toEqual([stopWeb]);
+    });
+
+    it("gives late when dekit's wait times out", () => {
+      const dekit = scriptedDekit({
+        fail: () => ({ status: 124, stdout: "", stderr: "Timed out after 30s." }),
+      });
+      expect(runnerAt(root(), dekit).stopAndWait("web", 30_000)).toBe("late");
+    });
+
+    it("gives needed when the process runs on after dekit's wait fails", () => {
+      const dekit = scriptedDekit({
+        fail: () => "web: stopping: api still needs it, so it keeps running",
+        read: () => lsJson({ path: "web", state: "ready", live: true, spec: { label: "web" } }),
+      });
+      expect(runnerAt(root(), dekit).stopAndWait("web", 30_000)).toBe("needed");
+      expect(dekit.calls).toEqual([stopWeb, "ls --json"]);
+    });
+
+    it("fails with dekit's own error when the process does not run on", () => {
+      const dekit = scriptedDekit({
+        fail: () => "Error: no task matches 'web'",
+        read: () => lsJson(),
+      });
+      expect(() => runnerAt(root(), dekit).stopAndWait("web", 30_000)).toThrow(
+        "Error: no task matches 'web'",
+      );
+    });
   });
 });

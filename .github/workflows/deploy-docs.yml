@@ -6,6 +6,9 @@ on:
       - main
     paths:
       - "apps/docs/**"
+      - "docs/limitations.md"
+      - "README.md"
+      - "packages/muxa/src/**"
       - ".github/workflows/deploy-docs.yml"
   pull_request:
     branches:
@@ -13,6 +16,9 @@ on:
       - main
     paths:
       - "apps/docs/**"
+      - "docs/limitations.md"
+      - "README.md"
+      - "packages/muxa/src/**"
       - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:
 

@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 // A side-effect import, not `app.css?url`: the `?url` link in the prerendered HTML names a file the client build never writes.
 import "@/styles/app.css";
+import { storedPackageManagerScript } from "@/lib/package-manager";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -12,9 +13,10 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Run your entire dev stack in multiple virtual terminals with one concise command instead of long config files.",
+          "Run all the processes of your dev stack in one terminal, with one command and no config file.",
       },
     ],
+    scripts: [{ children: storedPackageManagerScript }],
   }),
   component: RootComponent,
 });

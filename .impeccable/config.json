@@ -1,0 +1,15 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": ["apps/docs/src/styles/command-explainer.css"],
+        "createdAt": "2026-12-13T16:10:01.887Z",
+        "reason": "Claude: the border is the turn of a 1px connector line in the explained-command figure, copied from the product page figure the user chose, not an accent bar on a box"
+      }
+    ]
+  }
+}

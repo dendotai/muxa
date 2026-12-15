@@ -1,7 +1,8 @@
 // `@den-ai/muxa/parser`: how muxa reads its command line, for a program that shows muxa commands
 // without running them.
 
-export { type MuxaOption, OPTIONS, type OptionName } from "../options";
+export { imageTabName } from "../image-name.js";
+export { type MuxaOption, OPTIONS, type OptionName } from "../options.js";
 export {
   type ComposeCommand,
   type ImageCommand,
@@ -15,5 +16,6 @@ export {
   readyCheckText,
   type ScriptCommand,
   type StartCommand,
-} from "../parser";
-export { shellWords, typedCommand } from "../shell";
+} from "../parser.js";
+export { shellWords, typedCommand } from "../shell.js";
+export { dependencyError } from "../wait-order.js";

@@ -3,22 +3,63 @@
 @import "fumadocs-ui/css/preset.css";
 @import "fumadocs-ui/css/generated/spacious.css";
 @import "@fontsource-variable/inter";
+@import "./simulated-screen.css";
+@import "./command-explainer.css";
 
 @theme inline {
   --font-sans: "Inter Variable", sans-serif;
 }
 
+/* The package manager picked in the top bar, set on <html> before the page paints (src/lib/package-manager.ts); with no
+   pick stored, Fumadocs' own state shows */
+.pm-tab:is(
+  :root:not([data-package-manager]) [data-active],
+  :root[data-package-manager="bun"] [data-pm-tab="bun"],
+  :root[data-package-manager="pnpm"] [data-pm-tab="pnpm"],
+  :root[data-package-manager="npm"] [data-pm-tab="npm"],
+  :root[data-package-manager="yarn"] [data-pm-tab="yarn"]
+) {
+  @apply bg-fd-background text-fd-foreground shadow-sm ring-1 ring-fd-border;
+}
+
+[data-pm-label] {
+  display: none;
+}
+
+:root:not([data-package-manager]) [data-pm-label="bun"],
+:root[data-package-manager="bun"] [data-pm-label="bun"],
+:root[data-package-manager="pnpm"] [data-pm-label="pnpm"],
+:root[data-package-manager="npm"] [data-pm-label="npm"],
+:root[data-package-manager="yarn"] [data-pm-label="yarn"] {
+  display: inline;
+}
+
+/* In the base layer, where Tailwind hides an element with `hidden` (an inactive tab) with !important: an !important rule
+   outside a layer loses to it */
+@layer base {
+  :root[data-package-manager] [data-pm-panel] {
+    display: none;
+  }
+
+  :root[data-package-manager="bun"] [data-pm-panel="bun"],
+  :root[data-package-manager="pnpm"] [data-pm-panel="pnpm"],
+  :root[data-package-manager="npm"] [data-pm-panel="npm"],
+  :root[data-package-manager="yarn"] [data-pm-panel="yarn"] {
+    /* biome-ignore lint/complexity/noImportantStyles: the picked command is a tab React has not made active yet, which the `[hidden]` rule hides with !important */
+    display: block !important;
+  }
+
+  /* Tailwind v4 gives buttons the arrow cursor; its upgrade guide's rule brings the pointer back (https://tailwindcss.com/docs/upgrade-guide). */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
 /* Fumadocs draws a code block's `pre` as wide as its longest line, in a box that scrolls
-   sideways, and has no option to wrap. A block inside `<div className="code-nowrap">` keeps
-   its lines, for text whose columns must line up */
+   sideways, and has no option to wrap */
 figure.shiki pre {
   width: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.code-nowrap figure.shiki pre {
-  width: max-content;
-  white-space: pre;
-  overflow-wrap: normal;
 }

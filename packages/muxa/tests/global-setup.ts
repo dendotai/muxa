@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import { fileURLToPath } from "node:url";
+import { dekitBinaryPath } from "@/dekit";
 import { readLogDirList } from "@/dir-layout";
 
 /** The integration tests start the built dist/index.js, so each run builds it from the current source first */
@@ -34,7 +35,39 @@ function failOnTestDirsInDeveloperList(): () => void {
   };
 }
 
+/** Longer than any test run, so the runners of a run going on at the same moment keep running */
+const LEFTOVER_RUNNER_AGE_S = 3600;
+
+/**
+ * A test run that is killed skips every cleanup, and a runner a test started with `dekit up` has no
+ * screen for muxad to watch (ADR 0014), so the next run stops the runners left in the temporary
+ * directory. SIGTERM, because `dekit runner stop` fails once the runner's directory is deleted.
+ */
+function stopLeftoverTestRunners(): void {
+  const tempRoots = [os.tmpdir(), fs.realpathSync(os.tmpdir())];
+  const { stdout } = spawnSync(dekitBinaryPath(), ["runner", "list", "--json"], {
+    encoding: "utf8",
+  });
+  let runners: { pid: number; root: string; running: boolean; started_at: number }[];
+  try {
+    runners = JSON.parse(stdout);
+  } catch {
+    return;
+  }
+  const oldest = Date.now() / 1000 - LEFTOVER_RUNNER_AGE_S;
+  for (const { pid, root, running, started_at } of runners) {
+    if (!running || started_at > oldest) continue;
+    if (!tempRoots.some((tempRoot) => root.startsWith(tempRoot))) continue;
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      // Ended since the list
+    }
+  }
+}
+
 export default function setup(): () => void {
+  stopLeftoverTestRunners();
   buildMuxa();
   return failOnTestDirsInDeveloperList();
 }

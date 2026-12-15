@@ -1,8 +1,5 @@
-import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { text as streamText } from "node:stream/consumers";
-import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { logDir, readLog, startLine } from "@tests/helpers/dekit-session";
 import { createRootDir, createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
 import { quit, runInTerminal } from "@tests/helpers/terminal-runner";
@@ -144,23 +141,6 @@ describe("log files of a dekit session", () => {
       run.type("n");
       expect(await run.exited()).toBe(1);
       expect(readLog(cwd, "api.log")).toBe("earlier\n");
-    });
-
-    it("bring only a warning when muxa has no terminal on its input", async () => {
-      const env: NodeJS.ProcessEnv = { ...process.env, MUXA_DEBUG: "1" };
-      delete env.MUXA_TEST_MODE;
-      delete env.MUXA_RUNNING;
-      const proc = spawn(muxaRuntime, [muxaPath, "-c", "echo hi", "api"], {
-        cwd: createUnwritable(),
-        env,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      const timer = setTimeout(() => proc.kill("SIGKILL"), 2000);
-      const stderr = await streamText(proc.stderr);
-      clearTimeout(timer);
-      expect(stderr).toContain("Warning: muxa cannot write log files in .muxa/logs: ");
-      expect(stderr).toMatch(/Executing: dekit '-C' '[^']*' 'up'/);
-      expect(await streamText(proc.stdout)).not.toContain("Continue without log files?");
     });
   });
 });

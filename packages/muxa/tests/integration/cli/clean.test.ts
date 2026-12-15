@@ -81,7 +81,7 @@ describe("muxa clean", () => {
   it("deletes after y at the question, and keeps the files after Enter", async () => {
     const state = track(createTempWorkspace());
     const { logDir } = projectWithLogs(state, { "web.log": "hi" });
-    const env = { XDG_STATE_HOME: state, MUXA_TEST_MODE: "true" };
+    const env = { XDG_STATE_HOME: state, MUXA_TEST_MODE: "1" };
 
     const kept = runInTerminal(["clean"], { cwd: logDir, env });
     await kept.waitFor(/Delete 2 B of log files\? \(y\/N\) /);

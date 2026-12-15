@@ -5,14 +5,15 @@ import {
   composeProcesses,
   readComposeServices,
 } from "../compose";
-import { imageCommand, imageTabName, volumePrefix } from "../image";
+import { imageCommand, volumePrefix } from "../image";
+import { imageTabName } from "../image-name";
 import type { ParsedCommand, ReadyCheck, StartCommand } from "../parser";
-import { listText } from "../utils";
+import { depEdges, rejectLoop } from "../wait-order";
 import { type CommandInPackage, packageCommands, type WorkspaceConfig } from "../workspace";
 import { type NamedProcess, nameProcesses } from "./names";
 
-export { controlProcess } from "./control";
-export { duplicateNames, findProcess, possibleTaskPaths } from "./names";
+export { type ControlRunner, controlAndWait, controlProcess, findControlTarget } from "./control";
+export { duplicateNames, findProcess, type NamedProcess, possibleTaskPaths } from "./names";
 
 /** A process as muxa starts it: one task of dekit.yaml */
 export interface Process {
@@ -32,10 +33,12 @@ export interface Process {
   deps: string[];
   ready?: ReadyCheck;
   /**
-   * A Compose service's own check, when no `--ready` is typed: muxa makes it the `ready` only while
+   * Its `ready` is its Compose service's own check, not a typed `--ready`: muxa gives it only while
    * a process waits on the service (ADR 0013)
    */
-  composeCheck?: ReadyCheck;
+  ownReadyCheck?: true;
+  /** The image of `-i` or the Compose service that it runs, whose `command` muxa makes */
+  container?: { image: string } | { service: string };
   /** A Compose service that no `-d` names: a named Compose service needs it */
   added: boolean;
   /** A Compose service that must complete successfully: its dependents wait for it to end */
@@ -49,6 +52,7 @@ interface Planned {
   dir?: string;
   deps: string[];
   ready?: ReadyCheck;
+  container?: Process["container"];
   compose?: ComposeProcess;
 }
 
@@ -89,6 +93,7 @@ export function planProcesses(
   const fromCompose = (composed: ComposeProcess, name?: string): Planned => ({
     name: name ?? composed.service,
     command: composeCommand(composed.service),
+    container: { service: composed.service },
     deps: [],
     compose: composed,
   });
@@ -122,7 +127,7 @@ export function planProcesses(
       ...rest,
       deps: (waitsOn.get(named) ?? []).map(({ taskPath }) => taskPath),
       ...(ready && { ready }),
-      ...(!rest.ready && composed?.ready && { composeCheck: composed.ready }),
+      ...(ready && !rest.ready && { ownReadyCheck: true }),
       added: composed?.added ?? false,
       job: composed?.job ?? false,
     };
@@ -137,10 +142,10 @@ function planCommand(
   switch (cmd.type) {
     case "image": {
       const name = cmd.name || imageTabName(cmd.image);
-      return withCommand(
-        imageCommand(cmd.image, cmd.env, volumePrefix(cwd, name, cmd.image)),
-        name,
-      );
+      return {
+        ...withCommand(imageCommand(cmd.image, cmd.env, volumePrefix(cwd, name, cmd.image)), name),
+        container: { image: cmd.image },
+      };
     }
     case "command":
       return withCommand(cmd.command, cmd.name || "");
@@ -171,68 +176,28 @@ function withCommand(command: string, name: string): Omit<Planned, "deps"> {
  * has or that more than one has, and on processes that wait on each other.
  */
 function startOrder(processes: Named[], cwd: string): Map<Named, Named[]> {
-  const tabNames = processes.map(({ typed }) => typed);
+  for (const entry of processes) {
+    if (entry.ready && entry.compose?.job) {
+      throw new Error(
+        `${entry.typed} takes no --ready: the processes that wait on it start once it ends`,
+      );
+    }
+  }
+  const byDep = depEdges(processes, ({ command, dir }) =>
+    dir ? `${command} in ${path.relative(cwd, dir) || "."}` : command,
+  );
   const byService = new Map(
     processes.flatMap((entry) => (entry.compose ? [[entry.compose.service, entry]] : [])),
   );
-
   const edges = new Map(
-    processes.map((entry) => {
-      if (entry.ready && entry.compose?.job) {
-        throw new Error(
-          `${entry.typed} takes no --ready: the processes that wait on it start once it ends`,
-        );
-      }
-      const fromDep = entry.deps.map((name) => {
-        const [dependency, ...others] = processes.filter(({ typed }) => typed === name);
-        if (!dependency) {
-          throw new Error(`No process '${name}' to depend on. Processes: ${listText(tabNames)}`);
-        }
-        if (others.length > 0) {
-          const commands = [dependency, ...others].map(({ command, dir }) =>
-            dir ? `${command} in ${path.relative(cwd, dir) || "."}` : command,
-          );
-          throw new Error(`More than one process '${name}' to depend on: ${listText(commands)}`);
-        }
-        return dependency;
-      });
+    processes.map((entry): [Named, Named[]] => {
       const fromServices = (entry.compose?.deps ?? []).flatMap((service) => {
         const dependency = byService.get(service);
         return dependency ? [dependency] : [];
       });
-      return [entry, [...new Set([...fromDep, ...fromServices])]];
+      return [entry, [...new Set([...(byDep.get(entry) ?? []), ...fromServices])]];
     }),
   );
-
-  const loop = findLoop(edges);
-  if (loop) {
-    const loopNames = loop.map(({ typed }) => typed);
-    throw new Error(
-      loopNames.length === 1
-        ? `${loopNames[0]} waits on itself`
-        : `${listText(loopNames)} wait on each other`,
-    );
-  }
+  rejectLoop(edges);
   return edges;
-}
-
-/** The processes of the first loop, in the order they wait on each other */
-function findLoop(edges: Map<Named, Named[]>): Named[] | undefined {
-  const done = new Set<Named>();
-  const visit = (node: Named, stack: Named[]): Named[] | undefined => {
-    const start = stack.indexOf(node);
-    if (start >= 0) return stack.slice(start);
-    if (done.has(node)) return undefined;
-    for (const next of edges.get(node) ?? []) {
-      const loop = visit(next, [...stack, node]);
-      if (loop) return loop;
-    }
-    done.add(node);
-    return undefined;
-  };
-  for (const node of edges.keys()) {
-    const loop = visit(node, []);
-    if (loop) return loop;
-  }
-  return undefined;
 }

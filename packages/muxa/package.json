@@ -1,7 +1,7 @@
 {
   "name": "@den-ai/muxa",
   "version": "0.0.0",
-  "description": "Run your entire dev stack in multiple virtual terminals with one concise command instead of long config files. Built-in monorepo support, preserved interactivity, and clean output.",
+  "description": "Run all the processes of your dev stack in one terminal, with one command and no config file.",
   "type": "module",
   "bin": {
     "muxa": "dist/index.js"
@@ -49,10 +49,7 @@
   "files": [
     "dist/index.js",
     "dist/exports/parser.js",
-    "dist/exports/parser.d.ts",
-    "dist/options.d.ts",
-    "dist/parser.d.ts",
-    "dist/shell.d.ts"
+    "dist/**/*.d.ts"
   ],
   "dependencies": {
     "@dekit/cli": "0.11.0"

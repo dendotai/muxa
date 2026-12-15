@@ -28,6 +28,15 @@ function forgetRunningTasks(processes: RunnerProcess[], ignored: Set<string>): v
   }
 }
 
+/** In muxad: stop the runner muxad runs in, asking again until the stop ends muxad */
+export function stopRunner(runner: MuxadRunner): void {
+  // A process group of its own, because the stop ends muxad's group
+  runner.stop();
+  // `dekit runner stop` drops its one quit after STOP_AGAIN_MS and waits 35 s before a kill;
+  // a quit that reaches the runner stops muxad's task, so a muxad still running asks again
+  setInterval(() => runner.stop(), STOP_AGAIN_MS);
+}
+
 /**
  * In muxad: while `-k` is on, stop the runner when a process ends by itself, and leave the process
  * for the screen's muxa to report.
@@ -47,11 +56,7 @@ export function watchExits(root: string, runner: MuxadRunner): void {
     stopping = true;
     const { name, exit } = ended;
     writeEndedProcess(root, { name, exitCode: exit?.code ?? null, signal: exit?.signal ?? null });
-    // A process group of its own, because the stop ends muxad's group
-    runner.stop();
-    // `dekit runner stop` drops its one quit after STOP_AGAIN_MS and waits 35 s before a kill;
-    // a quit that reaches the runner stops muxad's task, so a muxad still running asks again
-    setInterval(() => runner.stop(), STOP_AGAIN_MS);
+    stopRunner(runner);
   };
 
   runner.watch({

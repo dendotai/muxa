@@ -1,0 +1,109 @@
+---
+title: Install muxa
+description: Install muxa in a project or globally, and fix "command not found" and permission errors
+---
+
+# Install muxa
+
+Install muxa in your project, so that everyone on your team gets the same version. You can also run it without installing, or install it globally to use it in any directory.
+
+## Requirements
+
+- Node.js 22.17 or later, or Bun, even in a Deno workspace. With Bun but no Node.js, the plain `muxa` command doesn't work: use `bunx`, or run muxa from a `package.json` script with `bun run`.
+- macOS or Linux, on x64 or arm64. On Windows, use WSL.
+
+## In a project
+
+Install muxa as a dev dependency:
+
+```bash
+npm install -D @den-ai/muxa
+```
+
+Your `package.json` scripts can now use `muxa`:
+
+```json
+{
+  "scripts": {
+    "dev": "muxa -s frontend dev -s backend dev"
+  }
+}
+```
+
+To run it from your shell:
+
+```bash
+npx muxa -s frontend dev -s backend dev
+```
+
+If your scripts use `concurrently` or `npm-run-all`, [`muxa migrate`](/reference/cli#migrate) converts them to muxa commands.
+
+## Without installing
+
+```bash
+npx @den-ai/muxa -s frontend dev -s backend dev
+```
+
+## Globally
+
+```bash
+npm install -g @den-ai/muxa
+```
+
+Check that your shell finds it:
+
+```bash
+muxa --version
+```
+
+## The shell does not find muxa
+
+If `muxa --version` prints `command not found`, your package manager's global bin directory isn't in your `PATH`.
+
+<PackageManagerTabs>
+  <Tab value="Bun">
+
+    Add this line to `~/.zshrc` or `~/.bashrc`, then open a new terminal:
+
+    ```bash
+    export PATH="$PATH:$(bun pm bin -g)"
+    ```
+
+  </Tab>
+  <Tab value="pnpm">
+
+    Run this command, open a new terminal, and install muxa again:
+
+    ```bash
+    pnpm setup
+    ```
+
+  </Tab>
+  <Tab value="npm">
+
+    Add this line to `~/.zshrc` or `~/.bashrc`, then open a new terminal:
+
+    ```bash
+    export PATH="$PATH:$(npm prefix -g)/bin"
+    ```
+
+  </Tab>
+  <Tab value="Yarn">
+
+    Add this line to `~/.zshrc` or `~/.bashrc`, then open a new terminal:
+
+    ```bash
+    export PATH="$PATH:$(yarn global bin)"
+    ```
+
+  </Tab>
+</PackageManagerTabs>
+
+## A global install fails with a permission error
+
+Your user can't write to npm's global directory. Either:
+
+- install Node.js with a version manager, such as nvm, fnm, or Volta, or
+- [point npm at a directory you own](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally).
+
+Don't use `sudo npm install -g`: it leaves files owned by root, and later installs fail on them.
