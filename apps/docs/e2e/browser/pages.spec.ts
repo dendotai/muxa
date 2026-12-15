@@ -45,3 +45,15 @@ test("a click in the sidebar opens the page with its title and its sidebar", asy
   }
   expect(errors).toEqual([]);
 });
+
+test("every enabled button shows the pointer cursor", async ({ page }) => {
+  await page.goto(url("/"), { waitUntil: "networkidle" });
+  const arrows = await page
+    .locator("button:visible:not(:disabled)")
+    .evaluateAll((buttons) =>
+      buttons
+        .filter((button) => getComputedStyle(button).cursor !== "pointer")
+        .map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim()),
+    );
+  expect(arrows).toEqual([]);
+});
