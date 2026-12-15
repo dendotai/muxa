@@ -129,7 +129,10 @@ export function explain(command: string): Explanation {
     };
   }
 
-  const does = whatItDoes(parsed);
+  const does =
+    args.length === 0
+      ? "Opens the screen of the processes that run, or prints the help"
+      : whatItDoes(parsed);
   const subcommand = parsed.kind === "verb" ? VERB_TEXTS[parsed.verb] : does;
   return {
     kind: "other",

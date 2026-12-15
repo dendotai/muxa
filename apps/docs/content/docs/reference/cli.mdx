@@ -10,6 +10,7 @@ description: Every command and option of muxa
 ## Synopsis
 
 ```bash
+muxa
 muxa <command> [<command> ...]
 muxa -c <command> [name] [-c ...]
 muxa -s <package> <script> [name] [-s ...]
@@ -26,7 +27,7 @@ muxa restart|stop|start <process>
 muxa clean [-y]
 ```
 
-`muxa` with no arguments prints the help.
+`muxa` with no arguments opens the screen of the processes that run in the directory. If no process runs there, it prints the help.
 
 muxa needs a terminal to start processes. Without one, it prints `Error: Stdin is not a tty.`, starts nothing, and [exits with 1](/reference/exit-codes).
 
@@ -511,7 +512,7 @@ muxa -s backend dev
 
 ### A second muxa in one directory [#second-muxa]
 
-All muxa screens in one directory show the same processes. If `web` runs, `muxa -s api dev api` in another terminal starts `api` and shows both.
+All muxa screens in one directory show the same processes. `muxa` with no arguments opens one more screen, and starts nothing. If `web` runs, `muxa -s api dev api` in another terminal starts `api` and shows both.
 
 If a name already runs a different command, muxa asks you first:
 
