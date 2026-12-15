@@ -8,6 +8,10 @@
 
 - You can't run two versions of one image at once, as in `muxa -i redis:6 -i redis:7 redis7`. Both publish the same port, so the second container fails with `port is already allocated`.
 
+## Save and quit
+
+- If dekit fails partway through the start after Save and quit, the next start may not bring the saved processes back, because dekit drops what it saved once its runner starts. Only a forced error has caused this, so muxa doesn't save them again. Name the processes in the next `muxa` command to start them.
+
 ## Workspace patterns
 
 muxa reads workspace patterns the same way for every package manager. In a few edge cases, it finds different packages than yours does:
