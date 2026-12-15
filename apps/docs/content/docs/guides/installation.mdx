@@ -125,7 +125,7 @@ If your scripts use `concurrently` or `npm-run-all`, [`muxa migrate`](/reference
 
 ## The shell does not find muxa
 
-If `muxa --version` prints `command not found`, your `PATH` does not have the global bin directory of your package manager. Add this line to `~/.zshrc` or `~/.bashrc`:
+If `muxa --version` prints `command not found`, your `PATH` does not have the global bin directory of your package manager. With pnpm, run this command, open a new terminal, and install muxa again. With the others, add this line to `~/.zshrc` or `~/.bashrc`, then open a new terminal:
 
 <Tabs groupId="package-manager" persist items={["Bun", "pnpm", "npm", "Yarn"]}>
   <Tab value="Bun">
@@ -138,7 +138,7 @@ If `muxa --version` prints `command not found`, your `PATH` does not have the gl
   <Tab value="pnpm">
 
     ```bash
-    export PATH="$PATH:$(pnpm bin -g)"
+    pnpm setup
     ```
 
   </Tab>
