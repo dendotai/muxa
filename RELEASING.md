@@ -4,7 +4,7 @@ A release is a `dev` → `main` pull request. Its merge makes a tag and a GitHub
 
 ## The flow
 
-- Feature pull requests merge into `dev`. The `commitlint` job in `.github/workflows/commits.yml` checks that each of their commits has a conventional prefix (`feat:`, `fix:`, `chore:`, …), and so does the `commit-msg` git hook ([checks/githooks/README.md](checks/githooks/README.md)).
+- Feature pull requests squash into `dev`, so each lands as one commit titled with the pull request title. The `commitlint` job in `.github/workflows/commits.yml` checks that each of their commits, and the title, has a conventional prefix (`feat:`, `fix:`, `chore:`, …), and so does the `commit-msg` git hook ([checks/githooks/README.md](checks/githooks/README.md)).
 - Release only when `dev` holds a change users get.
 - To release, open a **draft** pull request from `dev` into `main` titled `Release TBD`, with a `## What's Changed` list of the commits it brings.
 - Read the docs against it: `README.md`, `description` in `packages/muxa/package.json`, the docs site's pages in `apps/docs/content/docs/`, and `docs/limitations.md`. Check them against the commits in `## What's Changed` and against the version the PR's `semantic-release-dry-run` job logs (`The next release version is 1.0.0`). The job runs on the merge of the pull request into its base, so only a pull request into `main` reaches the release tags and logs the right version; on a pull request into `dev` the job shows only that the release config loads. The same job logs whether the merge publishes to npm. Push each fix to `dev`, where it joins the pull request, then mark it ready.

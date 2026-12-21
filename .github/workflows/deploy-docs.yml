@@ -1,4 +1,4 @@
-name: Deploy Documentation
+name: deploy-docs
 
 on:
   push:
@@ -29,7 +29,8 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy to Cloudflare Workers
+    # A PR check then reads `deploy-docs / build`, because a PR run deploys nothing.
+    name: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && 'deploy (prod)' || 'build' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:

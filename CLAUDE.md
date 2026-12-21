@@ -42,6 +42,10 @@ In a file in this repo, write each paragraph, list item, and comment point on on
 
 A test that needs a named user calls it `Ada` / `ada@example.com`. How the tests run is in `docs/agents/testing.md`.
 
+A test run uses parallelism: first where it costs nothing (a flag, a config option), then through changes in order of increasing cost, such as tests that own their state, so any worker can run them.
+
+A time written as text (a log line, CLI output, a file) carries its zone, as `localDateTime` in `packages/muxa/src/log-dir/files.ts` writes it.
+
 ## Commands
 
 Document every `package.json` script in the nearest README, or `CONTRIBUTING.md` for a root script: one line on what it does.
