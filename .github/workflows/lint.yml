@@ -1,0 +1,32 @@
+name: lint
+
+# Biome and markdownlint check Markdown too, so this workflow has no path filter: a PR that changes only docs still gets its format checked.
+on:
+  pull_request:
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The setup action's setup-bun installs the latest Bun when `packageManager` names no version, so CI would run a Bun no one chose.
+      - name: packageManager pins Bun
+        run: jq -e '.packageManager | test("^bun@[0-9]+\\.[0-9]+\\.[0-9]+$")' package.json
+
+      - uses: ./.github/actions/setup
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run lint
+
+      - name: Check formatting
+        if: success() || failure()
+        run: bun run format

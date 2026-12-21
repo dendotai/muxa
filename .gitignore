@@ -5,13 +5,19 @@ node_modules/
 dist/
 
 # Logs
-mprocs.log
+*.log
 
 # Local configuration
 settings.local.json
 
-# OS files
+# OS and editor files
 .DS_Store
+.idea/
+.vscode/*
+!.vscode/settings.json
+
+# Keys
+*.pem
 
 # TypeScript compiler API output
 *.tsbuildinfo
@@ -20,7 +26,10 @@ tsconfig.tsbuildinfo
 # Coverage reports
 coverage/
 
+# Environment files
+.env
 .env.local
+.env.*.local
 
 # The licence file the npm package ships, which the build writes
 packages/muxa/LICENSE.md

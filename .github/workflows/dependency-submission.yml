@@ -1,0 +1,129 @@
+name: dependency-submission
+
+on:
+  push:
+    branches: [dev]
+  schedule:
+    - cron: "37 3 * * 1" # Mondays, 03:37 UTC
+  workflow_dispatch:
+
+concurrency:
+  # A push cancels an older push run, never the Monday run, which alone reads the advisory lists.
+  group: dependency-submission-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  # Every step of a job holds the job's token, so Renovate's packages run here, with a read-only token, and the writes run in `submit`.
+  extract:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      check: ${{ steps.check.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Renovate exits with an error on a Node version its `engines` field leaves out, and the project's `.node-version` may be one.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - run: bun install --frozen-lockfile --cwd .github
+
+      - name: List every version pin with Renovate
+        # The local platform reads the checkout and needs no token; extract mode looks up no new versions. It runs from the repo root, so the report names each file as the snapshot and the dependency graph do, also for a project in a subfolder of its repo.
+        run: |
+          mkdir renovate-report
+          renovate="$PWD/.github/node_modules/.bin/renovate"
+          report="$PWD/renovate-report/report.json"
+          cd "$(git rev-parse --show-toplevel)" && "$renovate" --platform=local --dry-run=extract --report-type=file --report-path="$report"
+
+      - name: Check that Renovate found every version pin
+        id: check
+        # `submit` opens the issue, because this job's token cannot write.
+        continue-on-error: true
+        # An explicit `shell: bash` runs with pipefail, so a failing check fails the step through `tee`.
+        shell: bash
+        run: bun maintenance/updates/check-renovate.mjs renovate-report/report.json renovate-report/unlisted-pins.json 2>&1 | tee renovate-report/check-renovate.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: renovate-report
+          path: renovate-report/
+          retention-days: 7
+
+  submit:
+    needs: extract
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      # The dependency submission API takes a snapshot only from a token that can write contents.
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: renovate-report
+          path: renovate-report/
+
+      - name: Send the version pins to the dependency graph
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          bun maintenance/updates/build-dependency-snapshot.mjs renovate-report/report.json > "$RUNNER_TEMP/snapshot.json"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/dependency-graph/snapshots" --input "$RUNNER_TEMP/snapshot.json"
+
+      - name: Open an issue for each advisory list entry that covers a pinned version
+        if: github.event_name != 'push' && !cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_DEFAULT_ASSIGNEE: ${{ vars.WORKFLOW_DEFAULT_ASSIGNEE }}
+        run: bun maintenance/updates/check-advisory-lists.mjs renovate-report/report.json
+
+      - name: Create the app token
+        id: app-token
+        if: hashFiles('renovate-report/unlisted-pins.json') != '' && !cancelled()
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RENOVATE_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_PRIVATE_KEY }}
+
+      # The app token, because a PR opened with GITHUB_TOKEN starts no workflow, so its checks would never run.
+      - name: Open a PR that lists each version pin the list lacks
+        id: add-missing-pins
+        if: hashFiles('renovate-report/unlisted-pins.json') != '' && !cancelled()
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          WORKFLOW_DEFAULT_ASSIGNEE: ${{ vars.WORKFLOW_DEFAULT_ASSIGNEE }}
+        run: bun maintenance/updates/open-pins-pr.mjs renovate-report/unlisted-pins.json
+
+      - name: Report a missed version pin
+        if: (needs.extract.outputs.check == 'failure' || steps.add-missing-pins.outcome == 'failure') && !cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Renovate missed an expected version pin
+          PR_OUTCOME: ${{ steps.add-missing-pins.outcome }}
+          WORKFLOW_DEFAULT_ASSIGNEE: ${{ vars.WORKFLOW_DEFAULT_ASSIGNEE }}
+        run: |
+          if [ "$PR_OUTCOME" = failure ]; then
+            echo "Opening the PR for the pins the list lacks failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> renovate-report/check-renovate.txt
+          fi
+          issue=$(gh issue list --state open --label needs-human --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body-file renovate-report/check-renovate.txt
+          else
+            gh issue create --title "$TITLE" --label needs-human ${WORKFLOW_DEFAULT_ASSIGNEE:+--assignee "$WORKFLOW_DEFAULT_ASSIGNEE"} --body-file renovate-report/check-renovate.txt
+          fi
+          exit 1

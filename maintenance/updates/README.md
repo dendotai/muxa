@@ -4,9 +4,9 @@ Every version pin in the project gets an update job or a reason why it has none.
 
 ## How updates run
 
-Renovate opens the update PRs. [`.github/workflows/renovate.yml`](../../.github/workflows/renovate.yml) runs it every Monday at 03:17 UTC, and **Run workflow** on the workflow's page in the Actions tab starts a run at any time. A tick of the checkbox "If you want to rebase/retry this PR, check this box" in an update PR's description starts a run too (the `pull_request_target` trigger on `edited`); every other edit of the description starts a run that the job's `if` skips, which shows as a `renovate` check with the result `skipping` on the PR. It runs as the project's own GitHub App: a PR opened with `GITHUB_TOKEN` starts no workflow, so its checks would never run. The workflow pins the Renovate version it runs (`renovate-version`), and Renovate bumps that line too.
+Renovate opens the update PRs. [`.github/workflows/renovate.yml`](../../.github/workflows/renovate.yml) runs it every Monday at 03:17 UTC, and **Run workflow** on the workflow's page in the Actions tab starts a run at any time. A tick of the checkbox "If you want to rebase/retry this PR, check this box" in an update PR's description starts a run too (the `pull_request_target` trigger on `edited`); every other edit of the description starts a run that the job's `if` skips, which shows as a `renovate` check with the result `skipping` on the PR. It runs as the project's own GitHub App: a PR opened with `GITHUB_TOKEN` starts no workflow, so its checks would never run. A failed run is read at Renovate's debug level with **Re-run jobs** → **Enable debug logging** on the run's page, because the log at the default level does not name a failed lock file update or post-upgrade command.
 
-Each update PR runs every check in `.github/workflows/ci.yml` on the new version: typecheck, lint, format, the tests, and the build of every workspace, the docs app included. Nothing merges unattended.
+Each update PR runs every check in `.github/workflows/lint.yml` and `test.yml` on the new version: typecheck, lint, format, the tests, and the build of every workspace, the docs app included. Nothing merges unattended.
 
 [`renovate.json`](../../renovate.json) holds the rules:
 
@@ -15,12 +15,14 @@ Each update PR runs every check in `.github/workflows/ci.yml` on the new version
 - Every update, majors included, arrives in one PR a week (`group:all`), so a week's updates take one check run and one merge. Separate PRs all change `package.json`, `bun.lock` or a workflow, so the merge of one puts the others in conflict, and each PR after the first runs its checks two times. A major that needs a code change holds back the other updates until its fix is in the PR ("An update PR with hand commits" below).
 - Renovate proposes a version only once it is 5 days old (`minimumReleaseAge`), so malware scanners get time to flag a bad release and npm's 72-hour unpublish window has closed. A `[SECURITY]` update skips the wait, because Renovate's `vulnerabilityAlerts` defaults set `minimumReleaseAge` to null. Own packages (`@den-ai/**`) skip it too: they publish from their own CI through npm trusted publishing, so a stolen npm token cannot publish them.
 - Renovate keeps no Dependency Dashboard issue (`dependencyDashboard` off).
+- Intermediate packages: every update PR runs `maintenance/updates/update-intermediate-packages.mjs`, which deletes `bun.lock` and `.github/bun.lock` and resolves each again with `bun install --ignore-scripts`, so every intermediate package (one no `package.json` lists) moves to the newest version its parents' ranges allow, and each `package.json` stays as it is. Renovate moves only the packages a `package.json` lists, so without it a security fix for an intermediate package never arrives, and its Dependabot alert stays open. An intermediate package waits as long as `minimumReleaseAge` (bun's `--minimum-release-age`); a listed package skips bun's wait, because Renovate already applied it, and a package a listed parent needs in a younger version gets in too, because bun otherwise fails the install. Renovate's `lockFileMaintenance` does the same in a PR of its own, which `group:all` cannot hold. A rule's `postUpgradeTasks` replace an earlier rule's for its packages, so each rule with tasks of its own runs this script first too, and its own scripts read the new `bun.lock`.
+- Renovate runs only in a workflow, so it sits in `.github/package.json` with its own `.github/bun.lock`, outside the workspaces: each job that runs it runs `bun install --frozen-lockfile --cwd .github` and the tool from `.github/node_modules/.bin`. Renovate's `bun` manager bumps it with no rule of its own.
 - Bun's version is `packageManager` in the root `package.json`. `oven-sh/setup-bun` reads it in every workflow, and Renovate bumps it like a dependency.
 - Node's version is `.node-version`. `actions/setup-node` reads it in every workflow, and Renovate bumps it.
-- The `test` job in `ci.yml` runs as a matrix over its runners and over two Node versions: the newest release of the oldest major that `engines.node` accepts, and `.node-version`. The `github-actions` manager reads a version only from a literal `runs-on:` or `node-version:`, so two regex rules read the matrix lists.
+- The `test` job in `test.yml` runs as a matrix over its runners and over two Node versions: the newest release of the oldest major that `engines.node` accepts, and `.node-version`. The `github-actions` manager reads a version only from a literal `runs-on:` or `node-version:`, so two regex rules read the matrix lists.
 - A rule keeps the matrix's oldest Node on its major (`allowedVersions: "<23"`), so the run keeps testing what `engines.node` promises. A release that raises `engines.node` moves that line and that rule together.
 - Every update PR that bumps `wrangler` or `@cloudflare/vite-plugin` runs `maintenance/updates/compatibility-date.mjs`, which writes the date of the `workerd` version in `bun.lock` into `compatibility_date` in `apps/docs/wrangler.jsonc` (`1.20260625.1` → `2026-06-25`). Local `wrangler` falls back to the newest date its runtime supports, so this keeps prod on the date the PR's checks ran. A hand bump of either package that leaves the date behind is fixed by the next update PR. Renovate runs only the commands that `RENOVATE_ALLOWED_COMMANDS` in `.github/workflows/renovate.yml` matches, so a new task command adds its pattern there.
-- `semantic-release` runs through `npx`, outside `package.json`, so a rule finds `semantic-release@<version>` in the workflows and bumps every line together. The `semantic-release-dry-run` job in `ci.yml` runs that version with `--dry-run` on each PR, so a version that cannot load the release config fails its update PR, not the next release.
+- `semantic-release` runs through `npx`, outside `package.json`, so a rule finds `semantic-release@<version>` in the workflows and bumps every line together. The `semantic-release-dry-run` job in `test.yml` runs that version with `--dry-run` on each PR, so a version that cannot load the release config fails its update PR, not the next release.
 - lychee comes as its author's prebuilt binary from its GitHub release, outside any package manager, so a rule reads `LYCHEE_VERSION` in `e2e.yml` and bumps it from the `lychee-v<version>` release tags. The bump changes `e2e.yml`, so its update PR runs the `links` job on the new version.
 
 ## The weekly PR across runs
@@ -70,11 +72,40 @@ Every `dependencies` and `devDependencies` entry is an exact version. `@den-ai/m
 
 A change that adds a kind Renovate does not find on its own adds a rule to `renovate.json` in the same commit, or adds its reason here. The rule for a line a `customManagers` rule reads is in the "Version pins" section of `CLAUDE.md`.
 
-## The check after each run
+## Security advisories
 
-Renovate skips a line its regex rule cannot match, and a file its ignore presets cover (`config:recommended` ignores `**/test/**`, `**/tests/**`, `**/__tests__/**`, `**/__fixtures__/**`, `**/examples/**`, `**/vendor/**` and `**/node_modules/**`), and reports no error. So the Renovate step writes its report to `/tmp/renovate-report.json`, and `maintenance/updates/check-renovate.mjs` compares it with the repo:
+A security advisory for a pinned version reaches the project as an update PR or an issue, never only as a notification or an email, because those have no owner and no reminder.
+
+- **GitHub's Dependabot alerts:** GitHub's own parser reads `package.json` and workflows, not `bun.lock`, and raises no alert for an action pinned to a commit SHA. So on each push to `dev`, [`.github/workflows/dependency-submission.yml`](../../.github/workflows/dependency-submission.yml) sends every pin in Renovate's report, plus every package in each `bun.lock`, `.github/bun.lock` included, to the dependency graph as a snapshot (`maintenance/updates/build-dependency-snapshot.mjs`). lychee goes in as the Rust crate of the same version. An action goes in at the version in its `# vX.Y.Z` comment. A new snapshot replaces the last one, so a removed or bumped pin closes its alert. A pin kind the script has no package URL for fails the job, so no pin drops out unseen.
+- **The signal:** the weekly Renovate run reads the repo's alerts and opens a `[SECURITY]` update PR (`vulnerabilityAlerts`, on by default).
+- **A dependency's own advisory list:** GitHub raises an alert only for an advisory it has reviewed, so the scheduled `dependency-submission` run reads the lists in "Advisory lists read weekly", up to 7 days after an advisory is published.
+
+### One-time repository setup for advisories
+
+- Turn on the dependency graph and Dependabot alerts in the repository's settings, because the submission API refuses a snapshot while they are off.
+- Create the labels the advisory issues take, when the repository lacks them: `gh label create p0 --description "Critical"`, `gh label create p1 --description "High"`, and `gh label create bug`.
+
+## Version pins with no advisory source
+
+These pins are left out of the snapshot, because GitHub keeps no advisories for them:
+
+- **Runner images (`ubuntu-26.04`, `macos-26`) and the tools on them:** no advisory database lists a runner image.
+- **Node (`.node-version`, `node-version` in the workflows):** Node publishes its security releases on nodejs.org, in no GitHub ecosystem.
+- **A pin with no version of its own:** `node-version-file` goes in where its version is.
+
+## Advisory lists read weekly
+
+Each Monday, and on a run started with **Run workflow**, `dependency-submission` reads each list in `maintenance/updates/advisory-lists.json` (`maintenance/updates/check-advisory-lists.mjs`), takes each pinned version from Renovate's report, and opens one `bug` issue per advisory whose version range covers the pinned version, `p0` when critical and `p1` otherwise. It opens no second issue for an advisory that has one in any state, so a closed issue is the decision on that advisory. An entry names the dependency as Renovate's report does (`depName`) and the repository that publishes its advisories (`repo`, the same as `depName` when left out).
+
+- **Bun (`packageManager` in `package.json`):** read from `repos/oven-sh/bun/security-advisories`. Bun publishes its advisories in its own repository, and GitHub's reviewed database holds none of them.
+
+## The check on each push
+
+Renovate skips a line its regex rule cannot match, and a file its ignore presets cover (`config:recommended` ignores `**/test/**`, `**/tests/**`, `**/__tests__/**`, `**/__fixtures__/**`, `**/examples/**`, `**/vendor/**` and `**/node_modules/**`), and reports no error. So on each push to `dev`, [`.github/workflows/dependency-submission.yml`](../../.github/workflows/dependency-submission.yml) runs Renovate in extract-only mode on the checkout, and `maintenance/updates/check-renovate.mjs` compares its report with the repo:
 
 - Every regex finding against the places in `maintenance/updates/renovate-pins.json`, both ways.
 - Every tracked `package.json` with dependencies, and every workflow with a `uses:` line or a versioned `runs-on:`, against the files the `bun` and `github-actions` managers found.
 
-A failure opens one issue, **Renovate missed an expected version pin**, labelled `needs-human`, or comments on it when it is already open. Fix the rule or the list, then close the issue.
+A pin Renovate found that the list lacks opens one PR that adds a line for each such pin (`maintenance/updates/open-pins-pr.mjs`, as the Renovate app), so the PR needs no edit before it merges; a pin an open PR already adds joins that PR. When a rule in `renovate.json` matches a line it should not, fix the rule, then close the PR.
+
+A listed pin Renovate no longer finds, or a file a manager skipped, opens one issue, **Renovate missed an expected version pin**, labelled `needs-human`, or comments on it when it is already open, because the fix needs to know whether the change was meant. Fix the rule or the list, then close the issue.

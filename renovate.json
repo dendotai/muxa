@@ -7,21 +7,30 @@
     "group:all"
   ],
   "dependencyDashboard": false,
+  "prBodyTemplate": "{{{header}}}{{{table}}}{{{warnings}}}{{{notes}}}{{{controls}}}{{{changelogs}}}{{{configDescription}}}{{{footer}}}",
   "minimumReleaseAge": "5 days",
   "packageRules": [
+    {
+      "description": "Every package. The script moves each intermediate package in bun.lock and .github/bun.lock inside its range, because Renovate moves only the packages a package.json lists. A later rule's postUpgradeTasks replace these for its packages, so each such rule runs it first too, and its own scripts read the new bun.lock.",
+      "matchPackageNames": ["*"],
+      "postUpgradeTasks": {
+        "commands": ["bun maintenance/updates/update-intermediate-packages.mjs"],
+        "executionMode": "branch"
+      }
+    },
     {
       "description": "Every update type, because each wrangler release can pin a new workerd. The script runs once per matching package in the PR, and a second run changes nothing.",
       "matchPackageNames": ["wrangler", "@cloudflare/vite-plugin"],
       "postUpgradeTasks": {
-        "commands": ["bun maintenance/updates/compatibility-date.mjs"],
-        "installTools": {
-          "bun": {}
-        },
+        "commands": [
+          "bun maintenance/updates/update-intermediate-packages.mjs",
+          "bun maintenance/updates/compatibility-date.mjs"
+        ],
         "executionMode": "update"
       }
     },
     {
-      "description": "The `test` job in ci.yml runs on Node 22, the oldest Node that `engines.node` accepts, so the line stays on 22.x.",
+      "description": "The `test` job in test.yml runs on Node 22, the oldest Node that `engines.node` accepts, so the line stays on 22.x.",
       "matchManagers": ["custom.regex"],
       "matchDepNames": ["node"],
       "allowedVersions": "<23"
@@ -43,16 +52,16 @@
     },
     {
       "customType": "regex",
-      "description": "The Node versions in the `test` matrix of ci.yml, which the github-actions manager reads only from a literal `node-version:`.",
-      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
+      "description": "The Node versions in the `test` matrix of test.yml, which the github-actions manager reads only from a literal `node-version:`.",
+      "managerFilePatterns": ["/^\\.github/workflows/test\\.yml$/"],
       "matchStrings": ["node-version:\\n\\s+- \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
       "depNameTemplate": "node",
       "datasourceTemplate": "node-version"
     },
     {
       "customType": "regex",
-      "description": "The runners in the `test` matrix of ci.yml, which the github-actions manager reads only from a literal `runs-on:`.",
-      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
+      "description": "The runners in the `test` matrix of test.yml, which the github-actions manager reads only from a literal `runs-on:`.",
+      "managerFilePatterns": ["/^\\.github/workflows/test\\.yml$/"],
       "matchStrings": ["\\s+- (?<depName>ubuntu|macos)-(?<currentValue>\\d+(?:\\.\\d+)?)\\n"],
       "datasourceTemplate": "github-runners"
     },

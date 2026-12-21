@@ -22,6 +22,7 @@ bun run muxa:local    # runs muxa from its TypeScript source, with no build
 
 - `packages/muxa`: the `@den-ai/muxa` package ([docs/agents/implementation.md](docs/agents/implementation.md)).
 - `apps/docs`: the docs site ([apps/docs/README.md](apps/docs/README.md)).
+- `checks`: where each check runs ([checks/README.md](checks/README.md)).
 - `checks/githooks`: the installer and test of the git hooks in `.githooks/` ([checks/githooks/README.md](checks/githooks/README.md)).
 - `maintenance/updates`: the dependency updates ([maintenance/updates/README.md](maintenance/updates/README.md)).
 - `release`: the scripts of the release workflow ([RELEASING.md](RELEASING.md)).

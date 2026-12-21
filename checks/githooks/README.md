@@ -1,6 +1,6 @@
 # Git hooks
 
-The fast CI checks run before a commit or a push leaves the machine: `commit-msg` runs `commitlint`, `pre-commit` runs `lint` and `format`, and `pre-push` runs `typecheck` and `test`.
+The fast checks run before a commit or a push leaves the machine: `commit-msg` runs `commitlint`, `pre-commit` runs `lint` and `format`, and `pre-push` runs `typecheck` and `test`.
 
 [`.githooks/`](../../.githooks) holds one file per git hook, named as git names it; the directory stays at the root, where `core.hooksPath` points git. The root `prepare` script runs [`install.mjs`](install.mjs) on every `bun install`, and the file sets that path. It does nothing in CI, because CI runs each check as its own step and a release push there would run `pre-push`, and nothing in a directory with no git repo, where `git config` would fail the install.
 
