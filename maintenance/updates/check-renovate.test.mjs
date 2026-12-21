@@ -1,5 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -46,33 +54,39 @@ function check({
   list = pins,
   packageFiles = found,
   reportFile = report(packageFiles),
+  folder = "",
 } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "check-renovate-test-"));
+  const repo = mkdtempSync(join(tmpdir(), "check-renovate-test-"));
+  const dir = join(repo, folder);
   for (const [path, content] of Object.entries(tree)) {
     mkdirSync(join(dir, dirname(path)), { recursive: true });
     writeFileSync(join(dir, path), content);
   }
   mkdirSync(join(dir, "maintenance/updates"), { recursive: true });
   writeFileSync(join(dir, "maintenance/updates/renovate-pins.json"), JSON.stringify(list));
-  copyFileSync(
-    join(import.meta.dirname, "check-renovate.mjs"),
-    join(dir, "maintenance/updates/check-renovate.mjs"),
-  );
-  spawnSync("git", ["init", "-q"], { cwd: dir });
-  spawnSync("git", ["add", "."], { cwd: dir });
+  for (const script of ["check-renovate.mjs", "renovate-report.mjs"])
+    copyFileSync(join(import.meta.dirname, script), join(dir, "maintenance/updates", script));
+  spawnSync("git", ["init", "-q"], { cwd: repo });
+  spawnSync("git", ["add", "."], { cwd: repo });
   const reportPath = join(dir, "renovate-report.json");
   if (reportFile) writeFileSync(reportPath, JSON.stringify(reportFile));
-  const run = spawnSync("bun", ["maintenance/updates/check-renovate.mjs", reportPath], {
-    cwd: dir,
-    encoding: "utf8",
-  });
-  rmSync(dir, { recursive: true });
-  return { status: run.status, output: run.stdout + run.stderr };
+  const unlistedPath = join(dir, "unlisted-pins.json");
+  const run = spawnSync(
+    "bun",
+    ["maintenance/updates/check-renovate.mjs", reportPath, unlistedPath],
+    {
+      cwd: dir,
+      encoding: "utf8",
+    },
+  );
+  const unlisted = existsSync(unlistedPath) ? JSON.parse(readFileSync(unlistedPath, "utf8")) : null;
+  rmSync(repo, { recursive: true });
+  return { status: run.status, output: run.stdout + run.stderr, unlisted };
 }
 
 describe("check-renovate", () => {
   test("passes silently when Renovate found every listed place and every package file", () => {
-    expect(check()).toEqual({ status: 0, output: "" });
+    expect(check()).toEqual({ status: 0, output: "", unlisted: null });
   });
 
   test("fails, naming the place, when Renovate did not find a listed version pin", () => {
@@ -81,10 +95,12 @@ describe("check-renovate", () => {
     expect(result.output).toContain("semantic-release in .github/workflows/deploy.yml");
   });
 
-  test("fails, naming the place, when Renovate found a version pin the list misses", () => {
-    const result = check({ list: pins.slice(0, 1) });
-    expect(result.status).toBe(1);
-    expect(result.output).toContain("semantic-release in .github/workflows/deploy.yml");
+  test("passes, and writes the pin for the PR, when Renovate found a version pin the list misses", () => {
+    expect(check({ list: pins.slice(0, 1) })).toEqual({
+      status: 0,
+      output: "",
+      unlisted: [{ file: ".github/workflows/deploy.yml", depName: "semantic-release" }],
+    });
   });
 
   test("fails, naming the file, when Renovate skipped a package.json or a workflow", () => {
@@ -103,7 +119,22 @@ describe("check-renovate", () => {
       ".github/workflows/hello.yml":
         "jobs:\n  hello:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n",
     };
-    expect(check({ tree })).toEqual({ status: 0, output: "" });
+    expect(check({ tree })).toEqual({ status: 0, output: "", unlisted: null });
+  });
+
+  test("passes for a project in a subfolder of its repo, whose report names files from the repo root", () => {
+    const inFolder = Object.fromEntries(
+      Object.entries(found).map(([manager, list]) => [
+        manager,
+        list.map((f) => ({ ...f, packageFile: `site/${f.packageFile}` })),
+      ]),
+    );
+    inFolder.bun.push({ packageFile: "package.json", deps: [] });
+    expect(check({ folder: "site", packageFiles: inFolder })).toEqual({
+      status: 0,
+      output: "",
+      unlisted: null,
+    });
   });
 
   test("fails, naming the path, when the report file is missing", () => {

@@ -22,6 +22,7 @@ When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the 
 | `in-review`   | A ready pull request waits on a human reviewer. Exclusive with `in-progress` and `needs-human`.                                                                                                        |
 | `needs-human` | The issue waits on answers or steps only a human can do, listed in one issue comment, a letter per item. An agent that parks its work sets it, and so does a triage. Exclusive with `ready-for-agent`. |
 | `tracking`    | Spec split into child tickets. Not grabbable — the work is the children. Closes when they all close.                                                                                                   |
+| `stack`       | Brings in a change from Stack, the template this repo shares its tooling with. A product issue carries none.                                                                                           |
 
 `/to-tickets` applies `tracking` to the parent spec after publishing the children and removes `in-progress` from it. `/next` and `/triage` never serve a `tracking` issue as actionable work.
 

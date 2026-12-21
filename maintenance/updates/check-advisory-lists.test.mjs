@@ -1,0 +1,134 @@
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+
+const advisory = (id, severity, range, patched) => ({
+  ghsa_id: id,
+  html_url: `https://github.com/oven-sh/bun/security/advisories/${id}`,
+  severity,
+  summary: `Summary of ${id}`,
+  vulnerabilities: [{ vulnerable_version_range: range, patched_versions: patched }],
+});
+
+const advisories = [
+  advisory("GHSA-aaaa-aaaa-aaaa", "high", "< 1.4.4", "1.4.4"),
+  advisory("GHSA-bbbb-bbbb-bbbb", "critical", ">= 1.3.14, < 1.4.5", "1.4.5"),
+  advisory("GHSA-cccc-cccc-cccc", "high", ">= 1.0.0, < 1.2.0", "1.2.0"),
+];
+
+const report = (version) => ({
+  repositories: {
+    "acme/acme-com": {
+      packageFiles: {
+        bun: [
+          {
+            packageFile: "package.json",
+            deps: [{ depName: "bun", depType: "packageManager", currentValue: version }],
+          },
+        ],
+      },
+    },
+  },
+});
+
+// A stand-in for `gh`: it answers the advisory read and the issue search from files, and logs each call on one line.
+const fakeGh = `#!/bin/sh
+{ printf '%s' "$*" | tr '\\n' ' '; echo; } >> "$FAKE_GH_DIR/calls.log"
+case "$1" in
+  api) cat "$FAKE_GH_DIR/advisories.json" ;;
+  issue) if [ "$2" = list ]; then cat "$FAKE_GH_DIR/existing.json"; else echo "https://github.com/acme/acme-com/issues/9"; fi ;;
+esac
+`;
+
+function run({
+  version = "1.4.3",
+  lists = [{ depName: "bun", repo: "oven-sh/bun", source: "github" }],
+  existing = [],
+  assignee = "",
+} = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "check-advisory-lists-test-"));
+  mkdirSync(join(dir, "maintenance/updates"), { recursive: true });
+  mkdirSync(join(dir, "bin"));
+  for (const script of ["check-advisory-lists.mjs", "renovate-report.mjs"])
+    copyFileSync(join(import.meta.dirname, script), join(dir, "maintenance/updates", script));
+  writeFileSync(join(dir, "maintenance/updates/advisory-lists.json"), JSON.stringify(lists));
+  writeFileSync(join(dir, "report.json"), JSON.stringify(report(version)));
+  writeFileSync(join(dir, "advisories.json"), JSON.stringify([advisories]));
+  writeFileSync(join(dir, "existing.json"), JSON.stringify(existing));
+  writeFileSync(join(dir, "calls.log"), "");
+  writeFileSync(join(dir, "bin/gh"), fakeGh);
+  chmodSync(join(dir, "bin/gh"), 0o755);
+  const result = spawnSync("bun", ["maintenance/updates/check-advisory-lists.mjs", "report.json"], {
+    cwd: dir,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+      FAKE_GH_DIR: dir,
+      WORKFLOW_DEFAULT_ASSIGNEE: assignee,
+    },
+  });
+  const calls = readFileSync(join(dir, "calls.log"), "utf8").split("\n").filter(Boolean);
+  rmSync(dir, { recursive: true });
+  return { status: result.status, output: result.stdout + result.stderr, calls };
+}
+
+const creates = (calls) => calls.filter((c) => c.startsWith("issue create"));
+
+describe("check-advisory-lists", () => {
+  test("reads the list from the entry's repo and opens one issue per advisory that covers the pinned version, p0 when critical", () => {
+    const { status, calls } = run();
+    expect(status).toBe(0);
+    expect(calls[0]).toBe("api --paginate --slurp repos/oven-sh/bun/security-advisories");
+    const opened = creates(calls);
+    expect(opened).toHaveLength(2);
+    expect(opened[0]).toContain("bun 1.4.3 has advisory GHSA-aaaa-aaaa-aaaa");
+    expect(opened[0]).toContain("--label p1");
+    expect(opened[0]).toContain("Pinned: 1.4.3 in `package.json`");
+    expect(opened[1]).toContain("GHSA-bbbb-bbbb-bbbb");
+    expect(opened[1]).toContain("--label p0");
+  });
+
+  test("assigns each issue it opens to the login in WORKFLOW_DEFAULT_ASSIGNEE", () => {
+    const opened = creates(run({ assignee: "ada" }).calls);
+    expect(opened).toHaveLength(2);
+    for (const call of opened) expect(call).toContain("--assignee ada");
+  });
+
+  test("opens each issue with no assignee when the variable is empty", () => {
+    for (const call of creates(run().calls)) expect(call).not.toContain("--assignee");
+  });
+
+  test("opens nothing for a version past every advisory", () => {
+    expect(creates(run({ version: "1.4.5" }).calls)).toEqual([]);
+  });
+
+  test("opens no second issue for an advisory with an issue in any state", () => {
+    expect(creates(run({ existing: [{ number: 3 }] }).calls)).toEqual([]);
+  });
+
+  test("reads the repo named by depName when the entry has no repo", () => {
+    const { calls } = run({ lists: [{ depName: "bun", source: "github" }] });
+    expect(calls[0]).toBe("api --paginate --slurp repos/bun/security-advisories");
+  });
+
+  test("fails, naming the dependency, when the report holds no version of it", () => {
+    const result = run({ lists: [{ depName: "left-pad", source: "github" }] });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("left-pad");
+  });
+
+  test("passes with an empty list and calls nothing", () => {
+    expect(run({ lists: [] })).toEqual({ status: 0, output: "", calls: [] });
+  });
+});

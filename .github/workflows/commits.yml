@@ -1,8 +1,9 @@
 name: commits
 
-# The jobs here check what a PR writes into git history, which does not depend on the files it changes. So this workflow has no path filter: a PR that changes only docs, which starts no docs build, still gets its commits checked.
+# The jobs here check what a PR writes into git history, which does not depend on the files it changes. So this workflow has no path filter: a PR that changes only docs, which starts no docs build, still gets its commits checked. It also runs on `edited`, so a fix to the PR title reruns this check alone.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 concurrency:
   group: commits-${{ github.ref }}
@@ -21,8 +22,16 @@ jobs:
         with:
           fetch-depth: 0 # commitlint walks the PR's commit range
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: ./.github/actions/setup
 
       - run: bun install --frozen-lockfile
 
       - run: bunx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
+
+      # A squash merge writes the PR title as the commit on `dev`, with ` (#<number>)` after it, so the title is linted as that commit's subject.
+      - name: PR title
+        if: success() || failure()
+        run: bunx commitlint --verbose <<< "$PR_TITLE (#$PR_NUMBER)"
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}

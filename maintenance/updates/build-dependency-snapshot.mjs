@@ -1,0 +1,120 @@
+#!/usr/bin/env bun
+// Print a dependency snapshot of every version pin, for GitHub's dependency submission API (https://docs.github.com/en/rest/dependency-graph/dependency-submission).
+//
+//   bun maintenance/updates/build-dependency-snapshot.mjs <report.json>
+//
+// <report.json> is the file Renovate writes with `reportType: file`, run on the whole repo; each bun.lock beside a package.json in it adds its transitive packages. The workflow's GITHUB_* variables fill the commit, the ref, and the job. Why GitHub's own parsing is not enough is in maintenance/updates/README.md, "Security advisories".
+
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fail, readPackageFiles } from "./renovate-report.mjs";
+
+// GitHub writes a scoped npm name with `%40` in its own package URLs.
+const npmUrl = (name, version) => `pkg:npm/${name.replace(/^@/, "%40")}@${version}`;
+
+// A pin GitHub keeps no advisories for gets no package URL; its reason is in maintenance/updates/README.md, "Version pins with no advisory source". A pin with no version of its own (`node-version-file`) is sent where its version is, and a workspace package is the repo's own code.
+const leftOut = (dep) =>
+  (!dep.currentValue && dep.skipReason === "unspecified-version") ||
+  dep.currentValue?.startsWith("workspace:") ||
+  dep.depType === "github-runner" ||
+  dep.datasource === "github-runners" ||
+  dep.datasource === "docker" ||
+  dep.datasource === "node-version" ||
+  (dep.datasource === "github-releases" && dep.packageName === "actions/node-versions");
+
+/** @returns {{ url: string, scope: "development" } | undefined} */
+const packageOf = (dep) => {
+  if (dep.datasource === "npm")
+    return { url: npmUrl(dep.packageName ?? dep.depName, dep.currentValue), scope: "development" };
+  if (dep.datasource === "github-tags" && dep.depType === "action")
+    return {
+      url: `pkg:githubactions/${dep.packageName}@${dep.currentValue.replace(/^v/, "")}`,
+      scope: "development",
+    };
+  // lychee is a Rust crate, and GitHub keeps its Rust advisories by crate name.
+  if (dep.datasource === "github-releases" && dep.depName === "lycheeverse/lychee")
+    return { url: `pkg:cargo/lychee@${dep.currentValue}`, scope: "development" };
+};
+
+/** @returns {string[]} the package URLs of every registry package in the lockfile */
+const lockedPackages = (lockText) =>
+  Object.values(Bun.JSONC.parse(lockText).packages ?? {}).flatMap(([id]) => {
+    const at = id.lastIndexOf("@");
+    const name = id.slice(0, at);
+    const version = id.slice(at + 1);
+    if (version.startsWith("workspace:")) return [];
+    if (!/^\d/.test(version))
+      throw new Error(
+        `bun.lock holds ${id}, which is not a registry version; build-dependency-snapshot.mjs has no package URL for it.`,
+      );
+    return [npmUrl(name, version)];
+  });
+
+/** @param readLock reads a bun.lock by its path from the repo root, undefined when there is none */
+export const buildManifests = (packageFiles, readLock) => {
+  const manifests = {};
+  const unknown = [];
+  for (const [manager, files] of Object.entries(packageFiles))
+    for (const { packageFile, deps } of files) {
+      const resolved = manifests[packageFile]?.resolved ?? {};
+      for (const dep of deps) {
+        if (leftOut(dep)) continue;
+        const pkg = dep.currentValue ? packageOf(dep) : undefined;
+        if (!pkg) {
+          unknown.push(
+            `${dep.depName} (${dep.datasource}, ${dep.currentValue ?? "no version"}) in ${packageFile}`,
+          );
+          continue;
+        }
+        resolved[pkg.url] = { package_url: pkg.url, relationship: "direct", scope: pkg.scope };
+      }
+      const lockText =
+        manager === "bun" ? readLock(join(dirname(packageFile), "bun.lock")) : undefined;
+      for (const url of lockText ? lockedPackages(lockText) : [])
+        resolved[url] ??= { package_url: url, relationship: "indirect", scope: "development" };
+      if (Object.keys(resolved).length)
+        manifests[packageFile] = {
+          name: packageFile,
+          file: { source_location: packageFile },
+          resolved,
+        };
+    }
+  return { manifests, unknown };
+};
+
+if (import.meta.main) {
+  const env = process.env;
+  const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+  // The report names each file from the repo root, which is above this folder when the project sits in a subfolder of its repo.
+  const root = git("rev-parse", "--show-toplevel");
+  const script = `${git("rev-parse", "--show-prefix")}maintenance/updates/build-dependency-snapshot.mjs`;
+  let built;
+  try {
+    built = buildManifests(readPackageFiles(process.argv[2]), (path) => {
+      const full = join(root, path);
+      return existsSync(full) ? readFileSync(full, "utf8") : undefined;
+    });
+  } catch (err) {
+    fail(err.message);
+  }
+  if (built.unknown.length)
+    fail(
+      `build-dependency-snapshot.mjs has no package URL for these pins, so GitHub would raise no alert for them; add a rule or a reason to leave them out:\n${built.unknown.join("\n")}`,
+    );
+  const snapshot = {
+    version: 0,
+    sha: env.GITHUB_SHA,
+    ref: env.GITHUB_REF,
+    // GitHub replaces the last snapshot with the same correlator, so a pin removed from the repo drops out of the graph.
+    job: { correlator: `${env.GITHUB_WORKFLOW} ${env.GITHUB_JOB}`, id: env.GITHUB_RUN_ID },
+    detector: {
+      name: script,
+      version: "1",
+      url: `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/blob/${env.GITHUB_SHA}/${script}`,
+    },
+    scanned: new Date().toISOString(),
+    manifests: built.manifests,
+  };
+  console.log(JSON.stringify(snapshot, null, 2));
+}

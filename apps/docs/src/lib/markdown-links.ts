@@ -1,4 +1,4 @@
-import { basePath } from "../../base-path";
+import { basePath } from "../../base-path.ts";
 
 /** The path of a page's Markdown copy, as fumadocs' `llms()` serves it */
 export const markdownCopyPath = (url: string) =>

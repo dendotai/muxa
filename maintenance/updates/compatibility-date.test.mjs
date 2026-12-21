@@ -104,9 +104,7 @@ test("renovate.json runs the script on every update of wrangler and @cloudflare/
   expect(rule.matchPackageNames).toEqual(["wrangler", "@cloudflare/vite-plugin"]);
   expect(rule.matchUpdateTypes).toBeUndefined();
   const workflow = parseYaml(readFileSync(join(root, ".github/workflows/renovate.yml"), "utf8"));
-  const step = workflow.jobs.renovate.steps.find((s) =>
-    s.uses?.startsWith("renovatebot/github-action@"),
-  );
+  const step = workflow.jobs.renovate.steps.find((s) => s.env?.RENOVATE_ALLOWED_COMMANDS);
   const allowed = JSON.parse(step.env.RENOVATE_ALLOWED_COMMANDS).map((p) => new RegExp(p));
   for (const command of rule.postUpgradeTasks.commands)
     expect(allowed.some((p) => p.test(command))).toBe(true);

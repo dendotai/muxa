@@ -3,10 +3,10 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { defineConfig } from "vite";
-import { basePath } from "./base-path";
-import { contentPages } from "./content-pages";
-import { pageData } from "./page-data";
-import { markdownCopyPath } from "./src/lib/markdown-links";
+import { basePath } from "./base-path.ts";
+import { contentPages } from "./content-pages.ts";
+import { pageData } from "./page-data.ts";
+import { markdownCopyPath } from "./src/lib/markdown-links.ts";
 
 export default defineConfig({
   base: `${basePath}/`,
