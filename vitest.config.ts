@@ -20,6 +20,8 @@ export default defineConfig({
         test: {
           name: "repo",
           include: ["checks/**/*.test.mjs", "maintenance/**/*.test.mjs", "release/**/*.test.mjs"],
+          // Many of these tests start bun as a subprocess, which can pass Vitest's 5 s on a busy machine
+          testTimeout: 20_000,
         },
       },
     ],

@@ -24,6 +24,12 @@ muxa's dependencies, its shared utilities (the `scripts` line number, the confir
 
 A change that adds a version pin, or moves, renames or reshapes a line a `customManagers` rule in `renovate.json` reads, updates `renovate.json` and `maintenance/updates/renovate-pins.json` in the same commit, because Renovate skips a version pin it cannot find and reports no error. `maintenance/updates/check-renovate.test.mjs` fails when the two disagree, and on a push to `dev` the `dependency-submission` workflow opens a PR for a pin the list lacks, or a `needs-human` issue for a listed pin Renovate no longer finds. What counts as a version pin, and the ones with no update job, are in `maintenance/updates/README.md`.
 
+## Conventions
+
+A decision that looks wrong but is deliberate, whose reason the code does not show, is an ADR: when such a decision is made or discussed, propose to record it (`docs/adr/README.md`).
+
+A gap a change would leave goes to the user as a question: fix it now, open an issue, or accept it. For a gap only a rare case reaches (no ordinary use of muxa leads to it), the question recommends accept, because a fix adds code to maintain for a case almost no one reaches. Only an accepted one goes into `docs/limitations.md`, because a gap written down with no issue is fixed by no one.
+
 ## Comments
 
 A comment earns its place by adding something the code can't say itself: a reason, a constraint, a deliberate difference. Before writing one, check whether it restates the code or names what a type or an identifier already makes clear; if so, the code reads better without it.
@@ -31,6 +37,10 @@ A comment earns its place by adding something the code can't say itself: a reaso
 ## Line breaks
 
 In a file in this repo, write each paragraph, list item, and comment point on one line, whoever writes it, Claude included; the editor soft-wraps, and no tool in this repo rewraps text. Line breaks go between paragraphs, list items, table rows, code blocks, separate comment points, and directive lines (`biome-ignore`, `@ts-expect-error`, JSDoc `@` tags).
+
+## Tests
+
+A test that needs a named user calls it `Ada` / `ada@example.com`. How the tests run is in `docs/agents/testing.md`.
 
 ## Commands
 
