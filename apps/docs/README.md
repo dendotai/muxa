@@ -1,6 +1,6 @@
 # muxa Documentation
 
-The documentation site for muxa, built with [Fumadocs](https://fumadocs.dev/) on [TanStack Start](https://tanstack.com/start). Every page and the search index are prerendered to static files, which Cloudflare Workers static assets serve. Bun installs and runs it, as in the rest of the repo.
+The documentation site for muxa, built with [Fumadocs](https://fumadocs.dev/) on [TanStack Start](https://tanstack.com/start). Every page and the search index are prerendered to static files, which a Cloudflare Worker serves from its static assets. Bun installs and runs it, as in the rest of the repo.
 
 ## URLs
 
@@ -81,6 +81,7 @@ Agents read the docs as Markdown, through fumadocs' `llms()` in `src/lib/agent-f
 - The Limitations page holds each heading of the repo's `docs/limitations.md`, which it includes at build time.
 - The CLI reference names every option of the options table that `@den-ai/muxa/parser` exports, with its details at the anchor its row links to.
 - An unknown path answers 404.
+- A page, an unknown path and a file in `assets/` carry the security headers.
 
 The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes a path its `paths` list names.
 
@@ -143,6 +144,15 @@ The root `README.md` and the Introduction page open with an animated SVG: a prom
   - The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) builds the site on each pull request into `dev` or `main` that changes a path its `paths` list names, and deploys on such a push to `main` or a manual run on `main`.
   - Its Cloudflare API token needs permission to claim routes on the `den.ai` zone.
 - Rejected: Next.js, `docs.den.ai`, PR previews.
+
+## HTTPS and Security Headers
+
+`src/worker.ts` runs before each page: it sends plain `http` to the same address on `https`, and adds the security headers to every other answer.
+
+- Cloudflare serves the hashed files in `assets/` without the Worker (`run_worker_first` in `wrangler.jsonc`), because each request that starts a Worker is billed and a static file is free. `public/_headers` gives them the same headers, and `src/worker.test.ts` keeps the two equal.
+- No other website can show a docs page in a frame. One that needs to is named in `frame-ancestors`, in both files.
+- `Strict-Transport-Security` holds for the whole host `den.ai`, not only for the docs, because a browser stores it per host.
+- `bun run preview` answers on plain `http`, because `dev.host` in `wrangler.jsonc` gives the Worker the host `localhost`.
 
 ## Adding Documentation
 

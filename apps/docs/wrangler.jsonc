@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
   "name": "muxa-prod",
+  "main": "./src/worker.ts",
   "compatibility_date": "2026-12-07",
   // The product page at `den.ai/muxa` belongs to the den.ai site. `den.ai/muxa/docs*` would also claim `den.ai/muxa/docsearch` and every other path that starts with `/muxa/docs`.
   "routes": [
@@ -9,9 +10,14 @@
   ],
   "workers_dev": false,
   "preview_urls": false,
+  // Without it, `wrangler dev` gives the Worker the host of the first route, and the Worker sends each local page to `https`.
+  "dev": { "host": "localhost" },
   "assets": {
     // The prerender writes the docs without the base path in their file paths, while every link carries it.
     "directory": "./dist/client",
+    "binding": "ASSETS",
+    // The Worker redirects plain `http`, so it runs before each page. The hashed files in `assets/` skip it, because a request that starts the Worker is billed and a static file is free.
+    "run_worker_first": ["/muxa/docs", "/muxa/docs/*", "!/muxa/docs/assets/*"],
     "base_path": "/muxa/docs",
     // Serves `index.html` at `/muxa/docs` with no trailing-slash redirect, so page addresses keep the shape crawled links use.
     "html_handling": "drop-trailing-slash"
