@@ -21,7 +21,7 @@ Each update PR runs every check in `.github/workflows/lint.yml` and `test.yml` o
 - Node's version is `.node-version`. `actions/setup-node` reads it in every workflow, and Renovate bumps it.
 - The `test` job in `test.yml` runs as a matrix over its runners and over two Node versions: the newest release of the oldest major that `engines.node` accepts, and `.node-version`. The `github-actions` manager reads a version only from a literal `runs-on:` or `node-version:`, so two regex rules read the matrix lists.
 - A rule keeps the matrix's oldest Node on its major (`allowedVersions: "<23"`), so the run keeps testing what `engines.node` promises. A release that raises `engines.node` moves that line and that rule together.
-- Every update PR that bumps `wrangler` or `@cloudflare/vite-plugin` runs `maintenance/updates/compatibility-date.mjs`, which writes the date of the `workerd` version in `bun.lock` into `compatibility_date` in `apps/docs/wrangler.jsonc` (`1.20260625.1` → `2026-06-25`). Local `wrangler` falls back to the newest date its runtime supports, so this keeps prod on the date the PR's checks ran. A hand bump of either package that leaves the date behind is fixed by the next update PR. Renovate runs only the commands that `RENOVATE_ALLOWED_COMMANDS` in `.github/workflows/renovate.yml` matches, so a new task command adds its pattern there.
+- Every update PR that bumps `wrangler` or `@cloudflare/vite-plugin` runs `bun maintenance/updates/compatibility-date.mjs apps/docs/wrangler.jsonc`, which writes the date of the `workerd` version in `bun.lock` into `compatibility_date` in that file (`1.20260625.1` → `2026-06-25`). Local `wrangler` falls back to the newest date its runtime supports, so this keeps prod on the date the PR's checks ran. A hand bump of either package that leaves the date behind is fixed by the next update PR. Renovate runs only the commands that `RENOVATE_ALLOWED_COMMANDS` in `.github/workflows/renovate.yml` matches, so a new task command adds its pattern there.
 - `semantic-release` runs through `npx`, outside `package.json`, so a rule finds `semantic-release@<version>` in the workflows and bumps every line together. The `semantic-release-dry-run` job in `test.yml` runs that version with `--dry-run` on each PR, so a version that cannot load the release config fails its update PR, not the next release.
 - lychee comes as its author's prebuilt binary from its GitHub release, outside any package manager, so a rule reads `LYCHEE_VERSION` in `e2e.yml` and bumps it from the `lychee-v<version>` release tags. The bump changes `e2e.yml`, so its update PR runs the `links` job on the new version.
 
@@ -54,6 +54,10 @@ Renovate keeps no record of the updates it proposed: each run proposes the newes
 
 - **Decline an update with a rule in `renovate.json`** that skips its version (`"matchPackageNames": ["<name>"], "allowedVersions": "!/^1\\.2\\.3$/"`), then tick the checkbox in the weekly PR, so the PR is made again without it; a PR with hand commits reverts the package in its branch by hand instead. Delete the rule once a newer release passes.
 - **Closing the weekly PR declines nothing:** the next run opens it again with the same title.
+
+## `bun.lock` is never edited by hand
+
+Deleting a line of `bun.lock` makes Bun ignore the whole file and resolve every package again, so a change meant for one package moves all of them. Bun changes the file: `bun add --exact <name>@<version>`, `bun remove <name>`, or `bun install` after an edit of a `package.json`.
 
 ## Exact pins
 

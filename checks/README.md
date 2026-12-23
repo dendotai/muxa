@@ -2,8 +2,6 @@
 
 Where and when each change is checked: before a commit or a push ([git hooks](githooks/README.md)), in the root scripts ([`lint`](lint/README.md)), and in [CI](ci/README.md).
 
-A check about one subject lives in the directory of that subject: the check of the version pins is in `maintenance/updates/`.
-
 ## Where each check runs
 
 A pull request that adds a check or moves one changes its row here; the files in the last column hold the reasons. A git hook takes a check that runs in seconds, and the pull request's CI takes the others.
