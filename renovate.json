@@ -24,7 +24,7 @@
       "postUpgradeTasks": {
         "commands": [
           "bun maintenance/updates/update-intermediate-packages.mjs",
-          "bun maintenance/updates/compatibility-date.mjs"
+          "bun maintenance/updates/compatibility-date.mjs apps/docs/wrangler.jsonc"
         ],
         "executionMode": "update"
       }

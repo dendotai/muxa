@@ -55,4 +55,4 @@ jobs:
           # "Re-run jobs" with "Enable debug logging" on the run's page gives Renovate's debug log too, which names a failed lock file update or post-upgrade command.
           LOG_LEVEL: ${{ runner.debug == '1' && 'debug' || 'info' }}
           # Renovate runs a `postUpgradeTasks` command from renovate.json only when a pattern here matches it; the patterns are not anchored on their own.
-          RENOVATE_ALLOWED_COMMANDS: '["^bun maintenance/updates/update-intermediate-packages\\.mjs$", "^bun maintenance/updates/compatibility-date\\.mjs$"]'
+          RENOVATE_ALLOWED_COMMANDS: '["^bun maintenance/updates/update-intermediate-packages\\.mjs$", "^bun maintenance/updates/compatibility-date\\.mjs apps/docs/wrangler\\.jsonc$"]'

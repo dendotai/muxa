@@ -3,11 +3,10 @@
 //
 //   bun maintenance/updates/update-intermediate-packages.mjs
 //
-// Renovate runs it first in every rule with tasks (renovate.json).
+// Renovate runs it first in every rule with tasks (renovate.json), from that rule's working folder, so it finds the project by its own path.
 
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { listedPackages } from "../patches/lock.mjs";
 
 const root = join(import.meta.dirname, "../..");
 const lockDirs = [root, join(root, ".github")];
@@ -23,9 +22,19 @@ export function releaseAgeSeconds(text) {
   return Number(match[1]) * unitSeconds[match[2]];
 }
 
+const dependencyFields = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+];
+
 export function allListedPackages(lockText) {
   const { workspaces = {} } = Bun.JSONC.parse(lockText);
-  return [...new Set(Object.values(workspaces).flatMap(listedPackages))].sort();
+  const names = Object.values(workspaces).flatMap((workspace) =>
+    dependencyFields.flatMap((field) => Object.keys(workspace[field] ?? {})),
+  );
+  return [...new Set(names)].sort();
 }
 
 export const blockedPackages = (output) =>
