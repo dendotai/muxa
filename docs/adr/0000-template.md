@@ -1,21 +1,26 @@
-# NNNN. Title
+---
+status: proposed
+---
 
-**Status:** Proposed | Accepted | Superseded (by ADR NNNN)
+# Short title of the problem and the solution
 
-## Context
+## Context and Problem Statement
 
-What's the situation? What forces are at play? Why is a decision needed, and why is the natural-looking alternative tempting but wrong here?
+What the situation is, which forces are at play, and why a decision is needed. Say why the natural-looking option is tempting and wrong here.
 
-## Decision
+## Considered Options
 
-What we decided to do, stated plainly.
+- **Title of the chosen option**
+- **Title of another option**: the reason it lost, so nobody proposes it again.
 
-## Consequences
+## Decision Outcome
 
-- **Positive:** what this buys us.
-- **Accepted trade-off:** what we knowingly give up.
-- **Open:** what's still unresolved or may be revisited (and under what constraints).
+Chosen option: "Title of the chosen option", because it does what the others do not.
 
-## Rejected
+What the decision means in this project, stated plainly.
 
-Options examined and declined, each with the reason it lost. Drop this section unless a declined option is likely to be proposed again.
+### Consequences
+
+- Good, because of what this buys us.
+- Bad, because of what we knowingly give up.
+- Open: what is still unresolved or may be revisited, and under what constraints.
