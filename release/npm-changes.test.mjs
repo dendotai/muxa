@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -125,6 +125,61 @@ describe("changesSincePreviousRelease", () => {
       since: null,
       files: null,
       publishes: true,
+    });
+  });
+});
+
+describe("the program", () => {
+  /** Its exit code, its output, and what it gives the next steps in GitHub Actions */
+  function run(...args) {
+    const outputFile = join(repo, ".git", "github-output");
+    writeFileSync(outputFile, "");
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, "npm-changes.mjs"), ...args],
+      { cwd: repo, encoding: "utf8", env: { ...process.env, GITHUB_OUTPUT: outputFile } },
+    );
+    return { status, text: stdout + stderr, output: readFileSync(outputFile, "utf8") };
+  }
+
+  test.each([
+    [
+      [first, { files: [PACKAGE_FILE] }],
+      `A release publishes to npm: these files changed since v1.0.0:\n  ${PACKAGE_FILE}\n`,
+      "publish=true\n",
+    ],
+    [
+      [first, { files: [SITE_FILE] }],
+      "A release publishes nothing to npm: no file of the package changed since v1.0.0.\n",
+      "publish=false\n",
+    ],
+    [
+      [{ files: [PACKAGE_FILE] }],
+      "A release publishes to npm: it is the first release.\n",
+      "publish=true\n",
+    ],
+  ])("says what a release publishes, also to the next step: %#", (commits, text, output) => {
+    repoWithCommits(commits);
+    expect(run("HEAD")).toEqual({ status: 0, text, output });
+  });
+
+  test("says nothing to a next step outside GitHub Actions", () => {
+    repoWithCommits([first]);
+    const { GITHUB_OUTPUT: _, ...env } = process.env;
+    const { status } = spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, "npm-changes.mjs"), "HEAD"],
+      { cwd: repo, env },
+    );
+    expect(status).toBe(0);
+  });
+
+  test("stops with its usage when it gets no ref", () => {
+    repoWithCommits([first]);
+    expect(run()).toEqual({
+      status: 2,
+      text: "Usage: bun release/npm-changes.mjs <ref>\n",
+      output: "",
     });
   });
 });

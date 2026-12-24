@@ -1,5 +1,18 @@
-import { describe, expect, it } from "vitest";
-import { type ComposeFileService, composeCommand, composeProcesses } from "@/compose";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { createTempDir, deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  type ComposeFileService,
+  composeCommand,
+  composeProcesses,
+  readComposeServices,
+} from "@/compose";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  deleteCreatedDirs();
+});
 
 const needs = (...services: string[]): ComposeFileService => ({
   depends_on: Object.fromEntries(
@@ -128,6 +141,32 @@ describe("composeProcesses", () => {
   it("names the services of the Compose file for a service it does not have", () => {
     expect(() => composeProcesses(["postgres"], { db: {}, redis: {} })).toThrow(
       "No service 'postgres' in the Docker Compose file. Its services: db, redis",
+    );
+  });
+});
+
+describe("readComposeServices", () => {
+  /** A PATH with `script` as its `docker` alone */
+  const withDocker = (script: string, mode = 0o755) => {
+    const bin = createTempDir("muxa-fake-docker");
+    fs.writeFileSync(path.join(bin, "docker"), `#!/bin/sh\n${script}\n`, { mode });
+    vi.stubEnv("PATH", bin);
+  };
+
+  it("gives no services for a Compose file with none", () => {
+    withDocker("echo '{}'");
+    expect(readComposeServices("/")).toEqual({});
+  });
+
+  it("names the reason when docker does not start", () => {
+    withDocker("", 0o644);
+    expect(() => readComposeServices("/")).toThrow(/^muxa cannot start docker: .*EACCES/);
+  });
+
+  it("takes the reason from stdout when docker fails with nothing on stderr", () => {
+    withDocker("echo 'unknown command: compose'; exit 1");
+    expect(() => readComposeServices("/")).toThrow(
+      "muxa cannot read the Docker Compose file in /: unknown command: compose",
     );
   });
 });

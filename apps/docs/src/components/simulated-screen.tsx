@@ -63,6 +63,9 @@ const measuredCellCount = 100;
 // While a drag rests on the top or the bottom row of the output, dekit scrolls a row this often
 const restingDragMilliseconds = 50;
 
+const rowHeightOf = (grid: HTMLElement | null) =>
+  grid?.firstElementChild?.getBoundingClientRect().height ?? 0;
+
 /** The muxa screen of one fixed command, for the Keys reference: a reader tries each key on the page that lists it. */
 export function SimulatedScreen() {
   const [simulatedScreen] = useState(createSimulatedScreen);
@@ -79,7 +82,9 @@ export function SimulatedScreen() {
     if (text !== undefined) navigator.clipboard?.writeText(text).catch(() => undefined);
     dispatch(action);
   };
-  const screen = useRef<HTMLDivElement>(null);
+  // React sets it before any effect or event reads it
+  const screen = useRef<HTMLDivElement>(null as unknown as HTMLDivElement);
+  // Null from when the page drops the screen until its effects end, and the observer and the listeners below still run then
   const grid = useRef<HTMLDivElement>(null);
   /** The wheel's pixels not yet turned into rows */
   const wheelRest = useRef(0);
@@ -96,16 +101,16 @@ export function SimulatedScreen() {
   // The grid fills the panel, as a program redraws to the size of its terminal
   useEffect(() => {
     const element = screen.current;
-    if (!element) return;
     const fill = () => {
       const cellWidth =
         (cellMeasure.current?.getBoundingClientRect().width ?? 0) / measuredCellCount;
-      const rowHeight = grid.current?.firstElementChild?.getBoundingClientRect().height ?? 0;
-      if (cellWidth === 0 || rowHeight === 0) return;
+      const height = rowHeightOf(grid.current);
+      // A page that is not on screen has no sizes
+      if (cellWidth === 0 || height === 0) return;
       dispatch({
         type: "resize",
         columns: Math.floor(element.clientWidth / cellWidth),
-        rows: Math.floor(element.clientHeight / rowHeight),
+        rows: Math.floor(element.clientHeight / height),
       });
     };
     // An observer first reports with the next frame, and a page in a background tab draws none
@@ -116,8 +121,7 @@ export function SimulatedScreen() {
   }, [dispatch]);
 
   const cellAt = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
-    if (!grid.current) return undefined;
-    const { left, top, width, height } = grid.current.getBoundingClientRect();
+    const { left, top, width, height } = (grid.current as HTMLDivElement).getBoundingClientRect();
     return {
       column: Math.floor((clientX - left) / (width / shown.columns)),
       row: Math.floor((clientY - top) / (height / shown.rows.length)),
@@ -137,19 +141,17 @@ export function SimulatedScreen() {
   const onClick = (event: MouseEvent) => {
     if (endedDrag.current) return;
     const cell = cellAt(event);
-    const click =
-      cell &&
-      shown.clicks.find(
-        ({ row, from, to }) => row === cell.row && from <= cell.column && cell.column < to,
-      );
+    const click = shown.clicks.find(
+      ({ row, from, to }) => row === cell.row && from <= cell.column && cell.column < to,
+    );
     if (click) dispatch(click.action);
   };
 
   const overOutput = (point: { clientX: number; clientY: number }) => {
+    if (!grid.current) return false;
     const cell = cellAt(point);
     const pane = shown.outputPane;
     return (
-      cell !== undefined &&
       pane !== undefined &&
       cell.row >= pane.top &&
       cell.row < pane.bottom &&
@@ -163,9 +165,8 @@ export function SimulatedScreen() {
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse" || event.button !== 0) return;
     // A button of the screen keeps its click, which a captured pointer would take from it
-    if (event.target instanceof Element && event.target.closest(".screen-button")) return;
+    if ((event.target as Element).closest(".screen-button")) return;
     const cell = cellAt(event);
-    if (!cell) return;
     endedDrag.current = false;
     dispatch({ type: "mouse-down", ...cell });
     if (!overOutput(event)) return;
@@ -179,8 +180,8 @@ export function SimulatedScreen() {
   };
   // A terminal reports a drag once for each cell the pointer enters
   const onPointerMove = (event: PointerEvent) => {
+    if (!held.current) return;
     const cell = cellAt(event);
-    if (!held.current || !cell) return;
     if (cell.row === held.current.row && cell.column === held.current.column) return;
     held.current = { ...cell, dragged: true };
     dispatch({ type: "mouse-drag", ...cell });
@@ -212,14 +213,13 @@ export function SimulatedScreen() {
   });
   // A finger that drags over the output scrolls it as the wheel does, a row for each row it moves
   const onTouchStart = useEffectEvent((event: TouchEvent) => {
-    const [touch] = event.touches;
-    dragY.current =
-      touch && event.touches.length === 1 && overOutput(touch) ? touch.clientY : undefined;
+    const touch = event.touches[0] as Touch;
+    dragY.current = event.touches.length === 1 && overOutput(touch) ? touch.clientY : undefined;
   });
   const onTouchMove = useEffectEvent((event: TouchEvent) => {
-    const [touch] = event.touches;
-    const rowHeight = grid.current?.firstElementChild?.getBoundingClientRect().height ?? 0;
-    if (!touch || dragY.current === undefined || rowHeight === 0) return;
+    const touch = event.touches[0] as Touch;
+    const height = rowHeightOf(grid.current);
+    if (dragY.current === undefined || height === 0) return;
     const moved = touch.clientY - dragY.current;
     // At the end of the output in that direction the drag scrolls the page
     if (act(state, { type: "scroll", rows: moved > 0 ? 1 : -1 }) === state) {
@@ -227,20 +227,20 @@ export function SimulatedScreen() {
       return;
     }
     if (event.cancelable) event.preventDefault();
-    const rows = Math.trunc(moved / rowHeight);
+    const rows = Math.trunc(moved / height);
     if (rows === 0) return;
-    dragY.current += rows * rowHeight;
+    dragY.current += rows * height;
     dispatch({ type: "scroll", rows });
   });
   useEffect(() => {
     const element = screen.current;
-    element?.addEventListener("wheel", onWheel, { passive: false });
-    element?.addEventListener("touchstart", onTouchStart, { passive: true });
-    element?.addEventListener("touchmove", onTouchMove, { passive: false });
+    element.addEventListener("wheel", onWheel, { passive: false });
+    element.addEventListener("touchstart", onTouchStart, { passive: true });
+    element.addEventListener("touchmove", onTouchMove, { passive: false });
     return () => {
-      element?.removeEventListener("wheel", onWheel);
-      element?.removeEventListener("touchstart", onTouchStart);
-      element?.removeEventListener("touchmove", onTouchMove);
+      element.removeEventListener("wheel", onWheel);
+      element.removeEventListener("touchstart", onTouchStart);
+      element.removeEventListener("touchmove", onTouchMove);
     };
   }, []);
 
@@ -296,7 +296,7 @@ export function SimulatedScreen() {
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={(event) => {
                           event.stopPropagation();
-                          screen.current?.focus();
+                          screen.current.focus();
                           send(action);
                         }}
                       >

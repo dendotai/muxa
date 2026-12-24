@@ -47,7 +47,10 @@ export interface KeptFilesLimit {
  * The bytes that a process adds to its log file after the position of `rotated`, for ever, and an
  * empty buffer whenever there are none yet
  */
-export async function* newOutput(file: string, rotated: RotatedFiles): AsyncGenerator<Buffer> {
+export async function* newOutput(
+  file: string,
+  rotated: RotatedFiles,
+): AsyncGenerator<Buffer, never> {
   try {
     for (;;) {
       rotated.closeDeleted();

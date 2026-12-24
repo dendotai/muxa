@@ -5,7 +5,7 @@
 //
 // The tests run inside the repo, where every library is installed, so only this check sees a library missing from `dependencies` or a `bin` that names no file, and it reads the types as an app does. The install needs the network, so the root `bun run test` does not run it. Stdout holds only the packed file's path, so the release publishes the file this check installed; every message goes to stderr.
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -39,14 +39,12 @@ if (!/\.d\.ts$/m.test(run("tar", ["-tzf", tarball], packDir))) {
 }
 
 // An app with `skipLibCheck: true` shows no error for a type that does not resolve: the type turns into `any`. `esm-only`, because the package holds no CommonJS build.
-const typesCheck = spawnSync(
-  join(repoDir, "node_modules", ".bin", "attw"),
-  [tarball, "--profile", "esm-only"],
-  { stdio: ["ignore", process.stderr, "inherit"] },
-);
-if (typesCheck.error) throw typesCheck.error;
-if (typesCheck.status !== 0) {
-  fail(`The types of the packed ${name} failed the check above.`);
+try {
+  execFileSync(join(repoDir, "node_modules", ".bin", "attw"), [tarball, "--profile", "esm-only"], {
+    stdio: ["ignore", process.stderr, "inherit"],
+  });
+} catch (error) {
+  fail(`The types of the packed ${name} failed the check above: ${error.message}`);
 }
 
 const installDir = mkdtempSync(join(tmpdir(), "muxa-install-"));

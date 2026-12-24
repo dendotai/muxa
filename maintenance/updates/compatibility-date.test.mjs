@@ -1,13 +1,5 @@
 import { spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -32,15 +24,14 @@ function run({ packages, config, path = CONFIG, args = [path] }) {
     writeFileSync(join(dir, "bun.lock"), lock(packages));
     mkdirSync(join(dir, dirname(path)), { recursive: true });
     writeFileSync(join(dir, path), config);
-    mkdirSync(join(dir, "maintenance/updates"), { recursive: true });
-    copyFileSync(
-      join(import.meta.dirname, "compatibility-date.mjs"),
-      join(dir, "maintenance/updates/compatibility-date.mjs"),
+    const result = spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, "compatibility-date.mjs"), ...args],
+      {
+        cwd: dir,
+        encoding: "utf8",
+      },
     );
-    const result = spawnSync("bun", ["maintenance/updates/compatibility-date.mjs", ...args], {
-      cwd: dir,
-      encoding: "utf8",
-    });
     const written = readFileSync(join(dir, path), "utf8");
     return { status: result.status, output: result.stdout + result.stderr, written };
   } finally {
@@ -115,6 +106,13 @@ describe("compatibility-date", () => {
     });
     expect(result.status).toBe(1);
     expect(result.output).toContain("workerd");
+  });
+
+  test("fails, and keeps the date, when workerd's version holds no date", () => {
+    const result = run({ packages: { workerd: "workerd@2.0.0" }, config: wrangler("2026-05-01") });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("workerd 2.0.0 is not in the form 1.YYYYMMDD.N");
+    expect(result.written).toBe(wrangler("2026-05-01"));
   });
 
   test("fails when wrangler.jsonc has no compatibility_date line to rewrite", () => {

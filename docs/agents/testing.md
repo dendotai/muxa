@@ -5,14 +5,15 @@ How muxa's tests are built, and the fixture monorepos they need.
 ## Running the tests
 
 - The integration tests start the built `packages/muxa/dist/index.js`, not the source, so `packages/muxa/tests/global-setup.ts` runs `bun run build` in `packages/muxa` once before each test run.
-- Each test file runs with its own temporary `XDG_STATE_HOME` (`packages/muxa/tests/own-state-dir.ts`), so the muxa processes it starts keep their list of Log directories out of the developer's. A test that needs another one sets it itself. The global setup fails the run when a test directory still lands in the developer's list.
-- The tests run with Vitest on Node, not `bun test`. `bun run test` at the repo root runs every test of `packages/muxa`, the docs app's unit tests in `apps/docs/src` ([apps/docs/README.md](../../apps/docs/README.md) says what each checks), `checks/`, `maintenance/` and `release/` (the projects in `vitest.config.ts`) and writes branch coverage to `coverage/`; `bun run test` in `packages/muxa` runs muxa's tests alone, with `MUXA_TEST_MODE=1`.
+- Each test file runs with its own temporary `XDG_STATE_HOME` (`packages/muxa/tests/own-state-dir.ts`), so the muxa processes it starts keep their list of Log directories out of the developer's. A test that needs another one sets it itself. Every temporary directory of a run is in one that the run deletes ([checks/tests/README.md](../../checks/tests/README.md#the-home-and-the-temporary-directory)). The tests also have a home of the run, which dekit writes to, and the run fails when they still wrote to the developer's home.
+- The tests run with Vitest on Node, not `bun test`. `bun run test` at the repo root runs every test of `packages/muxa`, the docs app's unit tests in `apps/docs/src` ([apps/docs/README.md](../../apps/docs/README.md) says what each checks), `checks/`, `maintenance/` and `release/` (the projects in `vitest.config.ts`), and fails on code that no test runs ([checks/tests/README.md](../../checks/tests/README.md)); `bun run test` in `packages/muxa` runs muxa's tests alone, with `MUXA_TEST_MODE=1`, and checks no coverage.
 - The tests use Node's APIs, never Bun's (`Bun.spawn`, `Bun.sleep`), because Vitest runs them on Node.
 - The integration tests start muxa with the Node that runs the tests (`muxaRuntime` in `packages/muxa/tests/helpers/constants.ts`). Coverage counts those muxa processes too: the build writes a source map, and `coverage.autoAttachSubprocess` reads it, so the report shows `src/` files.
   - Each such process writes its coverage file as it exits, and Vitest parses every file once a worker's test files end, so `packages/muxa/tests/wait-for-coverage-files.ts` waits after each integration test file, up to 5 s, until each file there parses. A process that starts its file after that wait can still fail the run.
 - `runInTerminal` opens its pseudo-terminal with `node-pty`.
 - Imports use `@/` for `packages/muxa/src/` and `@tests/` for `packages/muxa/tests/`.
 - A test of a file inside a directory module that `index.ts` does not export sits beside that file (`packages/muxa/src/migrate/convert.test.ts`), because the lint fails an import past `index.ts` from `packages/muxa/tests`. A test that only needs such a function to build its input passes plain values, and a test through the CLI checks the modules together.
+- The docs site's components have their unit tests in Chromium (`apps/docs/src/**/*.browser.test.tsx`, the project `docs in Chromium`).
 - The root `bun run test` does not run the docs site's HTTP test and browser tests, `bun run e2e` in `apps/docs` ([apps/docs/README.md](../../apps/docs/README.md#the-http-test), [the browser tests](../../apps/docs/README.md#the-browser-tests)).
 
 ## Test mode
@@ -66,7 +67,7 @@ Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'runner' 'stop
 - Test mode still asks a runner that runs in the directory for its tasks (`dekit ls`), and `restart`, `stop`, and `start` act on it, so a test can start a runner with `dekit up` and drive it through `runMuxa`.
 - `runInTerminal` in `packages/muxa/tests/helpers/terminal-runner.ts` starts muxa in a pseudo-terminal with `MUXA_TEST_MODE` unset, so muxa starts the real dekit; use it for a test that needs a TTY or a keypress.
   - A runner outlives a muxa that a test kills, so `cleanupFixture` stops each runner whose root is inside the directory it deletes.
-  - A test run that is killed skips that cleanup, so the global setup stops, with SIGTERM, each runner in the temporary directory that started more than an hour earlier.
+  - `packages/muxa/tests/clean-up-after-run.ts` stops the runners that failed tests leave at the end of a run, and, before a run, the ones that a killed run left more than an hour earlier.
   - It sets `MUXA_TEST_SKIP_LOGS_LINE_QUESTION=1`, so muxa skips the question about a `muxa logs` line in `CLAUDE.md`; a test of that question passes the variable as `""`.
 - `followLogs` in `packages/muxa/tests/helpers/follow-runner.ts` starts `muxa logs … -f` with its output in a pipe. `stopReading` and `readAgain` stop and restart the reading of the pipe while muxa runs, as a pager does; `pause` and `resume` stop muxa itself with `SIGSTOP`.
 
@@ -75,7 +76,7 @@ Would execute: dekit '-C' '/…/.muxa/runners/basic-npm-monorepo' 'runner' 'stop
 Two kinds:
 
 - a directory in `packages/muxa/tests/fixtures/`, for a layout that several tests share
-- a temporary directory that the test creates and deletes, from `packages/muxa/tests/helpers/fixture-helpers.ts`: `createMonorepoFixture({ type, packages })` writes the workspace config of `type` and, for yarn, pnpm and bun, its lockfile; `cleanupFixture` deletes it, in `afterEach`, so a failed assertion deletes it too
+- a temporary directory that the test creates, from `packages/muxa/tests/helpers/fixture-helpers.ts`: `createMonorepoFixture({ type, packages })` writes the workspace config of `type` and, for yarn, pnpm and bun, its lockfile; `cleanupFixture` stops the runners in it and deletes it, in `afterEach`
   - A valid `package.json` or workspace file is written with `createPackageJson`, `createNpmWorkspace`, `createPnpmWorkspace` or `createRootPackageWorkspace`, in a directory from `createTempWorkspace` (or `createTempDir` and `createRootDir`, which `deleteCreatedDirs` deletes in `afterEach`); a file the test is about (a lockfile, a broken `package.json`) and muxa's own state files are written inline.
 
 The directories in `packages/muxa/tests/fixtures/`:

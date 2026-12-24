@@ -6,7 +6,7 @@ import { PackageManagerSelect, PackageManagerSwitch } from "@/components/package
 // The top bar of the page on a wide screen: the switch, then the GitHub icon and the site menu.
 export function Actions({ className, ...props }: ComponentProps<"div">) {
   return (
-    <div className={`flex items-center gap-2 ${className ?? ""}`} {...props}>
+    <div className={["flex items-center gap-2", className].join(" ")} {...props}>
       <PackageManagerSwitch />
       <HeaderActions />
     </div>

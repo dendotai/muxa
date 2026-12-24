@@ -1,6 +1,19 @@
 import { parseStart } from "@tests/helpers/parse-start";
 import { describe, expect, it } from "vitest";
-import { ParseError, parseArguments } from "@/parser";
+import { ParseError, parseArguments, readyCheckText } from "@/parser";
+
+describe("readyCheckText", () => {
+  it.each([
+    "tcp:5432",
+    "http://localhost:3000/health",
+    "log:Listening on",
+    "cmd:pg_isready -h localhost",
+    "file:dist/index.js",
+  ])("gives back %s as typed", (typed) => {
+    const [command] = parseStart(["-c", "npm run dev", "--ready", typed]).commands;
+    expect(command?.ready && readyCheckText(command.ready)).toBe(typed);
+  });
+});
 
 describe("Parser", () => {
   describe("parseArguments", () => {

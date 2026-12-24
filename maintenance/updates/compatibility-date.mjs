@@ -7,6 +7,7 @@
 // Renovate runs it in every update PR that bumps a package that brings workerd (renovate.json), so prod runs the date the PR's checks ran: the local runtime falls back to the newest date it supports, which a hand-set date can trail or pass.
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { parseLock } from "./bun-lock.mjs";
 
 const configPath = process.argv[2];
 const fail = (message) => {
@@ -16,7 +17,7 @@ const fail = (message) => {
 
 if (!configPath) fail("usage: bun maintenance/updates/compatibility-date.mjs <config file>");
 
-const { packages } = Bun.JSONC.parse(readFileSync("bun.lock", "utf8"));
+const { packages } = parseLock(readFileSync("bun.lock", "utf8"));
 // Each entry's first element is `<name>@<version>`; the entry's key is not the name for a nested copy (`parent/name`).
 const versions = [
   ...new Set(

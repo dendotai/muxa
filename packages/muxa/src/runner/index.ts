@@ -98,11 +98,11 @@ export interface DekitExit {
   signal: NodeJS.Signals | null;
 }
 
-export function realDekit(): Dekit {
+export function realDekit(binaryPath: () => string = dekitBinaryPath): Dekit {
   // At the first call, so a command that never reaches dekit runs where dekit has no binary
   let found: string | undefined;
   const binary = () => {
-    found ??= dekitBinaryPath();
+    found ??= binaryPath();
     return found;
   };
   const result = (args: string[]): DekitResult => {
@@ -129,6 +129,10 @@ export function realDekit(): Dekit {
     },
   };
 }
+
+/** Why a dekit command failed */
+const failureOf = ({ error, stderr, stdout }: DekitResult) =>
+  error?.message ?? (stderr || stdout).trim();
 
 /** A dekit command line as muxa prints it */
 export const dekitCommandLine = (args: string[]) =>
@@ -351,9 +355,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
     const result = dekit.run(args);
     if (result.error) throw new Error(`muxa cannot start dekit: ${result.error.message}`);
     if (result.status !== 0) {
-      throw new Error(
-        `${dekitCommandLine(args)} failed: ${(result.stderr || result.stdout).trim()}`,
-      );
+      throw new Error(`${dekitCommandLine(args)} failed: ${failureOf(result)}`);
     }
   };
 
@@ -383,8 +385,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       const nextNames = new Map(processes.map((process) => [process.taskPath, process.typed]));
       for (const process of processes) {
         const { taskPath } = process;
-        const task = config.tasks[taskPath];
-        if (!task) continue;
+        const task = config.tasks[taskPath] as DekitTask;
         const runnerTask = running?.find(({ path: p }) => p === taskPath);
         const change =
           runnerTask &&
@@ -495,7 +496,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
     control(verb, taskPath) {
       const result = dekit.run(["-C", root, verb, taskPath]);
       if (result.error || result.status !== 0) {
-        throw new Error(result.error?.message ?? (result.stderr || result.stdout).trim());
+        throw new Error(failureOf(result));
       }
     },
 
@@ -507,7 +508,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
       // dekit fails the wait at once when a task that runs needs this one, which then runs on
       const live = readTasks()?.some((task) => task.path === taskPath && task.live);
       if (!result.error && live) return "needed";
-      throw new Error(result.error?.message ?? (result.stderr || result.stdout).trim());
+      throw new Error(failureOf(result));
     },
 
     stop() {
@@ -550,7 +551,7 @@ function rootsIn(parent: string): string[] {
 }
 
 /** How dekit starts muxa's own program */
-const muxaProgram = () => [process.execPath, path.resolve(process.argv[1] ?? "")];
+const muxaProgram = () => [process.execPath, path.resolve(process.argv[1] as string)];
 
 /**
  * The check as dekit.yaml has it. dekit runs a `cmd` one as it runs a task's `cmd`, with no shell.

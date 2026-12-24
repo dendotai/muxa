@@ -1,31 +1,13 @@
-import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import * as fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type { CommandContext } from "../command-context";
 import { dirLayout } from "../dir-layout";
 import { type CurrentRun, findLogFile, readCurrentRun } from "../log-dir";
 import { readSettings, resolveLogLimits } from "../settings";
 import { formatSize } from "../utils";
+import type { LogOutput } from "./reader";
 
 export { offerLogsLine } from "./line";
-
-/** Where `muxa logs` prints a process's output: stdout in the CLI, a recorder in a unit test */
-export interface LogOutput {
-  /** Whether the reader shows colors: a terminal */
-  colors: boolean;
-  /** Resolves once the reader takes `text`, or once the reader is gone */
-  write(text: string): Promise<void>;
-  /** The exit code once the reader is gone: 0 when it closed, 1 on any other error */
-  exitCode(): number | undefined;
-  /**
-   * Starts to watch for a reader that closes while muxa has nothing to write, and returns the check
-   * to run each time muxa finds no new output
-   */
-  watchReader(): () => void;
-}
+export { type LogOutput, stdoutLogOutput } from "./reader";
 
 export interface LogsContext extends CommandContext {
   stdout: LogOutput;
@@ -106,7 +88,8 @@ async function printRun(run: CurrentRun, stdout: LogOutput): Promise<number> {
 
   const checkReader = stdout.watchReader();
   let showUnfinishedAt = Date.now() + UNFINISHED_LINE_MS;
-  for await (const bytes of run.newOutput) {
+  for (;;) {
+    const { value: bytes } = await run.newOutput.next();
     await write(lines.add(bytes));
     if (bytes.length > 0) {
       showUnfinishedAt = Date.now() + UNFINISHED_LINE_MS;
@@ -120,86 +103,6 @@ async function printRun(run: CurrentRun, stdout: LogOutput): Promise<number> {
     const code = stdout.exitCode();
     if (code !== undefined) return code;
   }
-  return 0;
-}
-
-export function stdoutLogOutput(): LogOutput {
-  const out = process.stdout;
-  let code: number | undefined;
-  // A reader that has enough, such as `head`, closes the pipe
-  const recordError = (error: NodeJS.ErrnoException) => {
-    code ??= error.code === "EPIPE" ? 0 : 1;
-  };
-  out.on("error", recordError);
-  return {
-    colors: out.isTTY === true,
-    write: (text) =>
-      new Promise((resolve) => {
-        if (code !== undefined) return resolve();
-        out.write(text, (error) => {
-          if (error) recordError(error);
-          resolve();
-        });
-      }),
-    exitCode: () => code,
-    watchReader: () =>
-      readerCheck(() => {
-        code ??= 0;
-      }),
-  };
-}
-
-/**
- * Calls `closed` when the reader of a pipe or socket on stdout, such as `grep -m1`, closes it while
- * muxa has nothing to write, because a write is the only other way muxa learns of it (`EPIPE`).
- * Returns the check to run each time muxa finds no new output.
- */
-function readerCheck(closed: () => void): () => void {
-  const stdout = fs.fstatSync(1);
-  if (stdout.isFIFO() && process.platform === "linux") {
-    watchWithTail(closed);
-    return () => {};
-  }
-  if (!stdout.isFIFO() && !stdout.isSocket()) return () => {};
-  return () => {
-    try {
-      fs.writeSync(1, "");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "EPIPE") closed();
-    }
-  };
-}
-
-/**
- * Linux accepts a write of no bytes to a pipe with no reader, and Node has no `poll`. `tail` with
- * `--pid` looks at its stdout and ends when the reader closes: GNU `tail` on SIGPIPE at once, the
- * uutils `tail` with code 0 at its next look, which `-s` makes 0.1 s.
- * `--pid` ends it when muxa dies. A `tail` with no `--pid`, such as busybox's, fails at once, and
- * muxa ends at its next write.
- * The uutils `tail` looks only after 0.1 s with no write to the file it follows, and a write to
- * `/dev/null` by any program counts. So it follows a file of its own that no program can open: an
- * empty file deleted once open, which it reaches through its fd 3.
- */
-function watchWithTail(closed: () => void): void {
-  const file = path.join(os.tmpdir(), `muxa-${randomUUID()}`);
-  let quiet: number;
-  try {
-    quiet = fs.openSync(file, "wx", 0o600);
-    fs.unlinkSync(file);
-  } catch {
-    return;
-  }
-  const tail = spawn("tail", ["-f", "-s", "0.1", `--pid=${process.pid}`, "/dev/fd/3"], {
-    stdio: ["ignore", 1, "ignore", quiet],
-  });
-  fs.closeSync(quiet);
-  tail.on("error", () => {});
-  tail.on("exit", (code, signal) => {
-    if (signal === "SIGPIPE" || code === 0) closed();
-  });
-  // Keeps no event loop alive; the `exit` listener ends it with muxa
-  tail.unref();
-  process.on("exit", () => tail.kill());
 }
 
 /** Makes the text to print from the bytes of a log file, line by line */
@@ -214,8 +117,9 @@ class LineFormatter {
   /** The lines that end in `bytes` */
   add(bytes: Buffer): string {
     const lines = this.decoder.write(bytes).split("\n");
+    // After the split, so a long line with no end is not searched again for each new part of it
     lines[0] = this.rest + lines[0];
-    this.rest = lines.pop() ?? "";
+    this.rest = lines.pop() as string;
     return lines.map((line) => `${this.notShown(line)}\n`).join("");
   }
 
@@ -249,7 +153,7 @@ function lastState(line: string): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape codes are control characters
   const states = text.split(/\r|\x1b\[1?G/);
   let last = states.length - 1;
-  while (last > 0 && !changesLine(states[last] ?? "")) last--;
+  while (last > 0 && !changesLine(states[last] as string)) last--;
   return colorsAtEnd(states.slice(0, last)) + states.slice(last).join("");
 }
 

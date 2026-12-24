@@ -39,6 +39,10 @@ describe("tcpAnswers", () => {
     expect(await tcpAnswers(`${port}`)).toBe(false);
   });
 
+  it("is false for text that names no port", async () => {
+    expect(await tcpAnswers("localhost")).toBe(false);
+  });
+
   it("is false for a port where nothing listens", async () => {
     const port = await listen("127.0.0.1", () => {});
     await new Promise((resolve) => servers.pop()?.close(resolve));

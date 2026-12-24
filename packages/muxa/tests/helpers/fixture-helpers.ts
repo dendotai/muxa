@@ -13,11 +13,9 @@ interface PackageExtras {
   [key: string]: unknown;
 }
 
-// Create a temporary workspace directory, deleted when its test file ends at the latest
+// Create a temporary workspace directory, deleted when the test run ends at the latest
 export function createTempWorkspace(prefix = "muxa-test"): string {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), `${prefix}-`));
-  leftover.add(tempDir);
-  return tempDir;
+  return fs.mkdtempSync(path.join(os.tmpdir(), `${prefix}-`));
 }
 
 // Create a package.json file in a directory
@@ -98,18 +96,6 @@ function deleteFixture(dir: string, runnerRoots: string[]): void {
     stopRunnersIn(fs.realpathSync(dir), runnerRoots);
     fs.rmSync(dir, { recursive: true, force: true });
   }
-  leftover.delete(dir);
-}
-
-// Every temporary directory a test made and has not deleted. tests/delete-temp-dirs.ts runs
-// `deleteLeftoverDirs` when a test file ends, so a test that fails, or that deletes nothing,
-// leaves none behind
-const leftover = new Set<string>();
-
-export function deleteLeftoverDirs(): void {
-  if (leftover.size === 0) return;
-  const runnerRoots = runningRunnerRoots();
-  for (const dir of [...leftover]) deleteFixture(dir, runnerRoots);
 }
 
 // Directories made for one test; a test file that calls `deleteAfterTest` runs `deleteCreatedDirs`

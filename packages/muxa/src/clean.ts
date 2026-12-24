@@ -28,11 +28,8 @@ export async function runClean(
     return 0;
   }
 
-  const sizes = dirs.map(({ size }) => formatSize(size));
-  const width = Math.max(...sizes.map((size) => size.length));
-  dirs.forEach(({ dir }, i) => {
-    output.log(`${(sizes[i] ?? "").padStart(width)}  ${dir}`);
-  });
+  const width = Math.max(...dirs.map(({ size }) => formatSize(size).length));
+  for (const { dir, size } of dirs) output.log(`${formatSize(size).padStart(width)}  ${dir}`);
   const total = formatSize(dirs.reduce((sum, { size }) => sum + size, 0));
 
   if (!yes) {

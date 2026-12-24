@@ -21,7 +21,7 @@ export interface CurrentRun {
   /** The bytes of the run so far */
   output(): Generator<Buffer>;
   /** With `follow`: the bytes the process adds after `output`, for ever, and an empty buffer whenever there are none yet */
-  newOutput?: AsyncGenerator<Buffer>;
+  newOutput?: AsyncGenerator<Buffer, never>;
   /** Ends the follow, whose timer would keep muxa running, also when `newOutput` never started */
   close(): void;
 }
