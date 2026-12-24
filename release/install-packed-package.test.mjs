@@ -65,6 +65,11 @@ test("prints only the packed file, which the release publishes, once the install
 
 test.each([
   [
+    "with no type file",
+    { "parser.d.ts": undefined },
+    `The packed ${name} holds no type file (*.d.ts).`,
+  ],
+  [
     "whose types do not resolve",
     { "parser.d.ts": 'export { parse } from "./missing.js";\n' },
     `The types of the packed ${name} failed the check above`,
