@@ -40,7 +40,7 @@ The docs are served under `/muxa/docs`, set once in `base-path.ts`.
 
 ## Font
 
-The docs use Inter from `@fontsource-variable/inter`, imported in `src/styles/app.css` and set as `--font-sans`, as Stack's web app does with Geist. Fumadocs UI sets no font of its own. The font files are served from the site itself, and the browser fetches only the character sets a page uses.
+The docs use Inter from `@fontsource-variable/inter`, imported in `src/styles/app.css` and set as `--font-sans`, as Stack's web app does with Geist. Fumadocs UI sets no font of its own. The font files are served from the site itself, and the browser fetches only the character sets a page uses. Each page preloads the Latin file, and until it arrives the text shows in Arial with Inter's size, from a `@font-face` in `src/styles/app.css` for each weight the docs use; a new weight gets its own, because text otherwise moves when Inter arrives.
 
 ## Images
 
