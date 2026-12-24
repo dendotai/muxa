@@ -69,6 +69,32 @@ describe("muxa migrate", () => {
     );
   });
 
+  it("tries a script behind cross-env with its variables, as the package manager runs it", async () => {
+    const dir = project({
+      "package.json": packageJson({
+        dev: "cross-env MUXA_RUNNING= concurrently 'npm run web' api",
+      }),
+      "node_modules/.bin/cross-env": '#!/bin/sh\nexport "$1"\nshift\nexec "$@"\n',
+    });
+    fs.chmodSync(path.join(dir, "node_modules/.bin/cross-env"), 0o755);
+    // A set MUXA_RUNNING stops a start, so the try passes only when it gets the script's variable
+    const run = runInTerminal(["migrate"], {
+      cwd: dir,
+      env: { MUXA_TEST_MODE: "1", MUXA_RUNNING: "1" },
+    });
+
+    await run.waitFor(/Try it now\? \(Y\/n\) $/);
+    run.type("y");
+    await run.waitFor(/Replace "dev" in package\.json\? \(y\/N\) $/);
+    run.type("n");
+
+    expect(await run.exited()).toBe(0);
+    expect([...run.output().matchAll(/"label": "(.*)"/g)].map(([, label]) => label)).toEqual([
+      "npm run web",
+      "api",
+    ]);
+  });
+
   it("opens muxa's screen for the try, and asks to replace after the user quits", async () => {
     const dir = project({
       "package.json": packageJson({ dev: "concurrently 'echo $((6*7)); sleep 30' 'sleep 31'" }),

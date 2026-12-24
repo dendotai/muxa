@@ -3,9 +3,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { CommandContext } from "../command-context";
 import { listText } from "../list-text";
+import { quotedWord } from "../shell";
 import { escapeRegex } from "../utils";
 import { discoverWorkspaces, type PackageManager, rootScripts, runCommand } from "../workspace";
-import { type Conversion, convertScript, shellWords } from "./convert";
+import { type Conversion, convertScript, withMuxaAs } from "./convert";
 
 const MUXA_PACKAGE = "@den-ai/muxa";
 
@@ -123,11 +124,17 @@ function filesRunningWithNoTerminal(cwd: string, name: string): string[] {
   return [...files];
 }
 
+/** Runs the command through the shell with the project's programs in PATH, as a package manager runs a script */
 function tryCommand(cwd: string, command: string): void {
-  const args = shellWords(command)?.slice(1) ?? [];
   // The muxa that runs now, since the project may not have muxa installed yet
-  spawnSync(process.execPath, [path.resolve(process.argv[1] ?? ""), ...args], {
+  const muxa = [process.execPath, path.resolve(process.argv[1] as string)]
+    .map(quotedWord)
+    .join(" ");
+  const PATH = [path.join(cwd, "node_modules", ".bin"), process.env.PATH].join(path.delimiter);
+  spawnSync(withMuxaAs(muxa, command), {
     cwd,
+    env: { ...process.env, PATH },
+    shell: true,
     stdio: "inherit",
   });
 }
@@ -177,8 +184,8 @@ async function backUpPackageJson({ context, yes }: MigrateRun): Promise<void> {
     spawnSync("git", ["ls-files", "--error-unmatch", "package.json"], { cwd }).status === 0;
   const changed =
     tracked &&
-    (spawnSync("git", ["status", "--porcelain", "package.json"], { cwd, encoding: "utf8" })
-      .stdout ?? "") !== "";
+    spawnSync("git", ["status", "--porcelain", "package.json"], { cwd, encoding: "utf8" })
+      .stdout !== "";
   if (tracked && !changed) return;
 
   const reason = tracked
