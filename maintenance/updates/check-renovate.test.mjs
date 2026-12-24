@@ -53,7 +53,7 @@ function check({
   tree = files,
   list = pins,
   packageFiles = found,
-  reportFile = report(packageFiles),
+  reportText = JSON.stringify(report(packageFiles)),
   folder = "",
 } = {}) {
   const repo = mkdtempSync(join(tmpdir(), "check-renovate-test-"));
@@ -69,7 +69,7 @@ function check({
   spawnSync("git", ["init", "-q"], { cwd: repo });
   spawnSync("git", ["add", "."], { cwd: repo });
   const reportPath = join(dir, "renovate-report.json");
-  if (reportFile) writeFileSync(reportPath, JSON.stringify(reportFile));
+  if (reportText) writeFileSync(reportPath, reportText);
   const unlistedPath = join(dir, "unlisted-pins.json");
   const run = spawnSync(
     "bun",
@@ -138,9 +138,30 @@ describe("check-renovate", () => {
   });
 
   test("fails, naming the path, when the report file is missing", () => {
-    const result = check({ reportFile: null });
+    const result = check({ reportText: null });
     expect(result.status).toBe(1);
     expect(result.output).toContain("renovate-report.json");
+  });
+
+  test("fails with its own message when the report is not an object", () => {
+    const result = check({ reportText: "null" });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("has no packageFiles; its shape changed.");
+    expect(result.output).not.toContain("TypeError");
+  });
+
+  test("passes over a file the report lists with no dependencies", () => {
+    const regex = [...found.regex, { packageFile: "tools.toml" }];
+    expect(check({ packageFiles: { ...found, regex } })).toEqual({
+      status: 0,
+      output: "",
+      unlisted: null,
+    });
+  });
+
+  test("passes when Renovate leaves out a package.json with an empty dependency list", () => {
+    const tree = { ...files, "packages/empty/package.json": JSON.stringify({ dependencies: {} }) };
+    expect(check({ tree })).toEqual({ status: 0, output: "", unlisted: null });
   });
 });
 
