@@ -26,6 +26,8 @@ const NEVER_SOURCE = [
   "**/node_modules/**",
   "**/coverage/**",
   "**/dist/**",
+  // A build holds source maps, so Vitest would add the code of an older build to the files in `src/`.
+  "**/.cloudflare/**",
   "**/e2e/**",
   "**/_generated/**",
   "**/*.d.ts",
@@ -51,7 +53,7 @@ export function unitTests({
 }: Options = {}) {
   const exclude = [...NEVER_SOURCE, ...leftOut];
   return {
-    globalSetup: [join(import.meta.dirname, "one-temporary-directory.mjs")],
+    globalSetup: [join(import.meta.dirname, "one-temporary-directory.ts")],
     // By default the workspaces share one cache, and a run that empties it after an install fails the runs beside it.
     fsModuleCachePath: "node_modules/.vitest-cache",
     coverage: {

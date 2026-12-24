@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
-import oneTemporaryDirectory from "./one-temporary-directory.mjs";
+import oneTemporaryDirectory from "./one-temporary-directory.ts";
 import { unitTests } from "./unit-tests.ts";
 
 const NODE_MODULES = join(import.meta.dirname, "../../node_modules");
@@ -180,6 +180,20 @@ describe("the temporary directory of a run", () => {
     tearDown();
     expect(existsSync(left)).toBe(false);
     expect(process.env.TMPDIR).toBe(before);
+  });
+
+  test("deletes what a run that was stopped by force left, and leaves a run that still goes on alone", () => {
+    const { pid: ended } = spawnSync(process.execPath, ["--version"]);
+    const stopped = mkdtempSync(join(tmpdir(), `test-run-${ended}-`));
+    const running = mkdtempSync(join(tmpdir(), `test-run-${process.ppid}-`));
+    // A process of another user answers a signal with "not allowed", so it is there.
+    const ofAnother = mkdtempSync(join(tmpdir(), "test-run-1-"));
+    oneTemporaryDirectory()();
+    expect([stopped, running, ofAnother].map((path) => existsSync(path))).toEqual([
+      false,
+      true,
+      true,
+    ]);
   });
 
   test("works on a machine that sets no TMPDIR", () => {

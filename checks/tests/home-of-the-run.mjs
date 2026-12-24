@@ -13,7 +13,7 @@ const NOT_SET = [
   "DEKIT_DATA_DIR",
 ];
 
-/** Vitest's `globalSetup`, after one-temporary-directory.mjs: the tests and the programs they start get an empty home directory in the run's directory, so none writes to the developer's home. */
+/** Vitest's `globalSetup`, after one-temporary-directory.ts: the tests and the programs they start get an empty home directory in the run's directory, so none writes to the developer's home. */
 export default function setup() {
   const before = { ...process.env };
   // A version manager such as mise puts scripts in PATH that find the program through HOME, so the programs themselves come first.

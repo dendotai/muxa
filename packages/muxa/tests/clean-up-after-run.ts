@@ -1,61 +1,9 @@
-import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 // biome-ignore lint/style/noRestrictedImports: the root vitest.config.ts loads this file, and `@/` names nothing there
-import { dekitBinaryPath } from "../src/dekit";
-// biome-ignore lint/style/noRestrictedImports: as above
 import { readLogDirList } from "../src/dir-layout";
-
-/** Longer than any test run, so the runners of a run going on at the same moment keep running */
-const LEFTOVER_RUNNER_AGE_S = 3600;
-
-/**
- * Stops the runners started under `tempDir` as `TMPDIR`: dekit keeps its list of runners there, so the
- * developer's own runners, which are in the list of the system's temporary directory, are never in it.
- * SIGTERM, because `dekit runner stop` fails once the runner's directory is deleted.
- */
-function stopRunnersOf(tempDir: string, minAgeSeconds: number): void {
-  const { stdout } = spawnSync(dekitBinaryPath(), ["runner", "list", "--json"], {
-    encoding: "utf8",
-    // On Linux dekit prefers XDG_RUNTIME_DIR, which checks/tests/home-of-the-run.mjs takes from the tests
-    env: { ...process.env, TMPDIR: tempDir, XDG_RUNTIME_DIR: undefined },
-  });
-  let runners: { pid: number; running: boolean; started_at: number }[];
-  try {
-    runners = JSON.parse(stdout);
-  } catch {
-    // dekit cannot read what a killed run left
-    return;
-  }
-  const newest = Date.now() / 1000 - minAgeSeconds;
-  for (const { pid, running, started_at } of runners) {
-    if (!running || started_at > newest) continue;
-    try {
-      process.kill(pid, "SIGTERM");
-    } catch {
-      // Ended since the list
-    }
-  }
-}
-
-/** A run that is killed skips its teardown, so the next run stops the runners it left */
-export function stopRunnersOfKilledRuns(systemTempDir: string): void {
-  for (const name of fs.readdirSync(systemTempDir)) {
-    const run = path.join(systemTempDir, name);
-    if (!name.startsWith("vitest-run-")) continue;
-    let entries: string[];
-    try {
-      entries = fs.readdirSync(run);
-    } catch {
-      // Another project's run deleted it since the list, or it is another user's
-      continue;
-    }
-    if (entries.some((entry) => entry.startsWith("dekit-"))) {
-      stopRunnersOf(run, LEFTOVER_RUNNER_AGE_S);
-    }
-  }
-}
+import { stopRunnersOf } from "./stop-runners-of-killed-runs";
 
 /** Where dekit keeps the list of recent projects, and the tasks of each runner that it saved */
 function dekitDataDir(): string {
@@ -96,14 +44,13 @@ function failOnTestDirsInDeveloperHome(run: string): void {
 
 /**
  * A runner outlives a muxa that a failed test killed, and one that a test started with `dekit up` has no
- * screen for muxad to watch (ADR 0014). checks/tests/one-temporary-directory.mjs runs before this and
+ * screen for muxad to watch (ADR 0014). checks/tests/one-temporary-directory.ts runs before this and
  * deletes the run's directory after this teardown.
  */
 export default function setup(): () => void {
   const run = os.tmpdir();
-  stopRunnersOfKilledRuns(path.dirname(run));
   return () => {
-    stopRunnersOf(run, 0);
+    stopRunnersOf(run);
     failOnTestDirsInDeveloperHome(run);
   };
 }

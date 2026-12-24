@@ -19,8 +19,9 @@ The root `vitest.config.ts` spreads `unitTests()` of [`unit-tests.ts`](unit-test
 The check names the file, the count and the lines. In this order:
 
 - Write the test of the behaviour that needs the line. A test that only runs the code proves nothing.
-- Delete the line when nothing can reach it. A comment that skips code (`v8 ignore`) fails the check.
-- A value that the types call possibly missing and that is always there takes a cast (`as string`) in place of a fallback that no run reaches, with a comment when the code beside it does not show why.
+- Keep safety code: a fallback, a limit on steps, an answer to a missing or broken input. Write the test that makes the state. "No test reaches it" and "the types say it cannot be" are no proof.
+- Delete the line only when nothing can reach it. A comment that skips code (`v8 ignore`) fails the check.
+- A value that the types call possibly missing, and that the code itself shows is always there, takes a cast (`as string`) in place of a fallback, with a comment when the code beside it does not show why.
 - Code of the docs site that needs a real browser (layout, pointer, clipboard) gets its unit test in Chromium: a file named `*.browser.test.tsx`.
 - Write an exception, for two reasons only: the code just connects parts, or it needs a real outside service.
 
@@ -47,6 +48,6 @@ A PR that adds an exception, raises a number, or leaves out more files gets the 
 
 [`home-of-the-run.mjs`](home-of-the-run.mjs) gives the tests and every program they start an empty home directory, in the run's temporary directory, and takes away the `XDG_*` variables. So no test writes to the developer's home, and no setting of the developer changes a test. `packages/muxa/tests/clean-up-after-run.ts` fails a run whose tests still wrote muxa's or dekit's files there, as a test can that sets a home of its own.
 
-[`one-temporary-directory.mjs`](one-temporary-directory.mjs) points `TMPDIR` at one directory per run and deletes it at the end. A test calls `mkdtempSync(join(tmpdir(), "…"))` and needs no cleanup, and a failed test leaves nothing behind.
+[`one-temporary-directory.ts`](one-temporary-directory.ts) points `TMPDIR` at one directory per run and deletes it at the end. A test calls `mkdtempSync(join(tmpdir(), "…"))` and needs no cleanup, and a failed test leaves nothing behind. A run stopped by force cannot delete its directory, so the next run does.
 
 dekit keeps its list of runners under `TMPDIR` too, so a runner that a test starts is in no list of the developer's own. `packages/muxa/tests/clean-up-after-run.ts` stops the runners a run leaves, before the directory is deleted.
