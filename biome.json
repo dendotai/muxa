@@ -85,5 +85,10 @@
     "parser": {
       "tailwindDirectives": true
     }
+  },
+  "markdown": {
+    "parser": {
+      "frontmatter": true
+    }
   }
 }
