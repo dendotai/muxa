@@ -433,7 +433,8 @@ export function selectedText(state: ScreenState): string | undefined {
     if (row < 0 || row >= height) continue;
     const from = y === low.y ? low.x : 0;
     const to = y === high.y ? high.x + 1 : width;
-    text += [...rowText(rows[row] as Row)].slice(from, to).join("");
+    // The pane can be higher than the output
+    text += [...rowText(rows[row] ?? [])].slice(from, to).join("");
     if (y < high.y && !goesOn[row]) text += "\n";
   }
   return text;

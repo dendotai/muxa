@@ -1,3 +1,4 @@
+import { useLayoutEffect, useState } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "./render.fixture";
@@ -78,6 +79,79 @@ test("keeps its size while it is not on screen, as in a closed tab", async () =>
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(rowsOf(box)[0]).toBe(before);
 });
+
+test("keeps its size while a cell has no width", async () => {
+  const box = await drawn({ width: 1200 });
+  const [before] = rowsOf(box);
+  (box.querySelector(".screen-cell-measure") as HTMLElement).style.display = "none";
+  box.style.width = "900px";
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(rowsOf(box)[0]).toBe(before);
+});
+
+/** Its clean-up runs once React has let go of the elements before it, and before their effects end */
+function AtDrop({ whileDropped }: { whileDropped: () => void }) {
+  useLayoutEffect(() => whileDropped, [whileDropped]);
+  return null;
+}
+
+function DroppableScreen({ whileDropped }: { whileDropped: () => void }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(false)}>
+        Drop
+      </button>
+      {open && <SimulatedScreen />}
+      {open && <AtDrop whileDropped={whileDropped} />}
+    </>
+  );
+}
+
+test("takes a new size, the wheel and a finger with no error while the page drops it", async () => {
+  let resized = () => {};
+  vi.stubGlobal(
+    "ResizeObserver",
+    class extends ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        resized = () => callback([], this);
+      }
+    },
+  );
+  const errors: unknown[] = [];
+  const onError = (event: ErrorEvent) => {
+    event.preventDefault();
+    errors.push(event.message);
+  };
+  window.addEventListener("error", onError);
+  const whileDropped = vi.fn();
+  const box = render(<DroppableScreen whileDropped={whileDropped} />);
+  await expect.poll(() => rowsOf(box).length).toBeGreaterThan(0);
+  const target = screenOf(box);
+  const { x, y } = placeOf(box, "GET /api/cart");
+  const finger = (type: string, clientY: number) => {
+    const touches = [new Touch({ identifier: 0, target, clientX: x, clientY })];
+    target.dispatchEvent(new TouchEvent(type, { touches, cancelable: true }));
+  };
+  finger("touchstart", y);
+  whileDropped.mockImplementation(() => {
+    try {
+      resized();
+    } catch (error) {
+      errors.push(error);
+    }
+    wheel(target, { x, y }, { deltaY: -100 });
+    finger("touchmove", y + 100);
+    finger("touchstart", y);
+  });
+  await userEvent.click(page.getByRole("button", { name: "Drop" }));
+  await expect.poll(() => whileDropped.mock.calls.length).toBe(1);
+  window.removeEventListener("error", onError);
+  vi.unstubAllGlobals();
+  expect(errors).toEqual([]);
+});
+
 describe("a key", () => {
   test("goes to the screen that has the focus, and the page does not scroll with it", async () => {
     const box = await drawn();

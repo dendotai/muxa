@@ -251,6 +251,12 @@ describe("copy mode", () => {
     expect(selectedText(state)).toBe(`${lineBefore.slice(4)}\n${lastLine.slice(0, 4)}`);
   });
 
+  it("copies a selection that goes on below the last line of the output, where the rows are empty", () => {
+    const tall = act(focused, { type: "resize", columns: 120, rows: 60 });
+    const selecting = press(ctrlA(tall), "[", "k", "k", "v", "j");
+    expect(selectedText(selecting)).toBe("\n");
+  });
+
   it("has no text to copy before a selection is started, and leaves copy mode at a copy all the same", () => {
     expect(selectedText(focused)).toBeUndefined();
     expect(selectedText(copying)).toBeUndefined();

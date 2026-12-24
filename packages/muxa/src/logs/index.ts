@@ -116,7 +116,9 @@ class LineFormatter {
 
   /** The lines that end in `bytes` */
   add(bytes: Buffer): string {
-    const lines = (this.rest + this.decoder.write(bytes)).split("\n");
+    const lines = this.decoder.write(bytes).split("\n");
+    // After the split, so a long line with no end is not searched again for each new part of it
+    lines[0] = this.rest + lines[0];
     this.rest = lines.pop() as string;
     return lines.map((line) => `${this.notShown(line)}\n`).join("");
   }

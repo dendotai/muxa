@@ -21,7 +21,13 @@ function stopRunnersOf(tempDir: string, minAgeSeconds: number): void {
     // On Linux dekit prefers XDG_RUNTIME_DIR, which checks/tests/home-of-the-run.mjs takes from the tests
     env: { ...process.env, TMPDIR: tempDir, XDG_RUNTIME_DIR: undefined },
   });
-  const runners: { pid: number; running: boolean; started_at: number }[] = JSON.parse(stdout);
+  let runners: { pid: number; running: boolean; started_at: number }[];
+  try {
+    runners = JSON.parse(stdout);
+  } catch {
+    // dekit cannot read what a killed run left
+    return;
+  }
   const newest = Date.now() / 1000 - minAgeSeconds;
   for (const { pid, running, started_at } of runners) {
     if (!running || started_at > newest) continue;
@@ -34,11 +40,18 @@ function stopRunnersOf(tempDir: string, minAgeSeconds: number): void {
 }
 
 /** A run that is killed skips its teardown, so the next run stops the runners it left */
-function stopRunnersOfKilledRuns(systemTempDir: string): void {
+export function stopRunnersOfKilledRuns(systemTempDir: string): void {
   for (const name of fs.readdirSync(systemTempDir)) {
     const run = path.join(systemTempDir, name);
     if (!name.startsWith("vitest-run-")) continue;
-    if (fs.readdirSync(run).some((entry) => entry.startsWith("dekit-"))) {
+    let entries: string[];
+    try {
+      entries = fs.readdirSync(run);
+    } catch {
+      // Another project's run deleted it since the list, or it is another user's
+      continue;
+    }
+    if (entries.some((entry) => entry.startsWith("dekit-"))) {
       stopRunnersOf(run, LEFTOVER_RUNNER_AGE_S);
     }
   }
