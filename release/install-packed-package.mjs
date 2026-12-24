@@ -33,6 +33,11 @@ const packDir = mkdtempSync(join(tmpdir(), "muxa-pack-"));
 run("npm", ["pack", "--pack-destination", packDir], packageDir);
 const tarball = join(packDir, readdirSync(packDir)[0]);
 
+// attw passes a package with no type file, as one that never meant to have types.
+if (!/\.d\.ts$/m.test(run("tar", ["-tzf", tarball], packDir))) {
+  fail(`The packed ${name} holds no type file (*.d.ts).`);
+}
+
 // An app with `skipLibCheck: true` shows no error for a type that does not resolve: the type turns into `any`. `esm-only`, because the package holds no CommonJS build.
 const typesCheck = spawnSync(
   join(repoDir, "node_modules", ".bin", "attw"),
