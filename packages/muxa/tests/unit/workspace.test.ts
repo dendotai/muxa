@@ -286,6 +286,25 @@ describe("Workspace", () => {
       );
     });
 
+    it.each([
+      ["package.json", "{ broken", "Failed to read root package.json"],
+      ["packages/bad/package.json", "{ broken", "Failed to read package.json at"],
+      ["pnpm-workspace.yaml", "packages: [", "Failed to read"],
+    ])("passes over a broken %s, and says so only with MUXA_DEBUG", (file, text, message) => {
+      tempDir = createTempWorkspace("broken-file-test");
+      createPackageJson(tempDir, ".", "root", { workspaces: ["packages/*"] });
+      createPackageJson(tempDir, "packages/bad", "bad");
+      fs.writeFileSync(path.join(tempDir, file), text);
+
+      delete process.env.MUXA_DEBUG;
+      const { packages } = discoverWorkspaces(tempDir);
+      expect(errorMessages).toEqual([]);
+
+      process.env.MUXA_DEBUG = "1";
+      expect(discoverWorkspaces(tempDir).packages).toEqual(packages);
+      expect(errorMessages.join("\n")).toContain(message);
+    });
+
     it("should handle root wildcard pattern with invalid package.json", () => {
       tempDir = createTempWorkspace("wildcard-test");
 
@@ -432,6 +451,22 @@ describe("Workspace", () => {
       createPackageJson(tempDir, "tools/cli", "cli");
 
       expect(packagePaths()).toEqual(["packages/a", "tools/cli"]);
+    });
+
+    it.each(["", "catalog: {}", "packages: apps", "- apps"])(
+      "finds no packages for a pnpm-workspace.yaml of %j",
+      (yaml) => {
+        fs.writeFileSync(path.join(tempDir, "pnpm-workspace.yaml"), yaml);
+        createPackageJson(tempDir, "apps", "apps");
+        expect(discoverWorkspaces(tempDir).packages.has("apps")).toBe(false);
+      },
+    );
+
+    it("passes over a package whose name is no text", () => {
+      createNpmWorkspace(tempDir, ["packages/*"]);
+      fs.mkdirSync(path.join(tempDir, "packages/a"), { recursive: true });
+      fs.writeFileSync(path.join(tempDir, "packages/a/package.json"), '{ "name": 5 }');
+      expect(discoverWorkspaces(tempDir).packages.has("a")).toBe(false);
     });
 
     it("reads package.json workspaces when the lockfile is npm's and pnpm-workspace.yaml is left over", () => {

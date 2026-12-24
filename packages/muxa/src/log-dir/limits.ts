@@ -126,7 +126,7 @@ function inFreeingOrder(files: SizedFile[], openKeys: string[]): SizedFile[] {
   for (const { processKey, size } of files) {
     processSizes.set(processKey, (processSizes.get(processKey) ?? 0) + size);
   }
-  const processSize = ({ processKey }: SizedFile) => processSizes.get(processKey) ?? 0;
+  const processSize = ({ processKey }: SizedFile) => processSizes.get(processKey) as number;
 
   return [
     ...files.filter((file) => !isOpen(file)).sort((a, b) => a.changedAt - b.changedAt),

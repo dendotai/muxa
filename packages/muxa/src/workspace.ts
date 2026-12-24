@@ -412,13 +412,8 @@ function collectPackages(
   }
 
   const names = new Set(allPackageInfos.map((info) => info.name));
-  for (const [dirName, infos] of dirNameConflicts.entries()) {
-    if (infos.length === 1 && !names.has(dirName)) {
-      const info = infos[0];
-      if (info) {
-        packages.set(dirName, info);
-      }
-    }
+  for (const [dirName, [info, ...others]] of dirNameConflicts) {
+    if (info && others.length === 0 && !names.has(dirName)) packages.set(dirName, info);
   }
 
   return packages;
@@ -495,10 +490,6 @@ interface ScriptInfo {
 
 /** The scripts of a package.json, and the line of its `scripts` key */
 function readPackageScripts(packageJsonPath: string): ScriptInfo {
-  if (!fs.existsSync(packageJsonPath)) {
-    throw new Error(`Package.json not found at ${packageJsonPath}`);
-  }
-
   const content = fs.readFileSync(packageJsonPath, "utf-8");
   const packageJson = JSON.parse(content);
 

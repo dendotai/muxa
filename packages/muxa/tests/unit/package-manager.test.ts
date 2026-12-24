@@ -62,6 +62,21 @@ describe("Workspace: package manager", () => {
     expect(workspace.fallbackWarning).toBe("yarn is not in PATH, so muxa runs scripts with npm.");
   });
 
+  it("runs scripts with npm when PATH is not set, or holds a directory with the manager's name", () => {
+    dir = createTempWorkspace("muxa-pm-test");
+    writeRoot();
+    fs.writeFileSync(path.join(dir, "yarn.lock"), "");
+    fs.mkdirSync(path.join(dir, "bin", "yarn"), { recursive: true });
+    expect(devCommand(discoverWithPath(dir, path.join(dir, "bin")))).toBe("npm run dev");
+
+    vi.stubEnv("PATH", undefined);
+    try {
+      expect(devCommand(discoverWorkspaces(dir))).toBe("npm run dev");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   describe("on Windows", () => {
     const platform = process.platform;
     afterEach(() => {
@@ -70,7 +85,7 @@ describe("Workspace: package manager", () => {
     });
 
     /** A Workspace with `yarn.lock`, read on win32 with a `PATH` of one directory, in double quotes when `quoted`, that holds `file` */
-    const discoverOnWindows = (file: string, quoted: boolean) => {
+    const discoverOnWindows = (file: string, quoted: boolean, pathext?: string) => {
       dir = createTempWorkspace("muxa-pm-test");
       writeRoot();
       fs.writeFileSync(path.join(dir, "yarn.lock"), "");
@@ -78,16 +93,20 @@ describe("Workspace: package manager", () => {
       fs.mkdirSync(binDir);
       fs.writeFileSync(path.join(binDir, file), "", { mode: 0o755 });
       Object.defineProperty(process, "platform", { value: "win32", configurable: true });
-      vi.stubEnv("PATHEXT", ".EXE;.CMD");
+      vi.stubEnv("PATHEXT", pathext);
       return discoverWithPath(dir, quoted ? `"${binDir}"` : binDir);
     };
 
     it("finds the manager by an extension of PATHEXT, in a PATH directory in double quotes", () => {
-      expect(devCommand(discoverOnWindows("yarn.CMD", true))).toBe("yarn run dev");
+      expect(devCommand(discoverOnWindows("yarn.CMD", true, ".EXE;.CMD"))).toBe("yarn run dev");
+    });
+
+    it("finds the manager by the extensions Windows gives when PATHEXT is not set", () => {
+      expect(devCommand(discoverOnWindows("yarn.BAT", false))).toBe("yarn run dev");
     });
 
     it("runs scripts with npm when the manager's file has no extension of PATHEXT", () => {
-      expect(devCommand(discoverOnWindows("yarn", false))).toBe("npm run dev");
+      expect(devCommand(discoverOnWindows("yarn", false, ".EXE;.CMD"))).toBe("npm run dev");
     });
   });
 

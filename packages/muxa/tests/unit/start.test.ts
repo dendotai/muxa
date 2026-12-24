@@ -334,6 +334,30 @@ describe("a start after Save and quit", () => {
     expect(logFiles).toEqual([logFile("web"), logFile("api")]);
   });
 
+  it("starts and warns when the log file of a saved process cannot be opened", async () => {
+    const { cwd, root, logDir, dekit } = savedDir([{ label: "api", taskPath: "api" }]);
+    fs.mkdirSync(path.join(logDir, "api.log"), { recursive: true });
+    const { code, lines } = await start(cwd, ["-c", "echo 2", "web"], dekit);
+    expect(code).toBe(0);
+    expect(lines).toEqual([
+      expect.stringMatching(/^error: Warning: muxa cannot write log files in \.muxa\/logs: EISDIR/),
+    ]);
+    const { logFiles } = JSON.parse(fs.readFileSync(path.join(root, "muxad.json"), "utf8"));
+    expect(logFiles).toEqual([path.join(logDir, "web.log")]);
+  });
+
+  it("opens no log file of a saved process after a yes to start without log files", async () => {
+    const { cwd, logDir, dekit } = savedDir([{ label: "api", taskPath: "api" }]);
+    breakLogDir(logDir);
+    const { code, lines } = await start(cwd, ["-c", "echo 2", "web"], dekit, [true]);
+    expect(code).toBe(0);
+    expect(lines).toEqual([
+      expect.stringMatching(/^error: Warning: muxa cannot write log files in/),
+      "ask: Continue without log files? (y/N)",
+    ]);
+    expect(dekit.calls).toContain("up");
+  });
+
   /** A directory where Save and quit kept a process of each name, at the task path of the same index */
   const savedDir = (saved: { label: string; taskPath: string }[]) => {
     const { cwd, root } = projectDir();
@@ -453,6 +477,28 @@ describe("after the screen closes", () => {
     });
     const { code } = await start(cwd, ["-c", "echo 1", "web"], dekit);
     expect(code).toBe(143);
+  });
+
+  it("exits with code 1 and the reason when the screen does not open, and leaves no screen record", async () => {
+    const { cwd, root } = projectDir();
+    const dekit = scriptedDekit({ read: () => statusJson(false) });
+    dekit.attach = () => Promise.reject(new Error("spawn EACCES"));
+    const { code, lines } = await start(cwd, ["-c", "echo 1", "web"], dekit);
+    expect(code).toBe(1);
+    expect(lines).toEqual(["error: Failed to start dekit: spawn EACCES"]);
+    expect(fs.existsSync(path.join(root, "screens", String(process.pid)))).toBe(false);
+  });
+
+  it("warns with dekit's error when the processes cannot be stopped", async () => {
+    const { cwd } = projectDir();
+    const dekit = scriptedDekit({
+      read: () => statusJson(true),
+      fail: (command) => (command === "runner stop" ? "socket closed" : undefined),
+    });
+    const { lines } = await start(cwd, ["-c", "echo 1", "web"], dekit);
+    expect(lines).toEqual([
+      expect.stringMatching(/^error: Warning: dekit .*failed: socket closed$/),
+    ]);
   });
 
   it("with -k, warns when muxad cannot watch the processes", async () => {

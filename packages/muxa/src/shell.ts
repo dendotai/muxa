@@ -58,10 +58,6 @@ export function needsShellWrapping(command: string): boolean {
 
   if (/["']/.test(command)) return true;
 
-  if (/\d*>[>&]?\d*/.test(command)) return true;
-
-  if (/<<-?\s*\w+/.test(command)) return true;
-
   // dekit refuses these in a string command: a variable set before the command, a comment, a line break, and a shell keyword
   if (/^\s*[A-Za-z_]\w*=/.test(command)) return true;
   if (/(?:^|\s)#/.test(command)) return true;

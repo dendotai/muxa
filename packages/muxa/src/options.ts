@@ -132,14 +132,12 @@ function optionHelp(option: MuxaOption): string {
   const words = option.short ? `${option.short}, ${option.long}` : `    ${option.long}`;
   const label = `  ${option.argument ? `${words} ${option.argument}` : words}`;
   const indent = " ".repeat(DESCRIPTION_COLUMN);
-  const lines = wrapped(option.description, LINE_WIDTH - DESCRIPTION_COLUMN).map(
-    (line) => indent + line,
-  );
-  const first = lines[0] ?? indent;
-  if (label.length < DESCRIPTION_COLUMN) {
-    return [label.padEnd(DESCRIPTION_COLUMN) + first.trimStart(), ...lines.slice(1)].join("\n");
-  }
-  return [label, ...lines].join("\n");
+  const description = wrapped(option.description, LINE_WIDTH - DESCRIPTION_COLUMN)
+    .map((line) => indent + line)
+    .join("\n");
+  return label.length < DESCRIPTION_COLUMN
+    ? label.padEnd(DESCRIPTION_COLUMN) + description.slice(DESCRIPTION_COLUMN)
+    : `${label}\n${description}`;
 }
 
 function wrapped(text: string, width: number): string[] {
@@ -153,6 +151,5 @@ function wrapped(text: string, width: number): string[] {
       line = line ? `${line} ${word}` : word;
     }
   }
-  if (line) lines.push(line);
-  return lines;
+  return [...lines, line];
 }
