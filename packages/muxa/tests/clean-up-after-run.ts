@@ -18,7 +18,8 @@ const LEFTOVER_RUNNER_AGE_S = 3600;
 function stopRunnersOf(tempDir: string, minAgeSeconds: number): void {
   const { stdout } = spawnSync(dekitBinaryPath(), ["runner", "list", "--json"], {
     encoding: "utf8",
-    env: { ...process.env, TMPDIR: tempDir },
+    // On Linux dekit prefers XDG_RUNTIME_DIR, which checks/tests/home-of-the-run.mjs takes from the tests
+    env: { ...process.env, TMPDIR: tempDir, XDG_RUNTIME_DIR: undefined },
   });
   const runners: { pid: number; running: boolean; started_at: number }[] = JSON.parse(stdout);
   const newest = Date.now() / 1000 - minAgeSeconds;
@@ -43,16 +44,39 @@ function stopRunnersOfKilledRuns(systemTempDir: string): void {
   }
 }
 
+/** Where dekit keeps the list of recent projects, and the tasks of each runner that it saved */
+function dekitDataDir(): string {
+  const { DEKIT_DATA_DIR, XDG_DATA_HOME } = process.env;
+  return (
+    DEKIT_DATA_DIR || path.join(XDG_DATA_HOME || path.join(os.homedir(), ".local/share"), "dekit")
+  );
+}
+
 /**
- * This process runs with the developer's own environment, so `readLogDirList` reads the list that
- * `muxa clean` reads on this machine. A muxa that the developer or another project's tests start
- * meanwhile can add a line too, so only lines under this run's directory count.
+ * A program that a test starts with an environment of its own can still find the developer's home. This
+ * runs after checks/tests/home-of-the-run.mjs gave that home back. The developer and other projects' tests
+ * write there meanwhile too, so only what names this run's directory counts.
  */
-function failOnTestDirsInDeveloperList(run: string): void {
-  const added = readLogDirList().filter((dir) => dir.startsWith(fs.realpathSync(run)));
-  if (added.length > 0) {
+function failOnTestDirsInDeveloperHome(run: string): void {
+  const real = fs.realpathSync(run);
+  const startedAt = fs.statSync(run).birthtimeMs;
+  const data = dekitDataDir();
+  const files = [
+    path.join(data, "recent.json"),
+    ...(fs.existsSync(path.join(data, "saved"))
+      ? fs.readdirSync(path.join(data, "saved")).map((name) => path.join(data, "saved", name))
+      : []),
+  ];
+  const named = [
+    ...readLogDirList().filter((dir) => dir.startsWith(real)),
+    ...files.filter((file) => {
+      const stat = fs.statSync(file, { throwIfNoEntry: false });
+      return stat && stat.mtimeMs >= startedAt && fs.readFileSync(file, "utf8").includes(real);
+    }),
+  ];
+  if (named.length > 0) {
     throw new Error(
-      `The tests added ${added.length} temporary directories to the developer's list of Log directories, first ${added[0]}`,
+      `The tests wrote to the developer's home, in ${named.length} places, first ${named[0]}`,
     );
   }
 }
@@ -67,6 +91,6 @@ export default function setup(): () => void {
   stopRunnersOfKilledRuns(path.dirname(run));
   return () => {
     stopRunnersOf(run, 0);
-    failOnTestDirsInDeveloperList(run);
+    failOnTestDirsInDeveloperHome(run);
   };
 }

@@ -62,7 +62,12 @@ const shared = unitTests({
 export default defineConfig({
   test: {
     ...shared,
-    globalSetup: [...shared.globalSetup, "packages/muxa/tests/clean-up-after-run.ts"],
+    // The teardowns run in the opposite order, so the check after the run reads the developer's own home
+    globalSetup: [
+      ...shared.globalSetup,
+      "packages/muxa/tests/clean-up-after-run.ts",
+      "checks/tests/home-of-the-run.mjs",
+    ],
     projects: [
       "packages/muxa",
       {

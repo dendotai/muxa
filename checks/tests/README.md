@@ -43,7 +43,9 @@ exceptions: {
 
 A PR that adds an exception, raises a number, or leaves out more files gets the label `needs-human` and waits for an explicit yes. The `unit-test-exceptions` job of `test.yml` finds it with `longer-exceptions.mjs`.
 
-## The temporary directory
+## The home and the temporary directory
+
+[`home-of-the-run.mjs`](home-of-the-run.mjs) gives the tests and every program they start an empty home directory, in the run's temporary directory, and takes away the `XDG_*` variables. So no test writes to the developer's home, and no setting of the developer changes a test. `packages/muxa/tests/clean-up-after-run.ts` fails a run whose tests still wrote muxa's or dekit's files there, as a test can that sets a home of its own.
 
 [`one-temporary-directory.mjs`](one-temporary-directory.mjs) points `TMPDIR` at one directory per run and deletes it at the end. A test calls `mkdtempSync(join(tmpdir(), "…"))` and needs no cleanup, and a failed test leaves nothing behind.
 
