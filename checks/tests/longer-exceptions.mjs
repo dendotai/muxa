@@ -6,7 +6,7 @@
 // Run it in the project's root. The `unit-test-exceptions` job of the `test` workflow writes the output into the folder that checks/ci/needs-human.mjs reads. It prints nothing when no note applies.
 
 import { execFileSync } from "node:child_process";
-import { globSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, globSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { amount, countedFiles, KINDS } from "./counted-files.mjs";
@@ -32,7 +32,11 @@ try {
   execFileSync("tar", ["-xf", "-", "-C", base], {
     input: execFileSync("git", ["archive", process.argv[2]], { maxBuffer: 2 ** 30 }),
   });
-  symlinkSync(join(project, "node_modules"), join(base, "node_modules"));
+  // A workspace's config imports packages that only its own node_modules has.
+  for (const packages of globSync("{.,{apps,packages}/*}/node_modules", { cwd: project })) {
+    if (existsSync(join(base, dirname(packages))))
+      symlinkSync(join(project, packages), join(base, packages));
+  }
   const [before, after] = [await checksIn(base), await checksIn(project)];
 
   for (const [folder, { exceptions }] of after) {

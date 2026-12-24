@@ -4,7 +4,7 @@ import { homedir, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import homeOfTheRun from "./home-of-the-run.mjs";
-import oneTemporaryDirectory from "./one-temporary-directory.mjs";
+import oneTemporaryDirectory from "./one-temporary-directory.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 

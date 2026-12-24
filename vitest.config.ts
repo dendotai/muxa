@@ -64,6 +64,7 @@ export default defineConfig({
     ...shared,
     // The teardowns run in the opposite order, so the check after the run reads the developer's own home
     globalSetup: [
+      "packages/muxa/tests/stop-runners-of-killed-runs.ts",
       ...shared.globalSetup,
       "packages/muxa/tests/clean-up-after-run.ts",
       "checks/tests/home-of-the-run.mjs",

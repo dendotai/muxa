@@ -122,3 +122,13 @@ test("the first exceptions of a workspace are all new", () => {
     "- `apps/web/src/server.ts`: 2 branches; connects parts, covered by `e2e/page.e2e.test.ts`",
   ]);
 });
+
+test("a config may import a package that only its own workspace has, in a PR that also adds a workspace", () => {
+  write("apps/web/node_modules/plugin/package.json", `{ "type": "module", "main": "index.js" }`);
+  write("apps/web/node_modules/plugin/index.js", "export default {};\n");
+  write("apps/web/vitest.config.ts", `import "plugin";\n${config({})}`);
+  commit();
+  write("packages/new/node_modules/plugin/index.js", "");
+  write("apps/web/vitest.config.ts", `import "plugin";\n${config({ leftOut: ["src/server.ts"] })}`);
+  expect(notes()).toEqual(["- `apps/web/src/server.ts`: no longer counts"]);
+});

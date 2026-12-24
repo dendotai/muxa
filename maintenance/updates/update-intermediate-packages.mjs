@@ -57,7 +57,7 @@ function resolveAgain(dir, seconds) {
         `--minimum-release-age=${seconds}`,
         `--minimum-release-age-excludes=${outOfWait.join(",")}`,
       ],
-      { cwd: dir, encoding: "utf8" },
+      { cwd: dir, encoding: "utf8", maxBuffer: Infinity },
     );
     const output = error?.message ?? `${stdout}${stderr}`;
     if (status === 0) return;

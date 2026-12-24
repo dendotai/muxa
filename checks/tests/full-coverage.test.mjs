@@ -1,9 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
-import oneTemporaryDirectory from "./one-temporary-directory.mjs";
+import oneTemporaryDirectory from "./one-temporary-directory.ts";
 import { unitTests } from "./unit-tests.ts";
 
 const NODE_MODULES = join(import.meta.dirname, "../../node_modules");
@@ -180,6 +180,34 @@ describe("the temporary directory of a run", () => {
     tearDown();
     expect(existsSync(left)).toBe(false);
     expect(process.env.TMPDIR).toBe(before);
+  });
+
+  test("deletes what a run that was stopped by force left, and leaves a run that still goes on alone", () => {
+    const { pid: ended } = spawnSync(process.execPath, ["--version"]);
+    const stopped = mkdtempSync(join(tmpdir(), `test-run-${ended}-`));
+    const running = mkdtempSync(join(tmpdir(), `test-run-${process.ppid}-`));
+    // A process of another user answers a signal with "not allowed", so it is there.
+    const ofAnother = mkdtempSync(join(tmpdir(), "test-run-1-"));
+    oneTemporaryDirectory()();
+    expect([stopped, running, ofAnother].map((path) => existsSync(path))).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  test("goes on when it may not delete what another run left", () => {
+    const { pid: ended } = spawnSync(process.execPath, ["--version"]);
+    const locked = mkdtempSync(join(tmpdir(), `test-run-${ended}-`));
+    mkdirSync(join(locked, "directory"));
+    writeFileSync(join(locked, "directory/file"), "");
+    chmodSync(join(locked, "directory"), 0o500);
+    try {
+      oneTemporaryDirectory()();
+      expect(existsSync(locked)).toBe(true);
+    } finally {
+      chmodSync(join(locked, "directory"), 0o700);
+    }
   });
 
   test("works on a machine that sets no TMPDIR", () => {
