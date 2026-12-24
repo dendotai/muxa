@@ -1,3 +1,4 @@
+import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 // A side-effect import, not `app.css?url`: the `?url` link in the prerendered HTML names a file the client build never writes.
@@ -14,6 +15,16 @@ export const Route = createRootRoute({
         name: "description",
         content:
           "Run all the processes of your dev stack in one terminal, with one command and no config file.",
+      },
+    ],
+    links: [
+      // The browser fetches the font with the stylesheet, not after it reads the stylesheet, so Inter is usually there before the first paint.
+      {
+        rel: "preload",
+        href: interLatin,
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
       },
     ],
     scripts: [{ children: storedPackageManagerScript }],

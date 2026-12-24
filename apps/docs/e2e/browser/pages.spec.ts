@@ -46,6 +46,21 @@ test("a click in the sidebar opens the page with its title and its sidebar", asy
   expect(errors).toEqual([]);
 });
 
+// A preload that names another file than the stylesheet downloads the font twice
+test("a page preloads the Inter file its stylesheet uses, and downloads it once", async ({
+  page,
+}) => {
+  const fonts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "font") fonts.push(new URL(request.url()).pathname);
+  });
+  await page.goto(url("/"), { waitUntil: "networkidle" });
+  const preloaded = await page.locator('link[rel="preload"][as="font"]').getAttribute("href");
+  expect(preloaded).toContain(`${basePath}/assets/inter-latin-wght-normal`);
+  expect(fonts.filter((path) => path.includes("inter-latin-wght-normal"))).toEqual([preloaded]);
+  expect(await page.evaluate(() => document.fonts.check('16px "Inter Variable"'))).toBe(true);
+});
+
 test("every enabled button shows the pointer cursor", async ({ page }) => {
   await page.goto(url("/"), { waitUntil: "networkidle" });
   const arrows = await page
