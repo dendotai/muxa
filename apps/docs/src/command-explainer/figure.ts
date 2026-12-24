@@ -48,7 +48,7 @@ export function shownGroups(words: ExplainedWord[]): number[][] {
   for (const [index, { meaning, group }] of words.entries()) {
     if (!meaning || group === undefined) continue;
     const last = groups.at(-1);
-    if (last && words[last[0] ?? 0]?.group === group) last.push(index);
+    if (last && words[last[0] as number]?.group === group) last.push(index);
     else groups.push([index]);
   }
   return groups;
@@ -76,7 +76,7 @@ export function figureOf(
         Math.min(...group.map((index) => middleInCommand(words[index] as ExplainedWord))) - textGap;
       for (const index of group) {
         texts.push({ index, row: leftRows++, side: "left", edge });
-        leftNeed = Math.max(leftNeed, textLengthOf(words[index]) - edge);
+        leftNeed = Math.max(leftNeed, textLengthOf(words[index] as ExplainedWord) - edge);
       }
     }
     let rightRows = 0;
@@ -86,7 +86,10 @@ export function figureOf(
         Math.max(...group.map((index) => middleInCommand(words[index] as ExplainedWord))) + textGap;
       for (const index of [...group].reverse()) {
         texts.push({ index, row: rightRows++, side: "right", edge });
-        rightNeed = Math.max(rightNeed, edge + textLengthOf(words[index]) - length);
+        rightNeed = Math.max(
+          rightNeed,
+          edge + textLengthOf(words[index] as ExplainedWord) - length,
+        );
       }
     }
     const leftRoom = edgeRoom + Math.ceil(leftNeed);
@@ -122,5 +125,4 @@ export function figureOf(
   return { ...figure, narrow: finish(narrowest) };
 }
 
-const textLengthOf = (word: ExplainedWord | undefined) =>
-  word?.meaning ? shownText(word).length : 0;
+const textLengthOf = (word: ExplainedWord) => shownText(word).length;

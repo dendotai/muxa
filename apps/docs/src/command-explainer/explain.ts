@@ -86,7 +86,7 @@ export function typedWords(text: string): TypedWord[] {
   }
   const words = shellWords(text);
   return ranges.map(({ start, end }, i) => ({
-    text: words[i] ?? "",
+    text: words[i] as string,
     typed: text.slice(start, end),
     start,
   }));
@@ -107,10 +107,10 @@ export function explain(command: string): Explanation {
   try {
     parsed = parseArguments(args);
   } catch (thrown) {
-    return error(thrown instanceof Error ? thrown.message : String(thrown));
+    return error((thrown as Error).message);
   }
   const placed = (meanings: Meaning[]): ExplainedWord[] =>
-    typed.map((word, i) => ({ ...word, ...(meanings[i] ?? { meaning: "", kind: "run" }) }));
+    typed.map((word, i) => ({ ...word, ...(meanings[i] as Meaning) }));
 
   if (parsed.kind === "start") {
     // muxa checks the `--dep` names after its parser, before anything starts
@@ -163,7 +163,13 @@ function startMeanings(args: string[], commands: ParsedCommand[]): Meaning[] {
   const take = (meaning: string, kind: WordKind) => meanings.push({ meaning, kind, group });
 
   while (meanings.length < args.length) {
-    const option = optionOf(args[meanings.length] ?? "");
+    const word = args[meanings.length] as string;
+    // muxa ignores an empty word
+    if (word === "") {
+      take("", "run");
+      continue;
+    }
+    const option = optionOf(word);
     group++;
     if (option?.long === "--kill-others" || option?.long === "--dry-run") {
       take(flagText(option), "flag");
@@ -172,12 +178,11 @@ function startMeanings(args: string[], commands: ParsedCommand[]): Meaning[] {
       take("The tab it waits for", "tab-name");
     } else if (option?.long === "--ready") {
       take(flagText(option), "flag");
-      const check = commands[process]?.ready;
-      take(check ? readyMeaning(check) : "", "run");
+      const { ready } = commands[process] as ParsedCommand;
+      take(readyMeaning(ready as ReadyCheck), "run");
     } else {
       process++;
-      const parsed = commands[process];
-      if (!parsed) break;
+      const parsed = commands[process] as ParsedCommand;
       if (option) {
         take(flagText(option), "flag");
         for (const [meaning, kind] of partMeanings(parsed)) take(meaning, kind);

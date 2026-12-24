@@ -440,3 +440,39 @@ describe("a drag of the mouse over the output", () => {
     expect(press(state, "Escape", "Escape").zoomed).toBe(false);
   });
 });
+
+describe("the End key", () => {
+  it("goes back to the end of the output from the process list", () => {
+    const up = press(focused, "PageUp");
+    expect(text(up)).not.toEqual(text(focused));
+    expect(text(press(up, "End"))).toEqual(text(focused));
+  });
+
+  it("takes the end of a selection to the bottom row, and keeps its start", () => {
+    const selecting = press(focused, "v", "ArrowUp", "ArrowUp", "v", "ArrowRight", "ArrowUp");
+    const { start } = selecting.processes[0]?.copy ?? {};
+    const copy = press(selecting, "End").processes[0]?.copy;
+    expect(copy?.start).toEqual(start);
+    expect(copy?.end).toEqual({ x: 1, y: (start?.y ?? 0) + 2 });
+  });
+});
+
+describe("the mouse button", () => {
+  it("that goes down on a border of the output ends the press before it", () => {
+    const pane = frame(focused).outputPane;
+    if (!pane) throw new Error("no output pane");
+    const pressed = act(focused, { type: "mouse-down", row: pane.top, column: pane.left });
+    const next = act(pressed, { type: "mouse-down", row: 0, column: pane.right });
+    expect(next.pointer).toBeUndefined();
+    const drag = { type: "mouse-drag", row: pane.top + 2, column: pane.left + 2 } as const;
+    expect(act(next, drag)).toBe(next);
+  });
+
+  it("that comes up with no press before it changes nothing", () => {
+    expect(act(focused, { type: "mouse-up" })).toBe(focused);
+  });
+});
+
+it("Ctrl with the key of an entry in the quit menu stays the browser's", () => {
+  expect(keyAction(press(focused, "q"), "x", true)).toBeUndefined();
+});

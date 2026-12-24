@@ -123,7 +123,7 @@ export function wrap(row: Row, width: number): Row[] {
       used = 0;
       lines.push(line);
     }
-    if (text) line.push({ ...span, text });
+    line.push({ ...span, text });
     used += text.length;
   }
   return lines;

@@ -49,8 +49,7 @@ function Rows({
         // biome-ignore lint/suspicious/noArrayIndexKey: a row has no identity but its place
         <div key={row} className="word-row">
           {texts.map(({ index, row: textRow, side, edge }) => {
-            const word = words[index];
-            if (!word) return null;
+            const word = words[index] as ExplainedWord;
             // A word's line runs down through every row above its own
             if (textRow > row) {
               return (

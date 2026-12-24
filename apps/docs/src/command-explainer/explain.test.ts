@@ -11,6 +11,10 @@ const meanings = (command: string) => {
   return result.words.map(({ text, meaning }) => [text, meaning]);
 };
 
+test("--dry-run of a migrate changes nothing", () => {
+  expect(meanings("muxa migrate --dry-run").at(-1)).toEqual(["--dry-run", "Changes nothing"]);
+});
+
 const tabNames = (command: string) => {
   const result = explain(command);
   if (result.kind !== "start") throw new Error(`Not a start: ${result.kind}`);
@@ -18,6 +22,29 @@ const tabNames = (command: string) => {
 };
 
 describe("a start", () => {
+  test("passes over an empty word, which muxa ignores", () => {
+    expect(meanings("muxa '' 'npm test' ''")).toEqual([
+      ["muxa", ""],
+      ["", ""],
+      ["npm test", "A command, in its own tab"],
+      ["", ""],
+    ]);
+  });
+
+  test.each([
+    ["tcp:5432", "Ready when port 5432 answers"],
+    ["http://localhost:3000", "Ready when http://localhost:3000 answers with 2xx or 3xx"],
+    ["log:Listening", "Ready when a line of output contains Listening"],
+    ["cmd:pg_isready", "Ready when the command exits with 0"],
+    ["file:dist/index.js", "Ready when dist/index.js exists"],
+  ])("says when --ready %s passes", (check, meaning) => {
+    expect(meanings(`muxa -c 'npm run dev' --ready ${check}`).at(-1)).toEqual([check, meaning]);
+  });
+
+  test("names the tab after the last part of the package, or the whole of one with none", () => {
+    expect(tabNames("muxa -s packages/api dev -s / dev")).toEqual(["api:dev", "/:dev"]);
+  });
+
   test("--dry-run belongs to no process, in any place", () => {
     const flag = ["--dry-run", "Shows what would start, without starting it"];
     expect(meanings("muxa --dry-run 'npm test'")[1]).toEqual(flag);
