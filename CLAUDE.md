@@ -28,6 +28,8 @@ A change that adds a version pin, or moves, renames or reshapes a line a `custom
 
 A decision that looks wrong but is deliberate, whose reason the code does not show, is an ADR: when such a decision is made or discussed, propose to record it (`docs/adr/README.md`).
 
+A new tagged union names its tag field `kind`, never `type`, because one name saves looking it up. A union that has `type` today keeps it: `ParsedCommand` is part of the public parser API, where a rename is a breaking change.
+
 A gap a change would leave goes to the user as a question: fix it now, open an issue, or accept it. For a gap only a rare case reaches (no ordinary use of muxa leads to it), the question recommends accept, because a fix adds code to maintain for a case almost no one reaches. Only an accepted one goes into `docs/limitations.md`, because a gap written down with no issue is fixed by no one.
 
 ## Comments
@@ -46,6 +48,8 @@ A test run uses parallelism: first where it costs nothing (a flag, a config opti
 
 A time written as text (a log line, CLI output, a file) carries its zone, as `localDateTime` in `packages/muxa/src/log-dir/files.ts` writes it.
 
+A browser test of the docs site moves and presses the mouse through Playwright.
+
 ## Commands
 
 Document every `package.json` script in the nearest README, or `CONTRIBUTING.md` for a root script: one line on what it does.
@@ -59,5 +63,7 @@ A script file stays only where no agent is there to run its step: a CI job, a sc
 Every commit message and PR title takes a conventional prefix (`feat:`, `fix:`, `chore:`, …), because the prefixes set the release version when `dev` merges into `main`, and a squash merge writes the PR title as the commit on `dev`. A `docs:` commit releases nothing. The release flow is in `RELEASING.md`.
 
 ## Checks
+
+In a fresh clone, run `bun install` before the first commit, because the `prepare` script turns the hooks on at install, and a commit before it is checked only in CI.
 
 Never pass `--no-verify`: fix what the hook reports. A hook runs only a check that takes seconds, because it stops every commit or push for that long; the build and the docs site's e2e tests stay in CI. Where each check runs is in `checks/README.md`.

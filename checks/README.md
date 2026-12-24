@@ -2,6 +2,12 @@
 
 Where and when each change is checked: before a commit or a push ([git hooks](githooks/README.md)), in the root scripts ([`lint`](lint/README.md)), and in [CI](ci/README.md).
 
+## A false alarm
+
+A false alarm is excused on its line, with the tool's own comment that names the rule, and the reason beside it. A rule turns off for the whole repo only when it is false for every line, with the reason in the tool's config, because a rule that is off misses the real fault on every other line.
+
+- Biome: `// biome-ignore lint/<group>/<rule>: <reason>` on the line above.
+
 ## Where each check runs
 
 A pull request that adds a check or moves one changes its row here; the files in the last column hold the reasons. A git hook takes a check that runs in seconds, and the pull request's CI takes the others.

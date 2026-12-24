@@ -42,7 +42,7 @@ const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\
 const hasDeps = (file) => {
   const pkg = JSON.parse(readFileSync(file, "utf8"));
   return ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"].some(
-    (k) => pkg[k],
+    (k) => Object.keys(pkg[k] ?? {}).length > 0,
   );
 };
 const hasActionPins = (file) =>
