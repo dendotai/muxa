@@ -7,6 +7,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import semver from "semver";
 import { fail, readPackageFiles } from "./renovate-report.mjs";
 
 const gh = (...args) => execFileSync("gh", args, { encoding: "utf8" });
@@ -42,11 +43,11 @@ for (const { depName, repo = depName, source } of lists) {
     );
   for (const advisory of read(repo))
     for (const { version, packageFile } of pins) {
-      // GitHub writes a range as `>= 2.2.0, <= 2.9.5`; Bun.semver reads the same range without the comma.
+      // GitHub writes a range as `>= 2.2.0, <= 2.9.5`; the semver package reads the same range without the comma.
       const affected = (advisory.vulnerabilities ?? []).some(
         (vulnerability) =>
           vulnerability.vulnerable_version_range &&
-          Bun.semver.satisfies(version, vulnerability.vulnerable_version_range.replaceAll(",", "")),
+          semver.satisfies(version, vulnerability.vulnerable_version_range.replaceAll(",", "")),
       );
       if (!affected) continue;
       // An issue in any state counts: a closed one records a decision on this advisory.
@@ -61,7 +62,7 @@ for (const { depName, repo = depName, source } of lists) {
         "number",
       );
       if (JSON.parse(existing).length) break;
-      const fixedIn = (advisory.vulnerabilities ?? [])
+      const fixedIn = advisory.vulnerabilities
         .map((vulnerability) => vulnerability.patched_versions)
         .filter(Boolean)
         .join(", ");

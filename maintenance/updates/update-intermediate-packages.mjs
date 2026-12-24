@@ -3,13 +3,12 @@
 //
 //   bun maintenance/updates/update-intermediate-packages.mjs
 //
-// Renovate runs it first in every rule with tasks (renovate.json), from that rule's working folder, so it finds the project by its own path.
+// Renovate runs it first in every rule with tasks (renovate.json), from that rule's working folder.
 
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-
-const root = join(import.meta.dirname, "../..");
-const lockDirs = [root, join(root, ".github")];
+import { parseLock, projectRoot } from "./bun-lock.mjs";
 
 const unitSeconds = { minute: 60, hour: 3_600, day: 86_400, week: 604_800 };
 
@@ -30,7 +29,7 @@ const dependencyFields = [
 ];
 
 export function allListedPackages(lockText) {
-  const { workspaces = {} } = Bun.JSONC.parse(lockText);
+  const { workspaces = {} } = parseLock(lockText);
   const names = Object.values(workspaces).flatMap((workspace) =>
     dependencyFields.flatMap((field) => Object.keys(workspace[field] ?? {})),
   );
@@ -50,18 +49,18 @@ function resolveAgain(dir, seconds) {
   rmSync(lockPath);
   // Each round adds the packages the last one blocked, so the rounds end.
   for (;;) {
-    const { exitCode, stdout, stderr } = Bun.spawnSync(
+    const { error, status, stdout, stderr } = spawnSync(
+      "bun",
       [
-        "bun",
         "install",
         "--ignore-scripts",
         `--minimum-release-age=${seconds}`,
         `--minimum-release-age-excludes=${outOfWait.join(",")}`,
       ],
-      { cwd: dir },
+      { cwd: dir, encoding: "utf8" },
     );
-    const output = `${stdout}${stderr}`;
-    if (exitCode === 0) return;
+    const output = error?.message ?? `${stdout}${stderr}`;
+    if (status === 0) return;
     const blocked = blockedPackages(output).filter((name) => !outOfWait.includes(name));
     if (!blocked.length) {
       writeFileSync(lockPath, oldLock);
@@ -78,7 +77,9 @@ function resolveAgain(dir, seconds) {
 }
 
 if (import.meta.main) {
+  const root = projectRoot();
   const { minimumReleaseAge } = JSON.parse(readFileSync(join(root, "renovate.json"), "utf8"));
   const seconds = releaseAgeSeconds(minimumReleaseAge);
-  for (const dir of lockDirs) if (existsSync(join(dir, "bun.lock"))) resolveAgain(dir, seconds);
+  for (const dir of [root, join(root, ".github")])
+    if (existsSync(join(dir, "bun.lock"))) resolveAgain(dir, seconds);
 }

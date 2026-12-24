@@ -10,7 +10,8 @@
     "preview": "bun run build && wrangler dev",
     "e2e": "bun run e2e:http && bun run e2e:browser",
     "e2e:http": "vitest run",
-    "e2e:browser": "playwright install chromium && playwright test"
+    "e2e:browser": "bun run chromium && playwright test",
+    "chromium": "playwright install chromium"
   },
   "dependencies": {
     "@den-ai/muxa": "workspace:*",

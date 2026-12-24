@@ -13,8 +13,9 @@ const HEADER = ["#!/bin/sh", "set -e", "unset GIT_DIR GIT_INDEX_FILE GIT_PREFIX"
 
 describe("git hooks", () => {
   describe("`install.mjs`", () => {
-    const install = (cwd, ci) => {
-      const { CI: _, ...env } = process.env;
+    const install = (cwd, ci, extra) => {
+      const { CI: _, ...rest } = process.env;
+      const env = { ...rest, ...extra };
       return spawnSync(process.execPath, [join(import.meta.dirname, "install.mjs")], {
         cwd,
         env: ci === undefined ? env : { ...env, CI: ci },
@@ -63,6 +64,11 @@ describe("git hooks", () => {
 
     test("passes in a directory with no git repo, so `bun install` passes there", () => {
       expect(install(tempDir()).status).toBe(0);
+    });
+
+    test("fails when git cannot run, so nobody works on with the hooks off", () => {
+      const repo = tempRepo();
+      expect(install(repo, undefined, { PATH: tempDir() }).status).toBe(1);
     });
 
     test("leaves the hooks of an outer repo alone, when the project is a copy inside it", () => {

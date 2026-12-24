@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
-import { muxaPath, muxaRuntime } from "./constants";
+import { exitOnSignal, muxaPath, muxaRuntime } from "./constants";
 
 export interface FollowRun {
   /** Everything muxa printed so far */
@@ -33,7 +33,7 @@ export function followLogs(args: string[], cwd: string, { debug = false } = {}):
   const proc = spawn(muxaRuntime, [muxaPath, "logs", ...args], {
     cwd,
     stdio: ["ignore", "pipe", "pipe"],
-    env: debug ? { ...process.env, MUXA_DEBUG: "1" } : process.env,
+    env: { ...process.env, ...exitOnSignal, ...(debug && { MUXA_DEBUG: "1" }) },
   });
   running.add(proc);
   void once(proc, "exit").then(() => running.delete(proc));

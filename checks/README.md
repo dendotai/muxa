@@ -1,6 +1,6 @@
 # Checks
 
-Where and when each change is checked: before a commit or a push ([git hooks](githooks/README.md)), in the root scripts ([`lint`](lint/README.md)), and in [CI](ci/README.md).
+Where and when each change is checked: before a commit or a push ([git hooks](githooks/README.md)), in the root scripts ([`lint`](lint/README.md)), in the [unit tests](tests/README.md), and in [CI](ci/README.md).
 
 ## A false alarm
 
@@ -17,7 +17,8 @@ A pull request that adds a check or moves one changes its row here; the files in
 | `commitlint`                             | `commit-msg` | yes, the PR title too          | no             | `.githooks/commit-msg`, `.github/workflows/commits.yml`               |
 | `lint`, `format`                         | `pre-commit` | yes                            | yes            | `.githooks/pre-commit`, `.github/workflows/lint.yml`                  |
 | `typecheck`                              | `pre-push`   | yes                            | yes            | `.githooks/pre-push`, `.github/workflows/test.yml`                    |
-| Tests                                    | `pre-push`   | yes                            | yes            | `.githooks/pre-push`, `.github/workflows/test.yml`                    |
+| Unit tests of 100% of the code           | `pre-push`   | yes                            | yes            | `.githooks/pre-push`, `.github/workflows/test.yml`                    |
+| Unit tests run no less code than before  | no           | yes, a note and `needs-human`  | the same       | `checks/tests/longer-exceptions.mjs`, `.github/workflows/test.yml`    |
 | The build, the packed package's install  | no           | yes                            | yes            | `.github/workflows/test.yml`                                          |
 | semantic-release dry run                 | no           | yes                            | yes            | `.github/workflows/test.yml`                                          |
 | The docs site: HTTP, Chromium, the links | no           | when a file it reads changes   | the same       | `.github/workflows/e2e.yml`                                           |
