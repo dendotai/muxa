@@ -18,7 +18,12 @@ export default function setup() {
   const all = tmpdir();
   for (const name of readdirSync(all)) {
     const [, pid] = name.match(/^test-run-(\d+)-/) ?? [];
-    if (pid && !runs(Number(pid))) rmSync(join(all, name), { recursive: true, force: true });
+    if (!pid || runs(Number(pid))) continue;
+    try {
+      rmSync(join(all, name), { recursive: true, force: true });
+    } catch {
+      // It is another user's, or a run that started at the same time deletes it now.
+    }
   }
   const run = mkdtempSync(join(all, `test-run-${process.pid}-`));
   process.env.TMPDIR = run;

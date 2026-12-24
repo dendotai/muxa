@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
@@ -194,6 +194,20 @@ describe("the temporary directory of a run", () => {
       true,
       true,
     ]);
+  });
+
+  test("goes on when it may not delete what another run left", () => {
+    const { pid: ended } = spawnSync(process.execPath, ["--version"]);
+    const locked = mkdtempSync(join(tmpdir(), `test-run-${ended}-`));
+    mkdirSync(join(locked, "directory"));
+    writeFileSync(join(locked, "directory/file"), "");
+    chmodSync(join(locked, "directory"), 0o500);
+    try {
+      oneTemporaryDirectory()();
+      expect(existsSync(locked)).toBe(true);
+    } finally {
+      chmodSync(join(locked, "directory"), 0o700);
+    }
   });
 
   test("works on a machine that sets no TMPDIR", () => {
