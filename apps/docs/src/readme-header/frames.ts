@@ -78,7 +78,7 @@ export function headerFrames(script: HeaderScript): {
     at += gap;
   });
 
-  at += ENTER_AFTER - (gaps.at(-1) ?? 0);
+  at += ENTER_AFTER - (gaps.at(-1) as number);
   add(at, { typed: null, cursor: false, processes: 0, selected: null, pane: [] });
   at += FIRST_PROCESS_AFTER;
   const printed = (lines: Row[]) => lines.slice(-PANE_ROWS);
@@ -94,7 +94,7 @@ export function headerFrames(script: HeaderScript): {
   }
 
   at += (script.processes.length - 1) * PROCESS_GAP + BACK_AFTER;
-  const first = script.processes[0]?.lines ?? [];
+  const first = (script.processes[0] as HeaderScript["processes"][number]).lines;
   const back = { typed: null, cursor: false, processes: script.processes.length, selected: 0 };
   add(at, { ...back, pane: printed(first) });
   script.laterLines.forEach((_, n) => {

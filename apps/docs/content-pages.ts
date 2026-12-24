@@ -5,9 +5,11 @@ import { join } from "node:path";
 const docsDir = join(import.meta.dirname, "content/docs");
 
 function frontmatterTitle(source: string): string {
-  const frontmatter = source.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
-  const title = frontmatter.match(/^title:\s*(.+?)\s*$/m)?.[1] ?? "";
-  return title.replace(/^(["'])(.*)\1$/, "$2");
+  // Each page has one: fumadocs-mdx fails the build on a page with no title
+  const [, , title] = source.match(
+    /^---\n(?:.*\n)*?title:\s*(["']?)(.+?)\1\s*\n/,
+  ) as RegExpMatchArray;
+  return title as string;
 }
 
 export const contentPages = readdirSync(docsDir, { recursive: true, encoding: "utf8" })

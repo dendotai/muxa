@@ -79,11 +79,8 @@ export function planProcesses(
   const commandInPackage = new Map<ParsedCommand, CommandInPackage | undefined>(
     inPackages.map((cmd, i) => [cmd, fromWorkspace[i]]),
   );
-  const inPackageOf = (cmd: ParsedCommand): CommandInPackage => {
-    const found = commandInPackage.get(cmd);
-    if (!found) throw new Error("The Workspace gave no command for a -s or -w command");
-    return found;
-  };
+  // packageCommands returns one command for each -s and -w, or throws
+  const inPackageOf = (cmd: ParsedCommand) => commandInPackage.get(cmd) as CommandInPackage;
 
   const services = parsed.commands.flatMap((cmd) => (cmd.type === "compose" ? [cmd.service] : []));
   const compose = services.length > 0 ? composeProcesses(services, readComposeServices(cwd)) : [];
@@ -125,7 +122,7 @@ export function planProcesses(
     const ready = rest.ready ?? (waitedOn.has(named) ? composed?.ready : undefined);
     return {
       ...rest,
-      deps: (waitsOn.get(named) ?? []).map(({ taskPath }) => taskPath),
+      deps: (waitsOn.get(named) as Named[]).map(({ taskPath }) => taskPath),
       ...(ready && { ready }),
       ...(ready && !rest.ready && { ownReadyCheck: true }),
       added: composed?.added ?? false,
@@ -191,11 +188,11 @@ function startOrder(processes: Named[], cwd: string): Map<Named, Named[]> {
   );
   const edges = new Map(
     processes.map((entry): [Named, Named[]] => {
-      const fromServices = (entry.compose?.deps ?? []).flatMap((service) => {
-        const dependency = byService.get(service);
-        return dependency ? [dependency] : [];
-      });
-      return [entry, [...new Set([...(byDep.get(entry) ?? []), ...fromServices])]];
+      // composeProcesses adds each service that a named one needs
+      const fromServices = (entry.compose?.deps ?? []).map(
+        (service) => byService.get(service) as Named,
+      );
+      return [entry, [...new Set([...(byDep.get(entry) as Named[]), ...fromServices])]];
     }),
   );
   rejectLoop(edges);

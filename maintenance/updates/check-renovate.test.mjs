@@ -1,13 +1,5 @@
 import { spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -64,16 +56,14 @@ function check({
   }
   mkdirSync(join(dir, "maintenance/updates"), { recursive: true });
   writeFileSync(join(dir, "maintenance/updates/renovate-pins.json"), JSON.stringify(list));
-  for (const script of ["check-renovate.mjs", "renovate-report.mjs"])
-    copyFileSync(join(import.meta.dirname, script), join(dir, "maintenance/updates", script));
   spawnSync("git", ["init", "-q"], { cwd: repo });
   spawnSync("git", ["add", "."], { cwd: repo });
   const reportPath = join(dir, "renovate-report.json");
   if (reportText) writeFileSync(reportPath, reportText);
   const unlistedPath = join(dir, "unlisted-pins.json");
   const run = spawnSync(
-    "bun",
-    ["maintenance/updates/check-renovate.mjs", reportPath, unlistedPath],
+    process.execPath,
+    [join(import.meta.dirname, "check-renovate.mjs"), reportPath, unlistedPath],
     {
       cwd: dir,
       encoding: "utf8",
@@ -110,6 +100,16 @@ describe("check-renovate", () => {
     expect(result.status).toBe(1);
     expect(result.output).toContain("packages/api/package.json");
     expect(result.output).toContain(".github/workflows/deploy.yml");
+  });
+
+  test("fails, naming every pin and workflow, when the report lacks the managers that read them", () => {
+    const result = check({ packageFiles: { bun: found.bun } });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("did not find convex-local-backend in packages/api/e2e");
+    expect(result.output).toContain(
+      "did not find semantic-release in .github/workflows/deploy.yml",
+    );
+    expect(result.output).toContain("github-actions manager skipped .github/workflows/deploy.yml");
   });
 
   test("passes when the only files Renovate skipped hold nothing for it to update", () => {

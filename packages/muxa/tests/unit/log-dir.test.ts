@@ -291,6 +291,28 @@ describe("a Rotation", () => {
     expect(read("web.log")).toBe("x".repeat(150));
   });
 
+  it("that cannot write its copy leaves the log file whole and throws", () => {
+    writeLog("web.log", 150);
+    fs.chmodSync(dir, 0o555);
+    try {
+      expect(() => check(["web.log"], { maxSizePerProcess: 200 })).toThrow(/EACCES/);
+    } finally {
+      fs.chmodSync(dir, 0o755);
+    }
+    expect(size("web.log")).toBe(150);
+  });
+
+  it("that fails after its copy leaves the log file whole, and no copy", () => {
+    writeLog("web.log", 150);
+    vi.spyOn(fs, "renameSync").mockImplementation(() => {
+      throw new Error("EIO");
+    });
+    syncBuiltinESMExports();
+    expect(() => check(["web.log"], { maxSizePerProcess: 200 })).toThrow("EIO");
+    expect(size("web.log")).toBe(150);
+    expect(size("web.log.1.tmp")).toBeUndefined();
+  });
+
   it("brings no error when the Log directory is gone", () => {
     expect(() => check(["web.log"], { maxSizePerProcess: 200 })).not.toThrow();
   });
@@ -417,6 +439,57 @@ function beforeNextOpen(target: string, rotate: () => void) {
 }
 
 describe("readCurrentRun", () => {
+  it("begins at the last start line of a long log file", async () => {
+    start("web");
+    const web = writer("web.log");
+    web.write("old\n".repeat(50_000));
+    start("web");
+    web.write("new\n");
+    web.close();
+    expect((await currentRun("web.log")).replace(START_LINE, "start\n")).toBe("start\nnew\n");
+  });
+
+  it("stops on a log file that muxa may not read", async () => {
+    start("web");
+    fs.chmodSync(file("web.log"), 0o000);
+    await expect(readCurrentRun(file("web.log"))).rejects.toThrow(/EACCES/);
+  });
+
+  it.each([[[]], [["older\n"]]])(
+    "reads the files again when a Rotation comes while it opens them, beside the older part %j",
+    async (older) => {
+      start("web");
+      for (const text of older) fs.writeFileSync(file("web.log.1"), text);
+      const web = writer("web.log");
+      web.write("1\n");
+      beforeNextOpen(file("web.log"), () => {
+        check(["web.log"], { maxSizePerProcess: 2 });
+        web.write("2\n");
+        web.close();
+      });
+      expect((await currentRun("web.log")).replace(START_LINE, "start\n")).toBe("start\n1\n2\n");
+    },
+  );
+
+  describe("with no room for a copy of the log file", () => {
+    beforeEach(() => {
+      start("web");
+      vi.spyOn(fs, "appendFileSync").mockImplementation(() => {
+        throw new Error("ENOSPC");
+      });
+      syncBuiltinESMExports();
+    });
+
+    it("reads the log file itself", async () => {
+      expect((await currentRun("web.log")).replace(START_LINE, "start\n")).toBe("start\n");
+    });
+
+    it("ends where a Rotation empties the log file meanwhile", async () => {
+      const run = await readCurrentRun(file("web.log"));
+      fs.truncateSync(file("web.log"));
+      expect([...run.output()]).toEqual([]);
+    });
+  });
   it("says the run is empty when muxa emptied the log file to keep it under maxSizeTotal", async () => {
     start("web");
     expect((await readCurrentRun(file("web.log"))).empty).toBe(false);

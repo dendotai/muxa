@@ -14,6 +14,10 @@ describe("imageTabName", () => {
     expect(imageTabName(`redis@sha256:${"a".repeat(64)}`)).toBe("redis");
     expect(imageTabName("redis")).toBe("redis");
   });
+
+  it("takes an image that has no name at its end as typed", () => {
+    expect(imageTabName("acme/")).toBe("acme/");
+  });
 });
 
 describe("volumePrefix", () => {

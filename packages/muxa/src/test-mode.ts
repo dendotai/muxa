@@ -27,7 +27,8 @@ export function testModeDekit(output: Output): Dekit {
     spawn: print,
     async attach(args) {
       print(args);
-      print(stopRunner(args[1] ?? ""));
+      const [, root] = args as ["-C", string];
+      print(stopRunner(root));
       quit = true;
       return { code: 0, signal: null };
     },

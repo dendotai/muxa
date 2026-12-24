@@ -64,8 +64,8 @@ export function composeProcesses(
   services: Record<string, ComposeFileService>,
 ): ComposeProcess[] {
   const order = [...named];
-  for (let i = 0; i < order.length; i++) {
-    const service = order[i] ?? "";
+  // The loop reaches the dependencies it adds too
+  for (const service of order) {
     if (!services[service]) {
       throw new Error(
         `No service '${service}' in the Docker Compose file. Its services: ${Object.keys(services).join(", ")}`,

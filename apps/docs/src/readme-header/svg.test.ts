@@ -22,6 +22,15 @@ describe("headerSvg", () => {
     expect(classOf("-")).toBe("flag");
   });
 
+  test("stops on a colour of the screen that has no light one", () => {
+    const [first, ...others] = script.processes;
+    const purple = { tabName: "x", lines: [[{ text: "x", color: "#800080" }]] };
+    expect(first).toBeDefined();
+    expect(() => headerSvg({ ...script, processes: [purple, ...others] }, words, "")).toThrow(
+      "the header has no light colour for #800080",
+    );
+  });
+
   test("follows the reader's colour scheme and reduced motion, with the embedded font", () => {
     expect(svg).toContain("@media (prefers-color-scheme:dark)");
     expect(svg).toContain("@media (prefers-reduced-motion:reduce)");

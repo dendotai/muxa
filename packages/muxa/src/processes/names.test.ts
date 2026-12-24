@@ -24,6 +24,10 @@ describe("nameProcesses", () => {
     ]);
   });
 
+  it("names the file of a process with an empty name `task`, as dekit does", () => {
+    expect(named("")).toEqual([{ typed: "", tabName: "", taskPath: "task" }]);
+  });
+
   it("keeps the fields of each process it gets", () => {
     expect(nameProcesses([{ typed: "api", command: "bun dev" }])).toEqual([
       { typed: "api", command: "bun dev", tabName: "api", taskPath: "api" },

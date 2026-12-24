@@ -19,6 +19,20 @@ describe("the README header's input", () => {
     expect(script.laterLines.length).toBeGreaterThan(0);
   });
 
+  test("prints no later requests for a first process that answers none", () => {
+    const { script } = headerInput('muxa -c "docker compose up postgres" db');
+    expect(script.laterLines).toEqual([]);
+  });
+
+  test("stops on a README with no muxa command, and on a command that starts nothing", () => {
+    expect(() => readmeCommand("# muxa\n\nnpx muxa web\n")).toThrow(
+      "the README has no line that starts with `muxa `",
+    );
+    expect(() => headerInput("muxa logs web")).toThrow(
+      "the README's command starts no process: muxa logs web",
+    );
+  });
+
   test("names a process the sample project lacks", () => {
     expect(() => headerInput("muxa -c 'make' build")).toThrow(/no process with the tab name build/);
   });

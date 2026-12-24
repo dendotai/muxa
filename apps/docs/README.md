@@ -16,7 +16,7 @@ bun run preview  # build, then serve dist/client with wrangler dev
 bun run e2e      # build, serve with wrangler dev, and check the site over HTTP and in Chromium
 ```
 
-The unit tests of the app sit beside its files in `src/`. [docs/agents/testing.md](../../docs/agents/testing.md) says how the repo's tests run.
+The unit tests of the app sit beside its files in `src/`; a `*.browser.test.tsx` runs in Chromium. `bun run chromium` downloads the Chromium of both kinds of browser tests. [docs/agents/testing.md](../../docs/agents/testing.md) says how the repo's tests run.
 
 ## Base Path
 

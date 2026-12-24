@@ -1,7 +1,16 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import * as fs from "node:fs";
 import * as path from "node:path";
-import { muxaPath } from "@tests/helpers/constants";
-import { cleanupFixture, createRootPackageWorkspace } from "@tests/helpers/fixture-helpers";
+import { exitOnSignal, muxaPath, muxaRuntime } from "@tests/helpers/constants";
+import {
+  cleanupFixture,
+  createRootPackageWorkspace,
+  createTempWorkspace,
+} from "@tests/helpers/fixture-helpers";
 import { dekitConfigOf, runMuxa } from "@tests/helpers/muxa-runner";
+import { trackProcess } from "@tests/helpers/process-cleanup";
+import { waitUntil } from "@tests/helpers/wait-until";
 import { afterEach, describe, expect, it } from "vitest";
 
 let toDelete: string[] = [];
@@ -37,4 +46,28 @@ describe("muxad in dekit.yaml", () => {
       ],
     });
   });
+});
+
+it("keeps the log files of its runner root under their limits when dekit starts it", async () => {
+  const root = createTempWorkspace("muxa-muxad");
+  toDelete.push(root);
+  const log = path.join(root, "web.log");
+  fs.writeFileSync(log, "x".repeat(1000));
+  const limits = { maxSizePerProcess: 2000, maxSizeTotal: 100_000 };
+  fs.writeFileSync(
+    path.join(root, "muxad.json"),
+    JSON.stringify({ logDir: root, logFiles: [log], limits }),
+  );
+
+  const muxad = spawn(muxaRuntime, [muxaPath], {
+    cwd: root,
+    env: { ...process.env, ...exitOnSignal, MUXA_MUXAD: "1" },
+    stdio: "ignore",
+  });
+  trackProcess(muxad);
+  await waitUntil(() => fs.existsSync(`${log}.1`), "muxad rotates the log file");
+  expect(fs.statSync(`${log}.1`).size).toBe(1000);
+  const exited = once(muxad, "exit");
+  muxad.kill();
+  await exited;
 });

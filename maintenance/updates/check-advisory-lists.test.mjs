@@ -1,13 +1,5 @@
 import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -54,30 +46,33 @@ function run({
   version = "1.4.3",
   lists = [{ depName: "bun", repo: "oven-sh/bun", source: "github" }],
   existing = [],
+  published = advisories,
   assignee = "",
 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "check-advisory-lists-test-"));
   mkdirSync(join(dir, "maintenance/updates"), { recursive: true });
   mkdirSync(join(dir, "bin"));
-  for (const script of ["check-advisory-lists.mjs", "renovate-report.mjs"])
-    copyFileSync(join(import.meta.dirname, script), join(dir, "maintenance/updates", script));
   writeFileSync(join(dir, "maintenance/updates/advisory-lists.json"), JSON.stringify(lists));
   writeFileSync(join(dir, "report.json"), JSON.stringify(report(version)));
-  writeFileSync(join(dir, "advisories.json"), JSON.stringify([advisories]));
+  writeFileSync(join(dir, "advisories.json"), JSON.stringify([published]));
   writeFileSync(join(dir, "existing.json"), JSON.stringify(existing));
   writeFileSync(join(dir, "calls.log"), "");
   writeFileSync(join(dir, "bin/gh"), fakeGh);
   chmodSync(join(dir, "bin/gh"), 0o755);
-  const result = spawnSync("bun", ["maintenance/updates/check-advisory-lists.mjs", "report.json"], {
-    cwd: dir,
-    encoding: "utf8",
-    env: {
-      ...process.env,
-      PATH: `${join(dir, "bin")}:${process.env.PATH}`,
-      FAKE_GH_DIR: dir,
-      WORKFLOW_DEFAULT_ASSIGNEE: assignee,
+  const result = spawnSync(
+    process.execPath,
+    [join(import.meta.dirname, "check-advisory-lists.mjs"), "report.json"],
+    {
+      cwd: dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+        FAKE_GH_DIR: dir,
+        WORKFLOW_DEFAULT_ASSIGNEE: assignee,
+      },
     },
-  });
+  );
   const calls = readFileSync(join(dir, "calls.log"), "utf8").split("\n").filter(Boolean);
   rmSync(dir, { recursive: true });
   return { status: result.status, output: result.stdout + result.stderr, calls };
@@ -126,6 +121,29 @@ describe("check-advisory-lists", () => {
     const result = run({ lists: [{ depName: "left-pad", source: "github" }] });
     expect(result.status).toBe(1);
     expect(result.output).toContain("left-pad");
+  });
+
+  test("says there is no release yet when an advisory names no fixed version", () => {
+    const [opened] = creates(
+      run({ published: [advisory("GHSA-dddd-dddd-dddd", "high", "< 2.0.0", null)] }).calls,
+    );
+    expect(opened).toContain("Fixed in: no release yet");
+  });
+
+  test("passes over an advisory that names no package", () => {
+    const unnamed = {
+      ...advisory("GHSA-eeee-eeee-eeee", "high", "< 2.0.0", null),
+      vulnerabilities: null,
+    };
+    const { status, calls } = run({ published: [unnamed, advisories[0]] });
+    expect(status).toBe(0);
+    expect(creates(calls)).toEqual([expect.stringContaining("GHSA-aaaa-aaaa-aaaa")]);
+  });
+
+  test("fails, naming the source, when an entry names a list the script cannot read", () => {
+    const result = run({ lists: [{ depName: "bun", source: "osv" }] });
+    expect(result).toMatchObject({ status: 1, calls: [] });
+    expect(result.output).toContain('source "osv" for bun');
   });
 
   test("passes with an empty list and calls nothing", () => {

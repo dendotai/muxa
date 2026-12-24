@@ -44,10 +44,11 @@ async function migrate(
     yes = false,
     answers = [] as boolean[],
     interactive = true,
+    testMode = true,
     PATH = process.env.PATH ?? "",
   } = {},
 ) {
-  const context = recordedContext(cwd, { answers, interactive });
+  const context = recordedContext(cwd, { answers, interactive, testMode });
   const code = await withPath(PATH, () => runMigrate(context, { dryRun, yes }));
   return { code, lines: context.lines.join("\n") };
 }
@@ -88,6 +89,27 @@ describe("muxa check", () => {
     expect((await migrate(dir, { dryRun: true })).lines).toContain(
       `     Warning: .husky/pre-push runs "dev" with no terminal`,
     );
+  });
+
+  it("finds the script in the hooks directory that git is set to, and in no other file there", async () => {
+    project({
+      "package.json": packageJson(scripts),
+      "hooks/pre-commit": "npm run lint\n",
+      "hooks/pre-push": "npm run dev\n",
+      "hooks/lib/helpers": "npm run dev\n",
+    });
+    git(["init", "-q"]);
+    git(["config", "core.hooksPath", "hooks"]);
+
+    const { lines } = await migrate(dir, { dryRun: true });
+    expect(lines.match(/Warning: \S+/g)).toEqual(["Warning: hooks/pre-push"]);
+  });
+
+  it("passes over a script that is not text", async () => {
+    project({ "package.json": json({ name: "shop", scripts: { ...scripts, port: 3000 } }) });
+    const { code, lines } = await migrate(dir, { dryRun: true });
+    expect(code).toBe(0);
+    expect(lines).not.toContain("port");
   });
 
   it("states beside a pattern the scripts it matches now", async () => {
@@ -246,5 +268,104 @@ describe("muxa migrate", () => {
     );
     expect(context.lines).toContain(`log:      → "${converted}"`);
     expect(read()).toBe(packageJson(scripts));
+  });
+});
+
+describe("the replace in package.json", () => {
+  it("saves one copy and adds muxa once for several scripts", async () => {
+    project({ "package.json": packageJson({ dev: "run-p a b", test: "run-p c d" }) });
+
+    const { lines } = await migrate(dir, { yes: true });
+
+    expect(lines.match(/Saved a copy|Replaced "\w+"|Would execute/g)).toEqual([
+      "Saved a copy",
+      'Replaced "dev"',
+      "Would execute",
+      'Replaced "test"',
+    ]);
+  });
+
+  it.each([
+    ["the indent of the file", "\t"],
+    ["two spaces when the file is one line", ""],
+  ])(
+    "writes the file again, with %s, when it spells the script with escapes",
+    async (_, indent) => {
+      const text = JSON.stringify({ name: "shop", scripts: { dev: "a & b & wait" } }, null, indent);
+      project({ "package.json": text.replaceAll("&", "\\u0026") });
+
+      await migrate(dir, { yes: true });
+
+      const migrated = { name: "shop", scripts: { dev: "muxa a b" } };
+      expect(read()).toBe(`${JSON.stringify(migrated, null, indent || "  ")}\n`);
+    },
+  );
+});
+
+describe("the step that adds muxa to devDependencies", () => {
+  /** A PATH with one program, `manager`, which prints `version`, keeps its arguments in `added`, and exits with `code` */
+  function pathWith(manager: string, { version = "1.0.0", code = 0 } = {}) {
+    const bin = createTempDir("muxa-fake-bin");
+    const script = `#!/bin/sh\nif [ "$1" = --version ]; then echo ${version}; exit; fi\necho "$*" > '${path.join(bin, "added")}'\nexit ${code}\n`;
+    fs.writeFileSync(path.join(bin, manager), script, { mode: 0o755 });
+    return { PATH: bin, added: () => fs.readFileSync(path.join(bin, "added"), "utf8").trim() };
+  }
+  const addLine = (lines: string) => /Would execute: (.*)/.exec(lines)?.[1];
+
+  it.each([
+    ["1.22.22", { workspaces: ["packages/*"] }, "yarn add --dev -W @den-ai/muxa"],
+    ["1.22.22", {}, "yarn add --dev @den-ai/muxa"],
+    ["4.9.1", { workspaces: ["packages/*"] }, "yarn add --dev @den-ai/muxa"],
+  ])("gives yarn %s the flag it needs with %j", async (version, extras, command) => {
+    project({ "package.json": packageJson(scripts, extras), "yarn.lock": "" });
+    const { PATH } = pathWith("yarn", { version });
+    expect(addLine((await migrate(dir, { yes: true, PATH })).lines)).toBe(command);
+  });
+
+  it("names yarn's command also where yarn is not installed", async () => {
+    project({ "package.json": packageJson(scripts), "yarn.lock": "" });
+    const { lines } = await migrate(dir, { yes: true, PATH: "/nonexistent" });
+    expect(addLine(lines)).toBe("yarn add --dev @den-ai/muxa");
+  });
+
+  it.each([
+    [{ "pnpm-lock.yaml": "" }, "pnpm add --save-dev @den-ai/muxa"],
+    [
+      { "pnpm-lock.yaml": "", "pnpm-workspace.yaml": "packages: []\n" },
+      "pnpm add --save-dev -w @den-ai/muxa",
+    ],
+    [{ "bun.lock": "" }, "bun add --dev @den-ai/muxa"],
+    [{ "deno.lock": "" }, "deno add --dev npm:@den-ai/muxa"],
+  ])("with %j, is %s", async (files, command) => {
+    project({ "package.json": packageJson(scripts), ...files });
+    expect(addLine((await migrate(dir, { yes: true })).lines)).toBe(command);
+  });
+
+  it("runs the package manager, and prints nothing when it succeeds", async () => {
+    project({ "package.json": packageJson(scripts) });
+    const { PATH, added } = pathWith("npm");
+    const { code, lines } = await migrate(dir, { yes: true, testMode: false, PATH });
+    expect(added()).toBe("install --save-dev @den-ai/muxa");
+    expect(code).toBe(0);
+    expect(lines).not.toContain("Warning");
+  });
+
+  it("warns that the new script fails when the package manager does", async () => {
+    project({ "package.json": packageJson(scripts) });
+    const { PATH } = pathWith("npm", { code: 1 });
+    expect((await migrate(dir, { yes: true, testMode: false, PATH })).lines).toContain(
+      'error: Warning: npm install --save-dev @den-ai/muxa failed, so the new script fails with "muxa: command not found" until muxa is added.',
+    );
+  });
+
+  it("prints the command to run later on a no", async () => {
+    project({ "package.json": packageJson(scripts) });
+    // The try, the replace, the copy, and the add
+    const { code, lines } = await migrate(dir, { answers: [false, true, true, false] });
+    expect(code).toBe(0);
+    expect(lines).toContain(
+      "log: The new script needs muxa. To add it later, run: npm install --save-dev @den-ai/muxa",
+    );
+    expect(lines).not.toContain("Would execute");
   });
 });

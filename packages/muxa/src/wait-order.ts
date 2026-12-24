@@ -32,7 +32,7 @@ export function depEdges<T extends Waiting>(processes: T[], labelOf: (process: T
   );
 }
 
-/** Throws on processes that wait on each other */
+/** Throws on processes that wait on each other; `edges` has each process, also one that waits on none */
 export function rejectLoop<T extends Pick<Waiting, "typed">>(edges: Map<T, T[]>): void {
   const loop = findLoop(edges);
   if (!loop) return;
@@ -51,7 +51,7 @@ function findLoop<T>(edges: Map<T, T[]>): T[] | undefined {
     const start = stack.indexOf(node);
     if (start >= 0) return stack.slice(start);
     if (done.has(node)) return undefined;
-    for (const next of edges.get(node) ?? []) {
+    for (const next of edges.get(node) as T[]) {
       const loop = visit(next, [...stack, node]);
       if (loop) return loop;
     }
@@ -75,6 +75,6 @@ export function dependencyError(processes: (Waiting & { label: string })[]): str
     rejectLoop(depEdges(processes, ({ label }) => label));
     return undefined;
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return (error as Error).message;
   }
 }

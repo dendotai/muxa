@@ -62,11 +62,12 @@ export function convertScript(script: string, ctx: ConvertContext): Conversion |
   if (!isCandidate) return undefined;
 
   const ops = tokens.filter((t) => t.type === "op");
-  const isRunner = (t: Token | undefined) => ["npx", "bunx"].includes(t?.value ?? "");
+  const isRunner = (t: Token | undefined) => t?.value === "npx" || t?.value === "bunx";
   const words = isRunner(tokens[0]) ? tokens.slice(1) : tokens;
   const prefix = envPrefix(script, words);
   const toolAt = prefix.length + (isRunner(words[prefix.length]) ? 1 : 0);
-  const tool = words[toolAt]?.value ?? "";
+  // Neither a variable nor a runner is a tool or `&`, so a candidate has a word here
+  const tool = (words[toolAt] as Token).value;
   if (ops.length === 0 && TOOLS.has(tool)) {
     const args = words.slice(toolAt + 1).map((t) => t.value);
     const conversion =
@@ -96,8 +97,7 @@ function envPrefix(script: string, words: Token[]): Token[] {
   // The shell takes `A=1` as a variable only with the name unquoted; cross-env reads any word
   const isVariable = (t: Token) =>
     /^[A-Za-z_][A-Za-z0-9_]*=/.test(behindCrossEnv ? t.value : script.slice(t.start, t.end));
-  const count = words.slice(start).findIndex((t) => !isVariable(t));
-  return words.slice(0, count === -1 ? words.length : start + count);
+  return words.slice(0, start + words.slice(start).findIndex((t) => !isVariable(t)));
 }
 
 function convertConcurrently(args: string[], ctx: ConvertContext): Conversion {
@@ -106,7 +106,7 @@ function convertConcurrently(args: string[], ctx: ConvertContext): Conversion {
   let killOthers = false;
   const commands: string[] = [];
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i] ?? "";
+    const arg = args[i] as string;
     if (!arg.startsWith("-")) {
       commands.push(arg);
       continue;
@@ -309,11 +309,10 @@ function muxaCommand(processes: Process[], killOthers = false): string {
   return [...muxa, ...parts].join(" ");
 }
 
-/** The arguments of a command that holds only words, as the shell splits them */
-export function shellWords(text: string): string[] | undefined {
-  const tokens = tokenize(text);
-  if (!tokens || tokens.some((t) => t.type === "op")) return undefined;
-  return tokens.map((t) => t.value);
+/** Puts `program`, a shell command, in the place of the word `muxa` in a command that convertScript wrote */
+export function withMuxaAs(program: string, command: string): string {
+  const { start, end } = (tokenize(command) as Token[]).find((t) => t.value === "muxa") as Token;
+  return command.slice(0, start) + program + command.slice(end);
 }
 
 /** Shell words and operators, or undefined for an open quote or a substitution */
@@ -321,7 +320,7 @@ function tokenize(text: string): Token[] | undefined {
   const tokens: Token[] = [];
   let i = 0;
   while (i < text.length) {
-    if (/\s/.test(text[i] ?? "")) {
+    if (/\s/.test(text.charAt(i))) {
       i++;
       continue;
     }
@@ -333,8 +332,8 @@ function tokenize(text: string): Token[] | undefined {
     }
     const start = i;
     let value = "";
-    while (i < text.length && !/\s/.test(text[i] ?? "")) {
-      const char = text[i] ?? "";
+    while (i < text.length && !/\s/.test(text.charAt(i))) {
+      const char = text.charAt(i);
       if (OPERATORS.some((o) => text.startsWith(o, i))) break;
       if (char === "`" || text.startsWith("$(", i)) return undefined;
       if (char === "'") {
@@ -345,14 +344,14 @@ function tokenize(text: string): Token[] | undefined {
       } else if (char === '"') {
         i++;
         while (i < text.length && text[i] !== '"') {
-          if (text[i] === "\\" && /["\\$`]/.test(text[i + 1] ?? "")) i++;
+          if (text[i] === "\\" && /["\\$`]/.test(text.charAt(i + 1))) i++;
           value += text[i];
           i++;
         }
         if (i >= text.length) return undefined;
         i++;
       } else if (char === "\\") {
-        value += text[i + 1] ?? "";
+        value += text.charAt(i + 1);
         i += 2;
       } else {
         value += char;

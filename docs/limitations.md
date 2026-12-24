@@ -12,6 +12,10 @@
 
 - If dekit fails partway through the start after Save and quit, the next start may not bring the saved processes back, because dekit drops what it saved once its runner starts. Only a forced error has caused this, so muxa doesn't save them again. Name the processes in the next `muxa` command to start them.
 
+## Following logs
+
+- `muxa logs -f` can leave out repeated lines when a log file fills up twice before the command looks again and the new file starts with the same lines as the last one. The files hold every line.
+
 ## Workspace patterns
 
 muxa reads workspace patterns the same way for every package manager. In a few edge cases, it finds different packages than yours does:
