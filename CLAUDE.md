@@ -52,13 +52,17 @@ A time written as text (a log line, CLI output, a file) carries its zone, as `lo
 
 A browser test of the docs site moves and presses the mouse through Playwright.
 
+Before a PR into `dev`, run the end-to-end tests that fit the change, by file, because no hook runs them: `bunx playwright test e2e/browser/pages.spec.ts` or `bunx vitest run e2e/site.test.ts` in `apps/docs`. A change that no end-to-end test reaches (docs outside the site, a unit test) runs none.
+
 ## Commands
 
 Document every `package.json` script in the nearest README, or `CONTRIBUTING.md` for a root script: one line on what it does.
 
 A program a `package.json` script runs is a devDependency of the project, never a global install, because a global one runs whatever version the machine has.
 
-A script file stays only where no agent is there to run its step: a CI job, a scheduled workflow (Renovate's `postUpgradeTasks` included), a git hook, or a `package.json` lifecycle script (`prepare`) starts it. A step an agent runs in a chat is a line in the nearest README, run with commands that already exist, because a script costs upkeep and breaks on a case it never foresaw.
+For a process's output under muxa, run `muxa logs <process>`.
+
+A script file stays only where no agent is there to run its step: a CI job, a scheduled workflow (Renovate's `postUpgradeTasks` included), a git hook, a Claude Code hook, or a `package.json` lifecycle script (`prepare`) starts it. A step an agent runs in a chat is a line in the nearest README, run with commands that already exist, because a script costs upkeep and breaks on a case it never foresaw.
 
 ## Commits and releases
 
@@ -68,4 +72,4 @@ Every commit message and PR title takes a conventional prefix (`feat:`, `fix:`, 
 
 In a fresh clone, run `bun install` before the first commit, because the `prepare` script turns the hooks on at install, and a commit before it is checked only in CI.
 
-Never pass `--no-verify`: fix what the hook reports. A hook runs only a check that takes seconds, because it stops every commit or push for that long; the build and the docs site's e2e tests stay in CI. Where each check runs is in `checks/README.md`.
+Never pass `--no-verify`: fix what the hook reports. A hook runs only a check that takes seconds, because it stops every commit or push for that long; the build and the docs site's e2e tests stay in CI. The Claude Code hook that checks a PR title is in `checks/githooks/README.md`. Where each check runs is in `checks/README.md`.

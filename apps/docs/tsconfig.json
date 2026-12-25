@@ -4,7 +4,7 @@
     "composite": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "rootDir": ".",
+    "rootDir": "../..",
     "target": "ES2022",
     "module": "preserve",
     "moduleResolution": "bundler",
@@ -18,6 +18,13 @@
     "skipLibCheck": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts", "e2e/**/*.ts", "*.ts"],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "scripts/**/*.ts",
+    "e2e/**/*.ts",
+    "*.ts",
+    "../../checks/ci/fail-on-build-warning.ts"
+  ],
   "exclude": ["node_modules", "dist", ".source"]
 }

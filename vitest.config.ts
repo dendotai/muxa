@@ -1,7 +1,12 @@
 import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
-import { type Exception, TEST_TIMEOUT_MS, unitTests } from "./checks/tests/unit-tests.ts";
+import {
+  type Exception,
+  failOnWarnings,
+  TEST_TIMEOUT_MS,
+  unitTests,
+} from "./checks/tests/unit-tests.ts";
 
 // The root directories whose scripts and tests run on their own, with no app or package around them
 const SCRIPT_DIRECTORIES = ["checks", "maintenance", "release"];
@@ -23,6 +28,7 @@ const connectsParts = (
 
 const shared = unitTests({
   source: [
+    ".claude/hooks/*.mjs",
     "packages/muxa/src/**/*.ts",
     "apps/docs/src/**/*.{ts,tsx}",
     "apps/docs/{scripts/*,base-path,content-pages,page-data}.ts",
@@ -79,6 +85,7 @@ export default defineConfig({
           include: ["src/**/*.test.{ts,tsx}", "*.test.ts"],
           exclude: [DOCS_BROWSER_TESTS],
           testTimeout: TEST_TIMEOUT_MS,
+          ...failOnWarnings(),
           globalSetup: ["src/real-muxa/global-setup.ts"],
         },
       },
@@ -92,6 +99,7 @@ export default defineConfig({
           name: "docs in Chromium",
           include: [DOCS_BROWSER_TESTS],
           testTimeout: TEST_TIMEOUT_MS,
+          ...failOnWarnings(),
           globalSetup: ["src/real-muxa/global-setup.ts"],
           browser: {
             enabled: true,
@@ -107,6 +115,7 @@ export default defineConfig({
           name: "repo",
           include: SCRIPT_DIRECTORIES.map((directory) => `${directory}/**/*.test.mjs`),
           testTimeout: TEST_TIMEOUT_MS,
+          ...failOnWarnings(),
         },
       },
     ],

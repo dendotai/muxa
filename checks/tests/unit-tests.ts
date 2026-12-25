@@ -11,6 +11,13 @@ export type Exception = {
   branches?: number;
 };
 
+export type ExpectedWarning = {
+  /** A part of the line, long enough to match no other warning. */
+  text: string;
+  /** Why the tests print it, and why it is no fault. */
+  reason: string;
+};
+
 type Options = {
   /** Globs of the source files that count. */
   source?: string[];
@@ -43,6 +50,12 @@ const NEVER_SOURCE = [
 
 /** For every project. A test that takes a second alone can pass the default of 5 seconds when other work shares the machine. */
 export const TEST_TIMEOUT_MS = 30_000;
+
+/** For every project, because Vitest hands a project none of the root's `setupFiles` and `provide`: a `console.warn` or `console.error` that `expected` does not list fails its test (README.md, "A warning in a test"). */
+export const failOnWarnings = (expected: ExpectedWarning[] = []) => ({
+  setupFiles: [join(import.meta.dirname, "vitest.setup.ts")],
+  provide: { expectedWarnings: expected.map(({ text }) => text) },
+});
 
 /** The part of a Vitest config that the whole repo shares: 100% of the code, and one temporary directory per run (README.md). */
 export function unitTests({

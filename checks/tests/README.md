@@ -44,6 +44,16 @@ exceptions: {
 
 A PR that adds an exception, raises a number, or leaves out more files gets the label `needs-human` and waits for an explicit yes. The `unit-test-exceptions` job of `test.yml` finds it with `longer-exceptions.mjs`.
 
+## A warning in a test
+
+A test fails when it prints a `console.warn` or a `console.error` that nothing expects, because a warning in a green run is read by no one: Vitest hides it when an agent runs the tests. [`vitest.setup.ts`](vitest.setup.ts) does it in every project, through `failOnWarnings()` of [`unit-tests.ts`](unit-tests.ts), which each project spreads, because Vitest hands a project none of the root's setup files. In this order:
+
+- Fix the cause: the code, or a test that hands it data the app never gets.
+- When the test is about the warning, replace the call and check it: `const logged = vi.spyOn(console, "error").mockImplementation(() => {})`, then `expect(logged)`.
+- When a library logs what a test does on purpose, pass the line to the project's `failOnWarnings([{ text, reason }])`. `text` is a part of the line, long enough to match no other warning. A listed line passes in every test of the project, so a line of the project's own code is never listed.
+
+It does not see what Node prints itself (`ExperimentalWarning`), or the output of a program that a test starts, such as muxa in the integration tests.
+
 ## The home and the temporary directory
 
 [`home-of-the-run.mjs`](home-of-the-run.mjs) gives the tests and every program they start an empty home directory, in the run's temporary directory, and takes away the `XDG_*` variables. So no test writes to the developer's home, and no setting of the developer changes a test. `packages/muxa/tests/clean-up-after-run.ts` fails a run whose tests still wrote muxa's or dekit's files there, as a test can that sets a home of its own.
