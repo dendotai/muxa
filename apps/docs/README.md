@@ -87,7 +87,7 @@ The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request th
 
 ## The Browser Tests
 
-`e2e/browser/*.spec.ts` run in Chromium through Playwright (`playwright.config.ts`): `bun run e2e:browser` downloads Chromium, builds the site, and serves it with `wrangler dev` (`e2e/serve.ts`, which the HTTP test shares). They check that the package-manager switch picks every command, in a code block and in a sentence, on the page, after a reload, on the next page, and from the drawer on a phone, and that a reload shows the stored pick before the page's code runs. The `docs site in Chromium` job of the `e2e` workflow runs them.
+`e2e/browser/*.spec.ts` run in Chromium through Playwright (`playwright.config.ts`): `bun run e2e:browser` downloads Chromium, builds the site, and serves it with `wrangler dev` (`e2e/serve.ts`, which the HTTP test shares). They check that the package-manager switch picks every command, in a code block and in a sentence, on the page, after a reload, on the next page, and from the drawer on a phone, and that a reload shows the stored pick before the page's code runs. On an emulated touch screen they check that the text of the command explainer's field is at least 16px, because Safari on a phone zooms in on a smaller one, and lies on the coloured words. The `docs site in Chromium` job of the `e2e` workflow runs them.
 
 ## The Package-Manager Switch
 
