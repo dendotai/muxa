@@ -38,7 +38,12 @@ export function render(node: ReactNode, { width = 1200 } = {}): HTMLElement {
 export function renderInPage(node: ReactNode, options?: { width?: number }): HTMLElement {
   const router = createRouter({
     routeTree: createRootRoute({
-      component: () => <RootProvider search={{ enabled: false }}>{node}</RootProvider>,
+      component: () => (
+        // The theme provider draws a script, which runs from the built page's HTML. A test draws the page in the browser, where a script never runs, and React warns.
+        <RootProvider search={{ enabled: false }} theme={{ enabled: false }}>
+          {node}
+        </RootProvider>
+      ),
     }),
     history: createMemoryHistory(),
   });

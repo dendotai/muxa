@@ -121,6 +121,8 @@ jobs:
       - run: bun install --frozen-lockfile
 
       - run: bun run build
+        env:
+          FAIL_ON_BUILD_WARNING: true
 
       # The tests run inside the repo, so only this step sees a fault that shows after an install from npm.
       - name: Install the packed package

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 import oneTemporaryDirectory from "./one-temporary-directory.ts";
-import { unitTests } from "./unit-tests.ts";
+import { failOnWarnings, unitTests } from "./unit-tests.ts";
 
 const NODE_MODULES = join(import.meta.dirname, "../../node_modules");
 
@@ -15,10 +15,10 @@ const write = (path, text) => {
 };
 
 /** Runs Vitest in the project with the shared settings, and gives its exit code and the faults it prints. */
-function run(options) {
+function run(options, expectedWarnings) {
   write(
     "vitest.config.ts",
-    `export default ${JSON.stringify({ test: { fsModuleCache: false, include: ["src/**/*.test.mjs"], ...unitTests(options) } })};
+    `export default ${JSON.stringify({ test: { fsModuleCache: false, include: ["src/**/*.test.mjs"], ...unitTests(options), ...failOnWarnings(expectedWarnings) } })};
 `,
   );
   const { status, stdout, stderr } = spawnSync(
@@ -128,6 +128,43 @@ test("the build", () => { expect(built(1)).toBe("plus"); });
     expect(run().faults).toContain(
       "- src/sign.mjs: has a comment that skips code; write the test or an exception",
     );
+  });
+});
+
+describe("a warning", () => {
+  const warns = (line) => `import { expect, test } from "vitest";
+import { sign } from "./sign.mjs";
+test("sign", () => { expect([-1, 0, 1].map(sign)).toEqual(["minus", "zero", "plus"]); ${line} });
+`;
+
+  test.each([
+    ["a text", 'console.warn("low disk", 7);', "console.warn: low disk [object Number]"],
+    ["an error", 'console.error(new Error("no answer"));', "console.error: no answer"],
+    ["nothing", "console.error(null);", "console.error: [object Null]"],
+  ])("that prints %s and that nothing expects fails its test", (_, line, printed) => {
+    write("src/sign.test.mjs", warns(line));
+    const { status, output } = run();
+    expect(status).toBe(1);
+    expect(output).toContain(printed);
+    expect(output).toContain("1 failed");
+  });
+
+  test("that a file prints while it loads fails the file", () => {
+    write("src/sign.test.mjs", `console.warn("too early");\n${warns("")}`);
+    const { status, output } = run();
+    expect(status).toBe(1);
+    expect(output).toContain("console.warn: too early");
+  });
+
+  test("passes when the workspace expects it, or when the test replaces the call", () => {
+    write("src/sign.test.mjs", warns('console.warn("disk 7 \\x1b[33mis\\x1b[0m low");'));
+    const expectedWarnings = [{ text: "is low", reason: "a sample" }];
+    expect(run({}, expectedWarnings).status).toBe(0);
+    write(
+      "src/sign.test.mjs",
+      `import { vi } from "vitest";\n${warns('vi.spyOn(console, "warn").mockImplementation(() => {}); console.warn("low disk");')}`,
+    );
+    expect(run().status).toBe(0);
   });
 });
 
