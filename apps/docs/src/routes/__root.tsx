@@ -3,6 +3,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 // A side-effect import, not `app.css?url`: the `?url` link in the prerendered HTML names a file the client build never writes.
 import "@/styles/app.css";
+import { LazySearchDialog } from "@/components/LazySearchDialog";
 import { storedPackageManagerScript } from "@/lib/package-manager";
 
 export const Route = createRootRoute({
@@ -39,9 +40,7 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body className="flex min-h-screen flex-col">
-        <RootProvider
-          search={{ options: { type: "static", api: `${import.meta.env.BASE_URL}api/search` } }}
-        >
+        <RootProvider search={{ SearchDialog: LazySearchDialog }}>
           <Outlet />
         </RootProvider>
         <Scripts />
