@@ -36,6 +36,9 @@ jobs:
 
       - run: bun install --frozen-lockfile --cwd .github
 
+      # run-renovate.mjs imports `semver`. No package runs a script of its own here, because this job holds the key of the Renovate app.
+      - run: bun install --frozen-lockfile --ignore-scripts
+
       - name: Create the app token
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -43,8 +46,8 @@ jobs:
           client-id: ${{ vars.RENOVATE_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_PRIVATE_KEY }}
 
-      - name: Run Renovate
-        run: .github/node_modules/.bin/renovate
+      - name: Run Renovate, again while a version does not fit
+        run: bun maintenance/updates/run-renovate.mjs
         env:
           RENOVATE_TOKEN: ${{ steps.app-token.outputs.token }}
           # Renovate skips an empty value, so the PRs open with no assignee until the organization variable is set.
@@ -55,4 +58,4 @@ jobs:
           # "Re-run jobs" with "Enable debug logging" on the run's page gives Renovate's debug log too, which names a failed lock file update or post-upgrade command.
           LOG_LEVEL: ${{ runner.debug == '1' && 'debug' || 'info' }}
           # Renovate runs a `postUpgradeTasks` command from renovate.json only when a pattern here matches it; the patterns are not anchored on their own.
-          RENOVATE_ALLOWED_COMMANDS: '["^bun maintenance/updates/update-intermediate-packages\\.mjs$", "^bun maintenance/updates/compatibility-date\\.mjs apps/docs/wrangler\\.jsonc$"]'
+          RENOVATE_ALLOWED_COMMANDS: '["^bun maintenance/updates/update-intermediate-packages\\.mjs$", "^bun maintenance/updates/compatibility-date\\.mjs apps/docs/wrangler\\.jsonc$", "^bun install --frozen-lockfile$", "^bunx biome check --write --linter-enabled=false \\.$"]'

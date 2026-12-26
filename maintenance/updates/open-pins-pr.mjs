@@ -7,19 +7,9 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { PINS_LIST, pinPlace } from "./renovate-report.mjs";
+import { PINS_LIST, pinsBeyond } from "./renovate-report.mjs";
 
 const BRANCH_PREFIX = "renovate-pins/add-missing-";
-
-export const pinsToAdd = (unlisted, list) => {
-  const seen = new Set(list.map(pinPlace));
-  return unlisted.filter((p) => {
-    const key = pinPlace(p);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-};
 
 export const prBody = (pins) =>
   [
@@ -84,7 +74,10 @@ if (import.meta.main) {
         ).toString("utf8"),
       )
     : baseList;
-  const toAdd = pinsToAdd(JSON.parse(readFileSync(process.argv[2], "utf8")), prList);
+  const toAdd = pinsBeyond(
+    JSON.parse(readFileSync(process.argv[2], "utf8")),
+    pinsBeyond(prList, baseList),
+  );
   if (!toAdd.length) process.exit(0);
 
   const list = [...prList, ...toAdd];
@@ -92,8 +85,7 @@ if (import.meta.main) {
     pr?.headRefName ??
     `${BRANCH_PREFIX}${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`;
   const title = "chore: list the version pins Renovate found";
-  const listed = new Set(baseList.map(pinPlace));
-  const body = prBody(list.filter((p) => !listed.has(pinPlace(p))));
+  const body = prBody(pinsBeyond(list, baseList));
 
   if (!pr)
     gh([

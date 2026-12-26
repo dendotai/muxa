@@ -10,28 +10,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { pinsToAdd, prBody, prCreateArgs } from "./open-pins-pr.mjs";
+import { prBody, prCreateArgs } from "./open-pins-pr.mjs";
 
 const widget = { file: "deps/Package.resolved", depName: "acme/widget" };
 const gadget = { file: "deps/project.pbxproj", depName: "acme/gadget" };
-
-describe("pinsToAdd", () => {
-  test("adds every pin the list lacks", () => {
-    expect(pinsToAdd([widget, gadget], [])).toEqual([widget, gadget]);
-  });
-
-  test("skips a pin the open PR's list already holds", () => {
-    expect(pinsToAdd([widget, gadget], [widget])).toEqual([gadget]);
-  });
-
-  test("adds nothing when the list holds every pin", () => {
-    expect(pinsToAdd([widget], [gadget, widget])).toEqual([]);
-  });
-
-  test("adds a pin the report names twice only once", () => {
-    expect(pinsToAdd([widget, widget], [])).toEqual([widget]);
-  });
-});
 
 describe("prBody", () => {
   test("lists each pin the PR adds", () => {
@@ -192,6 +174,13 @@ describe("open-pins-pr", () => {
   test("changes nothing when the open PR already adds every pin", () => {
     const result = run({ unlisted: [widget], prs: [openPr], prList: [widget] });
     expect(result).toMatchObject({ status: 0, stdout: "", writes: [] });
+  });
+
+  test("adds a second pin with the name of a listed one in the same file, and only once", () => {
+    const second = { unlisted: [widget], list: [widget] };
+    expect(run(second).commit.list).toEqual([widget, widget]);
+    const again = run({ ...second, prs: [openPr], prList: [widget, widget] });
+    expect(again).toMatchObject({ status: 0, writes: [] });
   });
 
   test("fails, and deletes the new branch, when the PR cannot be opened", () => {

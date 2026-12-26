@@ -93,6 +93,24 @@ describe("check-renovate", () => {
     });
   });
 
+  test("fails when Renovate lost one of two listed pins with one name in one file", () => {
+    const result = check({ list: [...pins, pins[1]] });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      "did not find semantic-release in .github/workflows/deploy.yml",
+    );
+  });
+
+  test("passes, and writes the pin for the PR, when Renovate found a second pin with a listed name in the same file", () => {
+    const deps = [{ depName: "semantic-release" }, { depName: "semantic-release" }];
+    const regex = [found.regex[0], { ...found.regex[1], deps }];
+    expect(check({ packageFiles: { ...found, regex } })).toEqual({
+      status: 0,
+      output: "",
+      unlisted: [pins[1]],
+    });
+  });
+
   test("fails, naming the file, when Renovate skipped a package.json or a workflow", () => {
     const result = check({
       packageFiles: { ...found, bun: found.bun.slice(0, 1), "github-actions": [] },
@@ -172,14 +190,14 @@ test("renovate-pins.json lists every place the regex rules in renovate.json matc
   const tracked = spawnSync("git", ["ls-files"], { cwd: root, encoding: "utf8" })
     .stdout.split("\n")
     .filter(Boolean);
-  const matched = new Set();
+  const matched = [];
   for (const rule of customManagers.filter((m) => m.customType === "regex")) {
     const patterns = rule.managerFilePatterns.map((p) => new RegExp(p.slice(1, -1)));
     for (const file of tracked.filter((f) => patterns.some((p) => p.test(f)))) {
       const content = readFileSync(join(root, file), "utf8");
       for (const s of rule.matchStrings) {
         for (const match of content.matchAll(new RegExp(s, "g"))) {
-          matched.add(`${match.groups.depName ?? rule.depNameTemplate} in ${file}`);
+          matched.push(`${match.groups.depName ?? rule.depNameTemplate} in ${file}`);
         }
       }
     }
@@ -187,5 +205,5 @@ test("renovate-pins.json lists every place the regex rules in renovate.json matc
   const listed = JSON.parse(
     readFileSync(join(root, "maintenance/updates/renovate-pins.json"), "utf8"),
   );
-  expect([...matched].sort()).toEqual(listed.map((p) => `${p.depName} in ${p.file}`).sort());
+  expect(matched.sort()).toEqual(listed.map((p) => `${p.depName} in ${p.file}`).sort());
 });
