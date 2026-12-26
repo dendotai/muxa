@@ -150,10 +150,44 @@ describe("the built site", () => {
     },
   );
 
-  test("a page, an unknown path and a file in assets/ carry the security headers", async () => {
-    const script = /src="([^"]+\/assets\/[^"]+\.js)"/.exec(await (await get(basePath)).text())?.[1];
-    if (script === undefined) throw new Error("the Introduction page loads no script from assets/");
-    for (const path of [basePath, `${basePath}/no-such-page`, script]) {
+  /** The address of a file in `assets/` that the Introduction page loads. */
+  async function assetOfFirstPage(extension: "js" | "css"): Promise<string> {
+    const html = await (await get(basePath)).text();
+    const path = new RegExp(`"([^"]+/assets/[^"]+\\.${extension})"`).exec(html)?.[1];
+    if (path === undefined)
+      throw new Error(`the Introduction page loads no .${extension} file from assets/`);
+    return path;
+  }
+
+  const missingAsset = `${basePath}/assets/no-such-file.js`;
+
+  test.each(["js", "css"] as const)(
+    "a browser keeps a .%s file in assets/ for a year",
+    async (extension) => {
+      const response = await get(await assetOfFirstPage(extension));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    },
+  );
+
+  test("a browser keeps neither a page nor the 404 of a missing file in assets/", async () => {
+    const missing = await get(missingAsset);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("cache-control")).toBe("no-store");
+    expect((await get(basePath)).headers.get("cache-control")).toBe(
+      "public, max-age=0, must-revalidate",
+    );
+  });
+
+  test("a page, an unknown path, readme-header.svg and a file in assets/, found or missing, carry the security headers", async () => {
+    const script = await assetOfFirstPage("js");
+    for (const path of [
+      basePath,
+      `${basePath}/no-such-page`,
+      `${basePath}/readme-header.svg`,
+      script,
+      missingAsset,
+    ]) {
       const { headers } = await get(path);
       expect(Object.fromEntries(headers), path).toMatchObject({
         "content-security-policy": "frame-ancestors 'none'",

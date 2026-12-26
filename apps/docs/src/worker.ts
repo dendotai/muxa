@@ -1,6 +1,6 @@
-/**
- * The headers of each answer on `https`. `public/_headers` repeats them for the files in `assets/`, which Cloudflare serves without this code, and `worker.test.ts` keeps the two equal.
- */
+import { basePath } from "../base-path";
+
+/** The headers of each answer on `https`. */
 export const SECURITY_HEADERS = {
   "Content-Security-Policy": "frame-ancestors 'none'",
   "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -9,12 +9,24 @@ export const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 };
 
+/**
+ * How long a browser keeps an answer under `assets/`, or `undefined` for the host's own rule.
+ *
+ * A file there has its hash in its name, so a changed file has a new address. A missing one is never kept, because a deploy can bring it back.
+ */
+function assetCacheControl({ pathname }: URL, { ok, status }: Response): string | undefined {
+  if (!pathname.startsWith(`${basePath}/assets/`)) return undefined;
+  if (status === 404) return "no-store";
+  // A 304 renews the copy the browser holds, with the headers it carries.
+  return ok || status === 304 ? "public, max-age=31536000, immutable" : undefined;
+}
+
 type Env = { ASSETS: { fetch(request: Request): Promise<Response> } };
 
 // `wrangler dev` has no certificate.
 const isThisComputer = ({ hostname }: URL) => hostname === "localhost" || hostname === "127.0.0.1";
 
-/** Sends plain `http` to the same address on `https`, and serves every other request from the built files with the security headers. */
+/** Sends plain `http` to the same address on `https`, and serves every other request from the built files with the security headers, and a file in `assets/` with a year of cache. */
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -29,6 +41,8 @@ export default {
     // The headers of an answer that came from `fetch` cannot be changed, so this is a copy.
     const response = new Response(file.body, file);
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
+    const cacheControl = assetCacheControl(url, file);
+    if (cacheControl) response.headers.set("Cache-Control", cacheControl);
     // A browser would hold every dev server on this host name to `https` for a year.
     if (local) response.headers.delete("Strict-Transport-Security");
     return response;

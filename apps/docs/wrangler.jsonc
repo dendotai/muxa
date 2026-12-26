@@ -16,8 +16,8 @@
     // The prerender writes the docs without the base path in their file paths, while every link carries it.
     "directory": "./dist/client",
     "binding": "ASSETS",
-    // The Worker redirects plain `http`, so it runs before each page. The hashed files in `assets/` skip it, because a request that starts the Worker is billed and a static file is free.
-    "run_worker_first": ["/muxa/docs", "/muxa/docs/*", "!/muxa/docs/assets/*"],
+    // The Worker redirects plain `http`, so it runs before each page. It runs before the hashed files in `assets/` too, because a `_headers` file cannot tell a found file from a missing one, and a browser must not keep the 404 of a missing one. A request that starts the Worker is billed: the plan includes 10 million a month, and one more million costs $0.30.
+    "run_worker_first": ["/muxa/docs", "/muxa/docs/*"],
     "base_path": "/muxa/docs",
     // Serves `index.html` at `/muxa/docs` with no trailing-slash redirect, so page addresses keep the shape crawled links use.
     "html_handling": "drop-trailing-slash"
