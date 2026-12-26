@@ -14,9 +14,7 @@ export interface LogsContext extends CommandContext {
 }
 
 /**
- * The codes of a terminal (ECMA-48): a string such as a title, a control sequence, another escape
- * sequence, or a control character that is not a tab. Node's `stripVTControlCharacters` leaves some
- * of them, takes text with others, and differs between Node versions.
+ * The codes of a terminal (ECMA-48): a string such as a title, a control sequence, another escape sequence, or a control character that is not a tab. Node's `stripVTControlCharacters` leaves some of them, takes text with others, and differs between Node versions.
  */
 const TERMINAL_CODE =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape codes are control characters
@@ -35,8 +33,7 @@ const ERASE_LINE = "\x1b[2K";
 export const UNFINISHED_LINE_MS = 2000;
 
 /**
- * Print the output of a process since its last start line, and return the exit code. With
- * `follow`, it prints on until its reader closes or a signal stops muxa.
+ * Print the output of a process since its last start line, and return the exit code. With `follow`, it prints on until its reader closes or a signal stops muxa.
  */
 export async function printLog(
   { cwd, output, stdout }: LogsContext,

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { CommandExplainer } from "./command-explainer";
-import { render } from "./render.fixture";
+import { CommandExplainer } from "./CommandExplainer";
+import { render } from "./Render.fixture";
 
 beforeEach(() => page.viewport(1280, 900));
 

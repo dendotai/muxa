@@ -92,8 +92,7 @@ function Rows({
 }
 
 /**
- * A muxa command the reader edits, with a line from each word to what it means and the tabs it
- * starts. muxa's own parser reads it, so it accepts and rejects what muxa does.
+ * A muxa command the reader edits, with a line from each word to what it means and the tabs it starts. muxa's own parser reads it, so it accepts and rejects what muxa does.
  */
 export function CommandExplainer({ command }: { command: string }) {
   const [text, setText] = useState(command);

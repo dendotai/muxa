@@ -6,8 +6,7 @@ import * as path from "node:path";
 import { dekitBinaryPath } from "../src/dekit";
 
 /**
- * Stops the runners started under `tempDir` as `TMPDIR`: dekit keeps its list of runners there, so the
- * developer's own runners, which are in the list of the system's temporary directory, are never in it.
+ * Stops the runners started under `tempDir` as `TMPDIR`: dekit keeps its list of runners there, so the developer's own runners, which are in the list of the system's temporary directory, are never in it.
  * SIGTERM, because `dekit runner stop` fails once the runner's directory is deleted.
  */
 export function stopRunnersOf(tempDir: string): void {
@@ -45,8 +44,7 @@ function hasEnded(pid: number): boolean {
 }
 
 /**
- * A run that is killed skips its teardown, so the next run stops the runners it left. This runs before
- * checks/tests/one-temporary-directory.ts, which deletes the same directories, and dekit's lists of runners with them.
+ * A run that is killed skips its teardown, so the next run stops the runners it left. This runs before checks/tests/one-temporary-directory.ts, which deletes the same directories, and dekit's lists of runners with them.
  */
 export default function stopRunnersOfKilledRuns(): void {
   const systemTempDir = os.tmpdir();

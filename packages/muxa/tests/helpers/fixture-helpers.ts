@@ -98,8 +98,7 @@ function deleteFixture(dir: string, runnerRoots: string[]): void {
   }
 }
 
-// Directories made for one test; a test file that calls `deleteAfterTest` runs `deleteCreatedDirs`
-// in its `afterEach`
+// Directories made for one test; a test file that calls `deleteAfterTest` runs `deleteCreatedDirs` in its `afterEach`
 let created: string[] = [];
 
 export function deleteAfterTest(dir: string): string {

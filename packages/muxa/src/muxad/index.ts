@@ -20,8 +20,7 @@ const CHECK_INTERVAL_MS = 1000;
 /** One screen's side of the files it shares with muxad */
 export interface MuxadHandle {
   /**
-   * After the screen closes: what muxad reported during this start's run. After the stop, so
-   * muxad writes no later check; dekit's screen would hide a warning during the run.
+   * After the screen closes: what muxad reported during this start's run. After the stop, so muxad writes no later check; dekit's screen would hide a warning during the run.
    */
   reports(): MuxadReports;
   /** After the screen closes by any choice, Detach included, so muxad does not stop the runner */
@@ -35,8 +34,7 @@ export interface MuxadStartHandle extends MuxadHandle {
 }
 
 /**
- * Before dekit starts the tasks of a start, in the runner root: tell muxad about the start and its screen, remove
- * what muxad reported for an earlier one, and check the log sizes once, when a rotation loses no line
+ * Before dekit starts the tasks of a start, in the runner root: tell muxad about the start and its screen, remove what muxad reported for an earlier one, and check the log sizes once, when a rotation loses no line
  */
 export function startMuxad(root: string, start: MuxadStart): MuxadStartHandle {
   fs.mkdirSync(root, { recursive: true });
@@ -58,8 +56,7 @@ export function startMuxad(root: string, start: MuxadStart): MuxadStartHandle {
 }
 
 /**
- * For a screen that opens on the processes of an earlier start: add its record beside the other
- * screens', and leave what that start told muxad as it is
+ * For a screen that opens on the processes of an earlier start: add its record beside the other screens', and leave what that start told muxad as it is
  */
 export function joinMuxad(root: string, screenPid: number): MuxadHandle {
   writeScreen(root, screenPid);
@@ -74,8 +71,7 @@ export function joinMuxad(root: string, screenPid: number): MuxadHandle {
 }
 
 /**
- * Check the log sizes and the screens once per second, and watch for an exit under `-k`, until dekit
- * stops the task
+ * Check the log sizes and the screens once per second, and watch for an exit under `-k`, until dekit stops the task
  */
 export function runMuxad(root: string, runner: MuxadRunner): void {
   const checkLogLimits = logLimitsChecker(root);

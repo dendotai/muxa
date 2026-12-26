@@ -2,8 +2,8 @@ import { asMarkdown } from "fumadocs-core/server";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import type { ComponentProps, ReactNode } from "react";
-import { OptionsTable, type OptionsTableProps } from "@/components/options-table";
-import type { PackageManagerCode, TabProps } from "@/components/package-manager-tabs";
+import { OptionsTable, type OptionsTableProps } from "@/components/OptionsTable";
+import type { PackageManagerCode, TabProps } from "@/components/PackageManagerTabs";
 
 /** A component's Markdown form: the copy shows a component that never calls `asMarkdown()` as its JSX tag */
 const markdownForm =
@@ -13,7 +13,7 @@ const markdownForm =
     return render(props);
   };
 
-/** The components of `@/components/mdx`, in their Markdown form */
+/** The components of `@/components/Mdx`, in their Markdown form */
 export const markdownComponents = {
   ...defaultMdxComponents,
   // The screen is drawn and played; the page's text says what it shows

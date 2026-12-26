@@ -341,6 +341,11 @@ describe("run-renovate", () => {
       "with a security fix",
       { ...weekly, prTitle: "chore(deps): update auth to v1.8.0 [SECURITY]" },
     ],
+    // Renovate writes the whole title in lower case in a project whose commitlint asks for it.
+    [
+      "with a security fix in a lower-case title",
+      { ...weekly, prTitle: "chore(deps): update auth to v1.8.0 [security]" },
+    ],
   ])("only names the pair in a PR %s, because a new build would lose it", (_, branch) => {
     const result = run({ runs: [at("1.8.0", branch)] });
     expect(result).toMatchObject({ status: 0, renovate: [{}] });

@@ -27,9 +27,7 @@ const element = (
 });
 
 /**
- * Writes each npm command of a page, in a code block and in a sentence, once per package manager,
- * so the switch in the top bar picks it. Fumadocs' `remarkNpm` does this for a block of npm commands
- * alone, and leaves `npm run dev` inside a muxa command.
+ * Writes each npm command of a page, in a code block and in a sentence, once per package manager, so the switch in the top bar picks it. Fumadocs' `remarkNpm` does this for a block of npm commands alone, and leaves `npm run dev` inside a muxa command.
  */
 export function remarkPackageManagerCommands() {
   return (tree: Node) => convertChildren(tree);

@@ -46,8 +46,7 @@ const commands: Record<Exclude<PackageManager, "npm">, Commands> = {
 };
 
 /**
- * `text` with each npm command in it as this package manager writes it. The pages hold the npm
- * form alone. A placeholder (`npm run <script>`) tells of npm itself, so it stays.
+ * `text` with each npm command in it as this package manager writes it. The pages hold the npm form alone. A placeholder (`npm run <script>`) tells of npm itself, so it stays.
  */
 export function commandFor(manager: PackageManager, text: string): string {
   if (manager === "npm") return text;

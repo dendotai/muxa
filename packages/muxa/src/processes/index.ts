@@ -33,8 +33,7 @@ export interface Process {
   deps: string[];
   ready?: ReadyCheck;
   /**
-   * Its `ready` is its Compose service's own check, not a typed `--ready`: muxa gives it only while
-   * a process waits on the service (ADR 0013)
+   * Its `ready` is its Compose service's own check, not a typed `--ready`: muxa gives it only while a process waits on the service (ADR 0013)
    */
   ownReadyCheck?: true;
   /** The image of `-i` or the Compose service that it runs, whose `command` muxa makes */
@@ -60,10 +59,7 @@ interface Planned {
 type Named = Planned & Pick<Process, "typed" | "tabName" | "taskPath">;
 
 /**
- * The processes of the parsed command, in the order dekit gets them: the named ones, then the
- * added dependencies. No process takes the log file of a `running` one. Throws on a process that
- * cannot start, a `--dep` that names no process or more than one, and a loop, before anything
- * starts.
+ * The processes of the parsed command, in the order dekit gets them: the named ones, then the added dependencies. No process takes the log file of a `running` one. Throws on a process that cannot start, a `--dep` that names no process or more than one, and a loop, before anything starts.
  */
 export function planProcesses(
   parsed: StartCommand,
@@ -168,9 +164,7 @@ function withCommand(command: string, name: string): Omit<Planned, "deps"> {
 }
 
 /**
- * The processes each one waits for: the processes its `--dep` names, by the name its tab shows, and
- * the Compose services its Compose service needs. Throws on a name that no process of the command
- * has or that more than one has, and on processes that wait on each other.
+ * The processes each one waits for: the processes its `--dep` names, by the name its tab shows, and the Compose services its Compose service needs. Throws on a name that no process of the command has or that more than one has, and on processes that wait on each other.
  */
 function startOrder(processes: Named[], cwd: string): Map<Named, Named[]> {
   for (const entry of processes) {

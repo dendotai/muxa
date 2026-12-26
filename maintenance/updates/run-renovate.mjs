@@ -236,7 +236,7 @@ if (import.meta.main) {
   };
   // A new build throws away the commits by hand in an edited PR, and a security fix waits for a person's decision, not for another package.
   const canRemake = ({ result, prTitle }) =>
-    result !== "pr-edited" && !prTitle.includes("[SECURITY]");
+    result !== "pr-edited" && !/\[security\]/i.test(prTitle);
 
   const holds = new Map();
   let remake = [];

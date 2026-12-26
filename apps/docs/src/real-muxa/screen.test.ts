@@ -1,42 +1,19 @@
-// Compares the simulated screen of the Keys page with the screen the real muxa draws, so a change
-// of the real screen's texts or colours fails here until the simulated screen follows it. Both are grids of
-// cells 120 columns wide, and a cell is compared by its character, colour, ground and weight.
+// Compares the simulated screen of the Keys page with the screen the real muxa draws, so a change of the real screen's texts or colours fails here until the simulated screen follows it. Both are grids of cells 120 columns wide, and a cell is compared by its character, colour, ground and weight.
 //
 // The simulated screen leaves the real screen's top line out on purpose, so its boxes start at its first row:
 // a row of the panes counted from the top is compared with the real row one below it
 // (`underTopLine`). Rows counted from the last row have no such offset, and zoom has none either,
 // since the real zoom draws its tip line in the top line's row.
 //
-// Compared, in the first frame: every cell of the row with the titles "Tasks" and "Terminal", of
-// the bottom border of the two panes, and of the top and bottom border of the help line's box, so
-// the box-drawing characters, the place of each title and the colours of a focused and an
-// unfocused box; every cell of the process list's rows, borders included, with the left border of the
-// output pane (tab name, status word and its column, the selected row's ground) and of the first
-// row below them; the side borders of the help line; and each key of the simulated help line, cell
-// by cell. After a stop: the process list's rows again, with the status word DOWN.
+// Compared, in the first frame: every cell of the row with the titles "Tasks" and "Terminal", of the bottom border of the two panes, and of the top and bottom border of the help line's box, so the box-drawing characters, the place of each title and the colours of a focused and an unfocused box; every cell of the process list's rows, borders included, with the left border of the output pane (tab name, status word and its column, the selected row's ground) and of the first row below them; the side borders of the help line; and each key of the simulated help line, cell by cell. After a stop: the process list's rows again, with the status word DOWN.
 //
-// In zoom: every cell of the tip line, of the row with the title "Terminal" and of the bottom
-// border, and the side borders of the first output row.
+// In zoom: every cell of the tip line, of the row with the title "Terminal" and of the bottom border, and the side borders of the first output row.
 //
-// With the quit menu open: every cell of the menu's box, so its place in the row, its title, the
-// key, name and text of each entry and the selected entry's ground, first with the first entry
-// selected and then with the second, except the colours of Switch project's key and name, which
-// the simulated screen draws dim since it has no other runner; and behind the menu, in their dimmed colours,
-// the row with the titles, the process list's rows and the keys of the help line.
+// With the quit menu open: every cell of the menu's box, so its place in the row, its title, the key, name and text of each entry and the selected entry's ground, first with the first entry selected and then with the second, except the colours of Switch project's key and name, which the simulated screen draws dim since it has no other runner; and behind the menu, in their dimmed colours, the row with the titles, the process list's rows and the keys of the help line.
 //
-// With the keys in the output: after Ctrl+A, each key of the simulated help line; after Tab, every
-// cell of the row with the titles and of the bottom border of the panes, so the colours of the
-// two boxes, the process list's rows, and each key of the help line. In copy mode: each key of the
-// help line, every cell of the COPY badge, and the colours of the selected cells and of the cells
-// beside them, after a selection with the keys and after one with a drag of the mouse.
+// With the keys in the output: after Ctrl+A, each key of the simulated help line; after Tab, every cell of the row with the titles and of the bottom border of the panes, so the colours of the two boxes, the process list's rows, and each key of the help line. In copy mode: each key of the help line, every cell of the COPY badge, and the colours of the selected cells and of the cells beside them, after a selection with the keys and after one with a drag of the mouse.
 //
-// Not compared: the real screen's first row, the top line; the count of rows, since the simulated
-// screen is lower than the real one; the output pane's lines, which are the sample project's own,
-// so of a selected cell its colours and not its character; the real help line's other keys, which
-// the simulated screen does not take; the colour of a failed status, since no simulated process fails; the
-// cursor, which the terminal draws and no cell holds; scrolling, since the outputs differ; what a
-// quit menu entry does, since the simulated screen has no runner to stop or to leave running; and the copy
-// itself, since the real one writes to the clipboard of the machine that runs the test.
+// Not compared: the real screen's first row, the top line; the count of rows, since the simulated screen is lower than the real one; the output pane's lines, which are the sample project's own, so of a selected cell its colours and not its character; the real help line's other keys, which the simulated screen does not take; the colour of a failed status, since no simulated process fails; the cursor, which the terminal draws and no cell holds; scrolling, since the outputs differ; what a quit menu entry does, since the simulated screen has no runner to stop or to leave running; and the copy itself, since the real one writes to the clipboard of the machine that runs the test.
 import { setTimeout as sleep } from "node:timers/promises";
 import { Terminal } from "@xterm/headless";
 import { afterEach, expect, it, vi } from "vitest";
@@ -117,9 +94,7 @@ const underTopLine = (real: Cell[][], index: number) => row(real, index + 1);
 const processListEnd = 31;
 
 /**
- * Runs `compare` on the real screen until it passes. dekit draws a frame in several writes, so
- * the text `waitFor` waits for is on screen before the rows below it, and a screen read then
- * holds half a frame.
+ * Runs `compare` on the real screen until it passes. dekit draws a frame in several writes, so the text `waitFor` waits for is on screen before the rows below it, and a screen read then holds half a frame.
  */
 async function onRealScreen(
   run: TerminalRun,
@@ -343,9 +318,7 @@ it("draws the output with the keys, the keys after Ctrl+A and copy mode with the
     expect(output(row(selecting, -6)).at(1)?.ground).not.toBe("#39c5cf");
   });
 
-  // Escape leaves copy mode. Then a press of the mouse on a cell and a drag to a cell two rows
-  // below it: the real screen has the top line above the simulated first row
-  // The texts `waitFor` could wait for were on the screen before, so the screen itself tells
+  // Escape leaves copy mode. Then a press of the mouse on a cell and a drag to a cell two rows below it: the real screen has the top line above the simulated first row. The texts `waitFor` could wait for were on the screen before, so the screen itself tells
   const leaveCopyMode = async () => {
     run.type("\x1b");
     await onRealScreen(run, "After Escape in copy mode", (real) => {

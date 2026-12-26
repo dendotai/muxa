@@ -21,9 +21,7 @@ const muxaPackageJson = createRequire(import.meta.url).resolve("@den-ai/muxa/pac
 const muxaBin = path.join(path.dirname(muxaPackageJson), "dist", "index.js");
 
 /**
- * The dekit binary that muxa starts, found as `dekitBinaryPath` in `packages/muxa/src/dekit.ts`
- * finds it: through `@dekit/cli` and its package for this platform. The package exports only its
- * parser, so the docs tests cannot call that function.
+ * The dekit binary that muxa starts, found as `dekitBinaryPath` in `packages/muxa/src/dekit.ts` finds it: through `@dekit/cli` and its package for this platform. The package exports only its parser, so the docs tests cannot call that function.
  */
 function dekitBinary(): string {
   const cliPackageJson = createRequire(muxaPackageJson).resolve("@dekit/cli/package.json");
@@ -34,9 +32,7 @@ function dekitBinary(): string {
 }
 
 /**
- * Where a muxa started in `cwd` keeps its state: inside `cwd`, so the list of Log directories that
- * `muxa clean` reads on the developer's machine stays as it was, and the runner's root is inside
- * the directory that `cleanupFixture` deletes.
+ * Where a muxa started in `cwd` keeps its state: inside `cwd`, so the list of Log directories that `muxa clean` reads on the developer's machine stays as it was, and the runner's root is inside the directory that `cleanupFixture` deletes.
  */
 const stateHomeOf = (cwd: string) => path.join(cwd, ".state");
 

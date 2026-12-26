@@ -6,9 +6,7 @@ type Resolver = (from: string) => (id: string) => string;
 const nodeResolver: Resolver = (from) => createRequire(from).resolve;
 
 /**
- * Path of the dekit binary for this machine. `@dekit/cli` exposes no binary path, so this finds
- * the platform package its launcher uses. The search starts from `@dekit/cli`, because a strict
- * install (pnpm with `hoist=false`) puts the platform package where only `@dekit/cli` can see it.
+ * Path of the dekit binary for this machine. `@dekit/cli` exposes no binary path, so this finds the platform package its launcher uses. The search starts from `@dekit/cli`, because a strict install (pnpm with `hoist=false`) puts the platform package where only `@dekit/cli` can see it.
  */
 export function dekitBinaryPath(
   platform: NodeJS.Platform = process.platform,

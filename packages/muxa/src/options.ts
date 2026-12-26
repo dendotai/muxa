@@ -9,8 +9,7 @@ export interface MuxaOption {
   group: "adds-process" | "of-process" | "other";
 }
 
-// The rows keep their literal names for `OptionName`; `OPTIONS` exports them as `MuxaOption`, so a
-// reworded description changes no exported type
+// The rows keep their literal names for `OptionName`; `OPTIONS` exports them as `MuxaOption`, so a reworded description changes no exported type
 const OPTION_ROWS = [
   {
     long: "--command",

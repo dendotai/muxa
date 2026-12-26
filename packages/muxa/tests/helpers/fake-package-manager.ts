@@ -4,8 +4,7 @@ import * as path from "node:path";
 import { discoverWorkspaces, type PackageManager, type WorkspaceConfig } from "@/workspace";
 
 /**
- * Runs `run` with an empty executable `manager` script at the front of the PATH it gets,
- * so muxa finds it in PATH whether or not the real one is installed.
+ * Runs `run` with an empty executable `manager` script at the front of the PATH it gets, so muxa finds it in PATH whether or not the real one is installed.
  * Test mode never runs the script.
  */
 export async function withFakePackageManager<T>(

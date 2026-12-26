@@ -68,8 +68,7 @@ export function rowOf(cells: Cell[]): Row {
 }
 
 /**
- * A box as the real screen draws it: the title in the top border, one cell after the corner, and
- * the focused box in its own border and title colours. `lines` are cut or filled to the box.
+ * A box as the real screen draws it: the title in the top border, one cell after the corner, and the focused box in its own border and title colours. `lines` are cut or filled to the box.
  */
 export function box(
   { title, focused, width }: { title: string; focused: boolean; width: number },

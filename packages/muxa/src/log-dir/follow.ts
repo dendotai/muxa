@@ -44,8 +44,7 @@ export interface KeptFilesLimit {
 }
 
 /**
- * The bytes that a process adds to its log file after the position of `rotated`, for ever, and an
- * empty buffer whenever there are none yet
+ * The bytes that a process adds to its log file after the position of `rotated`, for ever, and an empty buffer whenever there are none yet
  */
 export async function* newOutput(
   file: string,
@@ -55,8 +54,7 @@ export async function* newOutput(
     for (;;) {
       rotated.closeDeleted();
       const bytes = readNext(file, rotated.position);
-      // After the read, because a rotation can come before it: it renames its `.log.1` file into
-      // place before it empties the log file
+      // After the read, because a rotation can come before it: it renames its `.log.1` file into place before it empties the log file
       rotated.look();
       if (bytes && !rotated.isRotated()) {
         rotated.position = advance(rotated.position, bytes);
@@ -97,9 +95,7 @@ export async function* newOutput(
 }
 
 /**
- * The `.log.1` files of a log file, each open from when a look finds it until `newOutput` prints
- * it, because the next rotation deletes it. An open file that is deleted keeps its space on the
- * disk.
+ * The `.log.1` files of a log file, each open from when a look finds it until `newOutput` prints it, because the next rotation deletes it. An open file that is deleted keeps its space on the disk.
  */
 export class RotatedFiles {
   /** The `.log.1` files of later rotations, oldest first */
@@ -227,8 +223,7 @@ function endsBefore(fd: number, { offset, lastBytes }: ReadPosition): boolean {
 }
 
 /**
- * Wait while a log file and its `.log.1` file hold the same lines: a rotation that copied the log
- * file empties it next. Output that repeats itself can look the same, so the wait has an end.
+ * Wait while a log file and its `.log.1` file hold the same lines: a rotation that copied the log file empties it next. Output that repeats itself can look the same, so the wait has an end.
  */
 export async function rotationEnd(file: string): Promise<void> {
   const deadline = Date.now() + MAX_ROTATION_MS;

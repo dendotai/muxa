@@ -9,8 +9,7 @@ export interface Waiting {
 }
 
 /**
- * The processes each one waits for by `--dep`. Throws on a name that no process has, and on one
- * that more than one has, which `labelOf` tells apart.
+ * The processes each one waits for by `--dep`. Throws on a name that no process has, and on one that more than one has, which `labelOf` tells apart.
  */
 export function depEdges<T extends Waiting>(processes: T[], labelOf: (process: T) => string) {
   const tabNames = processes.map(({ typed }) => typed);
@@ -66,9 +65,7 @@ function findLoop<T>(edges: Map<T, T[]>): T[] | undefined {
 }
 
 /**
- * The error muxa stops with, before anything starts, for the `--dep` names of these processes: a
- * name no process has, a name two have, or processes that wait on each other. None when they are
- * right. A Compose service's own dependencies need the Compose file, so they are left out.
+ * The error muxa stops with, before anything starts, for the `--dep` names of these processes: a name no process has, a name two have, or processes that wait on each other. None when they are right. A Compose service's own dependencies need the Compose file, so they are left out.
  */
 export function dependencyError(processes: (Waiting & { label: string })[]): string | undefined {
   try {

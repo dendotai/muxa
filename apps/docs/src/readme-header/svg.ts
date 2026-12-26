@@ -1,5 +1,4 @@
-// Draws the README header's frames as one SVG that loops with CSS animations, as GitHub and npm
-// show it: an image runs no script, loads no file, and follows the reader's colour scheme.
+// Draws the README header's frames as one SVG that loops with CSS animations, as GitHub and npm show it: an image runs no script, loads no file, and follows the reader's colour scheme.
 import type { WordKind } from "@/command-explainer/explain";
 import { colors, helpKeys, initialScreen, type Row, rowSlice } from "@/simulated-screen";
 import { FADE, type HeaderFrame, type HeaderScript, headerFrames, PANE_ROWS } from "./frames";

@@ -10,8 +10,7 @@ export { type CurrentRun, readCurrentRun } from "./read";
 export { openStartLogFiles, type StartLogFiles, unwrittenStartLogFiles } from "./start";
 
 /**
- * The full path of the log file of the process with this name, or with this command and no name,
- * from the processes of every run, and for log files no run lists, from the names muxa gives
+ * The full path of the log file of the process with this name, or with this command and no name, from the processes of every run, and for log files no run lists, from the names muxa gives
  */
 export function findLogFile(layout: DirLayout, nameOrCommand: string): string {
   const { logDir: dir, shortLogDir } = layout;

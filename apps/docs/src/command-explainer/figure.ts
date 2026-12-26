@@ -21,12 +21,7 @@ export type PlacedText = {
 };
 
 /**
- * The figure of the command line: the command, and under it the text of each explained word, with
- * one line from the word straight down to its row and then along it to its text. The texts of a
- * group (one process, or one option such as `-k`) stand in a column of their own, lined up at one
- * edge, the groups of the first part of the command on the left and the others on the right. Every
- * measure counts characters of the command, since each character of a monospace typeface is as
- * wide as the next.
+ * The figure of the command line: the command, and under it the text of each explained word, with one line from the word straight down to its row and then along it to its text. The texts of a group (one process, or one option such as `-k`) stand in a column of their own, lined up at one edge, the groups of the first part of the command on the left and the others on the right. Every measure counts characters of the command, since each character of a monospace typeface is as wide as the next.
  */
 export type Figure = {
   /** The room left of the prompt and right of the command, for the widest text of each side */
@@ -40,8 +35,7 @@ export type Figure = {
 };
 
 /**
- * The explained words, by group in the command's order. Unlike the product page, which leaves out a
- * group that repeats an earlier one's kinds of words, the docs explain every word.
+ * The explained words, by group in the command's order. Unlike the product page, which leaves out a group that repeats an earlier one's kinds of words, the docs explain every word.
  */
 export function shownGroups(words: ExplainedWord[]): number[][] {
   const groups: number[][] = [];

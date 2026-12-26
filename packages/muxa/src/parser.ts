@@ -364,8 +364,7 @@ function parseVerb(verb: VerbCall["verb"], args: string[]): VerbCall {
 }
 
 /**
- * The `--ready` value that `parseReadyCheck` reads as `check`, one text for each check dekit runs
- * alike: `dekit ls` gives back a `tcp` port as a number and a `cmd` as its words
+ * The `--ready` value that `parseReadyCheck` reads as `check`, one text for each check dekit runs alike: `dekit ls` gives back a `tcp` port as a number and a `cmd` as its words
  */
 export function readyCheckText(check: ReadyCheck): string {
   if ("tcp" in check) return `tcp:${check.tcp}`;

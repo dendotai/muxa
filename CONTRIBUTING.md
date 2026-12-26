@@ -41,8 +41,8 @@ bun run build       # builds every workspace
 bun run check       # typecheck, lint and format
 bun run check:fix   # fixes what lint and format can fix
 bun run typecheck   # TypeScript
-bun run lint        # Biome, markdownlint, the emoji check (`checks/emoji/`), and each workspace's own lint
-bun run format      # Biome formatting
+bun run lint        # Biome, markdownlint, the emoji check (`checks/emoji/`), the wrapped-comment check (`checks/lint/README.md`), and each workspace's own lint
+bun run format      # Biome formatting; `format:fix` writes it, and joins each comment point wrapped over several lines
 ```
 
 ## Making a Change

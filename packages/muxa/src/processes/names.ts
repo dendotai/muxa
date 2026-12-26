@@ -22,9 +22,7 @@ export interface NamedProcess {
 }
 
 /**
- * Each process with its names and files, from its name as typed or its command. `processes` are in
- * the order dekit gets them: dekit numbers names and paths across the whole list. The log files of
- * `running`, the processes of the runner this start joins, are taken (ADR 0007).
+ * Each process with its names and files, from its name as typed or its command. `processes` are in the order dekit gets them: dekit numbers names and paths across the whole list. The log files of `running`, the processes of the runner this start joins, are taken (ADR 0007).
  */
 export function nameProcesses<T extends Pick<ProcessNames, "typed">>(
   processes: T[],
@@ -69,8 +67,7 @@ export function findProcess<T extends NamedProcess>(
 }
 
 /**
- * The task paths a process with this name or this command can have, most likely first, for a log
- * file that no list of processes names
+ * The task paths a process with this name or this command can have, most likely first, for a log file that no list of processes names
  */
 export function possibleTaskPaths(nameOrCommand: string): string[] {
   return possibleTabNames(nameOrCommand)
@@ -84,8 +81,7 @@ export function duplicateNames(names: string[]): string[] {
 }
 
 /**
- * The tab names, without a suffix, that a process with this name or this command can have, in this
- * version of muxa and in the versions that passed dekit its commands with `--names`
+ * The tab names, without a suffix, that a process with this name or this command can have, in this version of muxa and in the versions that passed dekit its commands with `--names`
  */
 function possibleTabNames(typed: string): string[] {
   const mprocsName = mprocsModeTabName(typed);
@@ -94,8 +90,7 @@ function possibleTabNames(typed: string): string[] {
 }
 
 /**
- * The tab name of each typed name: the name cut to a length a log file name can hold, with a suffix
- * when it would give the log file of another name (ADR 0007)
+ * The tab name of each typed name: the name cut to a length a log file name can hold, with a suffix when it would give the log file of another name (ADR 0007)
  */
 function separateLogFiles(
   typedNames: string[],
@@ -173,9 +168,7 @@ function taskPathOf(tabName: string): string {
 
 /**
  * Names the task path of each process it gets, in the order dekit gets them, as dekit names it:
- * dekit numbers duplicate names, turns each name into a path, and numbers duplicate paths. The
- * task path has no dots at its ends and does not end with `.log`, so its log file name has a
- * single `.log`.
+ * dekit numbers duplicate names, turns each name into a path, and numbers duplicate paths. The task path has no dots at its ends and does not end with `.log`, so its log file name has a single `.log`.
  */
 function taskPathNamer(): (tabName: string) => string {
   const names = new Set<string>();

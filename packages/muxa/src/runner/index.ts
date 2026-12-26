@@ -76,8 +76,7 @@ export interface DekitResult {
 }
 
 /**
- * How the Runner reaches dekit. The real one runs the dekit binary; test mode prints each command
- * that changes something; unit tests answer from a script.
+ * How the Runner reaches dekit. The real one runs the dekit binary; test mode prints each command that changes something; unit tests answer from a script.
  */
 export interface Dekit {
   /** A command that only reads */
@@ -204,16 +203,14 @@ export interface TaskChange {
   taskPath: string;
   label: string;
   /**
-   * The commands as the user typed them, without the `sh -c` that muxa wraps them in, with the
-   * `--ready` and `--dep` flags that differ
+   * The commands as the user typed them, without the `sh -c` that muxa wraps them in, with the `--ready` and `--dep` flags that differ
    */
   current: string;
   next: string;
 }
 
 /**
- * What a start does, from one `dekit ls` read. None of it depends on the replace question's
- * answers: a No exits, and a Yes restarts every changed process.
+ * What a start does, from one `dekit ls` read. None of it depends on the replace question's answers: a No exits, and a Yes restarts every changed process.
  */
 export interface StartPlan {
   /** The runner answers `dekit ls`, so the start joins it (ADR 0010) */
@@ -221,8 +218,7 @@ export interface StartPlan {
   /** For the replace question; a Yes restarts each */
   changed: TaskChange[];
   /**
-   * The processes of this start that start or restart, which get a Start line: each of them, when
-   * the start does not join. The saved processes are not known yet
+   * The processes of this start that start or restart, which get a Start line: each of them, when the start does not join. The saved processes are not known yet
    */
   started: Process[];
   /** The task paths that exited before this start and do not start again, which `-k` leaves out */
@@ -262,14 +258,11 @@ export interface Runner {
   processes(): RunnerProcess[] | undefined;
   runs(): boolean;
   /**
-   * Sort the processes against the runner's tasks: the same command runs on, or starts again when
-   * it ended. `processesBeside` names the processes of this start beside the ones that run, or
-   * beside the ones of the last start, which can be saved.
+   * Sort the processes against the runner's tasks: the same command runs on, or starts again when it ended. `processesBeside` names the processes of this start beside the ones that run, or beside the ones of the last start, which can be saved.
    */
   plan(processesBeside: (others: NamedProcess[]) => Process[], cwd: string): StartPlan;
   /**
-   * Stop each runner of the directory under another title: a change of the title moves the root,
-   * and the runner under the old one would keep running the same processes
+   * Stop each runner of the directory under another title: a change of the title moves the root, and the runner under the old one would keep running the same processes
    */
   stopOtherTitles(): void;
   /** Write dekit.yaml, then start the plan's processes and the saved ones */
@@ -279,8 +272,7 @@ export interface Runner {
   /** Restart or start the task, with no wait */
   control(verb: Exclude<ControlVerb, "stop">, taskPath: string): void;
   /**
-   * Stop the task and wait until it is down, up to `limitMs`: `needed` when a task that runs needs
-   * it, so it starts again at once, and `late` at the limit
+   * Stop the task and wait until it is down, up to `limitMs`: `needed` when a task that runs needs it, so it starts again at once, and `late` at the limit
    */
   stopAndWait(taskPath: string, limitMs: number): "down" | "needed" | "late";
   /** Stop the runner in a process group of its own, with no wait */
@@ -458,8 +450,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
     async attach() {
       let stopOnExit = false;
       // A closed terminal sends SIGHUP; without a handler muxa dies before it stops the runner.
-      // dekit's screen resets the terminal when its runner stops, but not when it gets SIGTERM, which
-      // leaves mouse tracking on in the shell
+      // dekit's screen resets the terminal when its runner stops, but not when it gets SIGTERM, which leaves mouse tracking on in the shell
       const onSignal = () => {
         if (stopOnExit) return;
         stopOnExit = true;
@@ -478,8 +469,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
         try {
           // A root deleted while the console ran fails every dekit command
           if (hadRoot) fs.mkdirSync(root, { recursive: true });
-          // A runner that a quit choice stops takes no new client, so `dekit ls` waits for it to go and
-          // fails; after Detach it answers
+          // A runner that a quit choice stops takes no new client, so `dekit ls` waits for it to go and fails; after Detach it answers
           const left = stopOnExit ? undefined : readTasks()?.filter((task) => task.live);
           if (left?.length) result.leftRunning = left.map((task) => processOf(task).name);
           else if (runs()) run(stopRunner(root));
@@ -528,8 +518,7 @@ export function runnerAt(root: string, dekit: Dekit = realDekit()): Runner {
 }
 
 /**
- * The title with each character a directory name cannot hold, on any OS, turned into `_`. dekit names
- * the runner on its screen after the root's directory, so its name is the process list title.
+ * The title with each character a directory name cannot hold, on any OS, turned into `_`. dekit names the runner on its screen after the root's directory, so its name is the process list title.
  */
 function dirName(title: string): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: a directory name cannot hold control characters
@@ -626,8 +615,7 @@ function buildDekitConfig(
 }
 
 /**
- * The config as YAML. Each string is a JSON string, which YAML reads as a double-quoted scalar, so
- * no text in a name or a command can change the structure.
+ * The config as YAML. Each string is a JSON string, which YAML reads as a double-quoted scalar, so no text in a name or a command can change the structure.
  */
 function toYaml(config: DekitConfig): string {
   const lines: string[] = [];
@@ -701,9 +689,7 @@ function flagsOf({ spec, names }: TaskSide): { ready: string; deps: string; depP
 }
 
 /**
- * The two commands of the replace question when `next` runs another command or directory, or
- * waits on other checks. Each shows the `--ready` and `--dep` flags that differ, so a change only
- * to them does not quote one command twice.
+ * The two commands of the replace question when `next` runs another command or directory, or waits on other checks. Each shows the `--ready` and `--dep` flags that differ, so a change only to them does not quote one command twice.
  */
 function taskChange(
   current: TaskSide,
@@ -711,8 +697,7 @@ function taskChange(
 ): Pick<TaskChange, "current" | "next"> | undefined {
   const was = flagsOf(current);
   const will = flagsOf(next);
-  // dekit keeps a ready task ready under a new check, so muxa adding or dropping a Compose
-  // service's own check needs no restart; a check typed before still counts
+  // dekit keeps a ready task ready under a new check, so muxa adding or dropping a Compose service's own check needs no restart; a check typed before still counts
   const ownOrNone = ({ spec }: TaskSide, { ready }: ReturnType<typeof flagsOf>) =>
     ready === "" || spec.tags?.includes(OWN_READY_CHECK_TAG) === true;
   const onlyOwnCheck = ownOrNone(current, was) && ownOrNone(next, will);

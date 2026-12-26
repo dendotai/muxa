@@ -1,7 +1,7 @@
 import { type MuxaOption, OPTIONS } from "@den-ai/muxa/parser";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { ElementType } from "react";
-import { InlineCode } from "./inline-code";
+import { InlineCode } from "./InlineCode";
 
 /** The page's table scrolls inside its own box when it is wider than the screen */
 const pageElements = { Table: defaultMdxComponents.table, Code: InlineCode };

@@ -14,9 +14,7 @@ function dekitDataDir(): string {
 }
 
 /**
- * A program that a test starts with an environment of its own can still find the developer's home. This
- * runs after checks/tests/home-of-the-run.mjs gave that home back. The developer and other projects' tests
- * write there meanwhile too, so only what names this run's directory counts.
+ * A program that a test starts with an environment of its own can still find the developer's home. This runs after checks/tests/home-of-the-run.mjs gave that home back. The developer and other projects' tests write there meanwhile too, so only what names this run's directory counts.
  */
 function failOnTestDirsInDeveloperHome(run: string): void {
   const real = fs.realpathSync(run);
@@ -43,9 +41,7 @@ function failOnTestDirsInDeveloperHome(run: string): void {
 }
 
 /**
- * A runner outlives a muxa that a failed test killed, and one that a test started with `dekit up` has no
- * screen for muxad to watch (ADR 0014). checks/tests/one-temporary-directory.ts runs before this and
- * deletes the run's directory after this teardown.
+ * A runner outlives a muxa that a failed test killed, and one that a test started with `dekit up` has no screen for muxad to watch (ADR 0014). checks/tests/one-temporary-directory.ts runs before this and deletes the run's directory after this teardown.
  */
 export default function setup(): () => void {
   const run = os.tmpdir();

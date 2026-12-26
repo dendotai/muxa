@@ -1,5 +1,4 @@
-// What the README header shows: the README's example command, the processes muxa starts for it,
-// and what each process prints in the docs' sample project.
+// What the README header shows: the README's example command, the processes muxa starts for it, and what each process prints in the docs' sample project.
 import { explain } from "@/command-explainer/explain";
 import { firstProcesses, firstRequestLines, runsApi, startLines } from "@/simulated-screen";
 import type { HeaderScript } from "./frames";

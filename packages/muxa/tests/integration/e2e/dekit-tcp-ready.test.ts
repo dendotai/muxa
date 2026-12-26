@@ -12,8 +12,7 @@ afterEach(deleteCreatedDirs);
 vi.setConfig({ testTimeout: 15000 });
 
 /**
- * A server on the port of its first argument. As Docker does on a published port before the
- * container listens, it accepts the first connections and closes them at once.
+ * A server on the port of its first argument. As Docker does on a published port before the container listens, it accepts the first connections and closes them at once.
  */
 const CLOSES_FIRST_CONNECTIONS = `
 import { appendFileSync } from "node:fs";

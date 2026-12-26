@@ -17,8 +17,7 @@ export interface StartConfigResult {
 
 /**
  * The dekit.yaml of a start in `cwd` (the current directory by default), from a scripted dekit.
- * The start runs in test mode, so it writes no file and asks nothing. `env` holds variables that
- * muxa reads while the start runs, such as `PATH`.
+ * The start runs in test mode, so it writes no file and asks nothing. `env` holds variables that muxa reads while the start runs, such as `PATH`.
  */
 export async function startConfig(
   args: string[],

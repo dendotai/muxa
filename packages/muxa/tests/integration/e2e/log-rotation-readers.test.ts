@@ -123,9 +123,7 @@ describe("muxa logs -f", () => {
     expect(await quit(muxa)).toBe(0);
     clearInterval(keep);
 
-    // Not the first and the last line of a file: a rotation cuts a line where its copy ends, and
-    // `muxa logs -f` prints the two parts as one line, or after a `\r` only the second part. It
-    // can also print, from the log file, lines that the rotation then loses, which are in no file.
+    // Not the first and the last line of a file: a rotation cuts a line where its copy ends, and `muxa logs -f` prints the two parts as one line, or after a `\r` only the second part. It can also print, from the log file, lines that the rotation then loses, which are in no file.
     const inFiles = [...kept, file].flatMap((name) =>
       read(name)
         .replaceAll("\r", "")
