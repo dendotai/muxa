@@ -21,9 +21,9 @@ A warning fails lint too (`--error-on-warnings`), because a warning that passes 
 
 `wrapped-comments.mjs` checks the "Line breaks" rule of [`CLAUDE.md`](../../CLAUDE.md) in the comments of each TypeScript, JavaScript and CSS file git tracks or would track. `bun run lint` fails on a comment point wrapped over several lines and names the file and the line; `bun run format:fix` joins it. Biome cannot do it: it leaves the text of a comment alone. Nothing checks Markdown.
 
-- A comment line continues the point above it, unless that line ends a sentence (`.`, `!`, `?`, `:`, `;`, a bracket) or a link, because this repo writes the points of one comment on consecutive lines. So a heading with no full stop is joined to the text under it: end it with a full stop, or put an empty comment line after it.
+- A comment line continues the point above it, unless that line ends a sentence (`.`, `!`, `?`, `:`, `;`, a bracket), a heading between dashes (`// --- setup ---`) or a link, because this repo writes the points of one comment on consecutive lines. So a heading with no full stop is joined to the text under it: end it with a full stop, or put an empty comment line after it.
 - An empty comment line, a list item (`-`, `1.`, or `*` with a space after it) and a JSDoc tag (`@`) start a new point.
-- A directive (`biome-ignore`, `@ts-expect-error`), a line indented past the comment's text, a fenced block, commented-out code and a divider line (`// ----`) stay as written.
+- A directive (`biome-ignore`, `@ts-expect-error`), a line indented past the comment's text, a fenced block, the code of an `@example`, commented-out code and a divider line (`// ----`) stay as written.
 - Files a tool writes keep their comments: `_generated/`, `routeTree.gen.ts` and `.claude/skills/`.
 - A file with a syntax error is skipped, and Biome reports the error.
 

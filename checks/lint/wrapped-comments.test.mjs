@@ -79,6 +79,10 @@ describe("// runs", () => {
     ]);
   });
 
+  test("a heading between dashes stays apart from the text under it", () => {
+    expectUnchanged(["// --- the first run ---", "// It has no session yet."]);
+  });
+
   test("an indented line is kept as written", () => {
     expectUnchanged(["// Usage:", "//", "//   bun x.mjs [--warn]", "//   --warn   exit 0"]);
   });
@@ -136,6 +140,33 @@ describe("/* */ blocks", () => {
       ["/**A note", " *that ends here", " */"],
       ["/**A note that ends here", " */"],
       [2],
+    );
+  });
+
+  test("a divider on the opening line stays apart from the heading under it", () => {
+    expectUnchanged(["/* ======", "   Buttons", "   ====== */", "a { color: red; }"], "a.css");
+  });
+
+  test("the code of an @example stays, and the tag after it is joined again", () => {
+    expectJoined(
+      [
+        "/**",
+        " * @example",
+        " * names.first",
+        " * names.last",
+        " * @returns the names",
+        " * in order",
+        " */",
+      ],
+      [
+        "/**",
+        " * @example",
+        " * names.first",
+        " * names.last",
+        " * @returns the names in order",
+        " */",
+      ],
+      [6],
     );
   });
 

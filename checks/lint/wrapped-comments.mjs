@@ -14,8 +14,8 @@ const DIRECTIVE =
 const POINT_START = /^(-|\* |@|\d+[.)]\s)/;
 // Commented-out code and a divider line (`// ----`) stay as written.
 const CODE_LINE = /^([{}[\]()<]|(const|let|var|import|export|function)\s)/;
-// A line whose text ends a sentence, a code line or a link ends its point, so the next line starts a new one, as the points of one comment in this repo follow each other with no blank line between.
-const POINT_END = /(?:[.!?:;{}()[\]]|https?:\/\/\S*)['"`*_]*$/;
+// A line whose text ends a sentence, a code line, a heading between dashes or a link ends its point, so the next line starts a new one, as the points of one comment in this repo follow each other with no blank line between.
+const POINT_END = /(?:[.!?:;{}()[\]]|--|https?:\/\/\S*)['"`*_]*$/;
 
 // Strings are matched too, so that a `/*` inside one starts no comment.
 const CSS_COMMENT_OR_STRING = /\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g;
@@ -84,11 +84,8 @@ function blockItems(comment, lines, lineOf, starts) {
       const column = comment.start - starts[first] + 2;
       let start = column + (text.slice(column).match(/^\*+/)?.[0].length ?? 0);
       if (text[start] === " ") start++;
-      items.push({
-        line,
-        ...lineItem(text, start, end, ""),
-        kind: text.slice(start, end).trim() ? "start" : "blank",
-      });
+      const item = { line, ...lineItem(text, start, end, "") };
+      items.push(item.kind === "text" ? { ...item, kind: "start" } : item);
       continue;
     }
     const indent = text.match(/^\s*/)[0].length;
@@ -144,6 +141,7 @@ export function joinWrappedComments(text, path) {
   for (const items of groups) {
     let open = null;
     let inFence = false;
+    let inExample = false;
     for (const item of items) {
       const fence = item.content.trimStart().startsWith("```");
       if (fence || inFence) {
@@ -151,7 +149,9 @@ export function joinWrappedComments(text, path) {
         open = null;
         continue;
       }
-      if (item.kind === "start") open = item;
+      if (item.content.startsWith("@")) inExample = item.content.startsWith("@example");
+      if (inExample) open = null;
+      else if (item.kind === "start") open = item;
       else if (item.kind !== "text") open = null;
       else if (!open || POINT_END.test(lines[open.line].slice(0, open.contentEnd))) open = item;
       else {
