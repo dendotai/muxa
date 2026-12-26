@@ -81,7 +81,8 @@ Agents read the docs as Markdown, through fumadocs' `llms()` in `src/lib/agent-f
 - The Limitations page holds each heading of the repo's `docs/limitations.md`, which it includes at build time.
 - The CLI reference names every option of the options table that `@den-ai/muxa/parser` exports, with its details at the anchor its row links to.
 - An unknown path answers 404.
-- A page, an unknown path and a file in `assets/` carry the security headers.
+- A browser keeps a file in `assets/` for a year, and keeps neither a page nor the 404 of a missing file there.
+- A page, an unknown path, `readme-header.svg` and a file in `assets/`, found or missing, carry the security headers.
 
 The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes a path its `paths` list names.
 
@@ -145,12 +146,13 @@ The root `README.md` and the Introduction page open with an animated SVG: a prom
   - Its Cloudflare API token needs permission to claim routes on the `den.ai` zone.
 - Rejected: Next.js, `docs.den.ai`, PR previews.
 
-## HTTPS and Security Headers
+## HTTPS, Security Headers and Cache
 
-`src/worker.ts` runs before each page: it sends plain `http` to the same address on `https`, and adds the security headers to every other answer.
+`src/worker.ts` runs before each page and file: it sends plain `http` to the same address on `https`, and adds the security headers to every other answer.
 
-- Cloudflare serves the hashed files in `assets/` without the Worker (`run_worker_first` in `wrangler.jsonc`), because each request that starts a Worker is billed and a static file is free. `public/_headers` gives them the same headers, and `src/worker.test.ts` keeps the two equal.
-- No other website can show a docs page in a frame. One that needs to is named in `frame-ancestors`, in both files.
+- A browser keeps a file in `assets/` for a year without asking again, because its name holds its hash and a changed file has a new name. It asks for a page again on each visit, so a reader gets a new version at once.
+- The 404 of a missing file in `assets/` is never kept. A `_headers` file cannot tell it from a found file, so these files go through the Worker too (`run_worker_first` in `wrangler.jsonc`). A request that starts a Worker is billed: the plan includes 10 million a month, and one more million costs $0.30.
+- No other website can show a docs page in a frame. One that needs to is named in `frame-ancestors`, in `src/worker.ts`.
 - `Strict-Transport-Security` holds for the whole host `den.ai`, not only for the docs, because a browser stores it per host.
 - `bun run preview` answers on plain `http`, because `dev.host` in `wrangler.jsonc` gives the Worker the host `localhost`.
 

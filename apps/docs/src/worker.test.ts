@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import worker, { SECURITY_HEADERS } from "./worker";
 
@@ -42,8 +40,41 @@ test("an answer whose headers cannot change gets the security headers and keeps 
     expect(response.headers.get(name)).toBe(value);
 });
 
-test("the files that skip the Worker get the same headers", () => {
-  const file = readFileSync(join(import.meta.dirname, "../public/_headers"), "utf8");
-  const lines = Object.entries(SECURITY_HEADERS).map(([name, value]) => `  ${name}: ${value}\n`);
-  expect(file).toBe(`/*\n${lines.join("")}`);
+test.each([
+  { status: 200, cacheControl: "public, max-age=31536000, immutable" },
+  { status: 304, cacheControl: "public, max-age=31536000, immutable" },
+  { status: 404, cacheControl: "no-store" },
+  { status: 500, cacheControl: "public, max-age=0, must-revalidate" },
+])(
+  'a $status under assets/ has the Cache-Control "$cacheControl" and the security headers',
+  async ({ status, cacheControl }) => {
+    const response = await worker.fetch(
+      new Request("https://example.com/muxa/docs/assets/index-Kw1wC4Uz.js"),
+      envWith(
+        new Response(null, {
+          status,
+          headers: { "Cache-Control": "public, max-age=0, must-revalidate" },
+        }),
+      ),
+    );
+
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe(cacheControl);
+    expect(Object.fromEntries(response.headers)).toMatchObject(
+      Object.fromEntries(
+        Object.entries(SECURITY_HEADERS).map(([name, value]) => [name.toLowerCase(), value]),
+      ),
+    );
+  },
+);
+
+test("a page keeps the host's Cache-Control, so a reader gets a new version at once", async () => {
+  const response = await worker.fetch(
+    new Request("https://example.com/muxa/docs/tutorial"),
+    envWith(
+      new Response("page", { headers: { "Cache-Control": "public, max-age=0, must-revalidate" } }),
+    ),
+  );
+
+  expect(response.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
 });
