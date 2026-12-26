@@ -1,7 +1,7 @@
 import { ThemeSwitch as FumadocsThemeSwitch } from "fumadocs-ui/layouts/shared/slots/theme-switch";
 import { HeaderActions } from "fumadocs-ui/layouts/spacious/slots/actions";
 import type { ComponentProps } from "react";
-import { PackageManagerSelect, PackageManagerSwitch } from "@/components/package-manager-switch";
+import { PackageManagerSelect, PackageManagerSwitch } from "@/components/PackageManagerSwitch";
 
 // The top bar of the page on a wide screen: the switch, then the GitHub icon and the site menu.
 export function Actions({ className, ...props }: ComponentProps<"div">) {

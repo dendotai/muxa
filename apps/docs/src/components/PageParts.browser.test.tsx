@@ -2,10 +2,10 @@ import { DocsLayout } from "fumadocs-ui/layouts/spacious";
 import { DocsPage } from "fumadocs-ui/layouts/spacious/page";
 import { beforeEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { Actions, ThemeSwitch } from "./layout-slots";
-import { useMDXComponents as mdxComponents } from "./mdx";
-import { NotFound } from "./not-found";
-import { render, renderInPage } from "./render.fixture";
+import { Actions, ThemeSwitch } from "./LayoutSlots";
+import { useMDXComponents as mdxComponents } from "./Mdx";
+import { NotFound } from "./NotFound";
+import { render, renderInPage } from "./Render.fixture";
 
 const {
   code: Code,

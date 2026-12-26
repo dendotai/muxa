@@ -1,8 +1,8 @@
 import { useLayoutEffect, useState } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "./render.fixture";
-import { SimulatedScreen } from "./simulated-screen";
+import { render } from "./Render.fixture";
+import { SimulatedScreen } from "./SimulatedScreen";
 
 beforeEach(() => page.viewport(1280, 900));
 

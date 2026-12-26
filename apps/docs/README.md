@@ -97,8 +97,8 @@ One switch picks the package manager of every command on the docs, in a code blo
 - Text that differs by more than the command takes a `<PackageManagerTabs>` with one `<Tab>` per manager in the page, as in Install muxa.
 - The Markdown copies have no switch, so they show the npm form.
 
-- On a wide screen the switch sits in the page's top bar, left of the GitHub icon (`Actions` in `src/components/layout-slots.tsx`). On a phone it is a dropdown in the sidebar drawer, beside the light/dark toggle, in the slot Fumadocs draws only there (`ThemeSwitch` in the same file).
-- `src/components/package-manager-tabs.tsx` draws a command block as a Fumadocs tab set with no tab row, and keeps every manager's command in the built page.
+- On a wide screen the switch sits in the page's top bar, left of the GitHub icon (`Actions` in `src/components/LayoutSlots.tsx`). On a phone it is a dropdown in the sidebar drawer, beside the light/dark toggle, in the slot Fumadocs draws only there (`ThemeSwitch` in the same file).
+- `src/components/PackageManagerTabs.tsx` draws a command block as a Fumadocs tab set with no tab row, and keeps every manager's command in the built page.
 - The built page holds Bun picked, and Fumadocs reads the stored pick only once React runs. A script in `<head>` (`src/lib/package-manager.ts`) puts the stored pick on `<html>` before the page paints, and `src/styles/app.css` shows that manager's tab and commands, so a reload never shows Bun first.
 
 ## The Link Check
@@ -110,9 +110,9 @@ The `links` job of the same workflow builds the site and runs lychee on every pa
 The Keys reference shows a simulated muxa screen, so a reader tries each key on the page that lists it. It is a copy of the one on the product page at `den.ai/muxa`, which the den.ai site builds: its rules, its component and its styles. The docs keep their own copy, which runs one fixed command with three processes.
 
 - `src/simulated-screen/` holds the rules as plain TypeScript, with no React and no DOM: the colours and cells of the grid (`styled-text.ts`), the processes and what each prints (`sample-project.ts`), what each key and click does and the frame the screen shows (`screen.ts`), and a store of one screen's state (`store.ts`).
-- `src/components/simulated-screen.tsx` draws a frame, sends keys, clicks, drags and the wheel, and writes the copied text to the clipboard. `src/styles/simulated-screen.css` holds its styles.
+- `src/components/SimulatedScreen.tsx` draws a frame, sends keys, clicks, drags and the wheel, and writes the copied text to the clipboard. `src/styles/simulated-screen.css` holds its styles.
 - The docs draw the screen inside a terminal window of their own, with a title bar, which the den.ai page does not have.
-- The Keys tables have a column In the simulator (`src/components/in-simulator.tsx`): a check mark for a key the simulator has, an empty cell for one it lacks.
+- The Keys tables have a column In the simulator (`src/components/InSimulator.tsx`): a check mark for a key the simulator has, an empty cell for one it lacks.
 - `src/real-muxa/screen.test.ts` starts the muxa that this repo builds in a pseudo-terminal and compares its screen with the simulated one, cell by cell; its first comment lists the parts it compares. A change to muxa's screen fails it until the copy follows.
 
 ## The Page Commands Test
@@ -121,7 +121,7 @@ The Keys reference shows a simulated muxa screen, so a reader tries each key on 
 
 ## The Command Explainer
 
-The CLI reference and the How-to guides show a muxa command that the reader edits, with the tabs it starts and what each word means (`src/components/command-explainer.tsx`).
+The CLI reference and the How-to guides show a muxa command that the reader edits, with the tabs it starts and what each word means (`src/components/CommandExplainer.tsx`).
 
 - `src/command-explainer/explain.ts` reads the command through `parseArguments` of `@den-ai/muxa/parser`, in the browser, so it accepts and rejects what muxa does.
 - `src/command-explainer/figure.ts` lays out the explained words, as the product page at `den.ai/muxa` does.
