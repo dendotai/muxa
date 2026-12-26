@@ -1,6 +1,6 @@
 # muxa Documentation
 
-The documentation site for muxa, built with [Fumadocs](https://fumadocs.dev/) on [TanStack Start](https://tanstack.com/start). Every page and the search index are prerendered to static files, which Cloudflare Workers static assets serve. Bun installs and runs it, as in the rest of the repo.
+The documentation site for muxa, built with [Fumadocs](https://fumadocs.dev/) on [TanStack Start](https://tanstack.com/start). Every page and the search index are prerendered to static files, which a Cloudflare Worker serves from its static assets. Bun installs and runs it, as in the rest of the repo.
 
 ## URLs
 
@@ -16,7 +16,7 @@ bun run preview  # build, then serve dist/client with wrangler dev
 bun run e2e      # build, serve with wrangler dev, and check the site over HTTP and in Chromium
 ```
 
-The unit tests of the app sit beside its files in `src/`. [docs/agents/testing.md](../../docs/agents/testing.md) says how the repo's tests run.
+The unit tests of the app sit beside its files in `src/`; a `*.browser.test.tsx` runs in Chromium. `bun run chromium` downloads the Chromium of both kinds of browser tests. [docs/agents/testing.md](../../docs/agents/testing.md) says how the repo's tests run.
 
 ## Base Path
 
@@ -40,7 +40,7 @@ The docs are served under `/muxa/docs`, set once in `base-path.ts`.
 
 ## Font
 
-The docs use Inter from `@fontsource-variable/inter`, imported in `src/styles/app.css` and set as `--font-sans`, as Stack's web app does with Geist. Fumadocs UI sets no font of its own. The font files are served from the site itself, and the browser fetches only the character sets a page uses.
+The docs use Inter from `@fontsource-variable/inter`, imported in `src/styles/app.css` and set as `--font-sans`, as Stack's web app does with Geist. Fumadocs UI sets no font of its own. The font files are served from the site itself, and the browser fetches only the character sets a page uses. Each page preloads the Latin file, and until it arrives the text shows in Arial with Inter's size, from a `@font-face` in `src/styles/app.css` for each weight the docs use; a new weight gets its own, because text otherwise moves when Inter arrives.
 
 ## Images
 
@@ -81,12 +81,13 @@ Agents read the docs as Markdown, through fumadocs' `llms()` in `src/lib/agent-f
 - The Limitations page holds each heading of the repo's `docs/limitations.md`, which it includes at build time.
 - The CLI reference names every option of the options table that `@den-ai/muxa/parser` exports, with its details at the anchor its row links to.
 - An unknown path answers 404.
+- A page, an unknown path and a file in `assets/` carry the security headers.
 
 The `e2e` workflow (`.github/workflows/e2e.yml`) runs it on each pull request that changes a path its `paths` list names.
 
 ## The Browser Tests
 
-`e2e/browser/*.spec.ts` run in Chromium through Playwright (`playwright.config.ts`): `bun run e2e:browser` downloads Chromium, builds the site, and serves it with `wrangler dev` (`e2e/serve.ts`, which the HTTP test shares). They check that the package-manager switch picks every command, in a code block and in a sentence, on the page, after a reload, on the next page, and from the drawer on a phone, and that a reload shows the stored pick before the page's code runs. The `docs site in Chromium` job of the `e2e` workflow runs them.
+`e2e/browser/*.spec.ts` run in Chromium through Playwright (`playwright.config.ts`): `bun run e2e:browser` downloads Chromium, builds the site, and serves it with `wrangler dev` (`e2e/serve.ts`, which the HTTP test shares). They check that the package-manager switch picks every command, in a code block and in a sentence, on the page, after a reload, on the next page, and from the drawer on a phone, and that a reload shows the stored pick before the page's code runs. On an emulated touch screen they check that the text of the command explainer's field is at least 16px, because Safari on a phone zooms in on a smaller one, and lies on the coloured words. The `docs site in Chromium` job of the `e2e` workflow runs them.
 
 ## The Package-Manager Switch
 
@@ -96,8 +97,8 @@ One switch picks the package manager of every command on the docs, in a code blo
 - Text that differs by more than the command takes a `<PackageManagerTabs>` with one `<Tab>` per manager in the page, as in Install muxa.
 - The Markdown copies have no switch, so they show the npm form.
 
-- On a wide screen the switch sits in the page's top bar, left of the GitHub icon (`Actions` in `src/components/layout-slots.tsx`). On a phone it is a dropdown in the sidebar drawer, beside the light/dark toggle, in the slot Fumadocs draws only there (`ThemeSwitch` in the same file).
-- `src/components/package-manager-tabs.tsx` draws a command block as a Fumadocs tab set with no tab row, and keeps every manager's command in the built page.
+- On a wide screen the switch sits in the page's top bar, left of the GitHub icon (`Actions` in `src/components/LayoutSlots.tsx`). On a phone it is a dropdown in the sidebar drawer, beside the light/dark toggle, in the slot Fumadocs draws only there (`ThemeSwitch` in the same file).
+- `src/components/PackageManagerTabs.tsx` draws a command block as a Fumadocs tab set with no tab row, and keeps every manager's command in the built page.
 - The built page holds Bun picked, and Fumadocs reads the stored pick only once React runs. A script in `<head>` (`src/lib/package-manager.ts`) puts the stored pick on `<html>` before the page paints, and `src/styles/app.css` shows that manager's tab and commands, so a reload never shows Bun first.
 
 ## The Link Check
@@ -109,9 +110,9 @@ The `links` job of the same workflow builds the site and runs lychee on every pa
 The Keys reference shows a simulated muxa screen, so a reader tries each key on the page that lists it. It is a copy of the one on the product page at `den.ai/muxa`, which the den.ai site builds: its rules, its component and its styles. The docs keep their own copy, which runs one fixed command with three processes.
 
 - `src/simulated-screen/` holds the rules as plain TypeScript, with no React and no DOM: the colours and cells of the grid (`styled-text.ts`), the processes and what each prints (`sample-project.ts`), what each key and click does and the frame the screen shows (`screen.ts`), and a store of one screen's state (`store.ts`).
-- `src/components/simulated-screen.tsx` draws a frame, sends keys, clicks, drags and the wheel, and writes the copied text to the clipboard. `src/styles/simulated-screen.css` holds its styles.
+- `src/components/SimulatedScreen.tsx` draws a frame, sends keys, clicks, drags and the wheel, and writes the copied text to the clipboard. `src/styles/simulated-screen.css` holds its styles.
 - The docs draw the screen inside a terminal window of their own, with a title bar, which the den.ai page does not have.
-- The Keys tables have a column In the simulator (`src/components/in-simulator.tsx`): a check mark for a key the simulator has, an empty cell for one it lacks.
+- The Keys tables have a column In the simulator (`src/components/InSimulator.tsx`): a check mark for a key the simulator has, an empty cell for one it lacks.
 - `src/real-muxa/screen.test.ts` starts the muxa that this repo builds in a pseudo-terminal and compares its screen with the simulated one, cell by cell; its first comment lists the parts it compares. A change to muxa's screen fails it until the copy follows.
 
 ## The Page Commands Test
@@ -120,7 +121,7 @@ The Keys reference shows a simulated muxa screen, so a reader tries each key on 
 
 ## The Command Explainer
 
-The CLI reference and the How-to guides show a muxa command that the reader edits, with the tabs it starts and what each word means (`src/components/command-explainer.tsx`).
+The CLI reference and the How-to guides show a muxa command that the reader edits, with the tabs it starts and what each word means (`src/components/CommandExplainer.tsx`).
 
 - `src/command-explainer/explain.ts` reads the command through `parseArguments` of `@den-ai/muxa/parser`, in the browser, so it accepts and rejects what muxa does.
 - `src/command-explainer/figure.ts` lays out the explained words, as the product page at `den.ai/muxa` does.
@@ -143,6 +144,15 @@ The root `README.md` and the Introduction page open with an animated SVG: a prom
   - The `deploy-docs` workflow (`.github/workflows/deploy-docs.yml`) builds the site on each pull request into `dev` or `main` that changes a path its `paths` list names, and deploys on such a push to `main` or a manual run on `main`.
   - Its Cloudflare API token needs permission to claim routes on the `den.ai` zone.
 - Rejected: Next.js, `docs.den.ai`, PR previews.
+
+## HTTPS and Security Headers
+
+`src/worker.ts` runs before each page: it sends plain `http` to the same address on `https`, and adds the security headers to every other answer.
+
+- Cloudflare serves the hashed files in `assets/` without the Worker (`run_worker_first` in `wrangler.jsonc`), because each request that starts a Worker is billed and a static file is free. `public/_headers` gives them the same headers, and `src/worker.test.ts` keeps the two equal.
+- No other website can show a docs page in a frame. One that needs to is named in `frame-ancestors`, in both files.
+- `Strict-Transport-Security` holds for the whole host `den.ai`, not only for the docs, because a browser stores it per host.
+- `bun run preview` answers on plain `http`, because `dev.host` in `wrangler.jsonc` gives the Worker the host `localhost`.
 
 ## Adding Documentation
 

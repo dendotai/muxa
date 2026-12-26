@@ -3,9 +3,7 @@ import type { ControlRunner } from "@/processes";
 import type { ControlVerb, RunnerProcess, RunnerWatchHandlers } from "@/runner";
 
 /**
- * A runner whose `watch` sends the task changes a test gives, which records the commands it gets,
- * and which counts its stops. Its `processes` are the last ones sent, and a stop with a wait ends
- * as `stopOutcome` says.
+ * A runner whose `watch` sends the task changes a test gives, which records the commands it gets, and which counts its stops. Its `processes` are the last ones sent, and a stop with a wait ends as `stopOutcome` says.
  */
 export interface FakeRunner extends MuxadRunner, ControlRunner {
   stops: number;

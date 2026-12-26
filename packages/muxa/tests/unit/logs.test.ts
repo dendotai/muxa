@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { recordedContext } from "@tests/helpers/command-context";
 import { deleteCreatedDirs } from "@tests/helpers/fixture-helpers";
-import { NEXT_LOOK_MS, project, START_1, START_2 } from "@tests/helpers/logs-follow";
+import { NEXT_LOOK_MS, project, rotate, START_1, START_2 } from "@tests/helpers/logs-follow";
 import { waitUntil } from "@tests/helpers/wait-until";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type LogOutput, printLog, UNFINISHED_LINE_MS } from "@/logs";
@@ -172,6 +172,55 @@ describe("muxa logs -f", () => {
     run.append("\r20%\r\n");
     await run.printed(`${START_1}Overwrite? yes\n10%\n20%\n`);
     expect(await run.stop()).toBe(0);
+  });
+
+  it("shows nothing for a line that holds only codes of a terminal", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    const run = follow(`${START_1}\x1b[?25l`);
+    await run.printed(START_1);
+    vi.setSystemTime(Date.now() + UNFINISHED_LINE_MS);
+    await sleep(NEXT_LOOK_MS);
+    expect(run.text()).toBe(START_1);
+    expect(await run.stop()).toBe(0);
+  });
+
+  it("says how much output it dropped while the reader stopped", async () => {
+    const { cwd, log, append } = project(
+      { "web.log": START_1 },
+      { logs: { maxSizePerProcess: "1KB" } },
+    );
+    const context = recordedContext(cwd);
+    const out = reader();
+    let isStopped = false;
+    let goOn = () => {};
+    const readsOn = new Promise<void>((resolve) => {
+      goOn = resolve;
+    });
+    const stdout: LogOutput = {
+      ...out.stdout,
+      async write(text) {
+        isStopped = true;
+        await readsOn;
+        await out.stdout.write(text);
+      },
+    };
+    const done = printLog({ ...context, stdout }, "web", true);
+    await waitUntil(() => isStopped, "the reader stopped");
+
+    // The limit always keeps the last rotated file
+    for (const [dropped, digit] of ["1", "2", "3"].entries()) {
+      append(`${digit.repeat(1023)}\n`);
+      await rotate(log);
+      await sleep(NEXT_LOOK_MS);
+      await waitUntil(() => context.lines.length === dropped, `it dropped ${dropped}`);
+    }
+    expect(context.lines).toEqual(
+      Array(2).fill("error: muxa: 1.0 KB of web's output was lost while the reader stopped"),
+    );
+    goOn();
+    await waitUntil(() => out.text() === `${START_1}${"3".repeat(1023)}\n`, "it printed the last");
+    out.close();
+    expect(await done).toBe(0);
   });
 
   it("goes on at the start of another run", async () => {

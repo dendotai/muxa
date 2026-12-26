@@ -25,8 +25,7 @@ export interface ExplainedWord extends TypedWord {
   meaning: string;
   kind: WordKind;
   /**
-   * The words of one process share it, and so do the words of one `-k`, `--dep` or `--ready`,
-   * counted from 0 in the command's order; `muxa` has none
+   * The words of one process share it, and so do the words of one `-k`, `--dep` or `--ready`, counted from 0 in the command's order; `muxa` has none
    */
   group?: number;
 }
@@ -45,8 +44,7 @@ const optionOf = (word: string) =>
   OPTIONS.find((option) => option.long === word || option.short === word);
 
 /**
- * What a flag does, in the product page's short words: a figure line holds one, and the text of
- * `muxa --help` is too long for it. A flag the product page does not explain keeps its help text.
+ * What a flag does, in the product page's short words: a figure line holds one, and the text of `muxa --help` is too long for it. A flag the product page does not explain keeps its help text.
  */
 const FLAG_TEXTS: Partial<Record<MuxaOption["long"], string>> = {
   "--command": "Runs any command",
@@ -72,8 +70,7 @@ const VERB_TEXTS: Record<Verb, string> = {
 const wordCount = (text: string) => shellWords(text).length;
 
 /**
- * Where each word of `shellWords` is in the text. A character between two words is one after
- * which a new word could start, so the answer follows muxa's own rule for quotes and backslashes.
+ * Where each word of `shellWords` is in the text. A character between two words is one after which a new word could start, so the answer follows muxa's own rule for quotes and backslashes.
  */
 export function typedWords(text: string): TypedWord[] {
   const ranges: { start: number; end: number }[] = [];
@@ -86,7 +83,7 @@ export function typedWords(text: string): TypedWord[] {
   }
   const words = shellWords(text);
   return ranges.map(({ start, end }, i) => ({
-    text: words[i] ?? "",
+    text: words[i] as string,
     typed: text.slice(start, end),
     start,
   }));
@@ -107,10 +104,10 @@ export function explain(command: string): Explanation {
   try {
     parsed = parseArguments(args);
   } catch (thrown) {
-    return error(thrown instanceof Error ? thrown.message : String(thrown));
+    return error((thrown as Error).message);
   }
   const placed = (meanings: Meaning[]): ExplainedWord[] =>
-    typed.map((word, i) => ({ ...word, ...(meanings[i] ?? { meaning: "", kind: "run" }) }));
+    typed.map((word, i) => ({ ...word, ...(meanings[i] as Meaning) }));
 
   if (parsed.kind === "start") {
     // muxa checks the `--dep` names after its parser, before anything starts
@@ -152,9 +149,7 @@ export function explain(command: string): Explanation {
 }
 
 /**
- * The meanings of the words of a start, read beside the parser's processes: the parser accepted
- * the words, so each process option is followed by the parts that process holds, in the order the
- * parser read them
+ * The meanings of the words of a start, read beside the parser's processes: the parser accepted the words, so each process option is followed by the parts that process holds, in the order the parser read them
  */
 function startMeanings(args: string[], commands: ParsedCommand[]): Meaning[] {
   const meanings: Meaning[] = [];
@@ -163,7 +158,13 @@ function startMeanings(args: string[], commands: ParsedCommand[]): Meaning[] {
   const take = (meaning: string, kind: WordKind) => meanings.push({ meaning, kind, group });
 
   while (meanings.length < args.length) {
-    const option = optionOf(args[meanings.length] ?? "");
+    const word = args[meanings.length] as string;
+    // muxa ignores an empty word
+    if (word === "") {
+      take("", "run");
+      continue;
+    }
+    const option = optionOf(word);
     group++;
     if (option?.long === "--kill-others" || option?.long === "--dry-run") {
       take(flagText(option), "flag");
@@ -172,12 +173,11 @@ function startMeanings(args: string[], commands: ParsedCommand[]): Meaning[] {
       take("The tab it waits for", "tab-name");
     } else if (option?.long === "--ready") {
       take(flagText(option), "flag");
-      const check = commands[process]?.ready;
-      take(check ? readyMeaning(check) : "", "run");
+      const { ready } = commands[process] as ParsedCommand;
+      take(readyMeaning(ready as ReadyCheck), "run");
     } else {
       process++;
-      const parsed = commands[process];
-      if (!parsed) break;
+      const parsed = commands[process] as ParsedCommand;
       if (option) {
         take(flagText(option), "flag");
         for (const [meaning, kind] of partMeanings(parsed)) take(meaning, kind);

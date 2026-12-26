@@ -7,9 +7,7 @@ import { type AttachResult, dirRunners, type Runner } from "./runner";
 import { formatError, type Output, shellExitCode } from "./utils";
 
 /**
- * `muxa` with no arguments: open the screen of the processes that run in the directory, and return
- * muxa's exit code, or undefined where it has no screen to open: no process is there, no terminal, or
- * muxa runs inside its own screen
+ * `muxa` with no arguments: open the screen of the processes that run in the directory, and return muxa's exit code, or undefined where it has no screen to open: no process is there, no terminal, or muxa runs inside its own screen
  */
 export async function openRunningScreen({
   cwd,
@@ -25,8 +23,7 @@ export async function openRunningScreen({
 }
 
 /**
- * Open the screen of a runner, print what there is to report once it closes, and return muxa's exit
- * code. `muxad` has the record of this screen, or is undefined in test mode.
+ * Open the screen of a runner, print what there is to report once it closes, and return muxa's exit code. `muxad` has the record of this screen, or is undefined in test mode.
  */
 export async function showScreen(
   runner: Runner,

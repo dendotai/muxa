@@ -1,13 +1,5 @@
 import { spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -53,7 +45,7 @@ function check({
   tree = files,
   list = pins,
   packageFiles = found,
-  reportFile = report(packageFiles),
+  reportText = JSON.stringify(report(packageFiles)),
   folder = "",
 } = {}) {
   const repo = mkdtempSync(join(tmpdir(), "check-renovate-test-"));
@@ -64,16 +56,14 @@ function check({
   }
   mkdirSync(join(dir, "maintenance/updates"), { recursive: true });
   writeFileSync(join(dir, "maintenance/updates/renovate-pins.json"), JSON.stringify(list));
-  for (const script of ["check-renovate.mjs", "renovate-report.mjs"])
-    copyFileSync(join(import.meta.dirname, script), join(dir, "maintenance/updates", script));
   spawnSync("git", ["init", "-q"], { cwd: repo });
   spawnSync("git", ["add", "."], { cwd: repo });
   const reportPath = join(dir, "renovate-report.json");
-  if (reportFile) writeFileSync(reportPath, JSON.stringify(reportFile));
+  if (reportText) writeFileSync(reportPath, reportText);
   const unlistedPath = join(dir, "unlisted-pins.json");
   const run = spawnSync(
-    "bun",
-    ["maintenance/updates/check-renovate.mjs", reportPath, unlistedPath],
+    process.execPath,
+    [join(import.meta.dirname, "check-renovate.mjs"), reportPath, unlistedPath],
     {
       cwd: dir,
       encoding: "utf8",
@@ -103,6 +93,24 @@ describe("check-renovate", () => {
     });
   });
 
+  test("fails when Renovate lost one of two listed pins with one name in one file", () => {
+    const result = check({ list: [...pins, pins[1]] });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      "did not find semantic-release in .github/workflows/deploy.yml",
+    );
+  });
+
+  test("passes, and writes the pin for the PR, when Renovate found a second pin with a listed name in the same file", () => {
+    const deps = [{ depName: "semantic-release" }, { depName: "semantic-release" }];
+    const regex = [found.regex[0], { ...found.regex[1], deps }];
+    expect(check({ packageFiles: { ...found, regex } })).toEqual({
+      status: 0,
+      output: "",
+      unlisted: [pins[1]],
+    });
+  });
+
   test("fails, naming the file, when Renovate skipped a package.json or a workflow", () => {
     const result = check({
       packageFiles: { ...found, bun: found.bun.slice(0, 1), "github-actions": [] },
@@ -110,6 +118,16 @@ describe("check-renovate", () => {
     expect(result.status).toBe(1);
     expect(result.output).toContain("packages/api/package.json");
     expect(result.output).toContain(".github/workflows/deploy.yml");
+  });
+
+  test("fails, naming every pin and workflow, when the report lacks the managers that read them", () => {
+    const result = check({ packageFiles: { bun: found.bun } });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("did not find convex-local-backend in packages/api/e2e");
+    expect(result.output).toContain(
+      "did not find semantic-release in .github/workflows/deploy.yml",
+    );
+    expect(result.output).toContain("github-actions manager skipped .github/workflows/deploy.yml");
   });
 
   test("passes when the only files Renovate skipped hold nothing for it to update", () => {
@@ -138,9 +156,30 @@ describe("check-renovate", () => {
   });
 
   test("fails, naming the path, when the report file is missing", () => {
-    const result = check({ reportFile: null });
+    const result = check({ reportText: null });
     expect(result.status).toBe(1);
     expect(result.output).toContain("renovate-report.json");
+  });
+
+  test("fails with its own message when the report is not an object", () => {
+    const result = check({ reportText: "null" });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("has no packageFiles; its shape changed.");
+    expect(result.output).not.toContain("TypeError");
+  });
+
+  test("passes over a file the report lists with no dependencies", () => {
+    const regex = [...found.regex, { packageFile: "tools.toml" }];
+    expect(check({ packageFiles: { ...found, regex } })).toEqual({
+      status: 0,
+      output: "",
+      unlisted: null,
+    });
+  });
+
+  test("passes when Renovate leaves out a package.json with an empty dependency list", () => {
+    const tree = { ...files, "packages/empty/package.json": JSON.stringify({ dependencies: {} }) };
+    expect(check({ tree })).toEqual({ status: 0, output: "", unlisted: null });
   });
 });
 
@@ -151,14 +190,14 @@ test("renovate-pins.json lists every place the regex rules in renovate.json matc
   const tracked = spawnSync("git", ["ls-files"], { cwd: root, encoding: "utf8" })
     .stdout.split("\n")
     .filter(Boolean);
-  const matched = new Set();
+  const matched = [];
   for (const rule of customManagers.filter((m) => m.customType === "regex")) {
     const patterns = rule.managerFilePatterns.map((p) => new RegExp(p.slice(1, -1)));
     for (const file of tracked.filter((f) => patterns.some((p) => p.test(f)))) {
       const content = readFileSync(join(root, file), "utf8");
       for (const s of rule.matchStrings) {
         for (const match of content.matchAll(new RegExp(s, "g"))) {
-          matched.add(`${match.groups.depName ?? rule.depNameTemplate} in ${file}`);
+          matched.push(`${match.groups.depName ?? rule.depNameTemplate} in ${file}`);
         }
       }
     }
@@ -166,5 +205,5 @@ test("renovate-pins.json lists every place the regex rules in renovate.json matc
   const listed = JSON.parse(
     readFileSync(join(root, "maintenance/updates/renovate-pins.json"), "utf8"),
   );
-  expect([...matched].sort()).toEqual(listed.map((p) => `${p.depName} in ${p.file}`).sort());
+  expect(matched.sort()).toEqual(listed.map((p) => `${p.depName} in ${p.file}`).sort());
 });

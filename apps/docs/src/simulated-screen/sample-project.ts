@@ -110,14 +110,12 @@ export function startLines(process: SampleProcess, databaseUp: boolean): Row[] {
   }
 }
 
-const statusColor = (status: number) => (status < 400 ? colors.statusUp : colors.failed);
-
-/** The line the api prints for a request it answered. */
+/** The line the api prints for a request it answered, with no error among them. */
 function requestLine(method: string, path: string, status: number): Row {
   return [
     { text: `${method} `, color: colors.dim },
     { text: `${path} ` },
-    { text: String(status), color: statusColor(status) },
+    { text: String(status), color: colors.statusUp },
   ];
 }
 

@@ -19,6 +19,23 @@ describe("convertScript", () => {
     expect(convert("vite")).toBeUndefined();
     expect(convert("tsc && vite build")).toBeUndefined();
     expect(convert("muxa 'npm run web' 'npm run api'")).toBeUndefined();
+    expect(convert("")).toBeUndefined();
+  });
+
+  it.each([
+    "concurrently 'a b",
+    'concurrently "a b',
+    "concurrently $(cat list)",
+    "concurrently `x`",
+  ])("leaves a script whose words only the shell knows: %s", (script) => {
+    expect(convert(script)).toBeUndefined();
+  });
+
+  it.each([
+    [String.raw`concurrently "echo \"hi\"" "a\b"`, String.raw`muxa 'echo "hi"' 'a\b'`],
+    ["concurrently npm\\ test b\\", "muxa 'npm test' b"],
+  ])("reads the backslashes of %s as the shell does", (script, command) => {
+    expect(convert(script)).toEqual({ command, patterns: [] });
   });
 
   describe("concurrently", () => {
@@ -53,6 +70,21 @@ describe("convertScript", () => {
       expect(convert(`concurrently --name-separator "|" -n "a|b" x y`)).toEqual(expected);
     });
 
+    it("splits -n names on a comma when --name-separator has no value", () => {
+      expect(convert("concurrently -n a,b x y --name-separator")).toEqual({
+        command: "muxa -c x a -c y b",
+        patterns: [],
+      });
+    });
+
+    it("gives no name to a script that a pattern matches with an empty part", () => {
+      const scripts = { dev: "vite", "dev:api": "node ." };
+      expect(convertScript("concurrently 'npm:dev*'", { ...ctx, scripts })).toEqual({
+        command: "muxa -c 'npm run dev' -c 'npm run dev:api' :api",
+        patterns: [{ pattern: "npm:dev*", scripts: ["dev", "dev:api"] }],
+      });
+    });
+
     it("puts -c before a first command that is a reserved word", () => {
       expect(convert("concurrently stop serve")).toEqual({
         command: "muxa -c stop -c serve",
@@ -66,7 +98,7 @@ describe("convertScript", () => {
 
     it("drops the options that only change how output looks", () => {
       expect(
-        convert("concurrently -c blue,green -p name --raw -t HH:mm 'npm run a' 'npm run b'"),
+        convert("concurrently -c blue,green -p name -r -t HH:mm 'npm run a' 'npm run b'"),
       ).toEqual({ command: "muxa 'npm run a' 'npm run b'", patterns: [] });
     });
 
@@ -208,10 +240,32 @@ describe("convertScript", () => {
       expect(convert("npm-run-all lint dev:web")).toEqual(skip);
       expect(convert("npm-run-all lint -p dev:web dev:api")).toEqual(skip);
       expect(convert("npm-run-all -p dev:web -p lint")).toEqual(skip);
+      for (const option of ["-s", "--sequential", "--serial"]) {
+        expect(convert(`npm-run-all -p dev:web ${option} lint`)).toEqual(skip);
+      }
+    });
+
+    it("skips an option it does not know, and -p on run-p, which has none", () => {
+      expect(convert("npm-run-all --max-parallel=2 -p dev:web lint")).toEqual({
+        skip: "migrate does not know the npm-run-all option --max-parallel=2",
+      });
+      expect(convert("run-p -p dev:web lint")).toEqual({
+        skip: "migrate does not know the run-p option -p",
+      });
+    });
+
+    it("skips a script that gets arguments", () => {
+      expect(convert('run-p "lint -- --fix" dev:web')).toEqual({
+        skip: "it uses shell syntax that migrate does not convert",
+      });
+    });
+
+    it("skips a pattern that matches no script", () => {
+      expect(convert("run-p 'test:*' lint")).toEqual({ skip: "test:* matches no script" });
     });
 
     it("skips --race and --bail", () => {
-      for (const option of ["--race", "--bail"]) {
+      for (const option of ["-r", "--race", "--bail"]) {
         expect(convert(`run-p ${option} dev:web lint`)).toEqual({
           skip: `${option} decides by how a process exits, and muxa -k stops the other processes on any exit`,
         });

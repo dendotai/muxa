@@ -85,6 +85,17 @@ describe("with -k", () => {
     expect(runner.stops).toBe(1);
   });
 
+  it("stops nothing while the file that says -k is on is broken", () => {
+    startMuxad(root, { endedBefore: [], runnerRuns: false });
+    fs.writeFileSync(path.join(root, "kill-others.json"), '{ "endedBefore"');
+    const runner = fakeRunner();
+    runMuxad(root, runner);
+
+    runner.send(exited("web", 1));
+    vi.advanceTimersByTime(2000);
+    expect(runner.stops).toBe(0);
+  });
+
   it("reports why muxad cannot watch the processes", () => {
     const start = startMuxad(root, { endedBefore: [], runnerRuns: false });
     const runner = fakeRunner();
@@ -191,6 +202,22 @@ describe("the log size limits", () => {
     expect(fs.statSync(`${web}.1`).size).toBe(ROTATION_SIZE);
   });
 
+  it.each(["{ broken", "{}"])(
+    "limits the log files of a start beside a muxad.json of an earlier one that holds %s",
+    (earlier) => {
+      fs.mkdirSync(root, { recursive: true });
+      fs.writeFileSync(path.join(root, "muxad.json"), earlier);
+      const web = logFile("web");
+      startMuxad(root, { config: config([web]), runnerRuns: true });
+      runMuxad(root, fakeRunner());
+
+      fs.writeFileSync(web, "x".repeat(ROTATION_SIZE));
+      vi.advanceTimersByTime(1000);
+
+      expect(fs.statSync(`${web}.1`).size).toBe(ROTATION_SIZE);
+    },
+  );
+
   it("drops the log files of the earlier starts when the runner does not run", () => {
     const web = logFile("web");
     startMuxad(root, { config: config([web]), runnerRuns: false });
@@ -237,7 +264,7 @@ describe("the screen check", () => {
   });
 
   it("stops nothing in a runner that no screen opened", () => {
-    startMuxad(root, { runnerRuns: false });
+    startMuxad(root, { runnerRuns: false }).closeScreen();
     const runner = fakeRunner();
     runMuxad(root, runner);
 

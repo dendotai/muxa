@@ -8,10 +8,14 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { installedKey, namesInKey, parseLock } from "./bun-lock.mjs";
 import { fail, readPackageFiles } from "./renovate-report.mjs";
 
 // GitHub writes a scoped npm name with `%40` in its own package URLs.
 const npmUrl = (name, version) => `pkg:npm/${name.replace(/^@/, "%40")}@${version}`;
+
+// The package.json fields whose packages the app itself can load; Renovate names each pin's field in its depType.
+const runtimeFields = ["dependencies", "optionalDependencies", "peerDependencies"];
 
 // A pin GitHub keeps no advisories for gets no package URL; its reason is in maintenance/updates/README.md, "Version pins with no advisory source". A pin with no version of its own (`node-version-file`) is sent where its version is, and a workspace package is the repo's own code.
 const leftOut = (dep) =>
@@ -23,13 +27,17 @@ const leftOut = (dep) =>
   dep.datasource === "node-version" ||
   (dep.datasource === "github-releases" && dep.packageName === "actions/node-versions");
 
-/** @returns {{ url: string, scope: "development" } | undefined} */
+/** @returns {{ url: string, scope: "runtime" | "development" } | undefined} */
 const packageOf = (dep) => {
+  const name = dep.packageName ?? dep.depName;
   if (dep.datasource === "npm")
-    return { url: npmUrl(dep.packageName ?? dep.depName, dep.currentValue), scope: "development" };
+    return {
+      url: npmUrl(name, dep.currentValue),
+      scope: runtimeFields.includes(dep.depType) ? "runtime" : "development",
+    };
   if (dep.datasource === "github-tags" && dep.depType === "action")
     return {
-      url: `pkg:githubactions/${dep.packageName}@${dep.currentValue.replace(/^v/, "")}`,
+      url: `pkg:githubactions/${name}@${dep.currentValue.replace(/^v/, "")}`,
       scope: "development",
     };
   // lychee is a Rust crate, and GitHub keeps its Rust advisories by crate name.
@@ -37,9 +45,31 @@ const packageOf = (dep) => {
     return { url: `pkg:cargo/lychee@${dep.currentValue}`, scope: "development" };
 };
 
-/** @returns {string[]} the package URLs of every registry package in the lockfile */
-const lockedPackages = (lockText) =>
-  Object.values(Bun.JSONC.parse(lockText).packages ?? {}).flatMap(([id]) => {
+/** @returns {Set<string>} the bun.lock keys that a path from a workspace's runtime fields reaches */
+const runtimeKeys = ({ workspaces = {}, packages }) => {
+  const workspaceNamed = Object.fromEntries(Object.values(workspaces).map((ws) => [ws.name, ws]));
+  const reached = new Set();
+  const visit = (path, { optionalPeers = [], ...fields }) => {
+    for (const name of runtimeFields.flatMap((field) => Object.keys(fields[field] ?? {}))) {
+      if (optionalPeers.includes(name)) continue;
+      const key = installedKey(packages, path, name);
+      if (!key || reached.has(key)) continue;
+      reached.add(key);
+      const [id, , info] = packages[key];
+      if (id.includes("@workspace:")) visit([name], workspaceNamed[name]);
+      else visit(namesInKey(key), info);
+    }
+  };
+  for (const [folder, workspace] of Object.entries(workspaces))
+    visit(folder === "" ? [] : [workspace.name], workspace);
+  return reached;
+};
+
+/** @returns {[string, "runtime" | "development"][]} the package URL and the scope of every registry package in the lockfile */
+const lockedPackages = (lockText) => {
+  const lock = parseLock(lockText);
+  const runtime = runtimeKeys(lock);
+  return Object.entries(lock.packages).flatMap(([key, [id]]) => {
     const at = id.lastIndexOf("@");
     const name = id.slice(0, at);
     const version = id.slice(at + 1);
@@ -48,8 +78,9 @@ const lockedPackages = (lockText) =>
       throw new Error(
         `bun.lock holds ${id}, which is not a registry version; build-dependency-snapshot.mjs has no package URL for it.`,
       );
-    return [npmUrl(name, version)];
+    return [[npmUrl(name, version), runtime.has(key) ? "runtime" : "development"]];
   });
+};
 
 /** @param readLock reads a bun.lock by its path from the repo root, undefined when there is none */
 export const buildManifests = (packageFiles, readLock) => {
@@ -71,8 +102,11 @@ export const buildManifests = (packageFiles, readLock) => {
       }
       const lockText =
         manager === "bun" ? readLock(join(dirname(packageFile), "bun.lock")) : undefined;
-      for (const url of lockText ? lockedPackages(lockText) : [])
-        resolved[url] ??= { package_url: url, relationship: "indirect", scope: "development" };
+      for (const [url, scope] of lockText ? lockedPackages(lockText) : []) {
+        resolved[url] ??= { package_url: url, relationship: "indirect", scope };
+        // One version can stand in bun.lock at two places, and one of them is enough for the app to load it.
+        if (scope === "runtime") resolved[url].scope = scope;
+      }
       if (Object.keys(resolved).length)
         manifests[packageFile] = {
           name: packageFile,

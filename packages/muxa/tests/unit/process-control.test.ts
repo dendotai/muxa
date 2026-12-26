@@ -41,6 +41,12 @@ describe("findControlTarget", () => {
     );
   });
 
+  it("names no process when the runner of the directory does not run", () => {
+    expect(() => findControlTarget(dirRunning(), scriptedDekit(), "web")).toThrow(
+      /^No muxa in this directory runs 'web'\. Start it with muxa first\.$/,
+    );
+  });
+
   it("stops on a name that two runners of the directory have", () => {
     const dekit = scriptedDekit({ read: () => lsJson(web()) });
     expect(() => findControlTarget(dirRunning("first", "second"), dekit, "web")).toThrow(
@@ -170,6 +176,51 @@ describe("controlAndWait", () => {
     expect(runner.closed).toBe(true);
   });
 
+  it("start: fails at the limit for a process that dekit never starts, with no dependency to name", async () => {
+    const { runner, waiting, settled } = waitFor("start", "api", { limitMs: 50 });
+    runner.send(runnerProcess("api", "idle", { live: true }));
+    await sleep(80);
+    expect(waiting).toEqual([]);
+    expect(await settled()).toEqual(new Error("'api' did not start within 0.05 s."));
+  });
+
+  it("start: waits on when the runner loses the process after the command", async () => {
+    const { runner, settled } = waitFor("start", "api");
+    runner.send(runnerProcess("api", "exited"));
+    runner.send(runnerProcess("web", "ready"));
+    expect(await settled()).toBe("pending");
+    runner.send(runnerProcess("api", "running"));
+    expect(await settled()).toBe("done");
+  });
+
+  it("start: ends once, whatever the runner sends after", async () => {
+    const { runner, settled } = waitFor("start", "api");
+    runner.send(runnerProcess("api", "ready"));
+    expect(runner.closed).toBe(true);
+    runner.closed = false;
+    runner.refuse("dekit version");
+    expect(runner.closed).toBe(false);
+    expect(await settled()).toBe("done");
+  });
+
+  it("start: closes a watch whose first event, sent as it opens, ends the wait", async () => {
+    const runner = fakeRunner();
+    let closes = 0;
+    await controlAndWait(
+      {
+        ...runner,
+        watch({ onChange }) {
+          onChange([runnerProcess("api", "ready")]);
+          return () => closes++;
+        },
+      },
+      "start",
+      "api",
+      { name: "api", limitMs: 5000, onWaiting: () => {} },
+    );
+    expect(closes).toBe(1);
+  });
+
   it("stop: ends once dekit's wait ends with the process down", async () => {
     const { runner, settled } = waitFor("stop", "api");
     expect(await settled()).toBe("done");
@@ -180,6 +231,14 @@ describe("controlAndWait", () => {
     const running = [runnerProcess("db", "ready"), runnerProcess("api", "ready", { deps: ["db"] })];
     const { settled } = waitFor("stop", "db", { stopOutcome: "needed", running });
     expect(await settled()).toEqual(new Error("'db' started again, because 'api' needs it."));
+  });
+
+  it.each([
+    ["the runner is gone", undefined],
+    ["the process that needed it is gone", [runnerProcess("db", "ready")]],
+  ])("stop: names no other process when %s", async (_, running) => {
+    const { settled } = waitFor("stop", "db", { stopOutcome: "needed", running });
+    expect(await settled()).toEqual(new Error("'db' started again."));
   });
 
   it("stop: fails at the limit", async () => {

@@ -23,8 +23,7 @@ export function project(files: Record<string, string>, settings?: object) {
 }
 
 /**
- * As muxa rotates a log file, with this output of the process added during the copy, and `lost`
- * added after it, which the rotation loses
+ * As muxa rotates a log file, with this output of the process added during the copy, and `lost` added after it, which the rotation loses
  */
 export async function rotate(
   log: string,

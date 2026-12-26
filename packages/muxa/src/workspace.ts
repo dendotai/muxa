@@ -168,10 +168,7 @@ export const NO_WORKSPACE_CONFIG_ERROR =
   "Please ensure you're in a monorepo root with workspaces configured";
 
 /**
- * The command and Package directory of each command, in its order. Before any of them, throws
- * the Deno-missing error when one runs a script, then the error for a missing workspace config when
- * one needs it (`-s .` runs a root script, which needs none). Then throws, for each command in turn,
- * the error for an unknown Package and for a missing script or Deno task.
+ * The command and Package directory of each command, in its order. Before any of them, throws the Deno-missing error when one runs a script, then the error for a missing workspace config when one needs it (`-s .` runs a root script, which needs none). Then throws, for each command in turn, the error for an unknown Package and for a missing script or Deno task.
  */
 export function packageCommands(
   workspace: WorkspaceConfig,
@@ -206,9 +203,7 @@ export function startWarning(
 }
 
 /**
- * The scripts of the root `package.json`, and the manager whose run command a script that muxa
- * migrate writes uses: the named one even when it is not in PATH, because the script runs on other
- * machines, or npm when none is named
+ * The scripts of the root `package.json`, and the manager whose run command a script that muxa migrate writes uses: the named one even when it is not in PATH, because the script runs on other machines, or npm when none is named
  */
 export function rootScripts(workspace: WorkspaceConfig): {
   scripts: Record<string, string>;
@@ -346,6 +341,7 @@ function parsePnpmWorkspace(filePath: string): string[] {
  * @returns Map with multiple keys per package for flexible access (by name, path, or directory name if unambiguous)
  *
  * @example
+ * ```ts
  * // Given structure:
  * // packages/core/package.json (name: "@org/core")
  * // packages/utils/package.json (name: "@org/utils")
@@ -360,6 +356,7 @@ function parsePnpmWorkspace(filePath: string): string[] {
  * // "./packages/utils" → WorkspaceInfo
  * // "core" → WorkspaceInfo (only if no other package has dirName "core")
  * // "utils" → WorkspaceInfo (only if no other package has dirName "utils")
+ * ```
  */
 function collectPackages(
   root: string,
@@ -387,8 +384,7 @@ function collectPackages(
       .globSync(globs, { cwd: root, exclude: ["**/node_modules", "**/node_modules/**"] })
       .map((p) => path.normalize(p));
   const dirs = new Set(glob(patterns.filter((p) => !p.startsWith("!"))));
-  // A `!` pattern removes the directories it matches, not the packages inside them, as npm and pnpm do,
-  // wherever it stands (docs/limitations.md)
+  // A `!` pattern removes the directories it matches, not the packages inside them, as npm and pnpm do, wherever it stands (docs/limitations.md)
   const negated = patterns.filter((p) => p.startsWith("!")).map((p) => p.slice(1));
   for (const dir of glob(negated)) dirs.delete(dir);
   // The root is listed on its own, after the workspace's packages
@@ -412,21 +408,15 @@ function collectPackages(
   }
 
   const names = new Set(allPackageInfos.map((info) => info.name));
-  for (const [dirName, infos] of dirNameConflicts.entries()) {
-    if (infos.length === 1 && !names.has(dirName)) {
-      const info = infos[0];
-      if (info) {
-        packages.set(dirName, info);
-      }
-    }
+  for (const [dirName, [info, ...others]] of dirNameConflicts) {
+    if (info && others.length === 0 && !names.has(dirName)) packages.set(dirName, info);
   }
 
   return packages;
 }
 
 /**
- * The manager the directory names, in this order: a lockfile, a Deno config, the `packageManager`
- * field. Null when nothing names one.
+ * The manager the directory names, in this order: a lockfile, a Deno config, the `packageManager` field. Null when nothing names one.
  */
 function detectNamedManager(root: string): PackageManager | null {
   return (
@@ -453,8 +443,7 @@ function detectFromLockfile(rootDir: string): PackageManager | null {
 }
 
 /**
- * A Deno repo often has no deno.lock until it has dependencies, so a `workspace` field counts
- * too, and so does a deno.json with no package.json, where npm runs nothing
+ * A Deno repo often has no deno.lock until it has dependencies, so a `workspace` field counts too, and so does a deno.json with no package.json, where npm runs nothing
  */
 function isDenoRoot(rootDir: string): boolean {
   if (fs.existsSync(path.join(rootDir, "deno.lock"))) return true;
@@ -495,10 +484,6 @@ interface ScriptInfo {
 
 /** The scripts of a package.json, and the line of its `scripts` key */
 function readPackageScripts(packageJsonPath: string): ScriptInfo {
-  if (!fs.existsSync(packageJsonPath)) {
-    throw new Error(`Package.json not found at ${packageJsonPath}`);
-  }
-
   const content = fs.readFileSync(packageJsonPath, "utf-8");
   const packageJson = JSON.parse(content);
 
@@ -526,8 +511,7 @@ function validateScript(scriptName: string, packagePath: string, packageName: st
 }
 
 /**
- * Check a task the way `deno task` finds it: the member's deno.json tasks, its package.json
- * scripts, then the root deno.json tasks
+ * Check a task the way `deno task` finds it: the member's deno.json tasks, its package.json scripts, then the root deno.json tasks
  */
 function validateDenoTask(
   taskName: string,

@@ -6,12 +6,52 @@
 @import "./simulated-screen.css";
 @import "./command-explainer.css";
 
-@theme inline {
-  --font-sans: "Inter Variable", sans-serif;
+/* Text shows in this fallback until Inter loads (Fontsource sets `font-display: swap`). Its metrics make Arial take Inter's size, so no line moves up or down when Inter arrives. Heights come from the metrics of `inter-latin-wght-normal.woff2` (ascent 1984, descent 494 per 2048), with the ascent of 96.875% taken as 97%, because at 16px it is exactly 15.5px, which the browser rounds up for Inter and down for Arial, and lines then move by 1px; `size-adjust` is Inter's width against Arial measured on the text of the docs, and each override is divided by it. Each weight the docs use gets its own face, because Inter widens with weight and Arial has only Regular and Bold. */
+@font-face {
+  font-family: "Inter Variable fallback";
+  font-weight: 400;
+  src: local("Arial"), local("Arial Regular"), local("Arial-Regular"), local("ArialMT");
+  size-adjust: 106.67%;
+  ascent-override: 90.93%;
+  descent-override: 22.61%;
+  line-gap-override: 0%;
 }
 
-/* The package manager picked in the top bar, set on <html> before the page paints (src/lib/package-manager.ts); with no
-   pick stored, Fumadocs' own state shows */
+@font-face {
+  font-family: "Inter Variable fallback";
+  font-weight: 500;
+  src: local("Arial"), local("Arial Regular"), local("Arial-Regular"), local("ArialMT");
+  size-adjust: 107.96%;
+  ascent-override: 89.85%;
+  descent-override: 22.34%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Inter Variable fallback";
+  font-weight: 600;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 101.31%;
+  ascent-override: 95.75%;
+  descent-override: 23.81%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Inter Variable fallback";
+  font-weight: 800;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 103.01%;
+  ascent-override: 94.17%;
+  descent-override: 23.42%;
+  line-gap-override: 0%;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", "Inter Variable fallback", sans-serif;
+}
+
+/* The package manager picked in the top bar, set on <html> before the page paints (src/lib/package-manager.ts); with no pick stored, Fumadocs' own state shows */
 .pm-tab:is(
   :root:not([data-package-manager]) [data-active],
   :root[data-package-manager="bun"] [data-pm-tab="bun"],
@@ -34,8 +74,7 @@
   display: inline;
 }
 
-/* In the base layer, where Tailwind hides an element with `hidden` (an inactive tab) with !important: an !important rule
-   outside a layer loses to it */
+/* In the base layer, where Tailwind hides an element with `hidden` (an inactive tab) with !important: an !important rule outside a layer loses to it */
 @layer base {
   :root[data-package-manager] [data-pm-panel] {
     display: none;
@@ -56,8 +95,7 @@
   }
 }
 
-/* Fumadocs draws a code block's `pre` as wide as its longest line, in a box that scrolls
-   sideways, and has no option to wrap */
+/* Fumadocs draws a code block's `pre` as wide as its longest line, in a box that scrolls sideways, and has no option to wrap */
 figure.shiki pre {
   width: auto;
   white-space: pre-wrap;

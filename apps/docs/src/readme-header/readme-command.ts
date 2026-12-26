@@ -1,5 +1,4 @@
-// What the README header shows: the README's example command, the processes muxa starts for it,
-// and what each process prints in the docs' sample project.
+// What the README header shows: the README's example command, the processes muxa starts for it, and what each process prints in the docs' sample project.
 import { explain } from "@/command-explainer/explain";
 import { firstProcesses, firstRequestLines, runsApi, startLines } from "@/simulated-screen";
 import type { HeaderScript } from "./frames";
@@ -26,7 +25,8 @@ export function headerInput(command: string): { script: HeaderScript; words: Hea
       throw new Error(`the docs' sample project has no process with the tab name ${tabName}`);
     return process;
   });
-  const first = processes[0];
+  // A start has a process
+  const first = processes[0] as (typeof processes)[number];
   return {
     script: {
       command,
@@ -34,7 +34,7 @@ export function headerInput(command: string): { script: HeaderScript; words: Hea
         tabName: process.tabName,
         lines: startLines(process, true),
       })),
-      laterLines: first && runsApi(first) ? firstRequestLines.slice(0, LATER_LINES) : [],
+      laterLines: runsApi(first) ? firstRequestLines.slice(0, LATER_LINES) : [],
     },
     words: explanation.words,
   };

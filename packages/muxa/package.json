@@ -7,10 +7,10 @@
     "muxa": "dist/index.js"
   },
   "scripts": {
-    "build": "rm -rf dist && bun build ./src/index.ts ./src/exports/parser.ts --outdir ./dist --target node --sourcemap=linked && tsc -p tsconfig.exports.json && bun ../../release/write-package-license.mjs",
-    "test": "vitest run",
-    "test:clean": "vitest run --bail 1",
-    "test:watch": "vitest",
+    "build": "rm -rf dist && bun build ./src/index.ts ./src/exports/parser.ts --outdir ./dist --target node --sourcemap=linked && tsc -p tsconfig.exports.json && bun ../../release/write-package-license.mjs .",
+    "test": "vitest run --root ../.. --project muxa",
+    "test:clean": "vitest run --root ../.. --project muxa --bail 1",
+    "test:watch": "vitest --root ../.. --project muxa",
     "typecheck": "tsc --noEmit --skipLibCheck",
     "prepack": "bun run build"
   },

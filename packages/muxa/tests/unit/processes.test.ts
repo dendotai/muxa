@@ -213,6 +213,14 @@ describe("planProcesses", () => {
       );
     });
 
+    it("names the root package's directory `.` among the processes that share a --dep name", () => {
+      const root = createRootPackageWorkspace({ scripts: { dev: "vite" } });
+      const args = ["-s", ".", "dev", "web", "-c", "echo b", "web", "-c", "echo c", "x"];
+      expect(() => plan([...args, "--dep", "web"], root)).toThrow(
+        "More than one process 'web' to depend on: npm run dev in . and echo b",
+      );
+    });
+
     it("stops on processes that wait on each other", () => {
       expect(() =>
         plan(["-c", "echo a", "a", "--dep", "b", "-c", "echo b", "b", "--dep", "a"]),

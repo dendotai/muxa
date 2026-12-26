@@ -21,12 +21,7 @@ export type PlacedText = {
 };
 
 /**
- * The figure of the command line: the command, and under it the text of each explained word, with
- * one line from the word straight down to its row and then along it to its text. The texts of a
- * group (one process, or one option such as `-k`) stand in a column of their own, lined up at one
- * edge, the groups of the first part of the command on the left and the others on the right. Every
- * measure counts characters of the command, since each character of a monospace typeface is as
- * wide as the next.
+ * The figure of the command line: the command, and under it the text of each explained word, with one line from the word straight down to its row and then along it to its text. The texts of a group (one process, or one option such as `-k`) stand in a column of their own, lined up at one edge, the groups of the first part of the command on the left and the others on the right. Every measure counts characters of the command, since each character of a monospace typeface is as wide as the next.
  */
 export type Figure = {
   /** The room left of the prompt and right of the command, for the widest text of each side */
@@ -40,15 +35,14 @@ export type Figure = {
 };
 
 /**
- * The explained words, by group in the command's order. Unlike the product page, which leaves out a
- * group that repeats an earlier one's kinds of words, the docs explain every word.
+ * The explained words, by group in the command's order. Unlike the product page, which leaves out a group that repeats an earlier one's kinds of words, the docs explain every word.
  */
 export function shownGroups(words: ExplainedWord[]): number[][] {
   const groups: number[][] = [];
   for (const [index, { meaning, group }] of words.entries()) {
     if (!meaning || group === undefined) continue;
     const last = groups.at(-1);
-    if (last && words[last[0] ?? 0]?.group === group) last.push(index);
+    if (last && words[last[0] as number]?.group === group) last.push(index);
     else groups.push([index]);
   }
   return groups;
@@ -76,7 +70,7 @@ export function figureOf(
         Math.min(...group.map((index) => middleInCommand(words[index] as ExplainedWord))) - textGap;
       for (const index of group) {
         texts.push({ index, row: leftRows++, side: "left", edge });
-        leftNeed = Math.max(leftNeed, textLengthOf(words[index]) - edge);
+        leftNeed = Math.max(leftNeed, textLengthOf(words[index] as ExplainedWord) - edge);
       }
     }
     let rightRows = 0;
@@ -86,7 +80,10 @@ export function figureOf(
         Math.max(...group.map((index) => middleInCommand(words[index] as ExplainedWord))) + textGap;
       for (const index of [...group].reverse()) {
         texts.push({ index, row: rightRows++, side: "right", edge });
-        rightNeed = Math.max(rightNeed, edge + textLengthOf(words[index]) - length);
+        rightNeed = Math.max(
+          rightNeed,
+          edge + textLengthOf(words[index] as ExplainedWord) - length,
+        );
       }
     }
     const leftRoom = edgeRoom + Math.ceil(leftNeed);
@@ -122,5 +119,4 @@ export function figureOf(
   return { ...figure, narrow: finish(narrowest) };
 }
 
-const textLengthOf = (word: ExplainedWord | undefined) =>
-  word?.meaning ? shownText(word).length : 0;
+const textLengthOf = (word: ExplainedWord) => shownText(word).length;

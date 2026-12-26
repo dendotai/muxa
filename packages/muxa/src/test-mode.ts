@@ -10,9 +10,7 @@ export const testModeStartFiles: StartFiles = {
 };
 
 /**
- * Test mode's dekit: reads go to the real dekit, so a test can drive a runner it started; each
- * command that changes something is printed. The console stands for a quit: it prints the console
- * and the runner's stop, and every read after it answers as a stopped runner does.
+ * Test mode's dekit: reads go to the real dekit, so a test can drive a runner it started; each command that changes something is printed. The console stands for a quit: it prints the console and the runner's stop, and every read after it answers as a stopped runner does.
  */
 export function testModeDekit(output: Output): Dekit {
   const real = realDekit();
@@ -27,7 +25,8 @@ export function testModeDekit(output: Output): Dekit {
     spawn: print,
     async attach(args) {
       print(args);
-      print(stopRunner(args[1] ?? ""));
+      const [, root] = args as ["-C", string];
+      print(stopRunner(root));
       quit = true;
       return { code: 0, signal: null };
     },

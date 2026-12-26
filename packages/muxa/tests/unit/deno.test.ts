@@ -9,14 +9,18 @@ import {
 } from "@tests/helpers/fixture-helpers";
 import { parseStart } from "@tests/helpers/parse-start";
 import { scriptCommand } from "@tests/helpers/script-command";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { dirLayout } from "@/dir-layout";
 import { planProcesses } from "@/processes";
 import { readSettings, resolveProcessListTitle } from "@/settings";
 import { DENO_MISSING_ERROR, discoverWorkspaces } from "@/workspace";
 
 let dir: string;
-afterEach(() => cleanupFixture(dir));
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  cleanupFixture(dir);
+});
 
 const discoverIn = (cwd: string) => discoverWithFake("deno", cwd);
 
@@ -52,6 +56,27 @@ describe("Deno: package manager", () => {
     const workspace = discoverWorkspaces(dir);
     expect(workspace.namedManager).toBeNull();
     expect(scriptCommand(workspace, ".", "dev").command).toBe("npm run dev");
+  });
+
+  it.each(["{ broken", "[]", "null"])(
+    "passes over a deno.json that holds %s, and says so with MUXA_DEBUG",
+    (config) => {
+      dir = createTempWorkspace();
+      writeDenoConfig(dir, ".", config);
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      expect(discoverWorkspaces(dir).namedManager).toBeNull();
+      expect(error).not.toHaveBeenCalled();
+
+      vi.stubEnv("MUXA_DEBUG", "1");
+      discoverWorkspaces(dir);
+      expect(error).toHaveBeenCalledWith(`[deno] Failed to read ${path.join(dir, "deno.json")}`);
+    },
+  );
+
+  it("passes over a deno.json it cannot read", () => {
+    dir = createTempWorkspace();
+    fs.mkdirSync(path.join(dir, "deno.json"));
+    expect(discoverWorkspaces(dir).namedManager).toBeNull();
   });
 
   it("names the lockfile's manager over a Deno workspace", () => {
@@ -100,6 +125,13 @@ describe("Deno: package manager", () => {
 });
 
 describe("Deno: workspace members", () => {
+  it("reads the members of a workspace object", () => {
+    dir = createTempWorkspace();
+    writeDenoConfig(dir, ".", { workspace: { members: ["./a"] } });
+    writeDenoConfig(dir, "a", { name: "@acme/a" });
+    expect(namesOf(discoverWorkspaces(dir).packages)).toContain("@acme/a a");
+  });
+
   it("finds members with deno.json, package.json, or both, and skips one with no name", async () => {
     dir = createTempWorkspace();
     writeDenoConfig(dir, ".", { workspace: ["./packages/*", "./tools/cli"] });
@@ -181,6 +213,13 @@ describe("Deno: task check", () => {
     expect(() => scriptCommand(workspace, "api", "start")).toThrow(
       `Task 'start' not found in api (${path.join(api, "deno.json")}:4) or in the root tasks (${path.join(dir, "deno.json")}:5)\nAvailable tasks: dev, lint`,
     );
+  });
+
+  it("says that no tasks are defined when there are none", async () => {
+    dir = createTempWorkspace();
+    writeDenoConfig(dir, ".", {});
+    const workspace = await discoverIn(dir);
+    expect(() => scriptCommand(workspace, ".", "dev")).toThrow(/\nNo tasks defined$/);
   });
 
   it("names the member's package.json when it has no deno.json", async () => {

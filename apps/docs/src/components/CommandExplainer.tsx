@@ -49,8 +49,7 @@ function Rows({
         // biome-ignore lint/suspicious/noArrayIndexKey: a row has no identity but its place
         <div key={row} className="word-row">
           {texts.map(({ index, row: textRow, side, edge }) => {
-            const word = words[index];
-            if (!word) return null;
+            const word = words[index] as ExplainedWord;
             // A word's line runs down through every row above its own
             if (textRow > row) {
               return (
@@ -93,8 +92,7 @@ function Rows({
 }
 
 /**
- * A muxa command the reader edits, with a line from each word to what it means and the tabs it
- * starts. muxa's own parser reads it, so it accepts and rejects what muxa does.
+ * A muxa command the reader edits, with a line from each word to what it means and the tabs it starts. muxa's own parser reads it, so it accepts and rejects what muxa does.
  */
 export function CommandExplainer({ command }: { command: string }) {
   const [text, setText] = useState(command);

@@ -14,6 +14,10 @@ describe("imageTabName", () => {
     expect(imageTabName(`redis@sha256:${"a".repeat(64)}`)).toBe("redis");
     expect(imageTabName("redis")).toBe("redis");
   });
+
+  it("takes an image that has no name at its end as typed", () => {
+    expect(imageTabName("acme/")).toBe("acme/");
+  });
 });
 
 describe("volumePrefix", () => {
@@ -56,8 +60,7 @@ describe("volumePrefix", () => {
 });
 
 describe("imageCommand", () => {
-  // A docker that logs each call; `image inspect -f` prints what the real template gives for an
-  // image with `EXPOSE 5432 7000/udp` and `VOLUME /data "/my data"`
+  // A docker that logs each call; `image inspect -f` prints what the real template gives for an image with `EXPOSE 5432 7000/udp` and `VOLUME /data "/my data"`
   let binDir: string;
   const INSPECTED = "port 5432/tcp\nport 7000/udp\nvolume /data\nvolume /my data\n";
 

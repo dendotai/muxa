@@ -1,5 +1,4 @@
-// The frames of the README header: a prompt types a muxa command, then the muxa screen starts
-// each process. Each frame is the whole screen from its moment until the next frame's.
+// The frames of the README header: a prompt types a muxa command, then the muxa screen starts each process. Each frame is the whole screen from its moment until the next frame's.
 import type { Row } from "@/simulated-screen";
 
 /** What the header shows: the command, each process with the lines its program prints as it starts, and the lines the first process prints later */
@@ -78,7 +77,7 @@ export function headerFrames(script: HeaderScript): {
     at += gap;
   });
 
-  at += ENTER_AFTER - (gaps.at(-1) ?? 0);
+  at += ENTER_AFTER - (gaps.at(-1) as number);
   add(at, { typed: null, cursor: false, processes: 0, selected: null, pane: [] });
   at += FIRST_PROCESS_AFTER;
   const printed = (lines: Row[]) => lines.slice(-PANE_ROWS);
@@ -94,7 +93,7 @@ export function headerFrames(script: HeaderScript): {
   }
 
   at += (script.processes.length - 1) * PROCESS_GAP + BACK_AFTER;
-  const first = script.processes[0]?.lines ?? [];
+  const first = (script.processes[0] as HeaderScript["processes"][number]).lines;
   const back = { typed: null, cursor: false, processes: script.processes.length, selected: 0 };
   add(at, { ...back, pane: printed(first) });
   script.laterLines.forEach((_, n) => {

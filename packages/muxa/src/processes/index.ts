@@ -33,8 +33,7 @@ export interface Process {
   deps: string[];
   ready?: ReadyCheck;
   /**
-   * Its `ready` is its Compose service's own check, not a typed `--ready`: muxa gives it only while
-   * a process waits on the service (ADR 0013)
+   * Its `ready` is its Compose service's own check, not a typed `--ready`: muxa gives it only while a process waits on the service (ADR 0013)
    */
   ownReadyCheck?: true;
   /** The image of `-i` or the Compose service that it runs, whose `command` muxa makes */
@@ -60,10 +59,7 @@ interface Planned {
 type Named = Planned & Pick<Process, "typed" | "tabName" | "taskPath">;
 
 /**
- * The processes of the parsed command, in the order dekit gets them: the named ones, then the
- * added dependencies. No process takes the log file of a `running` one. Throws on a process that
- * cannot start, a `--dep` that names no process or more than one, and a loop, before anything
- * starts.
+ * The processes of the parsed command, in the order dekit gets them: the named ones, then the added dependencies. No process takes the log file of a `running` one. Throws on a process that cannot start, a `--dep` that names no process or more than one, and a loop, before anything starts.
  */
 export function planProcesses(
   parsed: StartCommand,
@@ -79,11 +75,8 @@ export function planProcesses(
   const commandInPackage = new Map<ParsedCommand, CommandInPackage | undefined>(
     inPackages.map((cmd, i) => [cmd, fromWorkspace[i]]),
   );
-  const inPackageOf = (cmd: ParsedCommand): CommandInPackage => {
-    const found = commandInPackage.get(cmd);
-    if (!found) throw new Error("The Workspace gave no command for a -s or -w command");
-    return found;
-  };
+  // packageCommands returns one command for each -s and -w, or throws
+  const inPackageOf = (cmd: ParsedCommand) => commandInPackage.get(cmd) as CommandInPackage;
 
   const services = parsed.commands.flatMap((cmd) => (cmd.type === "compose" ? [cmd.service] : []));
   const compose = services.length > 0 ? composeProcesses(services, readComposeServices(cwd)) : [];
@@ -125,7 +118,7 @@ export function planProcesses(
     const ready = rest.ready ?? (waitedOn.has(named) ? composed?.ready : undefined);
     return {
       ...rest,
-      deps: (waitsOn.get(named) ?? []).map(({ taskPath }) => taskPath),
+      deps: (waitsOn.get(named) as Named[]).map(({ taskPath }) => taskPath),
       ...(ready && { ready }),
       ...(ready && !rest.ready && { ownReadyCheck: true }),
       added: composed?.added ?? false,
@@ -171,9 +164,7 @@ function withCommand(command: string, name: string): Omit<Planned, "deps"> {
 }
 
 /**
- * The processes each one waits for: the processes its `--dep` names, by the name its tab shows, and
- * the Compose services its Compose service needs. Throws on a name that no process of the command
- * has or that more than one has, and on processes that wait on each other.
+ * The processes each one waits for: the processes its `--dep` names, by the name its tab shows, and the Compose services its Compose service needs. Throws on a name that no process of the command has or that more than one has, and on processes that wait on each other.
  */
 function startOrder(processes: Named[], cwd: string): Map<Named, Named[]> {
   for (const entry of processes) {
@@ -191,11 +182,11 @@ function startOrder(processes: Named[], cwd: string): Map<Named, Named[]> {
   );
   const edges = new Map(
     processes.map((entry): [Named, Named[]] => {
-      const fromServices = (entry.compose?.deps ?? []).flatMap((service) => {
-        const dependency = byService.get(service);
-        return dependency ? [dependency] : [];
-      });
-      return [entry, [...new Set([...(byDep.get(entry) ?? []), ...fromServices])]];
+      // composeProcesses adds each service that a named one needs
+      const fromServices = (entry.compose?.deps ?? []).map(
+        (service) => byService.get(service) as Named,
+      );
+      return [entry, [...new Set([...(byDep.get(entry) as Named[]), ...fromServices])]];
     }),
   );
   rejectLoop(edges);

@@ -134,8 +134,7 @@ describe("Shell Execution", () => {
     });
 
     it("should handle missing sh gracefully", async () => {
-      // This test would need to mock a system without sh
-      // For now, just verify the command generation
+      // This test would need to mock a system without sh. For now, just verify the command generation
       const result = await runMuxa(["dev"], { cwd: fixtureDir, env: { MUXA_TEST_MODE: "1" } });
 
       expect(result.code).toBe(0);

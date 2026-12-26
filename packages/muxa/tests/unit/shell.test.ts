@@ -97,6 +97,7 @@ describe("sameDekitCommand", () => {
 
   it("tells no command apart from a command", () => {
     expect(sameDekitCommand(undefined, "npm run dev")).toBe(false);
+    expect(sameDekitCommand("npm run dev", undefined)).toBe(false);
   });
 });
 
@@ -206,6 +207,18 @@ describe("needsShellWrapping", () => {
 
     it("should not detect tilde in middle of word", () => {
       expect(needsShellWrapping("echo test~file")).toBe(false);
+    });
+  });
+
+  describe("What dekit refuses in a string command", () => {
+    it.each([
+      ["a variable set before the command", "PORT=3000 vite"],
+      ["a comment", "vite # the web app"],
+      ["a shell keyword", "while true do vite"],
+      ["a subshell with no other shell syntax", "(vite)"],
+      ["a shell builtin", "export PORT"],
+    ])("should detect %s", (_, command) => {
+      expect(needsShellWrapping(command)).toBe(true);
     });
   });
 
@@ -337,6 +350,7 @@ describe("shellWords", () => {
 
   it("reads a backslash as a shell does", () => {
     expect(shellWords(String.raw`a\ b "c\"d\x" 'e\f'`)).toEqual(["a b", 'c"d\\x', "e\\f"]);
+    expect(shellWords(String.raw`\ a b`)).toEqual([" a", "b"]);
   });
 
   it("gives words as they are", () => {

@@ -2,8 +2,7 @@
 export type DekitCommand = string | string[];
 
 /**
- * The `cmd` dekit runs for a command as typed. dekit runs no shell, and a shell's syntax in a
- * string is an error, so such a command runs through `sh -c`.
+ * The `cmd` dekit runs for a command as typed. dekit runs no shell, and a shell's syntax in a string is an error, so such a command runs through `sh -c`.
  */
 export function dekitCommand(command: string): DekitCommand {
   return needsShellWrapping(command) ? ["sh", "-c", command] : command;
@@ -29,8 +28,7 @@ export function sameDekitCommand(
 }
 
 /**
- * The tab name a command had when muxa ran `dekit mprocs` with `--names` (ADR 0002), which names
- * its log file
+ * The tab name a command had when muxa ran `dekit mprocs` with `--names` (ADR 0002), which names its log file
  */
 export function mprocsModeTabName(command: string): string {
   return needsShellWrapping(command) ? `sh -c '${escapeShellCommand(command)}'` : command;
@@ -58,10 +56,6 @@ export function needsShellWrapping(command: string): boolean {
 
   if (/["']/.test(command)) return true;
 
-  if (/\d*>[>&]?\d*/.test(command)) return true;
-
-  if (/<<-?\s*\w+/.test(command)) return true;
-
   // dekit refuses these in a string command: a variable set before the command, a comment, a line break, and a shell keyword
   if (/^\s*[A-Za-z_]\w*=/.test(command)) return true;
   if (/(?:^|\s)#/.test(command)) return true;
@@ -85,8 +79,7 @@ export function needsShellWrapping(command: string): boolean {
 }
 
 /**
- * The words dekit runs for a string `cmd`: it splits on blanks as a shell does, with quotes and
- * backslashes, but expands nothing
+ * The words dekit runs for a string `cmd`: it splits on blanks as a shell does, with quotes and backslashes, but expands nothing
  */
 export function shellWords(cmd: DekitCommand): string[] {
   if (typeof cmd !== "string") return cmd;

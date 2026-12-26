@@ -17,8 +17,7 @@ function imageTagOrDigest(image: string): string {
 }
 
 /**
- * The hash of the directory path keeps two clones of one repo apart, and the tag or digest keeps
- * two versions of one image apart: Postgres 16 fails on the data directory of Postgres 15.
+ * The hash of the directory path keeps two clones of one repo apart, and the tag or digest keeps two versions of one image apart: Postgres 16 fails on the data directory of Postgres 15.
  */
 export function volumePrefix(dir: string, tabName: string, image: string): string {
   const hash = createHash("sha256").update(dir).digest("hex").slice(0, 4);
@@ -29,9 +28,7 @@ export function volumePrefix(dir: string, tabName: string, image: string): strin
 }
 
 /**
- * The shell script of an image process. The image is inspected inside the process, after the
- * pull, because a missing image has no ports or data directories to read before then. Each value is
- * read as one line and passed as one argument, so a data directory with a space or a `*` works.
+ * The shell script of an image process. The image is inspected inside the process, after the pull, because a missing image has no ports or data directories to read before then. Each value is read as one line and passed as one argument, so a data directory with a space or a `*` works.
  * - `--init`: an image whose main program ignores SIGTERM stops on `muxa stop` too.
  * - A named volume per data directory, which `--rm` keeps, so the data stays between runs.
  * - `exec`: the process exits with the container's exit code.

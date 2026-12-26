@@ -19,8 +19,7 @@ export function removeScreen(root: string, pid: number | string): void {
 }
 
 /**
- * In muxad: a check that deletes each screen whose muxa is gone, and stops the runner when that
- * leaves no screen, since a muxa killed with no chance to clean up cannot stop it (ADR 0014)
+ * In muxad: a check that deletes each screen whose muxa is gone, and stops the runner when that leaves no screen, since a muxa killed with no chance to clean up cannot stop it (ADR 0014)
  */
 export function screenChecker(root: string, runner: MuxadRunner): () => void {
   let stopping = false;

@@ -150,6 +150,19 @@ describe("the built site", () => {
     },
   );
 
+  test("a page, an unknown path and a file in assets/ carry the security headers", async () => {
+    const script = /src="([^"]+\/assets\/[^"]+\.js)"/.exec(await (await get(basePath)).text())?.[1];
+    if (script === undefined) throw new Error("the Introduction page loads no script from assets/");
+    for (const path of [basePath, `${basePath}/no-such-page`, script]) {
+      const { headers } = await get(path);
+      expect(Object.fromEntries(headers), path).toMatchObject({
+        "content-security-policy": "frame-ancestors 'none'",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-content-type-options": "nosniff",
+      });
+    }
+  });
+
   // The product page at `/muxa` belongs to the den.ai site, so the docs answer nothing outside `/muxa/docs`.
   test.each([siteRoot, `${siteRoot}/`, "/no-such-path", `${basePath}/no-such-page`])(
     "%s answers 404",

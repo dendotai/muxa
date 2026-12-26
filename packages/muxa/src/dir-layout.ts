@@ -7,8 +7,7 @@ import { xdgHome } from "./utils";
 const PROJECT_LOG_DIR = ".muxa/logs";
 
 /**
- * A file or directory name can have 255 bytes, and dekit writes no log file, and reports no error, when
- * the name is longer. The rest is room for the suffixes of a duplicate name and of a log file.
+ * A file or directory name can have 255 bytes, and dekit writes no log file, and reports no error, when the name is longer. The rest is room for the suffixes of a duplicate name and of a log file.
  */
 export const MAX_FILE_NAME_LENGTH = 200;
 
@@ -30,8 +29,7 @@ export interface DirLayout {
 }
 
 /**
- * A project keeps its Log directory and runners in `.muxa/`. No project owns any other directory, so its
- * logs and runners go to the user's state directory.
+ * A project keeps its Log directory and runners in `.muxa/`. No project owns any other directory, so its logs and runners go to the user's state directory.
  */
 export function dirLayout(cwd: string): DirLayout {
   if (isProjectDir(cwd)) {
@@ -64,8 +62,7 @@ export function logDirsInTotal(logDir: string): string[] {
 }
 
 /**
- * The runners directory of a Log directory from the log directory list (ADR 0010). From the listed path, so
- * a clean with another XDG_STATE_HOME than the start finds them.
+ * The runners directory of a Log directory from the log directory list (ADR 0010). From the listed path, so a clean with another XDG_STATE_HOME than the start finds them.
  */
 export function runnersDirOf(logDir: string): string {
   // `.muxa/logs` has them in `.muxa/runners`, and `<state>/muxa/logs/<directory>` in `<state>/muxa/runners/<directory>`

@@ -8,8 +8,7 @@ const LOGS_LINE = "For a process's output under muxa, run `muxa logs <process>`.
 const DECLINED_FILE = path.join(".muxa", "claude-md-line-declined");
 
 /**
- * Ask once whether to add a line about `muxa logs` to the CLAUDE.md of a project. A no is stored in
- * `.muxa/`, which only a project directory has.
+ * Ask once whether to add a line about `muxa logs` to the CLAUDE.md of a project. A no is stored in `.muxa/`, which only a project directory has.
  */
 export async function offerLogsLine(layout: DirLayout, ask: Ask): Promise<void> {
   const { cwd } = layout;

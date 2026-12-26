@@ -32,7 +32,8 @@ jobs:
           node-version-file: .node-version
           registry-url: https://registry.npmjs.org
 
-      - run: bun install --frozen-lockfile
+      # No package runs a script of its own here, because this job can write to the repo and publish to npm.
+      - run: bun install --frozen-lockfile --ignore-scripts
 
       # Pushes the tag and writes the GitHub release; it publishes nothing.
       - name: Release

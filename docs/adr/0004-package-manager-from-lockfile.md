@@ -1,12 +1,22 @@
-# 0004. The lockfile picks the package manager for `-s`, before the `packageManager` field
+---
+status: accepted
+---
 
-**Status:** Accepted
+# The lockfile picks the package manager for `-s`, before the `packageManager` field
 
-## Context
+## Context and Problem Statement
 
-`-s backend dev` runs a `package.json` script, so muxa must pick `npm`, `yarn`, `pnpm`, or `bun` to run it. A project shows its package manager in two places: the lockfile at the root, and the `packageManager` field in the root `package.json` that Corepack reads. The field looks like the authoritative source, but many projects have no field, and a field can stay behind after a team moves to another manager, while the lockfile is what the team's installs write.
+`-s backend dev` runs a `package.json` script, so muxa must pick `npm`, `yarn`, `pnpm`, or `bun` to run it. A project shows its package manager in two places: the lockfile at the root, and the `packageManager` field in the root `package.json` that Corepack reads. The field looks like the authoritative source, but many projects have no field, and a field can stay behind after a team moves to another manager.
 
-## Decision
+## Considered Options
+
+- **The lockfile first**
+- **The `packageManager` field first**: many projects have none, and it can name a manager the team left.
+- **A Setting or a flag for the manager**: the lockfile already says it, and a Setting is one more value to keep in step.
+
+## Decision Outcome
+
+Chosen option: "The lockfile first", because the lockfile is what the team's installs write.
 
 muxa checks at startup, in the directory it runs from:
 
@@ -17,13 +27,8 @@ muxa checks at startup, in the directory it runs from:
 
 When the picked manager is not in `PATH`, muxa uses npm, except for Deno: `npm run` cannot run a `deno.json` task, so muxa exits and says Deno is not installed. Scripts run as `<manager> run <script>`, `yarn run` included, so every manager gets the same form; Deno runs `deno task <task>`, which also runs a `package.json` script in a member with no `deno.json`.
 
-## Consequences
+### Consequences
 
-- **Positive:** no Setting and no flag; `-s` runs the script the way the team's installs do.
-- **Accepted trade-off:** a directory with lockfiles of two managers gets the first one in the order, whatever its `packageManager` field says.
-- **Accepted trade-off:** a user who wants another manager for one process writes it out with `-c` or `-w` (`-w frontend 'yarn dev'`).
-
-## Rejected
-
-- The `packageManager` field first: many projects have none, and it can name a manager the team left.
-- A Setting or a flag for the manager: the lockfile already says it, and a Setting is one more value to keep in step.
+- Good, because there is no Setting and no flag, and `-s` runs the script the way the team's installs do.
+- Bad, because a directory with lockfiles of two managers gets the first one in the order, whatever its `packageManager` field says.
+- Bad, because a user who wants another manager for one process writes it out with `-c` or `-w` (`-w frontend 'yarn dev'`).

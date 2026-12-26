@@ -2,7 +2,7 @@ import { Tab as FumadocsTab, Tabs as FumadocsTabs } from "fumadocs-ui/components
 import { type ComponentProps, createContext, type ReactNode, use } from "react";
 import { packageManagerGroup, packageManagers, usePackageManagerTabs } from "@/lib/package-manager";
 import type { PackageManager } from "@/lib/package-manager-commands";
-import { InlineCode } from "./inline-code";
+import { InlineCode } from "./InlineCode";
 
 const InPackageManagerTabs = createContext(false);
 

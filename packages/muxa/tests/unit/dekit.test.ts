@@ -6,8 +6,7 @@ import { dekitBinaryPath } from "@/dekit";
 const cliDir = "/store/@dekit/cli";
 
 /**
- * A strict install (pnpm with `hoist=false`): muxa sees only `@dekit/cli`, and only `@dekit/cli`
- * sees the platform packages.
+ * A strict install (pnpm with `hoist=false`): muxa sees only `@dekit/cli`, and only `@dekit/cli` sees the platform packages.
  */
 function strictInstall(platformPackages: Record<string, string>) {
   return (from: string) => (id: string) => {

@@ -76,6 +76,40 @@ jobs:
       - name: Run tests with coverage
         run: bun run test --maxWorkers=$(( $(getconf _NPROCESSORS_ONLN) * 2 ))
 
+  unit-test-exceptions:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup
+
+      # The config that holds the exceptions imports Vitest.
+      - run: bun install --frozen-lockfile
+
+      - name: Check whether unit tests run less code than on the base
+        # An explicit `shell: bash` runs with pipefail, so a failing check fails the step through `tee`.
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          mkdir -p "$RUNNER_TEMP/needs-human"
+          bun checks/tests/longer-exceptions.mjs "$BASE" | tee "$RUNNER_TEMP/needs-human/unit-test-exceptions.md"
+
+      - name: Label the PR needs-human when the check above asks for a decision
+        # A PR from a fork gets a read-only token, so its note stays in the step log above.
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: bun checks/ci/needs-human.mjs "$RUNNER_TEMP/needs-human"
+
   build:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -87,6 +121,8 @@ jobs:
       - run: bun install --frozen-lockfile
 
       - run: bun run build
+        env:
+          FAIL_ON_BUILD_WARNING: true
 
       # The tests run inside the repo, so only this step sees a fault that shows after an install from npm.
       - name: Install the packed package

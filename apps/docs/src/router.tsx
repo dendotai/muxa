@@ -2,7 +2,7 @@
 
 import { createRouter } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
-import { NotFound } from "@/components/not-found";
+import { NotFound } from "@/components/NotFound";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {

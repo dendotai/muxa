@@ -1,5 +1,4 @@
-/* The explained command of the muxa product page, in the docs' light and dark themes. Each
-   measure of the figure counts characters, so the command and the texts share one monospace face. */
+/* The explained command of the muxa product page, in the docs' light and dark themes. Each measure of the figure counts characters, so the command and the texts share one monospace face. */
 .explained {
   --kind-program: #7c3aed;
   --kind-flag: #2563eb;
@@ -139,6 +138,25 @@
 .explained .command-input::selection {
   background: color-mix(in srgb, var(--color-fd-primary) 30%, transparent);
   color: transparent;
+}
+
+/* Safari on a phone zooms the page in at the focus of a field with a font under 16px. On a touch screen the field has that font and is drawn smaller by as much, so each of its characters still lies on its coloured one. Out of the grid's flow, its taller line adds no height to the box */
+@media (pointer: coarse) {
+  .explained .command-field {
+    position: relative;
+  }
+
+  .explained .command-input {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(100% * 16 / 13);
+    height: calc(100% * 16 / 13);
+    font-size: 16px;
+    line-height: calc(28px * 16 / 13);
+    transform: scale(calc(13 / 16));
+    transform-origin: 0 0;
+  }
 }
 
 .explained .word-text,

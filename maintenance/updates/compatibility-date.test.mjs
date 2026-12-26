@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { parse as parseYaml } from "yaml";
 
@@ -16,22 +16,23 @@ function lock(packages) {
 const wrangler = (date) =>
   `{\n  "name": "acme-com",\n  // the runtime date\n  "compatibility_date": "${date}",\n  "compatibility_flags": ["nodejs_compat"],\n}\n`;
 
-function run({ packages, config }) {
+const CONFIG = "apps/docs/wrangler.jsonc";
+
+function run({ packages, config, path = CONFIG, args = [path] }) {
   const dir = mkdtempSync(join(tmpdir(), "compatibility-date-test-"));
   try {
     writeFileSync(join(dir, "bun.lock"), lock(packages));
-    mkdirSync(join(dir, "apps/docs"), { recursive: true });
-    writeFileSync(join(dir, "apps/docs/wrangler.jsonc"), config);
-    mkdirSync(join(dir, "maintenance/updates"), { recursive: true });
-    copyFileSync(
-      join(import.meta.dirname, "compatibility-date.mjs"),
-      join(dir, "maintenance/updates/compatibility-date.mjs"),
+    mkdirSync(join(dir, dirname(path)), { recursive: true });
+    writeFileSync(join(dir, path), config);
+    const result = spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, "compatibility-date.mjs"), ...args],
+      {
+        cwd: dir,
+        encoding: "utf8",
+      },
     );
-    const result = spawnSync("bun", ["maintenance/updates/compatibility-date.mjs"], {
-      cwd: dir,
-      encoding: "utf8",
-    });
-    const written = readFileSync(join(dir, "apps/docs/wrangler.jsonc"), "utf8");
+    const written = readFileSync(join(dir, path), "utf8");
     return { status: result.status, output: result.stdout + result.stderr, written };
   } finally {
     rmSync(dir, { recursive: true });
@@ -46,6 +47,28 @@ describe("compatibility-date", () => {
     });
     expect(result.status).toBe(0);
     expect(result.written).toBe(wrangler("2026-06-25"));
+  });
+
+  test("writes the date into a cloudflare.config.ts, and not into a comment there", () => {
+    const config = (date) =>
+      `export default {\n  worker: {\n    // compatibilityDate: "2020-01-01" is the first date a Worker can take\n    compatibilityDate: "${date}",\n  },\n};\n`;
+    const result = run({
+      packages: { workerd: "workerd@1.20260625.1" },
+      path: "apps/docs/cloudflare.config.ts",
+      config: config("2026-05-01"),
+    });
+    expect(result.status).toBe(0);
+    expect(result.written).toBe(config("2026-06-25"));
+  });
+
+  test("fails, showing its usage, with no config file named", () => {
+    const result = run({
+      packages: { workerd: "workerd@1.20260625.1" },
+      config: wrangler("2026-05-01"),
+      args: [],
+    });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("<config file>");
   });
 
   test("reads workerd when bun.lock holds it only as a nested copy", () => {
@@ -85,6 +108,13 @@ describe("compatibility-date", () => {
     expect(result.output).toContain("workerd");
   });
 
+  test("fails, and keeps the date, when workerd's version holds no date", () => {
+    const result = run({ packages: { workerd: "workerd@2.0.0" }, config: wrangler("2026-05-01") });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("workerd 2.0.0 is not in the form 1.YYYYMMDD.N");
+    expect(result.written).toBe(wrangler("2026-05-01"));
+  });
+
   test("fails when wrangler.jsonc has no compatibility_date line to rewrite", () => {
     const config = `{\n  "name": "acme-com",\n}\n`;
     const result = run({ packages: { workerd: "workerd@1.20260625.1" }, config });
@@ -95,14 +125,17 @@ describe("compatibility-date", () => {
 });
 
 // Renovate refuses a task command that no `allowedCommands` pattern matches, so the rule in renovate.json and the list in the workflow must change together.
-test("renovate.json runs the script on every update of wrangler and @cloudflare/vite-plugin, and the renovate workflow allows the command", () => {
+test("renovate.json runs the script on a config file that exists, on every update of wrangler and @cloudflare/vite-plugin, and the renovate workflow allows the command", () => {
   const root = join(import.meta.dirname, "../..");
   const { packageRules } = JSON.parse(readFileSync(join(root, "renovate.json"), "utf8"));
+  const script = "bun maintenance/updates/compatibility-date.mjs ";
   const rule = packageRules.find((r) =>
-    r.postUpgradeTasks?.commands?.includes("bun maintenance/updates/compatibility-date.mjs"),
+    r.postUpgradeTasks?.commands?.some((command) => command.startsWith(script)),
   );
   expect(rule.matchPackageNames).toEqual(["wrangler", "@cloudflare/vite-plugin"]);
   expect(rule.matchUpdateTypes).toBeUndefined();
+  for (const command of rule.postUpgradeTasks.commands.filter((c) => c.startsWith(script)))
+    expect(existsSync(join(root, command.slice(script.length)))).toBe(true);
   const workflow = parseYaml(readFileSync(join(root, ".github/workflows/renovate.yml"), "utf8"));
   const step = workflow.jobs.renovate.steps.find((s) => s.env?.RENOVATE_ALLOWED_COMMANDS);
   const allowed = JSON.parse(step.env.RENOVATE_ALLOWED_COMMANDS).map((p) => new RegExp(p));

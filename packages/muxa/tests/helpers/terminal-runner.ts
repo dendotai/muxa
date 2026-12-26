@@ -43,8 +43,7 @@ export function runInTerminal(
     cols: 120,
     rows: 30,
   });
-  // dekit redraws only the cells that changed, so a word on screen can be split by cursor moves in
-  // the raw output; the emulated screen holds it whole
+  // dekit redraws only the cells that changed, so a word on screen can be split by cursor moves in the raw output; the emulated screen holds it whole
   const screen = new Terminal({ cols: 120, rows: 30, allowProposedApi: true });
   proc.onData((data) => {
     raw += data;

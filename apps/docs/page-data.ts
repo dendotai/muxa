@@ -20,6 +20,7 @@ export function pageData(): Plugin {
       if (id !== resolvedId) return;
       const { source } = (
         await runnerImport<typeof import("./src/lib/source")>("./src/lib/source.ts", {
+          root: import.meta.dirname,
           plugins: [fumadocsMdx()],
           resolve: { tsconfigPaths: true },
         })

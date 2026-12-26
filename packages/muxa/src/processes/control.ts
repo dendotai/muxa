@@ -27,9 +27,7 @@ const STARTED: TaskState[] = ["starting", "running", "ready", "done"];
 export type ControlRunner = Pick<Runner, "watch" | "control" | "stopAndWait" | "processes">;
 
 /**
- * Restart, stop, or start the process of this name in the runner of `cwd`, through dekit's command
- * of the same name (ADR 0010), and return muxa's exit code once the process is in that state. It
- * takes the names `muxa logs` takes.
+ * Restart, stop, or start the process of this name in the runner of `cwd`, through dekit's command of the same name (ADR 0010), and return muxa's exit code once the process is in that state. It takes the names `muxa logs` takes.
  */
 export async function controlProcess(
   { cwd, output, dekit }: CommandContext,
@@ -109,9 +107,7 @@ const REACHED: Record<Exclude<ControlVerb, "stop">, (seen: Seen) => boolean> = {
 };
 
 /**
- * Send the command, then resolve once the process is in the verb's state. A stop waits through
- * dekit's own wait. A restart or a start sends the command once the watch has the processes as they
- * are, because a process that exits at once would otherwise leave no trace of its start.
+ * Send the command, then resolve once the process is in the verb's state. A stop waits through dekit's own wait. A restart or a start sends the command once the watch has the processes as they are, because a process that exits at once would otherwise leave no trace of its start.
  */
 export async function controlAndWait(
   runner: ControlRunner,

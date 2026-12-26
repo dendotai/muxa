@@ -5,8 +5,7 @@ import type { LogLimits } from "../settings";
 import { formatError } from "../utils";
 
 /**
- * In the runner root while the latest start had `-k`. It lists the tasks that had already ended at
- * that start, so a process that ended before `-k` came on does not stop the others.
+ * In the runner root while the latest start had `-k`. It lists the tasks that had already ended at that start, so a process that ended before `-k` came on does not stop the others.
  */
 const KILL_OTHERS_FILE = "kill-others.json";
 /** In the runner root, from muxad: the process whose exit stopped the runner */
@@ -120,8 +119,7 @@ export function writeWatchError(root: string, message: string): void {
 }
 
 /**
- * In muxad: a check of the log sizes against the latest `muxad.json`, which keeps the last failure
- * in `log-limits-error.txt` for the screen's muxa
+ * In muxad: a check of the log sizes against the latest `muxad.json`, which keeps the last failure in `log-limits-error.txt` for the screen's muxa
  */
 export function logLimitsChecker(root: string): () => void {
   let current: { content: string; check: () => void } | undefined;
@@ -145,8 +143,7 @@ function configCheck({ logDir, logFiles, limits }: MuxadConfig): () => void {
 }
 
 /**
- * With `keepListed`, the log files already in the file stay in the checks: a start that joins a
- * runner, and one that brings back saved processes, pass only the log files they open.
+ * With `keepListed`, the log files already in the file stay in the checks: a start that joins a runner, and one that brings back saved processes, pass only the log files they open.
  */
 export function writeMuxadConfig(root: string, config: MuxadConfig, keepListed: boolean): void {
   if (keepListed) {

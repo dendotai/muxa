@@ -1,4 +1,6 @@
+import { once } from "node:events";
 import * as fs from "node:fs";
+import { type AddressInfo, createServer } from "node:net";
 import * as path from "node:path";
 import { muxaPath, muxaRuntime } from "@tests/helpers/constants";
 import { withFakeDocker } from "@tests/helpers/fake-docker";
@@ -24,6 +26,18 @@ describe("--dep and --ready, start order between processes", () => {
 
   afterEach(() => {
     cleanupFixture(dir);
+  });
+
+  it("answers a tcp: check with an exit code, 1 also for a check that names no server", async () => {
+    const server = createServer().listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      const { port } = server.address() as AddressInfo;
+      expect((await runMuxa(["--tcp-ready-check", `${port}`])).code).toBe(0);
+    } finally {
+      server.close();
+    }
+    expect((await runMuxa(["--tcp-ready-check"])).code).toBe(1);
   });
 
   it("starts a process once each process it names in --dep is ready", async () => {

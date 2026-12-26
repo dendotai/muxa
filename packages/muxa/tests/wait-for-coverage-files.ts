@@ -5,8 +5,7 @@ import { afterAll } from "vitest";
 const POLL_MS = 50;
 const MAX_WAIT_MS = 5000;
 
-// Vitest imports this file again for each test file, so the files found whole live on
-// globalThis; parsing every file at each test file's end would read the whole run's coverage
+// Vitest imports this file again for each test file, so the files found whole live on globalThis; parsing every file at each test file's end would read the whole run's coverage
 const store = globalThis as { muxaWholeCoverageFiles?: Set<string> };
 store.muxaWholeCoverageFiles ??= new Set();
 const wholeFiles = store.muxaWholeCoverageFiles;
@@ -32,8 +31,7 @@ function listing(dir: string): string[] {
     .sort();
 }
 
-// Each muxa and muxad a test starts writes its coverage file into this directory as it exits,
-// and Vitest parses every file there once the worker's test files end
+// Each muxa and muxad a test starts writes its coverage file into this directory as it exits, and Vitest parses every file there once the worker's test files end
 // biome-ignore lint/correctness/noEmptyPattern: Vitest passes the suite only as the second argument, after an object pattern of fixtures
 afterAll(async ({}, suite) => {
   const dir = process.env.NODE_V8_COVERAGE;
