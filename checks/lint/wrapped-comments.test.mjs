@@ -73,6 +73,8 @@ describe("// runs", () => {
       "// TODO: replace with the project's handle",
       "// { name: 'twitter:creator', content: '@ada' },",
       "// { name: 'twitter:site', content: '@ada' },",
+      "// borderWidth: 1,",
+      "// borderColor: gray,",
       "// const old = run(a,",
       "// ---------------------------------------------",
       "// Border widths",

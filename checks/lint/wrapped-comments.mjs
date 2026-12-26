@@ -13,7 +13,7 @@ const DIRECTIVE =
   /^(biome-ignore|@ts-(expect-error|ignore|nocheck|check)\b|eslint-(disable|enable)|prettier-ignore|#(end)?region\b|@vite-ignore|@refresh\b)/;
 const POINT_START = /^(-|\* |@|\d+[.)]\s)/;
 // Commented-out code and a divider line (`// ----`) stay as written.
-const CODE_LINE = /^([{}[\]()<]|(const|let|var|import|export|function)\s)/;
+const CODE_LINE = /^([{}[\]()<]|(const|let|var|import|export|function)\s|[\w$]+: \S+,$)/;
 // A line whose text ends a sentence, a code line, a heading between dashes or a link ends its point, so the next line starts a new one, as the points of one comment in this repo follow each other with no blank line between.
 const POINT_END = /(?:[.!?:;{}()[\]]|--|https?:\/\/\S*)['"`*_]*$/;
 
