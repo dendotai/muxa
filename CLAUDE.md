@@ -32,6 +32,29 @@ A new tagged union names its tag field `kind`, never `type`, because one name sa
 
 A gap a change would leave goes to the user as a question: fix it now, open an issue, or accept it. For a gap only a rare case reaches (no ordinary use of muxa leads to it), the question recommends accept, because a fix adds code to maintain for a case almost no one reaches. Only an accepted one goes into `docs/limitations.md`, because a gap written down with no issue is fixed by no one.
 
+## Code layout
+
+These rules decide how code is grouped into modules; code is written and reviewed by them. Their reasons are in [ADR 0016](docs/adr/0016-code-layout-and-file-names.md). How `packages/muxa/src` is grouped, how a cycle is fixed, and what lint checks there is in `docs/agents/implementation.md`, "Directory modules".
+
+- A module that fits in one file stays a file; what it does not export is its inside.
+- A module that spans several files is a directory whose `index.ts` is its interface. Outside the directory, a file imports only the directory, never a file inside it.
+- A directory with no `index.ts` only groups files, and its files are imported one by one: `lib/`, `components/`, `command-explainer/`.
+- A test outside a module imports only its `index.ts`; a test of an inner part lives in the module's directory. A test that a test at the interface already covers is deleted.
+- An export added to an `index.ts` only so a test can reach it is a fault: the test moves into the directory.
+
+Lint fails on an import cycle, and on an import past a module's `index.ts`. In `packages/muxa` one pattern covers every directory; in `apps/docs`, `biome.json` names each directory, so a new one with an `index.ts` gets its name there in the same change (`checks/lint/README.md`, "Imports").
+
+## File names
+
+Files are named as TanStack's authors name theirs, and lint fails on another form ([ADR 0016](docs/adr/0016-code-layout-and-file-names.md)). Lint does not see a file in the wrong directory, or the name of a directory.
+
+- A component is `OptionsTable.tsx`, in `src/components/`, or in the `-components/` of the one route that uses it. Its test is `OptionsTable.test.tsx`. A file in `components/` with no component of its name takes the form too (`Mdx.tsx`, `Render.fixture.tsx`).
+- A hook is `useTheme.ts`, in `src/hooks/`, or in the `-hooks/` of the one route that uses it. A hook that is one part of a larger module stays in the module's file (`usePackageManagerTabs` in `lib/package-manager.ts`).
+- Every other file is kebab-case, `markdown-links.ts`, the files of `packages/muxa` included.
+- A helper stands in the file of its only user, or in `src/lib/` when several files of one app use it.
+- Route files take the router's names.
+- A rename that changes only capitals is a `git mv`, because a Mac does not see it as a change.
+
 ## Comments
 
 A comment earns its place by adding something the code can't say itself: a reason, a constraint, a deliberate difference. Before writing one, check whether it restates the code or names what a type or an identifier already makes clear; if so, the code reads better without it.

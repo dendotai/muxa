@@ -56,6 +56,7 @@ An update that needs a code change gets the fix as commits by hand in the PR's o
 
 - Never tick the checkbox on such a PR: the tick makes Renovate make its commit again and throws the hand commits away.
 - A conflict there is cleared by merging the PR's base branch into the PR's branch by hand.
+- A new Biome version can bring a lint rule that fails the PR. The fix goes into that same PR: change the code, or mute the line with a reason (`checks/README.md`, "A false alarm"). A rule nobody wants is turned off once in `biome.json`.
 - A run that finds no update left for such a branch adds `- abandoned` to the PR's title and leaves the PR open; merge it or close it by hand.
 
 ## The GitHub App
