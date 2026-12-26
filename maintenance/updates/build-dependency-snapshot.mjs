@@ -3,11 +3,11 @@
 //
 //   bun maintenance/updates/build-dependency-snapshot.mjs <report.json>
 //
-// <report.json> is the file Renovate writes with `reportType: file`, run on the whole repo; each bun.lock beside a package.json in it adds its transitive packages. The workflow's GITHUB_* variables fill the commit, the ref, and the job. Why GitHub's own parsing is not enough is in maintenance/updates/README.md, "Security advisories".
+// <report.json> is the file Renovate writes with `reportType: file`, run on the whole repo; each bun.lock beside a package.json in it adds its transitive packages. Only an installed version is sent, never a range, because GitHub raises an alert for a range when any version in it has a hole. The workflow's GITHUB_* variables fill the commit, the ref, and the job. Why GitHub's own parsing is not enough is in maintenance/updates/README.md, "Security advisories".
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { installedKey, namesInKey, parseLock } from "./bun-lock.mjs";
 import { fail, readPackageFiles } from "./renovate-report.mjs";
 
@@ -27,12 +27,14 @@ const leftOut = (dep) =>
   dep.datasource === "node-version" ||
   (dep.datasource === "github-releases" && dep.packageName === "actions/node-versions");
 
-/** @returns {{ url: string, scope: "runtime" | "development" } | undefined} */
+const isExact = (version) => /^\d+\.\d+\.\d+[^\s|]*$/.test(version);
+
+/** @returns {{ url: string | undefined, scope: "runtime" | "development" } | undefined} no `url` for an npm range, whose version is in bun.lock */
 const packageOf = (dep) => {
   const name = dep.packageName ?? dep.depName;
   if (dep.datasource === "npm")
     return {
-      url: npmUrl(name, dep.currentValue),
+      url: isExact(dep.currentValue) ? npmUrl(name, dep.currentValue) : undefined,
       scope: runtimeFields.includes(dep.depType) ? "runtime" : "development",
     };
   if (dep.datasource === "github-tags" && dep.depType === "action")
@@ -40,9 +42,15 @@ const packageOf = (dep) => {
       url: `pkg:githubactions/${name}@${dep.currentValue.replace(/^v/, "")}`,
       scope: "development",
     };
-  // lychee is a Rust crate, and GitHub keeps its Rust advisories by crate name.
-  if (dep.datasource === "github-releases" && dep.depName === "lycheeverse/lychee")
-    return { url: `pkg:cargo/lychee@${dep.currentValue}`, scope: "development" };
+  // Both tools are Rust crates, and GitHub keeps its Rust advisories by crate name.
+  if (
+    dep.datasource === "github-releases" &&
+    ["lycheeverse/lychee", "zizmorcore/zizmor"].includes(dep.depName)
+  )
+    return {
+      url: `pkg:cargo/${dep.depName.split("/")[1]}@${dep.currentValue.replace(/^v/, "")}`,
+      scope: "development",
+    };
 };
 
 /** @returns {Set<string>} the bun.lock keys that a path from a workspace's runtime fields reaches */
@@ -65,21 +73,41 @@ const runtimeKeys = ({ workspaces = {}, packages }) => {
   return reached;
 };
 
+/** @returns {string | undefined} the package URL of an entry of bun.lock (`zod@4.1.0`), undefined for a workspace of the repo */
+const packageUrl = (id) => {
+  const at = id.lastIndexOf("@");
+  const version = id.slice(at + 1);
+  if (version.startsWith("workspace:")) return;
+  if (!/^\d/.test(version))
+    throw new Error(
+      `bun.lock holds ${id}, which is not a registry version; build-dependency-snapshot.mjs has no package URL for it.`,
+    );
+  return npmUrl(id.slice(0, at), version);
+};
+
 /** @returns {[string, "runtime" | "development"][]} the package URL and the scope of every registry package in the lockfile */
 const lockedPackages = (lockText) => {
   const lock = parseLock(lockText);
   const runtime = runtimeKeys(lock);
   return Object.entries(lock.packages).flatMap(([key, [id]]) => {
-    const at = id.lastIndexOf("@");
-    const name = id.slice(0, at);
-    const version = id.slice(at + 1);
-    if (version.startsWith("workspace:")) return [];
-    if (!/^\d/.test(version))
-      throw new Error(
-        `bun.lock holds ${id}, which is not a registry version; build-dependency-snapshot.mjs has no package URL for it.`,
-      );
-    return [[npmUrl(name, version), runtime.has(key) ? "runtime" : "development"]];
+    const url = packageUrl(id);
+    return url ? [[url, runtime.has(key) ? "runtime" : "development"]] : [];
   });
+};
+
+/** @returns {string | undefined} the package URL of the version that the nearest bun.lock at or above `packageFile` installs for it; none for a package in no lockfile */
+const installedUrl = ({ packageFile, dep }, readLock) => {
+  for (let folder = dirname(packageFile); ; folder = dirname(folder)) {
+    const text = readLock(join(folder, "bun.lock"));
+    if (text) {
+      const { workspaces = {}, packages } = parseLock(text);
+      const workspace = relative(folder, dirname(packageFile));
+      const path = workspace ? [workspaces[workspace]?.name].filter(Boolean) : [];
+      const key = installedKey(packages, path, dep.depName);
+      return key && packageUrl(packages[key][0]);
+    }
+    if (folder === ".") return;
+  }
 };
 
 /** @param readLock reads a bun.lock by its path from the repo root, undefined when there is none */
@@ -92,6 +120,11 @@ export const buildManifests = (packageFiles, readLock) => {
       for (const dep of deps) {
         if (leftOut(dep)) continue;
         const pkg = dep.currentValue ? packageOf(dep) : undefined;
+        if (pkg && dep.datasource === "npm") {
+          pkg.url ??= installedUrl({ packageFile, dep }, readLock);
+          // Nothing installs this one, such as an optional peer.
+          if (!pkg.url) continue;
+        }
         if (!pkg) {
           unknown.push(
             `${dep.depName} (${dep.datasource}, ${dep.currentValue ?? "no version"}) in ${packageFile}`,

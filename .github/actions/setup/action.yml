@@ -1,5 +1,5 @@
 name: setup
-description: Sets up Node.js from `.node-version` and the Bun that `packageManager` in `package.json` pins. A job calls it right after its checkout, because a local action is read from the checked-out repo.
+description: Sets up Node.js from `.node-version` and the Bun that `packageManager` in `package.json` pins. A job calls it right after its checkout, because it reads both files from the checked-out repo.
 
 runs:
   using: composite

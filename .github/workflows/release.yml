@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+defaults:
+  run:
+    shell: bash
+
 # A cancel between the tag push and the GitHub release leaves a tag with no release notes, so runs queue.
 concurrency:
   group: release
@@ -22,6 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0 # semantic-release reads every tag and commit since the last release
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -35,7 +40,7 @@ jobs:
       # No package runs a script of its own here, because this job can write to the repo and publish to npm.
       - run: bun install --frozen-lockfile --ignore-scripts
 
-      # Pushes the tag and writes the GitHub release; it publishes nothing.
+      # Pushes the tag and writes the GitHub release; it publishes nothing. It pushes to an address that holds GITHUB_TOKEN, so the checkout keeps no login.
       - name: Release
         run: npx semantic-release@26.0.2
         env:

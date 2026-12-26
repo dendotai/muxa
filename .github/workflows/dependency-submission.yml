@@ -7,6 +7,10 @@ on:
     - cron: "37 3 * * 1" # Mondays, 03:37 UTC
   workflow_dispatch:
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   # A push cancels an older push run, never the Monday run, which alone reads the advisory lists.
   group: dependency-submission-${{ github.event_name }}
@@ -47,8 +51,6 @@ jobs:
         id: check
         # `submit` opens the issue, because this job's token cannot write.
         continue-on-error: true
-        # An explicit `shell: bash` runs with pipefail, so a failing check fails the step through `tee`.
-        shell: bash
         run: bun maintenance/updates/check-renovate.mjs renovate-report/report.json renovate-report/unlisted-pins.json 2>&1 | tee renovate-report/check-renovate.txt
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -83,7 +85,6 @@ jobs:
       - name: Send the version pins to the dependency graph
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
         run: |
           bun maintenance/updates/build-dependency-snapshot.mjs renovate-report/report.json > "$RUNNER_TEMP/snapshot.json"
           gh api -X POST "repos/$GITHUB_REPOSITORY/dependency-graph/snapshots" --input "$RUNNER_TEMP/snapshot.json"
@@ -102,6 +103,8 @@ jobs:
         with:
           client-id: ${{ vars.RENOVATE_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
 
       # The app token, because a PR opened with GITHUB_TOKEN starts no workflow, so its checks would never run.
       - name: Open a PR that lists each version pin the list lacks

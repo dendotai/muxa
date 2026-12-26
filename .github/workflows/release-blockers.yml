@@ -1,0 +1,32 @@
+name: release-blockers
+
+# An open issue labelled `blocks-release` means that `dev` is in a state that must not reach `main`, for example because a change spread over several PRs is half done (docs/agents/triage-labels.md). A PR into main fails here and names each such issue until all are closed. No path filter, so a release PR that changes only docs is held too.
+on:
+  pull_request:
+    branches: [main]
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  issues: read
+
+concurrency:
+  group: release-blockers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-blockers:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label blocks-release --state open --json number,title --jq '.[] | "#\(.number) \(.title)"')
+          if [ -n "$open" ]; then
+            echo "These open issues hold back the release. Close each one, then run this job again:"
+            echo "$open"
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}

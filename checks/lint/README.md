@@ -1,6 +1,6 @@
 # Lint
 
-The root `lint` script in [`package.json`](../../package.json) runs Biome on the repo, then markdownlint (`lint:md`), then the emoji check (`lint:emoji`, [`checks/emoji/check-emoji.mjs`](../emoji/check-emoji.mjs)), then the check of wrapped comments (`lint:comments`, [`wrapped-comments.mjs`](wrapped-comments.mjs)), then the `lint` script of each workspace that has one.
+The root `lint` script in [`package.json`](../../package.json) runs Biome on the repo, then markdownlint (`lint:md`), then the emoji check (`lint:emoji`, [`checks/emoji/check-emoji.mjs`](../emoji/check-emoji.mjs)), then the check of wrapped comments (`lint:comments`, [`wrapped-comments.mjs`](wrapped-comments.mjs)), then zizmor on the workflow files (`lint:workflows`, "Workflow files" below), then the `lint` script of each workspace that has one.
 
 `lint-script.test.mjs` runs the script in a throwaway monorepo and fails when a workspace's own `lint` does not run or its failure does not fail the root script.
 
@@ -29,3 +29,18 @@ A warning fails lint too (`--error-on-warnings`), because a warning that passes 
 - A file with a syntax error is skipped, and Biome reports the error.
 
 `wrapped-comments.test.mjs` holds each of these cases and runs the script in a scratch git repo.
+
+## Workflow files
+
+[zizmor](https://docs.zizmor.sh) checks the files in `.github/workflows/` and `.github/actions/` for security faults: a permission no job needs, a token that can do more than its step, a git login that later steps can read. GitHub's CodeQL check, which the repo setting runs on each PR, misses most of them. zizmor is a tool of `tools.toml` ([maintenance/tools/README.md](../../maintenance/tools/README.md)): the first `bun run lint` in a clone downloads it (9 MB), and later runs need no network until its version changes. A new version can bring a new audit, so an update PR can fail here; the fix goes into that PR as a commit by hand.
+
+A finding of any severity fails. Most have one fix:
+
+- `artipacked`: `persist-credentials: false` on the checkout. No job needs git's login: the repo is public, so a `git fetch` works without it, and semantic-release puts `GITHUB_TOKEN` into the address it pushes the tag to.
+- `self-repository`: a local action is `$/.github/actions/setup`, not `./.github/actions/setup`. It needs GitHub's runner 2.336.0 or newer.
+- `excessive-permissions`: `permissions: {}` on the workflow, and each job lists its own.
+- `github-app`: the step that makes an app token lists each permission as a `permission-<name>` input. The app must hold each one, or the step fails.
+
+A false alarm is excused on its line: `# zizmor: ignore[<audit>] <reason>`. There is no `zizmor.yml`: an ignore there is far from its line, and an empty one stops zizmor.
+
+- `bun run lint:workflows`: checks the workflow files alone. `bun run lint:workflows ../other/.github` checks another directory too.

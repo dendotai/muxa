@@ -1,0 +1,4 @@
+[zizmor]
+repo = "zizmorcore/zizmor"
+version = "v1.33.1"
+file = "zizmor-{target}.tar.gz"

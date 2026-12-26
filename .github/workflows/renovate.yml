@@ -5,8 +5,12 @@ on:
     - cron: "17 3 * * 1" # Mondays, 03:17 UTC
   workflow_dispatch:
   # A tick of the checkbox in a Renovate PR's description edits the PR. `pull_request_target`, not `pull_request`: GitHub starts no `pull_request` workflow for a PR in conflict, and that is the PR whose checkbox gets ticked. The job checks out the PR's base branch, never the PR's code.
-  pull_request_target:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] the job runs only for a branch of this repo, and never runs the PR's code
     types: [edited]
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   renovate:
@@ -45,6 +49,15 @@ jobs:
         with:
           client-id: ${{ vars.RENOVATE_CLIENT_ID }}
           private-key: ${{ secrets.RENOVATE_PRIVATE_KEY }}
+          # What Renovate needs (https://docs.renovatebot.com/modules/platform/github/#running-as-a-github-app).
+          permission-administration: read
+          permission-checks: write
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+          permission-statuses: write
+          permission-vulnerability-alerts: read
+          permission-workflows: write
 
       - name: Run Renovate, again while a version does not fit
         run: bun maintenance/updates/run-renovate.mjs

@@ -7,14 +7,19 @@ name: maintenance
 on:
   issues:
     types: [closed]
+  schedule:
+    - cron: "0 2 * * *" # 02:00 UTC
   workflow_dispatch:
 
-permissions:
-  issues: write
+defaults:
+  run:
+    shell: bash
 
-# Runs are repo-wide and idempotent, so a new run cancels a running one and does all of its work.
+permissions: {}
+
+# Runs are repo-wide and idempotent, so a new run cancels a running one and does all of its work. A closed issue starts other jobs than the timer does, so it has a group of its own and never stops the daily jobs. The timer and a run by hand share one, because two at once could open the same issue twice.
 concurrency:
-  group: maintenance
+  group: maintenance-${{ github.event_name == 'issues' && 'closed-issue' || 'daily' }}
   cancel-in-progress: true
 
 jobs:
@@ -23,6 +28,8 @@ jobs:
     if: github.event_name == 'issues' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      issues: write
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -41,11 +48,13 @@ jobs:
 
   # Closed is the terminal state, so no live triage-state label survives it — otherwise closed issues keep showing up in label-filtered triage views. `wontfix` is deliberately kept: it records why the issue closed.
   strip-state-labels:
-    # always(): a failed parent-close sweep must not leave closed issues wearing live state labels.
+    # !cancelled(): a failed parent-close sweep must not leave closed issues wearing live state labels, and a cancelled run must end, because a newer one waits for it.
     needs: close-finished-tracking-parents
-    if: ${{ always() && (github.event_name == 'issues' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && (github.event_name == 'issues' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      issues: write
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -59,3 +68,28 @@ jobs:
                 echo "removed $label from #$number"
               done
           done
+
+  # A red run on `dev` with no PR behind it (a push, a schedule) shows only in GitHub's emails. An issue per workflow opens when one of its jobs has been red for over a day, and closes when every job passes again (checks/ci/README.md, "A red workflow on `dev`").
+  report-red-workflows:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup
+
+      # report-red-workflows.mjs imports `yaml`. No package runs a script of its own here, because this job can write issues.
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - run: bun checks/ci/report-red-workflows.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW_DEFAULT_ASSIGNEE: ${{ vars.WORKFLOW_DEFAULT_ASSIGNEE }}

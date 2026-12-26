@@ -4,5 +4,6 @@
   { "file": ".github/workflows/test.yml", "depName": "node" },
   { "file": ".github/workflows/test.yml", "depName": "ubuntu" },
   { "file": ".github/workflows/test.yml", "depName": "macos" },
-  { "file": ".github/workflows/e2e.yml", "depName": "lycheeverse/lychee" }
+  { "file": ".github/workflows/e2e.yml", "depName": "lycheeverse/lychee" },
+  { "file": "tools.toml", "depName": "zizmorcore/zizmor" }
 ]

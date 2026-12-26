@@ -142,6 +142,73 @@ describe("buildManifests", () => {
     ]);
   });
 
+  test("sends the installed version of an npm range from the nearest bun.lock, and nothing for a range that installs nothing", () => {
+    const workspaceLock = JSON.stringify({
+      workspaces: {
+        "": { name: "acme" },
+        "packages/devsite": {
+          name: "@acme/devsite",
+          peerDependencies: { vite: "^8.0.0", webpack: "^5.0.0" },
+          optionalPeers: ["webpack"],
+        },
+      },
+      packages: {
+        "@acme/devsite": ["@acme/devsite@workspace:packages/devsite"],
+        vite: ["vite@7.3.0", "", {}, "sha512-a"],
+        "@acme/devsite/vite": ["vite@8.4.4", "", {}, "sha512-b"],
+        picked: ["real-name@2.0.1", "", {}, "sha512-c"],
+      },
+    });
+    const npm = (depName, depType, currentValue) => ({
+      depName,
+      datasource: "npm",
+      depType,
+      currentValue,
+    });
+    const { manifests, unknown } = build(
+      {
+        bun: [
+          { packageFile: "package.json", deps: [npm("vite", "devDependencies", "^7.0.0")] },
+          {
+            packageFile: "packages/devsite/package.json",
+            deps: [
+              npm("vite", "peerDependencies", "^8.0.0"),
+              npm("webpack", "peerDependencies", "^5.0.0"),
+              npm("picked", "dependencies", "npm:real-name@^2.0.0"),
+            ],
+          },
+          {
+            packageFile: "examples/app/package.json",
+            deps: [npm("vite", "dependencies", "^8.0.0")],
+          },
+        ],
+        regex: [{ packageFile: "docs/VERSION", deps: [npm("mint", undefined, "4.2.0")] }],
+      },
+      { "bun.lock": workspaceLock },
+    );
+    expect(unknown).toEqual([]);
+    const direct = Object.entries(manifests).map(([file, { resolved }]) => [
+      file,
+      Object.values(resolved)
+        .filter(({ relationship }) => relationship === "direct")
+        .map(({ package_url }) => package_url),
+    ]);
+    expect(direct).toEqual([
+      ["package.json", ["pkg:npm/vite@7.3.0"]],
+      ["packages/devsite/package.json", ["pkg:npm/vite@8.4.4", "pkg:npm/real-name@2.0.1"]],
+      ["examples/app/package.json", ["pkg:npm/vite@7.3.0"]],
+      ["docs/VERSION", ["pkg:npm/mint@4.2.0"]],
+    ]);
+  });
+
+  test("sends no range of a package that is in no bun.lock", () => {
+    const deps = [{ depName: "vite", datasource: "npm", currentValue: "^8.0.0" }];
+    expect(build({ bun: [{ packageFile: "a/package.json", deps }] })).toEqual({
+      manifests: {},
+      unknown: [],
+    });
+  });
+
   test("reads the bun.lock in the package file's own folder", () => {
     const { manifests } = build(
       { bun: [{ packageFile: "site/.github/package.json", deps: [] }] },
@@ -240,7 +307,7 @@ describe("buildManifests", () => {
     expect(manifests).toEqual({});
   });
 
-  test("sends lychee as a Rust crate", () => {
+  test("sends lychee and zizmor as Rust crates", () => {
     const { manifests, unknown } = build({
       regex: [
         {
@@ -251,6 +318,11 @@ describe("buildManifests", () => {
               datasource: "github-releases",
               currentValue: "0.24.2",
             },
+            {
+              depName: "zizmorcore/zizmor",
+              datasource: "github-releases",
+              currentValue: "v1.33.1",
+            },
           ],
         },
       ],
@@ -258,6 +330,7 @@ describe("buildManifests", () => {
     expect(unknown).toEqual([]);
     expect(Object.keys(manifests[".github/workflows/e2e.yml"].resolved)).toEqual([
       "pkg:cargo/lychee@0.24.2",
+      "pkg:cargo/zizmor@1.33.1",
     ]);
   });
 

@@ -65,10 +65,15 @@ error: lucide-react@1.84.0 failed to resolve`;
   });
 });
 
-// A stand-in for `bun install`: it logs its folder and arguments, fails while a lockfile is there or a package of FAKE_BLOCKED is not out of the wait, and otherwise writes a new bun.lock.
+// A stand-in for `bun install` and `bun audit fix`. It logs its folder and arguments. The install fails while the old lockfile is there or a package of FAKE_BLOCKED is not out of the wait, and otherwise writes a new bun.lock. The fix answers with FAKE_FIXES, and ends as FAKE_FIX_STATUS says.
 const fakeBun = `#!/bin/sh
 echo "$PWD $*" >> "$FAKE_BUN_LOG"
-[ -e bun.lock ] && { echo "the old bun.lock is still there"; exit 1; }
+if [ "$1" = audit ]; then
+  [ -n "$FAKE_MOVED_PIN" ] && { echo "$FAKE_MOVED_PIN" > package.json; echo fixed > bun.lock; }
+  echo "$FAKE_FIXES"
+  exit "$FAKE_FIX_STATUS"
+fi
+[ -e bun.lock ] && ! grep -qx fixed bun.lock && { echo "the old bun.lock is still there"; exit 1; }
 [ -n "$FAKE_BUN_FAILS" ] && { echo "$FAKE_BUN_FAILS" >&2; exit 1; }
 for name in $FAKE_BLOCKED; do
   case "$*" in
@@ -90,7 +95,7 @@ const oldLock = `{
 }
 `;
 
-function run({ files, lock = oldLock, from = ".", bun = fakeBun, env = {} }) {
+function run({ files, manifest, lock = oldLock, from = ".", bun = fakeBun, env = {} }) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "update-intermediate-packages-test-")));
   const write = (path, text) => {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -99,6 +104,7 @@ function run({ files, lock = oldLock, from = ".", bun = fakeBun, env = {} }) {
   write("renovate.json", JSON.stringify({ minimumReleaseAge: "5 days" }));
   write("bun.log", "");
   for (const path of files) write(path, lock);
+  if (manifest) write("package.json", manifest);
   mkdirSync(join(dir, from), { recursive: true });
   mkdirSync(join(dir, "bin"));
   if (bun) {
@@ -115,6 +121,8 @@ function run({ files, lock = oldLock, from = ".", bun = fakeBun, env = {} }) {
         ...process.env,
         PATH: `${join(dir, "bin")}:/usr/bin:/bin`,
         FAKE_BUN_LOG: join(dir, "bun.log"),
+        FAKE_FIXES: '{ "fixes": [] }',
+        FAKE_FIX_STATUS: "0",
         ...env,
       },
     },
@@ -127,11 +135,14 @@ function run({ files, lock = oldLock, from = ".", bun = fakeBun, env = {} }) {
       .split("\n")
       .filter(Boolean),
     locks: files.map((path) => readFileSync(join(dir, path), "utf8")),
+    manifest: manifest && readFileSync(join(dir, "package.json"), "utf8"),
   };
 }
 
+const wait = "--ignore-scripts --minimum-release-age=432000";
 const install = (folder, excludes = "left-pad") =>
-  `${folder} install --ignore-scripts --minimum-release-age=432000 --minimum-release-age-excludes=${excludes}`;
+  `${folder} install --minimum-release-age-excludes=${excludes} ${wait}`;
+const fix = (folder) => `${folder} audit fix --json ${wait}`;
 
 describe("update-intermediate-packages, run on a project", () => {
   // A Renovate rule can run its tasks from a package's folder.
@@ -139,8 +150,14 @@ describe("update-intermediate-packages, run on a project", () => {
     expect(run({ files: ["bun.lock", ".github/bun.lock"], from: "packages/api" })).toEqual({
       status: 0,
       output: "",
-      installs: [install("<project>"), install("<project>/.github")],
+      installs: [
+        install("<project>"),
+        fix("<project>"),
+        install("<project>/.github"),
+        fix("<project>/.github"),
+      ],
       locks: ["new\n", "new\n"],
+      manifest: undefined,
     });
   });
 
@@ -149,7 +166,10 @@ describe("update-intermediate-packages, run on a project", () => {
       '"left-pad": "1.3.0" }',
       '"left-pad": "1.3.0", "next-themes": "^0.4.6" }',
     );
-    expect(run({ files: ["bun.lock"], lock }).installs).toEqual([install("<project>")]);
+    expect(run({ files: ["bun.lock"], lock }).installs).toEqual([
+      install("<project>"),
+      fix("<project>"),
+    ]);
   });
 
   test("lets a package in younger than the wait when a listed package needs it, and says so", () => {
@@ -159,9 +179,50 @@ describe("update-intermediate-packages, run on a project", () => {
       install("<project>"),
       install("<project>", "left-pad,tar"),
       install("<project>", "left-pad,tar,shell-quote"),
+      fix("<project>"),
     ]);
     expect(result.output).toContain("<project>/bun.lock: tar gets in younger than the wait");
     expect(result.locks).toEqual(["new\n"]);
+  });
+
+  const fixes = (...list) => JSON.stringify({ fixes: list });
+  const tarFix = { name: "tar", from: "7.5.22", to: "7.5.24", packageJson: [] };
+
+  test("names each security fix that gets in younger than the wait, and passes when a hole without a fix stays", () => {
+    const FAKE_FIXES = fixes(
+      { ...tarFix, newerThanMinimumReleaseAge: true },
+      { ...tarFix, name: "ws", newerThanMinimumReleaseAge: false },
+    );
+    const result = run({ files: ["bun.lock"], env: { FAKE_FIXES, FAKE_FIX_STATUS: "1" } });
+    expect(result.status).toBe(0);
+    expect(result.output).toBe(
+      "<project>/bun.lock: tar 7.5.22 → 7.5.24 gets in younger than the wait, because it fixes a security hole.\n",
+    );
+  });
+
+  test("puts a package.json back when the security fix moved an exact version in it, and installs again on the lockfile with the fixes", () => {
+    const manifest = '{ "devDependencies": { "left-pad": "1.3.0" } }\n';
+    const FAKE_FIXES = fixes({ ...tarFix, packageJson: [{ file: "package.json" }] });
+    const result = run({
+      files: ["bun.lock"],
+      manifest,
+      env: { FAKE_FIXES, FAKE_MOVED_PIN: "moved" },
+    });
+    expect(result).toMatchObject({ status: 0, manifest });
+    expect(result.installs).toEqual([install("<project>"), fix("<project>"), install("<project>")]);
+  });
+
+  test("fails, with bun's message, and puts bun.lock and package.json back when the list of holes cannot be read", () => {
+    const manifest = "{}\n";
+    const env = {
+      FAKE_FIXES: "error: ConnectionRefused",
+      FAKE_FIX_STATUS: "1",
+      FAKE_MOVED_PIN: "moved",
+    };
+    const result = run({ files: ["bun.lock"], manifest, env });
+    expect(result).toMatchObject({ status: 1, manifest, locks: [oldLock] });
+    expect(result.output).toContain("error: ConnectionRefused");
+    expect(result.output).toContain("bun audit fix in <project> failed");
   });
 
   test("fails, with bun's message, and puts bun.lock back when the install fails", () => {
