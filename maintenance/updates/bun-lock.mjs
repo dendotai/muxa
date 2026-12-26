@@ -17,3 +17,14 @@ export function projectRoot() {
   }
   return folder;
 }
+
+/** The package names in a key of bun.lock's `packages`, which is the package's path in node_modules: `vite/ws` is the `ws` that only `vite` sees, `@acme/web/zod` the `zod` of the workspace `@acme/web`. */
+export const namesInKey = (key) => key.match(/(@[^/]+\/)?[^/@]+/g);
+
+/** The key of the package that `name` means for the package at `path` (its names, outermost first), undefined when none is installed. Node takes the nearest node_modules up the tree, and the keys mirror that tree. */
+export const installedKey = (packages, path, name) => {
+  for (let depth = path.length; depth >= 0; depth--) {
+    const key = [...path.slice(0, depth), name].join("/");
+    if (packages[key]) return key;
+  }
+};

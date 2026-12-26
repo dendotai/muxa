@@ -7,7 +7,7 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { fail, PINS_LIST, pinPlace, readPackageFiles } from "./renovate-report.mjs";
+import { fail, PINS_LIST, pinPlace, pinsBeyond, readPackageFiles } from "./renovate-report.mjs";
 
 const reported = readPackageFiles(process.argv[2]);
 // The report names each file from the repo root, and the paths below are from the project's folder, which can be a subfolder of its repo. A file outside that folder is not this project's.
@@ -24,17 +24,15 @@ const filesOf = (manager) => new Set((packageFiles[manager] ?? []).map((f) => f.
 
 const problems = [];
 
-const listed = new Set(JSON.parse(readFileSync(PINS_LIST, "utf8")).map(pinPlace));
+const listed = JSON.parse(readFileSync(PINS_LIST, "utf8"));
 const foundPins = (packageFiles.regex ?? []).flatMap((f) =>
   f.deps.map((d) => ({ file: f.packageFile, depName: d.depName })),
 );
-const found = new Set(foundPins.map(pinPlace));
-for (const p of listed)
-  if (!found.has(p))
-    problems.push(
-      `Renovate did not find ${p}: its regex rule in renovate.json no longer matches the line.`,
-    );
-const unlisted = foundPins.filter((p) => !listed.has(pinPlace(p)));
+for (const pin of pinsBeyond(listed, foundPins))
+  problems.push(
+    `Renovate did not find ${pinPlace(pin)}: its regex rule in renovate.json no longer matches the line.`,
+  );
+const unlisted = pinsBeyond(foundPins, listed);
 if (unlisted.length) writeFileSync(process.argv[3], JSON.stringify(unlisted));
 
 const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter(Boolean);

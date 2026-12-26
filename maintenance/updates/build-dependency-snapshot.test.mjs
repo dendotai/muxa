@@ -52,6 +52,96 @@ describe("buildManifests", () => {
     });
   });
 
+  test("scopes a bun.lock package as runtime when a path from a workspace's dependencies reaches it, and as development otherwise", () => {
+    const appLock = JSON.stringify({
+      lockfileVersion: 1,
+      workspaces: {
+        "": { name: "acme", devDependencies: { typescript: "5.9.3" } },
+        "apps/web": {
+          name: "@acme/web",
+          dependencies: { "@acme/api": "workspace:*", "better-auth": "1.7.0" },
+          devDependencies: { vite: "8.0.0" },
+        },
+        "packages/api": {
+          name: "@acme/api",
+          dependencies: { convex: "1.51.0", zod: "3.0.0", "not-installed": "1.0.0" },
+          devDependencies: { vitest: "5.0.0" },
+        },
+      },
+      packages: {
+        "@acme/api": ["@acme/api@workspace:packages/api"],
+        "@acme/web": ["@acme/web@workspace:apps/web"],
+        "better-auth": [
+          "better-auth@1.7.0",
+          "",
+          {
+            dependencies: { zod: "^4.0.0" },
+            peerDependencies: { react: "*" },
+            optionalPeers: ["react"],
+          },
+          "sha512-a",
+        ],
+        convex: ["convex@1.51.0", "", { dependencies: { ws: "8.21.0" } }, "sha512-b"],
+        react: ["react@19.0.0", "", {}, "sha512-c"],
+        typescript: ["typescript@5.9.3", "", {}, "sha512-d"],
+        vite: ["vite@8.0.0", "", { dependencies: { ws: "8.23.0" } }, "sha512-e"],
+        "vite/ws": ["ws@8.23.0", "", {}, "sha512-f"],
+        vitest: ["vitest@5.0.0", "", { dependencies: { zod: "^4.0.0" } }, "sha512-g"],
+        ws: ["ws@8.21.0", "", {}, "sha512-h"],
+        zod: ["zod@4.1.0", "", {}, "sha512-i"],
+        "vitest/zod": ["zod@4.1.0", "", {}, "sha512-i"],
+        "@acme/api/zod": ["zod@3.0.0", "", {}, "sha512-j"],
+      },
+    });
+    const { manifests } = build(
+      { bun: [{ packageFile: "package.json", deps: [] }] },
+      { "bun.lock": appLock },
+    );
+    const scopes = Object.fromEntries(
+      Object.values(manifests["package.json"].resolved).map((r) => [r.package_url, r.scope]),
+    );
+    expect(scopes).toEqual({
+      "pkg:npm/better-auth@1.7.0": "runtime",
+      "pkg:npm/convex@1.51.0": "runtime",
+      "pkg:npm/react@19.0.0": "development",
+      "pkg:npm/typescript@5.9.3": "development",
+      "pkg:npm/vite@8.0.0": "development",
+      "pkg:npm/ws@8.23.0": "development",
+      "pkg:npm/vitest@5.0.0": "development",
+      "pkg:npm/ws@8.21.0": "runtime",
+      "pkg:npm/zod@4.1.0": "runtime",
+      "pkg:npm/zod@3.0.0": "runtime",
+    });
+  });
+
+  test("scopes a direct npm pin from dependencies as runtime and one from devDependencies as development", () => {
+    const { manifests } = build({
+      bun: [
+        {
+          packageFile: "apps/web/package.json",
+          deps: [
+            {
+              depName: "better-auth",
+              datasource: "npm",
+              depType: "dependencies",
+              currentValue: "1.7.0",
+            },
+            {
+              depName: "vite",
+              datasource: "npm",
+              depType: "devDependencies",
+              currentValue: "8.0.0",
+            },
+          ],
+        },
+      ],
+    });
+    expect(Object.values(manifests["apps/web/package.json"].resolved)).toEqual([
+      { package_url: "pkg:npm/better-auth@1.7.0", relationship: "direct", scope: "runtime" },
+      { package_url: "pkg:npm/vite@8.0.0", relationship: "direct", scope: "development" },
+    ]);
+  });
+
   test("reads the bun.lock in the package file's own folder", () => {
     const { manifests } = build(
       { bun: [{ packageFile: "site/.github/package.json", deps: [] }] },

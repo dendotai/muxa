@@ -28,12 +28,16 @@ const dependencyFields = [
   "peerDependencies",
 ];
 
-export function allListedPackages(lockText) {
+/** The packages Renovate already waited for: every `package.json` that lists one has an exact version. With a range in one of them, bun picks the version itself, so its wait holds. */
+export function packagesPinnedExactly(lockText) {
   const { workspaces = {} } = parseLock(lockText);
-  const names = Object.values(workspaces).flatMap((workspace) =>
-    dependencyFields.flatMap((field) => Object.keys(workspace[field] ?? {})),
+  const listed = Object.values(workspaces).flatMap((workspace) =>
+    dependencyFields.flatMap((field) => Object.entries(workspace[field] ?? {})),
   );
-  return [...new Set(names)].sort();
+  const ranges = new Set(
+    listed.filter(([, value]) => !/^\d+\.\d+\.\d+[^\s|]*$/.test(value)).map(([n]) => n),
+  );
+  return [...new Set(listed.map(([name]) => name))].filter((name) => !ranges.has(name)).sort();
 }
 
 export const blockedPackages = (output) =>
@@ -44,8 +48,8 @@ export const blockedPackages = (output) =>
 function resolveAgain(dir, seconds) {
   const lockPath = join(dir, "bun.lock");
   const oldLock = readFileSync(lockPath, "utf8");
-  // A listed package skips bun's wait: Renovate already waited for it, and a `[SECURITY]` or own `@den-ai` update skips that wait on purpose.
-  const outOfWait = allListedPackages(oldLock);
+  // A package with an exact version skips bun's wait: Renovate already waited for it, and a `[SECURITY]` or own `@den-ai` update skips that wait on purpose.
+  const outOfWait = packagesPinnedExactly(oldLock);
   rmSync(lockPath);
   // Each round adds the packages the last one blocked, so the rounds end.
   for (;;) {

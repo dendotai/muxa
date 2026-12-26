@@ -12,8 +12,8 @@ import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 import {
-  allListedPackages,
   blockedPackages,
+  packagesPinnedExactly,
   releaseAgeSeconds,
 } from "./update-intermediate-packages.mjs";
 
@@ -41,16 +41,17 @@ describe("update-intermediate-packages", () => {
     expect(() => releaseAgeSeconds("soon")).toThrow("minimumReleaseAge");
   });
 
-  test("names each package a workspace lists, once", () => {
+  test("names each package that every workspace lists at an exact version, once", () => {
     const lock = `{
       "lockfileVersion": 1,
       "workspaces": {
         "": { "name": "root", "devDependencies": { "lucide-react": "1.84.0", "@den-ai/muxa": "1.0.0" } },
-        "apps/web": { "name": "web", "dependencies": { "lucide-react": "1.84.0" }, "peerDependencies": { "react": "*" } },
+        "apps/web": { "name": "web", "dependencies": { "lucide-react": "1.84.0", "next-themes": "^0.4.6", "react": "19.3.1" }, "peerDependencies": { "react": "*" } },
+        "apps/mobile": { "name": "mobile", "dependencies": { "expo": "~57.0.28", "zod": "4.1.0 || 5.0.0", "vite": "8.0.0-beta.1" } },
       },
       "packages": { "shell-quote": ["shell-quote@1.9.0", "", {}, ""] },
     }`;
-    expect(allListedPackages(lock)).toEqual(["@den-ai/muxa", "lucide-react", "react"]);
+    expect(packagesPinnedExactly(lock)).toEqual(["@den-ai/muxa", "lucide-react", "vite"]);
   });
 
   test("names each package the wait blocked, so a listed package that needs a newer one still installs", () => {
@@ -89,7 +90,7 @@ const oldLock = `{
 }
 `;
 
-function run({ files, from = ".", bun = fakeBun, env = {} }) {
+function run({ files, lock = oldLock, from = ".", bun = fakeBun, env = {} }) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "update-intermediate-packages-test-")));
   const write = (path, text) => {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -97,7 +98,7 @@ function run({ files, from = ".", bun = fakeBun, env = {} }) {
   };
   write("renovate.json", JSON.stringify({ minimumReleaseAge: "5 days" }));
   write("bun.log", "");
-  for (const path of files) write(path, oldLock);
+  for (const path of files) write(path, lock);
   mkdirSync(join(dir, from), { recursive: true });
   mkdirSync(join(dir, "bin"));
   if (bun) {
@@ -141,6 +142,14 @@ describe("update-intermediate-packages, run on a project", () => {
       installs: [install("<project>"), install("<project>/.github")],
       locks: ["new\n", "new\n"],
     });
+  });
+
+  test("keeps the wait on a listed package with a range, because bun picks its version", () => {
+    const lock = oldLock.replace(
+      '"left-pad": "1.3.0" }',
+      '"left-pad": "1.3.0", "next-themes": "^0.4.6" }',
+    );
+    expect(run({ files: ["bun.lock"], lock }).installs).toEqual([install("<project>")]);
   });
 
   test("lets a package in younger than the wait when a listed package needs it, and says so", () => {
