@@ -70,8 +70,7 @@ export function listLogFiles(dir: string): LogDirFile[] {
 
 /**
  * Start a run in the log file of each process: a start line, after the output of earlier runs.
- * `started` are in the order dekit gets them. `processes.json` keeps the process at each task path
- * of `beside`, also when it has the name of a started one. Returns the paths of the log files.
+ * `started` are in the order dekit gets them. `processes.json` keeps the process at each task path of `beside`, also when it has the name of a started one. Returns the paths of the log files.
  */
 export function startRun(
   layout: DirLayout,
@@ -111,8 +110,7 @@ export function startRun(
 }
 
 /**
- * The size of an open log file and the offset of its last start line, if it has one. It reads from
- * the end, because a log file can be too large for memory.
+ * The size of an open log file and the offset of its last start line, if it has one. It reads from the end, because a log file can be too large for memory.
  */
 export function lastStartLineOffset(fd: number): { size: number; offset?: number } {
   const OVERLAP = 128; // More than a start line, which can begin in one chunk and end in the next

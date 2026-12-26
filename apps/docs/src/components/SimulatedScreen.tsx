@@ -23,8 +23,7 @@ import {
 } from "@/simulated-screen";
 
 /**
- * The spans of a row, grouped by ground. A cell is a fraction of a pixel wide, so a ground painted
- * span by span shows a seam between two spans of one ground.
+ * The spans of a row, grouped by ground. A cell is a fraction of a pixel wide, so a ground painted span by span shows a seam between two spans of one ground.
  */
 function groundRuns(row: Row): { ground?: string; spans: Span[] }[] {
   const runs: { ground?: string; spans: Span[] }[] = [];
@@ -160,8 +159,7 @@ export function SimulatedScreen() {
     );
   };
 
-  // A drag of the mouse over the output selects its cells, as in the real muxa. A finger scrolls
-  // the output instead (below), so only a mouse selects.
+  // A drag of the mouse over the output selects its cells, as in the real muxa. A finger scrolls the output instead (below), so only a mouse selects.
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse" || event.button !== 0) return;
     // A button of the screen keeps its click, which a captured pointer would take from it

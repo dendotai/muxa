@@ -27,8 +27,7 @@ export interface CurrentRun {
 }
 
 /**
- * The current run in the log file `file`. With `follow`, muxa looks for Rotations from now on, so
- * a reader that stops on its first screen, such as a pager, loses no `.log.1` file meanwhile.
+ * The current run in the log file `file`. With `follow`, muxa looks for Rotations from now on, so a reader that stops on its first screen, such as a pager, loses no `.log.1` file meanwhile.
  */
 export async function readCurrentRun(file: string, follow?: KeptFilesLimit): Promise<CurrentRun> {
   const { parts, position, older } = await currentRun(file);
@@ -99,8 +98,7 @@ async function currentRun(file: string): Promise<Parts> {
 }
 
 /**
- * A copy of the log file from `start`, because a rotation empties it while a slow reader takes the
- * output. The older file needs none: a rotation deletes it, and it stays readable while it is open.
+ * A copy of the log file from `start`, because a rotation empties it while a slow reader takes the output. The older file needs none: a rotation deletes it, and it stays readable while it is open.
  */
 function copyPart(fd: number, start: number): FilePart {
   let copy: number | undefined;

@@ -1,7 +1,5 @@
 /**
- * The text of a terminal's output, without its escape sequences. dekit can skip a blank cell by
- * moving the cursor past it (`ESC[5;48H`, `ESC[3C`), so a cursor move reads as a space, as a
- * terminal would show it.
+ * The text of a terminal's output, without its escape sequences. dekit can skip a blank cell by moving the cursor past it (`ESC[5;48H`, `ESC[3C`), so a cursor move reads as a space, as a terminal would show it.
  */
 export function stripAnsi(str: string): string {
   return (

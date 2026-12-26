@@ -99,8 +99,7 @@ function parseObject<T>(value: unknown, place: Place, parsers: Parsers<T>): T {
 }
 
 /**
- * The package.json in `dir`, or null when it is missing or unreadable, the same way workspace
- * discovery treats package.json.
+ * The package.json in `dir`, or null when it is missing or unreadable, the same way workspace discovery treats package.json.
  */
 function readPackageJson(dir: string): { name?: unknown; muxa?: unknown } | null {
   try {

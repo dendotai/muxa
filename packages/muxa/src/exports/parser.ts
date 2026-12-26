@@ -1,5 +1,4 @@
-// `@den-ai/muxa/parser`: how muxa reads its command line, for a program that shows muxa commands
-// without running them.
+// `@den-ai/muxa/parser`: how muxa reads its command line, for a program that shows muxa commands without running them.
 
 export { imageTabName } from "../image-name.js";
 export { type MuxaOption, OPTIONS, type OptionName } from "../options.js";

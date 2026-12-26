@@ -5,8 +5,7 @@ export const markdownCopyPath = (url: string) =>
   url === "/" ? "/index.md" : `${url.replace(/\/$/, "")}.md`;
 
 /**
- * A page links another by its path on the site (`/reference/cli#dep`), which the router puts under the base path; a
- * Markdown copy has no router, so its links go to the other page's Markdown copy, as `llms.txt` does.
+ * A page links another by its path on the site (`/reference/cli#dep`), which the router puts under the base path; a Markdown copy has no router, so its links go to the other page's Markdown copy, as `llms.txt` does.
  */
 export function linkMarkdownCopies(markdown: string): string {
   let inCode = false;

@@ -3,9 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 /**
- * Runs `run` with a `docker` script at the front of the PATH it gets. The script answers
- * `docker compose config --format json` with `config`, as JSON, or, for a string, prints it to
- * stderr and fails, as Compose does with no Compose file. Test mode runs no other docker command.
+ * Runs `run` with a `docker` script at the front of the PATH it gets. The script answers `docker compose config --format json` with `config`, as JSON, or, for a string, prints it to stderr and fails, as Compose does with no Compose file. Test mode runs no other docker command.
  */
 export async function withFakeDocker<T>(
   config: object | string,

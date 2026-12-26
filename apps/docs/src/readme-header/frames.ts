@@ -1,5 +1,4 @@
-// The frames of the README header: a prompt types a muxa command, then the muxa screen starts
-// each process. Each frame is the whole screen from its moment until the next frame's.
+// The frames of the README header: a prompt types a muxa command, then the muxa screen starts each process. Each frame is the whole screen from its moment until the next frame's.
 import type { Row } from "@/simulated-screen";
 
 /** What the header shows: the command, each process with the lines its program prints as it starts, and the lines the first process prints later */

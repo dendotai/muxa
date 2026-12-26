@@ -13,8 +13,7 @@ export function Actions({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-// The spacious layout draws this slot only in the phone's sidebar drawer, in its top row; the site menu on a wide screen
-// draws its own theme control. So the drawer gets the package manager beside the light/dark toggle.
+// The spacious layout draws this slot only in the phone's sidebar drawer, in its top row; the site menu on a wide screen draws its own theme control. So the drawer gets the package manager beside the light/dark toggle.
 export function ThemeSwitch(props: ComponentProps<typeof FumadocsThemeSwitch>) {
   return (
     <div className="flex items-center gap-2">

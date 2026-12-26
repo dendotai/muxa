@@ -11,8 +11,7 @@ const CHECK_GAP_MS = 1000;
 const STOP_AGAIN_MS = 2000;
 
 /**
- * The first process that ended by itself and is not in `ignored`. dekit shows a stop that it was
- * asked for as `idle`, so `muxa stop` never counts.
+ * The first process that ended by itself and is not in `ignored`. dekit shows a stop that it was asked for as `idle`, so `muxa stop` never counts.
  */
 function findEndedTask(
   processes: RunnerProcess[],
@@ -38,8 +37,7 @@ export function stopRunner(runner: MuxadRunner): void {
 }
 
 /**
- * In muxad: while `-k` is on, stop the runner when a process ends by itself, and leave the process
- * for the screen's muxa to report.
+ * In muxad: while `-k` is on, stop the runner when a process ends by itself, and leave the process for the screen's muxa to report.
  */
 export function watchExits(root: string, runner: MuxadRunner): void {
   let tasks: RunnerProcess[] = [];

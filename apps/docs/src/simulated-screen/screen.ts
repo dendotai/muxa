@@ -25,8 +25,7 @@ import {
 } from "./styled-text";
 
 /**
- * A cell of an output. `y` counts the rows from the top row of the pane when it shows the end of
- * the output, so a row above that one is negative, as dekit counts; `x` counts the cells from the left.
+ * A cell of an output. `y` counts the rows from the top row of the pane when it shows the end of the output, so a row above that one is negative, as dekit counts; `x` counts the cells from the left.
  */
 type CopyPosition = { y: number; x: number };
 
@@ -123,10 +122,7 @@ type ScreenSize = { columns: number; rows: number };
 /** The size of the first frame. The real muxa's tests draw it 120 cells wide, so its rows compare cell by cell. */
 export const defaultSize: ScreenSize = { columns: 120, rows: 16 };
 /**
- * Under this many columns the screen leaves the real muxa's layout, which has no room there: the
- * process list is as narrow as its rows, the help line goes on in the next row before it would cut
- * an item, and the quit menu has only its entries' names. From this many columns on, every cell is
- * the real muxa's.
+ * Under this many columns the screen leaves the real muxa's layout, which has no room there: the process list is as narrow as its rows, the help line goes on in the next row before it would cut an item, and the quit menu has only its entries' names. From this many columns on, every cell is the real muxa's.
  */
 export const narrowColumns = 90;
 const isNarrow = ({ columns }: ScreenSize) => columns < narrowColumns;
@@ -149,9 +145,7 @@ function listWidth({ size, processes }: ScreenState): number {
 type HelpItem = HelpKey & { from: number; to: number };
 
 /**
- * The help line as rows of its items, each with the cells `from` up to `to` it takes inside the
- * box. The real one is one row, which every screen that is not narrow has room for; a narrow
- * screen starts a new row before an item that does not fit.
+ * The help line as rows of its items, each with the cells `from` up to `to` it takes inside the box. The real one is one row, which every screen that is not narrow has room for; a narrow screen starts a new row before an item that does not fit.
  */
 function helpRows(state: ScreenState): HelpItem[][] {
   const { size } = state;
@@ -250,9 +244,7 @@ function neighbour(state: ScreenState, step: 1 | -1): number {
 const copyOf = (state: ScreenState) => selectedProcess(state).copy;
 
 /**
- * The output of the selected process as its pane shows it, a longer line on several rows, and
- * where it stands; `goesOn` tells for each row whether its line goes on in the next. In copy mode
- * it is the output that copy mode holds, at the place copy mode scrolled it to.
+ * The output of the selected process as its pane shows it, a longer line on several rows, and where it stands; `goesOn` tells for each row whether its line goes on in the next. In copy mode it is the output that copy mode holds, at the place copy mode scrolled it to.
  */
 function shownOutput(state: ScreenState) {
   const { columns, rows: rowCount } = state.size;
@@ -384,9 +376,7 @@ function mouseDown(state: ScreenState, row: number, column: number): ScreenState
 }
 
 /**
- * A drag from a cell of the output starts copy mode and selects from that cell to the one under
- * the pointer. A pointer outside the pane counts as on the nearest cell of the pane's edge, and
- * one on the top or the bottom row scrolls the output a row further under it.
+ * A drag from a cell of the output starts copy mode and selects from that cell to the one under the pointer. A pointer outside the pane counts as on the nearest cell of the pane's edge, and one on the top or the bottom row scrolls the output a row further under it.
  */
 function mouseDrag(state: ScreenState, row: number, column: number): ScreenState {
   const { pointer } = state;
@@ -418,9 +408,7 @@ function mouseDrag(state: ScreenState, row: number, column: number): ScreenState
 }
 
 /**
- * The text of the selection, which copy puts on the clipboard, or undefined before a selection is
- * started. As in the real muxa, it holds only the rows the pane shows, a row ends where its text
- * ends, and a line that goes on in the next row has no line break there.
+ * The text of the selection, which copy puts on the clipboard, or undefined before a selection is started. As in the real muxa, it holds only the rows the pane shows, a row ends where its text ends, and a line that goes on in the next row has no line break there.
  */
 export function selectedText(state: ScreenState): string | undefined {
   const copy = copyOf(state);
@@ -661,8 +649,7 @@ const actionOf = (list: Key[], key: string) =>
   list.find((entry) => entry.key === key || entry.alsoKey === key)?.action;
 
 /**
- * What a key does on the screen; `key` is a `KeyboardEvent.key`, and `ctrl` whether the Control
- * key is down. Undefined for a key the screen leaves to the browser.
+ * What a key does on the screen; `key` is a `KeyboardEvent.key`, and `ctrl` whether the Control key is down. Undefined for a key the screen leaves to the browser.
  */
 export function keyAction(state: ScreenState, key: string, ctrl = false): ScreenAction | undefined {
   if (state.closed) return !ctrl && key === "Enter" ? { type: "reopen" } : undefined;
@@ -682,9 +669,7 @@ export function keyAction(state: ScreenState, key: string, ctrl = false): Screen
     return actionOf([...listKeys, ...unnamedListKeys], key);
   }
   if (copyOf(state)) return actionOf([...copyModeKeys, ...unnamedCopyModeKeys], key);
-  // With the keys in the output, every other key goes to the process in the real muxa, and the
-  // page types into none. Escape is the page's own way out of zoom, for a visitor who cannot
-  // read "C-a Tab".
+  // With the keys in the output, every other key goes to the process in the real muxa, and the page types into none. Escape is the page's own way out of zoom, for a visitor who cannot read "C-a Tab".
   return state.zoomed && key === "Escape" ? { type: "leave-zoom" } : undefined;
 }
 
@@ -697,8 +682,7 @@ export type Frame = {
   /** What a click on the cells `from` up to `to` of a row does */
   clicks: { row: number; from: number; to: number; action: ScreenAction }[];
   /**
-   * The cells that are a button, for a visitor with no keyboard: each does what its key does, and
-   * `name` says so to a reader of the screen. The cells look as the real muxa draws them.
+   * The cells that are a button, for a visitor with no keyboard: each does what its key does, and `name` says so to a reader of the screen. The cells look as the real muxa draws them.
    */
   buttons: { row: number; from: number; to: number; action: ScreenAction; name: string }[];
   /** The cells that show the output, where the wheel scrolls it: rows `top` up to `bottom`, columns `left` up to `right` */
@@ -768,8 +752,7 @@ function copyModeRows(lines: Cell[][], copy: CopyMode, back: number): Cell[][] {
 }
 
 /**
- * The box of the output. While the output has the keys its cursor shows, as a block: in copy mode
- * on the cell where the selection ends, and else where the process has it, on the row of its next line.
+ * The box of the output. While the output has the keys its cursor shows, as a block: in copy mode on the cell where the selection ends, and else where the process has it, on the row of its next line.
  */
 function outputBox(state: ScreenState): Cell[][] {
   const { width, height, rows, back } = shownOutput(state);
@@ -847,8 +830,7 @@ function panesGrid(state: ScreenState): Cell[][] {
 const widthOf = (rows: Cell[][]) => (rows[0] as Cell[]).length;
 
 /**
- * The quit menu in the middle of the grid, over the rest of the screen in its dimmed colours, and
- * the cells of its entries. On a narrow screen an entry has its key and its name alone.
+ * The quit menu in the middle of the grid, over the rest of the screen in its dimmed colours, and the cells of its entries. On a narrow screen an entry has its key and its name alone.
  */
 function underQuitMenu(grid: Cell[][], selectedEntry: number, narrow: boolean) {
   const nameWidth = Math.max(...quitEntries.map(({ name }) => name.length)) + (narrow ? 0 : 4);
@@ -940,8 +922,7 @@ export function frame(state: ScreenState): Frame {
       ? [{ row: 0, from: 0, to: columns, action: { type: "leave-zoom" }, name: "Leave zoom" }]
       : helpRows(state).flatMap((items, row) =>
           items.flatMap(({ key, does, name = does, action, from, to }) => {
-            // After the box's left border, and as far as the item shows: the right border cuts a
-            // line that is longer than the box, as the real muxa does
+            // After the box's left border, and as far as the item shows: the right border cuts a line that is longer than the box, as the real muxa does
             const cells = { from: from + 1, to: Math.min(to + 1, columns - 1) };
             if (cells.from >= cells.to) return [];
             return [{ row: helpTop + row, ...cells, action, name: `${name} (${key})` }];

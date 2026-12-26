@@ -1,5 +1,4 @@
-/* The explained command of the muxa product page, in the docs' light and dark themes. Each
-   measure of the figure counts characters, so the command and the texts share one monospace face. */
+/* The explained command of the muxa product page, in the docs' light and dark themes. Each measure of the figure counts characters, so the command and the texts share one monospace face. */
 .explained {
   --kind-program: #7c3aed;
   --kind-flag: #2563eb;

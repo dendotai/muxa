@@ -10,8 +10,7 @@ export function InSimulator({ has = false }: { has?: boolean }) {
 }
 
 /**
- * The header of that column: a dotted underline and a hover text say what "the simulator" is, as
- * an abbreviation does. A phone has no hover, so a tap scrolls to the simulator.
+ * The header of that column: a dotted underline and a hover text say what "the simulator" is, as an abbreviation does. A phone has no hover, so a tap scrolls to the simulator.
  */
 export function InSimulatorHeader() {
   return (

@@ -17,8 +17,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { dekitBinaryPath } from "@/dekit";
 import { runnerAt } from "@/runner";
 
-// A copy of the fixture: other test files run muxa in the shared one at the same time, and a
-// runner started there would see their processes
+// A copy of the fixture: other test files run muxa in the shared one at the same time, and a runner started there would see their processes
 const basicNpm = createTempWorkspace("muxa-basic-npm");
 fs.cpSync(path.join(fixturesPath, "basic-npm"), basicNpm, { recursive: true });
 afterAll(() => cleanupFixture(basicNpm));
@@ -265,8 +264,7 @@ describe("a second start in the same directory", () => {
 
   it("starts its own processes and the saved ones after Save and quit", async () => {
     const cwd = createRootDir({ muxa: { processListTitle: "dev" } });
-    // Lengths no other test sleeps. `dekit ls` shows a new command while the old one runs, so the
-    // test looks at the processes themselves
+    // Lengths no other test sleeps. `dekit ls` shows a new command while the old one runs, so the test looks at the processes themselves
     const runs = (seconds: number) => spawnSync("pgrep", ["-f", `^sleep ${seconds}$`]).status === 0;
     const first = runInTerminal(["-c", "sleep 3661", "web", "-c", "sleep 3662", "api"], { cwd });
     await waitUntil(() => runs(3661) && runs(3662), "web and api run", 5000);

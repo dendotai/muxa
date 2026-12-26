@@ -26,9 +26,7 @@ export interface RunnerTaskHandlers {
 }
 
 /**
- * Report every task of the runner each time one changes, through the `watch` request on
- * the runner's socket, as dekit's screen gets them (ADR 0011). The runner sends the full list first,
- * at each connect too, so a change during a reconnect is not lost. Returns the call that ends the watch.
+ * Report every task of the runner each time one changes, through the `watch` request on the runner's socket, as dekit's screen gets them (ADR 0011). The runner sends the full list first, at each connect too, so a change during a reconnect is not lost. Returns the call that ends the watch.
  */
 export function watchRunnerTasks(
   socketOf: () => string | undefined,

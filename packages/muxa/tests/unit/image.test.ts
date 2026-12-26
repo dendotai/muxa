@@ -60,8 +60,7 @@ describe("volumePrefix", () => {
 });
 
 describe("imageCommand", () => {
-  // A docker that logs each call; `image inspect -f` prints what the real template gives for an
-  // image with `EXPOSE 5432 7000/udp` and `VOLUME /data "/my data"`
+  // A docker that logs each call; `image inspect -f` prints what the real template gives for an image with `EXPOSE 5432 7000/udp` and `VOLUME /data "/my data"`
   let binDir: string;
   const INSPECTED = "port 5432/tcp\nport 7000/udp\nvolume /data\nvolume /my data\n";
 

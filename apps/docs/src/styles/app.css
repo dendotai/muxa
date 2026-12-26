@@ -51,8 +51,7 @@
   --font-sans: "Inter Variable", "Inter Variable fallback", sans-serif;
 }
 
-/* The package manager picked in the top bar, set on <html> before the page paints (src/lib/package-manager.ts); with no
-   pick stored, Fumadocs' own state shows */
+/* The package manager picked in the top bar, set on <html> before the page paints (src/lib/package-manager.ts); with no pick stored, Fumadocs' own state shows */
 .pm-tab:is(
   :root:not([data-package-manager]) [data-active],
   :root[data-package-manager="bun"] [data-pm-tab="bun"],
@@ -75,8 +74,7 @@
   display: inline;
 }
 
-/* In the base layer, where Tailwind hides an element with `hidden` (an inactive tab) with !important: an !important rule
-   outside a layer loses to it */
+/* In the base layer, where Tailwind hides an element with `hidden` (an inactive tab) with !important: an !important rule outside a layer loses to it */
 @layer base {
   :root[data-package-manager] [data-pm-panel] {
     display: none;
@@ -97,8 +95,7 @@
   }
 }
 
-/* Fumadocs draws a code block's `pre` as wide as its longest line, in a box that scrolls
-   sideways, and has no option to wrap */
+/* Fumadocs draws a code block's `pre` as wide as its longest line, in a box that scrolls sideways, and has no option to wrap */
 figure.shiki pre {
   width: auto;
   white-space: pre-wrap;

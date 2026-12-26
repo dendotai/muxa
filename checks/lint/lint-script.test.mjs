@@ -8,7 +8,7 @@ const ROOT_PACKAGE = JSON.parse(
   readFileSync(join(import.meta.dirname, "../../package.json"), "utf8"),
 );
 
-// The root `lint` script is run verbatim in a throwaway monorepo whose `biome`, `lint:md` and `lint:emoji` are stubs, so the test exercises the run in each workspace and nothing else.
+// The root `lint` script is run verbatim in a throwaway monorepo whose `biome`, `lint:md`, `lint:emoji` and `lint:comments` are stubs, so the test exercises the run in each workspace and nothing else.
 function monorepo(workspaces) {
   const dir = mkdtempSync(join(tmpdir(), "lint-script-"));
   writeFileSync(
@@ -16,7 +16,12 @@ function monorepo(workspaces) {
     JSON.stringify({
       name: "fixture",
       workspaces: ["apps/*"],
-      scripts: { lint: ROOT_PACKAGE.scripts.lint, "lint:md": "true", "lint:emoji": "true" },
+      scripts: {
+        lint: ROOT_PACKAGE.scripts.lint,
+        "lint:md": "true",
+        "lint:emoji": "true",
+        "lint:comments": "true",
+      },
     }),
   );
   const bin = join(dir, "node_modules/.bin");

@@ -64,8 +64,7 @@ interface PlannedStart {
 }
 
 /**
- * What a start of `parsed` would do. It writes and starts nothing. Throws on a missing Deno, an
- * unknown `--dep` name, or a loop.
+ * What a start of `parsed` would do. It writes and starts nothing. Throws on a missing Deno, an unknown `--dep` name, or a loop.
  */
 export function planStart(
   parsed: StartCommand,
@@ -102,8 +101,7 @@ export async function runStart(parsed: StartCommand, context: StartContext): Pro
 
   // An error of the plan stops muxa here, before a question or a start
   const { layout, settings, runner, plan, duplicates } = planStart(parsed, context);
-  // dekit checks this only at attach, after the Runner started the processes. A test-mode
-  // run reads each answer from its input, and an input that ended answers No.
+  // dekit checks this only at attach, after the Runner started the processes. A test-mode run reads each answer from its input, and an input that ended answers No.
   if (!context.interactive && !context.testMode) throw new Error("Stdin is not a tty.");
 
   if (duplicates) {

@@ -13,9 +13,7 @@ const pages = [
   ),
 ];
 
-// The commands of the explainers, the lines of `bash` blocks, where a command split over lines with `\` counts as one, the
-// `package.json` scripts of `json` blocks, and the table cells that are one code span. A code span
-// inside a sentence names a command without its arguments (`muxa logs`), so it is left out.
+// The commands of the explainers, the lines of `bash` blocks, where a command split over lines with `\` counts as one, the `package.json` scripts of `json` blocks, and the table cells that are one code span. A code span inside a sentence names a command without its arguments (`muxa logs`), so it is left out.
 function muxaCommands(page: string): string[] {
   const mdx = readFileSync(path.join(contentDir, page), "utf8");
   const bashLines = [...mdx.matchAll(/```bash\n([\s\S]*?)```/g)]

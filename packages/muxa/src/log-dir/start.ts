@@ -25,10 +25,7 @@ export function unwrittenStartLogFiles(
 }
 
 /**
- * Open the log files of a start: the start line of each process in `started`, `processes.json`,
- * and the Log directory in the log directory list. `beside` are the task paths of the processes
- * that start with them and have their log files open already. Gives no log files, after a warning, when the
- * Log directory cannot take them.
+ * Open the log files of a start: the start line of each process in `started`, `processes.json`, and the Log directory in the log directory list. `beside` are the task paths of the processes that start with them and have their log files open already. Gives no log files, after a warning, when the Log directory cannot take them.
  */
 export function openStartLogFiles(
   layout: DirLayout,

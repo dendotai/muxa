@@ -2,9 +2,7 @@ import * as net from "node:net";
 import { type ReadyCheck, type TcpTarget, tcpTarget } from "./parser";
 
 /**
- * muxa's own program runs the check under this option, which is in no help text. dekit's own `tcp`
- * check passes at the first accepted connection, and Docker accepts connections on a published port
- * before the container listens, then closes them at once (#365).
+ * muxa's own program runs the check under this option, which is in no help text. dekit's own `tcp` check passes at the first accepted connection, and Docker accepts connections on a published port before the container listens, then closes them at once (#365).
  */
 export const TCP_READY_OPTION = "--tcp-ready-check";
 

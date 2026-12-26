@@ -50,8 +50,7 @@ const unknownOption = (tool: string, option: string) => ({
 });
 
 /**
- * The muxa command for a script that starts several processes at the same time, the reason
- * migrate skips it, or undefined for a script that starts one process
+ * The muxa command for a script that starts several processes at the same time, the reason migrate skips it, or undefined for a script that starts one process
  */
 export function convertScript(script: string, ctx: ConvertContext): Conversion | undefined {
   const tokens = tokenize(script);
@@ -88,8 +87,7 @@ export function convertScript(script: string, ctx: ConvertContext): Conversion |
 }
 
 /**
- * The words in front of the tool that set variables for it, `cross-env A=1` or `A=1`: muxa
- * passes its variables to every process, so they stay in front of muxa
+ * The words in front of the tool that set variables for it, `cross-env A=1` or `A=1`: muxa passes its variables to every process, so they stay in front of muxa
  */
 function envPrefix(script: string, words: Token[]): Token[] {
   const behindCrossEnv = words[0]?.value === "cross-env";
