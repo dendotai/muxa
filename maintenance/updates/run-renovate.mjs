@@ -194,6 +194,8 @@ if (import.meta.main) {
       stdio: "inherit",
       env: {
         ...process.env,
+        // Without it, Renovate exits with 0 when it stopped before any PR, such as on an invalid renovate.json.
+        RENOVATE_EXIT_CODE_FOR_ERRORS: "true",
         RENOVATE_REPORT_TYPE: "file",
         RENOVATE_REPORT_PATH: report,
         ...(remake.length && {

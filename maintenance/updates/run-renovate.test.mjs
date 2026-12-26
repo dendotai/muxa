@@ -174,6 +174,7 @@ const { runs } = JSON.parse(readFileSync(dir + "/fake.json", "utf8"));
 const n = readFileSync(dir + "/renovate.log", "utf8").trim().split("\\n").length - 1;
 const { exit, branches } = runs[Math.min(n, runs.length - 1)];
 if (exit === "killed") process.kill(process.pid, "SIGKILL");
+if (exit === "bad config") process.exit(process.env.RENOVATE_EXIT_CODE_FOR_ERRORS === "true" ? 5 : 0);
 if (exit) process.exit(exit);
 writeFileSync(RENOVATE_REPORT_PATH, JSON.stringify({ repositories: { "acme/acme-com": { branches } } }));
 `;
@@ -360,6 +361,11 @@ describe("run-renovate", () => {
     });
     expect(result).toMatchObject({ status: 1, writes: [] });
     expect(result.output).toContain("Renovate could not update renovate/all");
+  });
+
+  // Renovate stops on an invalid renovate.json, but by default it still exits with 0.
+  test("fails when Renovate stopped on an invalid config", () => {
+    expect(run({ runs: [{ exit: "bad config" }] })).toMatchObject({ status: 5, writes: [] });
   });
 
   test("ends with Renovate's own exit code, and with 1 when Renovate was killed or did not start", () => {
