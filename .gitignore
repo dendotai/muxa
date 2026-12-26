@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 
+# The command-line tools of `tools.toml` (maintenance/tools/README.md)
+.tools
+
 # Build output
 dist/
 

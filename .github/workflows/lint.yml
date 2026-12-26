@@ -4,6 +4,10 @@ name: lint
 on:
   pull_request:
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: lint-${{ github.ref }}
   cancel-in-progress: true
@@ -16,12 +20,14 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The setup action's setup-bun installs the latest Bun when `packageManager` names no version, so CI would run a Bun no one chose.
       - name: packageManager pins Bun
         run: jq -e '.packageManager | test("^bun@[0-9]+\\.[0-9]+\\.[0-9]+$")' package.json
 
-      - uses: ./.github/actions/setup
+      - uses: $/.github/actions/setup
 
       - run: bun install --frozen-lockfile
 

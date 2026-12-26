@@ -8,8 +8,8 @@ const ROOT_PACKAGE = JSON.parse(
   readFileSync(join(import.meta.dirname, "../../package.json"), "utf8"),
 );
 
-// The root `lint` script is run verbatim in a throwaway monorepo whose `biome`, `lint:md`, `lint:emoji` and `lint:comments` are stubs, so the test exercises the run in each workspace and nothing else.
-function monorepo(workspaces) {
+// The root `lint` script is run verbatim in a throwaway monorepo whose `biome`, `lint:md`, `lint:emoji`, `lint:comments` and `lint:workflows` are stubs, so the test exercises the run in each workspace and nothing else.
+function monorepo(workspaces, lintWorkflows = "true") {
   const dir = mkdtempSync(join(tmpdir(), "lint-script-"));
   writeFileSync(
     join(dir, "package.json"),
@@ -21,6 +21,7 @@ function monorepo(workspaces) {
         "lint:md": "true",
         "lint:emoji": "true",
         "lint:comments": "true",
+        "lint:workflows": lintWorkflows,
       },
     }),
   );
@@ -35,8 +36,8 @@ function monorepo(workspaces) {
   return dir;
 }
 
-function lint(workspaces) {
-  const dir = monorepo(workspaces);
+function lint(workspaces, lintWorkflows) {
+  const dir = monorepo(workspaces, lintWorkflows);
   try {
     return spawnSync("bun", ["run", "lint"], { cwd: dir, encoding: "utf8" });
   } finally {
@@ -48,6 +49,10 @@ describe("root lint script", () => {
   test("fails when a workspace's own lint script fails", () => {
     const result = lint({ a: { lint: "exit 3" }, b: { test: "true" } });
     expect(result.status).not.toBe(0);
+  });
+
+  test("fails when the check of the workflow files fails", () => {
+    expect(lint({ a: { lint: "true" } }, "exit 3").status).not.toBe(0);
   });
 
   test("passes when every workspace lint script passes", () => {

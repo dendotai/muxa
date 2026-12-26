@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -11,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { parse } from "yaml";
 
 // A fake `gh` that logs each call and answers `gh pr view` with the comments in FAKE_GH_COMMENTS.
 const fakeGh = `#!/usr/bin/env bun
@@ -73,4 +75,13 @@ describe("checks/ci/needs-human.mjs", () => {
     const result = label({ reasons: { "patches.md": "Patch note" }, comments: "Patch note" });
     expect(result.calls.map((args) => args[1])).toEqual(["edit", "view"]);
   });
+});
+
+test("no workflow asks for a decision on a release PR, whose changes were decided in their own PRs", () => {
+  const workflows = join(import.meta.dirname, "../../.github/workflows");
+  const asking = readdirSync(workflows)
+    .flatMap((file) => Object.values(parse(readFileSync(join(workflows, file), "utf8")).jobs))
+    .flatMap(({ steps }) => steps ?? [])
+    .filter(({ run }) => run?.includes("needs-human.mjs"));
+  for (const step of asking) expect(step.if).toContain("github.base_ref != 'main' && ");
 });
