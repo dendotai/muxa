@@ -142,14 +142,7 @@ export const stopRunner = (root: string) => ["-C", root, "runner", "stop"];
 
 /** A task state, as `dekit help cli/ls` lists them */
 export type TaskState =
-  | "idle"
-  | "starting"
-  | "running"
-  | "ready"
-  | "stopping"
-  | "backoff"
-  | "done"
-  | "exited";
+  "idle" | "starting" | "running" | "ready" | "stopping" | "backoff" | "done" | "exited";
 
 /** A task as `dekit ls --json` and the runner's `watch` events give it */
 export interface DekitTaskState {

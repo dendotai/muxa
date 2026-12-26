@@ -82,11 +82,7 @@ export interface ImageCommand extends ProcessOptions {
 }
 
 export type ParsedCommand =
-  | PlainCommand
-  | ScriptCommand
-  | PackageCommand
-  | ComposeCommand
-  | ImageCommand;
+  PlainCommand | ScriptCommand | PackageCommand | ComposeCommand | ImageCommand;
 
 /** A command line that starts processes */
 export interface StartCommand {

@@ -12,7 +12,7 @@ import { markdownCopyPath } from "./src/lib/markdown-links.ts";
 export default defineConfig({
   base: `${basePath}/`,
   resolve: { tsconfigPaths: true },
-  // The first page loads one file of 558 kB: React, the router, and Fumadocs with the Base UI components it draws. The limit stands just above it, so growth past it still warns.
+  // The first page loads one file of 563 kB: React, the router, and Fumadocs with the Base UI components it draws. The limit stands just above it, so growth past it still warns.
   build: { chunkSizeWarningLimit: 575 },
   // The prerender step fetches this server's own URL. With `localhost`, Node tries ::1 and then 127.0.0.1, 500 ms each, while the server listens on ::1 alone, so a build that keeps the process busy past that time fails with ECONNREFUSED. One address leaves Node no second try.
   preview: { host: "127.0.0.1" },
