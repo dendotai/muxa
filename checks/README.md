@@ -13,7 +13,7 @@ A false alarm is excused on its line, with the tool's own comment that names the
 
 ## Where each check runs
 
-A pull request that adds a check or moves one changes its row here; the files in the last column hold the reasons. A git hook takes a check that runs in seconds, and the pull request's CI takes the others. Before a pull request, Claude runs the docs site's end-to-end tests that fit the change; no tool enforces it, and CI finds a forgotten one.
+A pull request that adds a check or moves one changes its row here; the files in the last column hold the reasons. A git hook takes a check that runs in seconds, and the pull request's CI takes the others. A push skips the checks that exactly this code already passed ([githooks/README.md](githooks/README.md)). Before a pull request, Claude runs the docs site's end-to-end tests that fit the change; no tool enforces it, and CI finds a forgotten one.
 
 | Check                                                                      | Git hook     | PR into `dev`                  | PR into `main` | Set in                                                                                                              |
 | -------------------------------------------------------------------------- | ------------ | ------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------- |

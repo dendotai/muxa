@@ -5,6 +5,21 @@ unset GIT_DIR GIT_INDEX_FILE GIT_PREFIX
 [ -d node_modules ] || { echo "node_modules is missing: run \`bun install\`, then repeat the command." >&2; exit 1; }
 
 # A push that only deletes branches, or sends nothing, has no commit to check.
-awk '$2 !~ /^0+$/ { found = 1 } END { exit !found }' || exit 0
+commits=$(awk '$2 !~ /^0+$/ { print $2 }')
+[ -n "$commits" ] || exit 0
+
+# The hash of a commit's files, which a new commit message keeps. The checks read the files on disk, so it stands for them only while `git status` is empty.
+code=$(git rev-parse "HEAD^{tree}")
+on_disk() { git rev-parse "HEAD^{tree}"; git status --porcelain; }
+before=$(on_disk)
+
+# One line per code that passed, in the clone and never committed; checks/githooks/README.md says who writes it.
+passed="$(git rev-parse --git-common-dir)/passed-pre-push"
+skip=1
+[ "$before" = "$code" ] && grep -qsx "$code" "$passed" || skip=
+for commit in $commits; do [ "$(git rev-parse "$commit^{tree}")" = "$code" ] || skip=; done
+[ -z "$skip" ] || { echo "This code already passed the pre-push checks, so they don't run again." >&2; exit 0; }
 
 bun run githook:pre-push
+
+if [ "$before" = "$code" ] && [ "$(on_disk)" = "$code" ]; then echo "$code" >> "$passed"; fi
