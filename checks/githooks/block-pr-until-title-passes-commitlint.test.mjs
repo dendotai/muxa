@@ -1,8 +1,8 @@
-import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { runProgram, writeProgram } from "../tests/programs.mjs";
 
 const HOOK = join(
   import.meta.dirname,
@@ -10,17 +10,15 @@ const HOOK = join(
 );
 
 const run = (command, env = {}) =>
-  spawnSync(process.execPath, [HOOK], {
+  runProgram(process.execPath, [HOOK], {
     input: JSON.stringify({ tool_input: { command } }),
-    encoding: "utf8",
     env: { ...process.env, ...env },
   });
 
 /** A directory for `PATH` with one program that a test replaces. */
 function replaceProgram(name, script) {
   const bin = mkdtempSync(join(tmpdir(), "title-hook-"));
-  writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`);
-  chmodSync(join(bin, name), 0o755);
+  writeProgram(join(bin, name), `#!/bin/sh\n${script}\n`);
   return { PATH: `${bin}:${process.env.PATH}` };
 }
 
@@ -28,10 +26,10 @@ const BLOCKED = { status: 2, stderr: expect.stringContaining("commitlint refuses
 const PASSED = { status: 0, stderr: "" };
 const titleOfLength = (length) => `feat: ${"a".repeat(length - 6)}`;
 
-describe("the title hook, on the title", () => {
-  test("lets a title of 92 characters through, and blocks one of 93 with commitlint's message", () => {
-    expect(run(`gh pr create --title "${titleOfLength(92)}"`)).toMatchObject(PASSED);
-    const { status, stderr } = run(`gh pr create --title "${titleOfLength(93)}"`);
+describe.concurrent("the title hook, on the title", () => {
+  test("lets a title of 92 characters through, and blocks one of 93 with commitlint's message", async () => {
+    expect(await run(`gh pr create --title "${titleOfLength(92)}"`)).toMatchObject(PASSED);
+    const { status, stderr } = await run(`gh pr create --title "${titleOfLength(93)}"`);
     expect(status).toBe(2);
     expect(stderr).toContain("at most 92 characters");
     expect(stderr).toContain(
@@ -39,22 +37,30 @@ describe("the title hook, on the title", () => {
     );
   });
 
-  test("names the missing prefix", () => {
-    expect(run("gh pr create --title 'Add the thing'").stderr).toContain("type may not be empty");
+  test("names the missing prefix", async () => {
+    expect((await run("gh pr create --title 'Add the thing'")).stderr).toContain(
+      "type may not be empty",
+    );
   });
 
-  test.each(["Release TBD", "Release v1.4.2"])("lets a release PR's `%s` through", (title) => {
-    expect(run(`gh pr edit 12 --title "${title}"`)).toMatchObject(PASSED);
-  });
+  test.each(["Release TBD", "Release v1.4.2"])(
+    "lets a release PR's `%s` through",
+    async (title) => {
+      expect(await run(`gh pr edit 12 --title "${title}"`)).toMatchObject(PASSED);
+    },
+  );
 
-  test("lets the call through when commitlint itself breaks", () => {
+  test("lets the call through when commitlint itself breaks", async () => {
     const command = "gh pr create --title 'Add the thing'";
-    expect(run(command, replaceProgram("bunx", "exit 1"))).toMatchObject(PASSED);
-    expect(run(command, { PATH: "/nowhere" })).toMatchObject(PASSED);
+    expect(await run(command, replaceProgram("bunx", "exit 1"))).toMatchObject(PASSED);
+    expect(await run(command, { PATH: "/nowhere" })).toMatchObject(PASSED);
   });
 });
 
-describe("the title hook, on the command", () => {
+describe.concurrent("the title hook, on the command", () => {
+  // Refuses each title but a `feat:` one, because the real commitlint takes most of the time of a case and these cases are about the command.
+  const commitlint = replaceProgram("bunx", 'case "$(cat)" in feat:*) ;; *) echo ✖ ;; esac');
+
   test.each([
     "gh pr create --title x",
     "gh pr create --title=x --fill",
@@ -85,8 +91,8 @@ describe("the title hook, on the command", () => {
     "gh pr create --title 'x",
     'gh pr create --title "x',
     "gh pr create --title x\\",
-  ])("checks `%s`", (command) => {
-    expect(run(command)).toMatchObject(BLOCKED);
+  ])("checks `%s`", async (command) => {
+    expect(await run(command, commitlint)).toMatchObject(BLOCKED);
   });
 
   test.each([
@@ -111,20 +117,21 @@ describe("the title hook, on the command", () => {
     "gh pr create --title $TITLE",
     'gh pr create --title "$(git log -1 --format=%s)"',
     "$GH pr create --title x",
-  ])("lets `%s` through", (command) => {
-    expect(run(command)).toMatchObject(PASSED);
+  ])("lets `%s` through", async (command) => {
+    expect(await run(command, commitlint)).toMatchObject(PASSED);
   });
 
-  test("checks a repo of the same owner, and leaves another owner's alone", () => {
-    const env = replaceProgram("git", "echo git@github.com:ada/project.git");
+  test("checks a repo of the same owner, and leaves another owner's alone", async () => {
+    const git = replaceProgram("git", "echo git@github.com:ada/project.git");
+    const env = { PATH: `${git.PATH}:${commitlint.PATH}` };
     for (const command of [
       "gh -R ada/other pr create --title x",
       "gh --repo ada/other pr create --title x",
       "gh --repo=ada/other pr create --title x",
       "gh pr create -R https://github.com/ada/other --title x",
     ]) {
-      expect(run(command, env), command).toMatchObject(BLOCKED);
+      expect(await run(command, env), command).toMatchObject(BLOCKED);
     }
-    expect(run("gh pr create -R grace/tool --title x", env)).toMatchObject(PASSED);
+    expect(await run("gh pr create -R grace/tool --title x", env)).toMatchObject(PASSED);
   });
 });

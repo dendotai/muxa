@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import {
-  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -12,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { writeProgram } from "../../checks/tests/programs.mjs";
 
 const target = `${process.arch === "arm64" ? "aarch64" : "x86_64"}-${process.platform === "darwin" ? "apple-darwin" : "unknown-linux-gnu"}`;
 const table = (name, repo, version, file) =>
@@ -28,7 +28,7 @@ beforeEach(() => {
     join(root, "maintenance/tools/install-tools.sh"),
   );
   // Stands in for GitHub: it copies the release file named in the URL out of `releases/`, logs the URL, and fails as curl does with no network when there is no such file.
-  writeFileSync(
+  writeProgram(
     join(root, "bin/curl"),
     `#!/bin/bash
 while [ $# -gt 1 ]; do [ "$1" = --output ] && out="$2"; shift; done
@@ -36,14 +36,12 @@ echo "$1" >> "${root}/urls.txt"
 cp "${root}/releases/\${1##*/}" "$out" 2>/dev/null || { echo "curl: (6) Could not resolve host: github.com" >&2; exit 6; }
 `,
   );
-  chmodSync(join(root, "bin/curl"), 0o755);
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 function release(file, name, output) {
   const cwd = join(root, "releases");
-  writeFileSync(join(cwd, name), `#!/bin/sh\necho ${output}\n`);
-  chmodSync(join(cwd, name), 0o755);
+  writeProgram(join(cwd, name), `#!/bin/sh\necho ${output}\n`);
   const [command, flags] = file.endsWith(".zip") ? ["zip", "-q"] : ["tar", "-czf"];
   const { status, stderr } = spawnSync(command, [flags, file, name], { cwd, encoding: "utf8" });
   if (status !== 0) throw new Error(stderr);

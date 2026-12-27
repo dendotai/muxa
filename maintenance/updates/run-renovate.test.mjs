@@ -1,15 +1,9 @@
 import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { writeProgram } from "../../checks/tests/programs.mjs";
 import { holdBack, listedVersions, packageRules, pairsThatDoNotFit } from "./run-renovate.mjs";
 
 /** A bun.lock of one web app: `listed` holds each package it lists with its version, `peers` what each of them allows of the others. */
@@ -222,15 +216,14 @@ function run({
 }) {
   const repo = mkdtempSync(join(tmpdir(), "run-renovate-test-"));
   spawnSync("git", ["init", "-q"], { cwd: repo });
-  const write = (path, text, mode = 0o644) => {
+  const write = (path, text, writeFile = writeFileSync) => {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
-    writeFileSync(join(repo, path), text);
-    chmodSync(join(repo, path), mode);
+    writeFile(join(repo, path), text);
   };
   write("template/bun.lock", JSON.stringify(base));
   write("fake.json", JSON.stringify({ runs, comment }));
-  write("bin/gh", fakeGh, 0o755);
-  if (renovate) write("template/.github/node_modules/.bin/renovate", renovate, 0o755);
+  write("bin/gh", fakeGh, writeProgram);
+  if (renovate) write("template/.github/node_modules/.bin/renovate", renovate, writeProgram);
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
     [join(import.meta.dirname, "run-renovate.mjs")],

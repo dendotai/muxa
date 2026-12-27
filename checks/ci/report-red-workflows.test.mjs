@@ -1,16 +1,9 @@
 import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { writeProgram } from "../tests/programs.mjs";
 
 // A fake `gh` that logs each call and answers from FAKE_GH: the runs of each workflow file, the jobs of each run, and the open issues. A workflow with no entry in `runs` is one GitHub does not know.
 const fakeGh = `#!/usr/bin/env bun
@@ -60,8 +53,7 @@ function report({ workflows = { "e2e.yml": E2E }, runs = {}, issues = [], assign
   const repo = join(dir, "repo");
   mkdirSync(join(repo, ".github/workflows"), { recursive: true });
   mkdirSync(join(dir, "bin"));
-  writeFileSync(join(dir, "bin/gh"), fakeGh);
-  chmodSync(join(dir, "bin/gh"), 0o755);
+  writeProgram(join(dir, "bin/gh"), fakeGh);
   for (const [file, text] of Object.entries(workflows))
     writeFileSync(join(repo, ".github/workflows", file), text);
   // A git hook exports `GIT_DIR`, and git would then read this repo.

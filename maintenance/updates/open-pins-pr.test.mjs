@@ -1,15 +1,9 @@
 import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import { writeProgram } from "../../checks/tests/programs.mjs";
 import { prBody, prCreateArgs } from "./open-pins-pr.mjs";
 
 const widget = { file: "deps/Package.resolved", depName: "acme/widget" };
@@ -95,8 +89,7 @@ function run({ unlisted, list = [], prs = [unrelatedPr], prList = [], fails = ""
   json("site/unlisted-pins.json", unlisted);
   json("prs.json", prs);
   json("pr-list.json", prList);
-  writeFileSync(join(repo, "bin/gh"), fakeGh);
-  chmodSync(join(repo, "bin/gh"), 0o755);
+  writeProgram(join(repo, "bin/gh"), fakeGh);
   const { status, stdout } = spawnSync(
     process.execPath,
     [join(import.meta.dirname, "open-pins-pr.mjs"), "unlisted-pins.json"],
