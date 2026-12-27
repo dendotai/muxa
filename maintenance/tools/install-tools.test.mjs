@@ -17,6 +17,16 @@ const target = `${process.arch === "arm64" ? "aarch64" : "x86_64"}-${process.pla
 const table = (name, repo, version, file) =>
   `[${name}]\nrepo = "${repo}"\nversion = "${version}"\nfile = "${file}"\n`;
 const ZIZMOR = table("zizmor", "zizmorcore/zizmor", "v1.33.1", "zizmor-{target}.tar.gz");
+const DNSCONTROL = table(
+  "dnscontrol",
+  "DNSControl/dnscontrol",
+  "v5.13.0",
+  "dnscontrol_{version}_{os_arch}.tar.gz",
+);
+const osArch =
+  process.platform === "darwin"
+    ? "darwin_all"
+    : `linux_${process.arch === "arm64" ? "arm64" : "amd64"}`;
 
 let root;
 beforeEach(() => {
@@ -47,9 +57,9 @@ function release(file, name, output) {
   if (status !== 0) throw new Error(stderr);
 }
 
-function install(toolsToml) {
+function install(toolsToml, ...args) {
   writeFileSync(join(root, "tools.toml"), toolsToml);
-  return spawnSync("bash", [join(root, "maintenance/tools/install-tools.sh")], {
+  return spawnSync("bash", [join(root, "maintenance/tools/install-tools.sh"), ...args], {
     encoding: "utf8",
     env: { ...process.env, PATH: `${join(root, "bin")}:${process.env.PATH}` },
   });
@@ -75,6 +85,36 @@ test("installs a tool from a .zip, and one from the .tar.gz for this machine", (
   ]);
 });
 
+test("fills the names of a GoReleaser file: the version without its v, and this machine", () => {
+  release(`dnscontrol_5.13.0_${osArch}.tar.gz`, "dnscontrol", "compared");
+  expect(install(DNSCONTROL).stderr).toBe("");
+  expect(runTool("dnscontrol")).toBe("compared");
+  expect(urls()).toEqual([
+    `https://github.com/DNSControl/dnscontrol/releases/download/v5.13.0/dnscontrol_5.13.0_${osArch}.tar.gz`,
+  ]);
+});
+
+// `lint:workflows` compares the tool's own copy of tools.toml, so a copy for a tool that was left out would stop its install.
+test("installs only the tool it is given, and leaves every other one to its own install", () => {
+  release(`zizmor-${target}.tar.gz`, "zizmor", "audited");
+  release(`dnscontrol_5.13.0_${osArch}.tar.gz`, "dnscontrol", "compared");
+  const both = `${ZIZMOR}\n${DNSCONTROL}`;
+  expect(install(both, "dnscontrol").status).toBe(0);
+  expect(urls()).toHaveLength(1);
+  expect(runTool("dnscontrol")).toBe("compared");
+  expect(readFileSync(join(root, ".tools/dnscontrol/tools.toml"), "utf8")).toBe(both);
+  expect(existsSync(join(root, ".tools/zizmor/tools.toml"))).toBe(false);
+  expect(install(both, "zizmor").status).toBe(0);
+  expect(runTool("zizmor")).toBe("audited");
+  expect(urls()).toHaveLength(2);
+});
+
+test("fails on a name that tools.toml does not have", () => {
+  const { status, stderr } = install(ZIZMOR, "zizmo");
+  expect(status).toBe(1);
+  expect(stderr).toContain("tools.toml has no tool named zizmo");
+});
+
 test("downloads nothing on a second run, and the new version after its pin moves", () => {
   release(`zizmor-${target}.tar.gz`, "zizmor", "old");
   install(ZIZMOR);
@@ -91,7 +131,7 @@ test("says what to do when the download fails, and installs on the next run", ()
   expect(status).toBe(1);
   expect(stderr).toContain("Check the network connection");
   // `lint:workflows` compares this copy with tools.toml, so without it the next run installs again.
-  expect(existsSync(join(root, ".tools/tools.toml"))).toBe(false);
+  expect(existsSync(join(root, ".tools/zizmor/tools.toml"))).toBe(false);
   release(`zizmor-${target}.tar.gz`, "zizmor", "audited");
   expect(install(ZIZMOR).status).toBe(0);
   expect(runTool("zizmor")).toBe("audited");

@@ -27,6 +27,12 @@ const leftOut = (dep) =>
   dep.datasource === "node-version" ||
   (dep.datasource === "github-releases" && dep.packageName === "actions/node-versions");
 
+// The package URL of a tool downloaded from a GitHub release, by its repo. Both are Rust crates, and GitHub keeps its Rust advisories by crate name.
+const toolUrls = {
+  "lycheeverse/lychee": (version) => `pkg:cargo/lychee@${version}`,
+  "zizmorcore/zizmor": (version) => `pkg:cargo/zizmor@${version.replace(/^v/, "")}`,
+};
+
 const isExact = (version) => /^\d+\.\d+\.\d+[^\s|]*$/.test(version);
 
 /** @returns {{ url: string | undefined, scope: "runtime" | "development" } | undefined} no `url` for an npm range, whose version is in bun.lock */
@@ -42,15 +48,8 @@ const packageOf = (dep) => {
       url: `pkg:githubactions/${name}@${dep.currentValue.replace(/^v/, "")}`,
       scope: "development",
     };
-  // Both tools are Rust crates, and GitHub keeps its Rust advisories by crate name.
-  if (
-    dep.datasource === "github-releases" &&
-    ["lycheeverse/lychee", "zizmorcore/zizmor"].includes(dep.depName)
-  )
-    return {
-      url: `pkg:cargo/${dep.depName.split("/")[1]}@${dep.currentValue.replace(/^v/, "")}`,
-      scope: "development",
-    };
+  if (dep.datasource === "github-releases" && toolUrls[dep.depName])
+    return { url: toolUrls[dep.depName](dep.currentValue), scope: "development" };
 };
 
 /** @returns {Set<string>} the bun.lock keys that a path from a workspace's runtime fields reaches */
