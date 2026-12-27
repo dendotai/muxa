@@ -1,19 +1,23 @@
 #!/bin/bash
-# Download every tool in tools.toml into .tools/ and link its executable into .tools/bin/. A tool whose version is already in .tools/ is not downloaded again.
+# Download every tool in tools.toml, or the one named, into .tools/ and link its executable into .tools/bin/. A tool whose version is already in .tools/ is not downloaded again.
 #
 #   maintenance/tools/install-tools.sh
+#   maintenance/tools/install-tools.sh zizmor
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 tools="$root/.tools"
+only="${1:-}"
 mkdir -p "$tools/bin"
 
-# Rust's name for this machine, which `{target}` in `file` stands for.
-arch="$(uname -m)"
-[ "$arch" != arm64 ] || arch=aarch64
+# This machine's name in a Rust release (`{target}` in `file`) and in one that GoReleaser made (`{os_arch}`), whose file for macOS holds both architectures.
+case "$(uname -m)" in
+    arm64 | aarch64) rust_arch=aarch64 go_arch=arm64 ;;
+    *) rust_arch=x86_64 go_arch=amd64 ;;
+esac
 case "$(uname -s)" in
-    Darwin) target="$arch-apple-darwin" ;;
-    *) target="$arch-unknown-linux-gnu" ;;
+    Darwin) target="$rust_arch-apple-darwin" os_arch=darwin_all ;;
+    *) target="$rust_arch-unknown-linux-gnu" os_arch="linux_$go_arch" ;;
 esac
 
 # tools.toml holds only flat tables of quoted strings, so awk reads it and the script needs no TOML library. Each output line: name repo version file.
@@ -30,12 +34,17 @@ entries="$(awk '
     END { if (name != "") print name, repo, version, file }
 ' "$root/tools.toml")"
 
+found=
 while read -r name repo version file; do
+    [ -z "$only" ] || [ "$name" = "$only" ] || continue
+    found=1
     if [ -z "$repo" ] || [ -z "$version" ] || [ -z "$file" ]; then
         echo "tools.toml: [$name] needs repo, version and file" >&2
         exit 1
     fi
     file="${file//\{target\}/$target}"
+    file="${file//\{os_arch\}/$os_arch}"
+    file="${file//\{version\}/${version#v}}"
     dir="$tools/$name/$version"
     if [ ! -x "$dir/$name" ]; then
         echo "Installing $name $version from $repo"
@@ -65,7 +74,11 @@ while read -r name repo version file; do
         mv "$part" "$dir"
     fi
     ln -sfn "../$name/$version/$name" "$tools/bin/$name"
+    # A command that runs the tool compares this copy with tools.toml to see that a pin moved since the tool's last install.
+    cp "$root/tools.toml" "$tools/$name/tools.toml"
 done <<<"$entries"
 
-# A command that runs a tool compares this copy with tools.toml to see that a pin moved since the last install.
-cp "$root/tools.toml" "$tools/tools.toml"
+if [ -n "$only" ] && [ -z "$found" ]; then
+    echo "tools.toml has no tool named $only" >&2
+    exit 1
+fi

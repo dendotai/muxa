@@ -14,7 +14,7 @@
     "lint:md:fix": "markdownlint '**/*.md' --ignore-path .gitignore --fix",
     "lint:emoji": "bun checks/emoji/check-emoji.mjs",
     "lint:comments": "bun checks/lint/wrapped-comments.mjs",
-    "lint:workflows": "(cmp -s tools.toml .tools/tools.toml || maintenance/tools/install-tools.sh) && .tools/bin/zizmor --quiet --offline .",
+    "lint:workflows": "(cmp -s tools.toml .tools/zizmor/tools.toml || maintenance/tools/install-tools.sh zizmor) && .tools/bin/zizmor --quiet --offline .",
     "format": "biome format .",
     "format:fix": "biome format --write . && bun checks/lint/wrapped-comments.mjs --write",
     "check": "bun run typecheck && bun run lint && bun run format",
