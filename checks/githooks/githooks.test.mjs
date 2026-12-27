@@ -1,5 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
@@ -106,4 +114,124 @@ describe("git hooks", () => {
       });
     });
   }
+
+  describe("a push of code that already passed", () => {
+    const directory = mkdtempSync(join(tmpdir(), "pre-push-"));
+    afterAll(() => rmSync(directory, { recursive: true }));
+    // Stands in for `bun`: says that the checks ran, changes a file when a test asks for it, and fails while the file `broken` exists.
+    writeFileSync(
+      join(directory, "bun"),
+      '#!/bin/sh\necho CHECKS RAN\n[ -z "$EDIT_DURING_CHECKS" ] || echo edit >> code\n[ ! -e broken ]\n',
+      { mode: 0o755 },
+    );
+    const { GIT_DIR: _, GIT_INDEX_FILE: __, GIT_PREFIX: ___, ...rest } = process.env;
+    const env = { ...rest, PATH: `${directory}:${process.env.PATH}` };
+    const git = (cwd, ...args) => {
+      const identity = ["-c", "user.name=Ada", "-c", "user.email=ada@example.com"];
+      const { status, stdout, stderr } = spawnSync(
+        "git",
+        [...identity, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args],
+        { cwd, encoding: "utf8", env },
+      );
+      if (status !== 0) throw new Error(stderr);
+      return stdout.trim();
+    };
+    const commit = (cwd, content) => {
+      writeFileSync(join(cwd, "code"), content);
+      git(cwd, "add", ".");
+      git(cwd, "commit", "--quiet", "--message", content);
+    };
+    const newRepo = () => {
+      const repo = mkdtempSync(join(directory, "repo-"));
+      git(repo, "init", "--quiet");
+      mkdirSync(join(repo, "node_modules"));
+      commit(repo, "first");
+      return repo;
+    };
+    /** Runs the hook as git does for a push of `commits`, and says whether the checks ran. */
+    const push = (cwd, { commits = ["HEAD"], ...extra } = {}) => {
+      const lines = commits.map((name) => {
+        const hash = name === "deleted" ? "0".repeat(40) : git(cwd, "rev-parse", name);
+        return `refs/heads/a ${hash} refs/heads/a ${"0".repeat(40)}\n`;
+      });
+      const { status, stdout, stderr } = spawnSync(join(HOOKS_DIR, "pre-push"), {
+        cwd,
+        encoding: "utf8",
+        input: lines.join(""),
+        env: { ...env, ...extra },
+      });
+      return { status, ran: stdout.includes("CHECKS RAN"), says: stderr };
+    };
+    const RAN = { status: 0, ran: true, says: "" };
+    const SKIPPED = {
+      status: 0,
+      ran: false,
+      says: "This code already passed the pre-push checks, so they don't run again.\n",
+    };
+
+    test("skips the checks, also with a new commit message", () => {
+      const repo = newRepo();
+      expect(push(repo)).toEqual(RAN);
+      expect(push(repo)).toEqual(SKIPPED);
+      git(repo, "commit", "--quiet", "--amend", "--message", "Another message");
+      expect(push(repo)).toEqual(SKIPPED);
+    });
+
+    test("runs them for a changed line", () => {
+      const repo = newRepo();
+      push(repo);
+      commit(repo, "second");
+      expect(push(repo)).toEqual(RAN);
+    });
+
+    test("runs them while a file is not committed, and that run counts for no commit", () => {
+      const repo = newRepo();
+      writeFileSync(join(repo, "new-file"), "");
+      expect(push(repo)).toEqual(RAN);
+      rmSync(join(repo, "new-file"));
+      expect(push(repo)).toEqual(RAN);
+      writeFileSync(join(repo, "new-file"), "");
+      expect(push(repo)).toEqual(RAN);
+    });
+
+    test("a file edited during the checks makes the run count for no commit", () => {
+      const repo = newRepo();
+      expect(push(repo, { EDIT_DURING_CHECKS: "1" })).toEqual(RAN);
+      git(repo, "checkout", "--quiet", "code");
+      expect(push(repo)).toEqual(RAN);
+    });
+
+    test("runs them for a commit that is not the one checked out", () => {
+      const repo = newRepo();
+      push(repo);
+      commit(repo, "second");
+      push(repo);
+      expect(push(repo, { commits: ["HEAD", "HEAD~1"] })).toEqual(RAN);
+    });
+
+    test("runs them again after a failure", () => {
+      const repo = newRepo();
+      writeFileSync(join(repo, "broken"), "");
+      commit(repo, "second");
+      expect(push(repo)).toMatchObject({ status: 1, ran: true });
+      expect(push(repo)).toMatchObject({ status: 1, ran: true });
+    });
+
+    test("a worktree skips what its clone passed", () => {
+      const repo = newRepo();
+      push(repo);
+      const worktree = join(directory, "worktree");
+      git(repo, "worktree", "add", "--quiet", worktree);
+      mkdirSync(join(worktree, "node_modules"));
+      expect(push(worktree)).toEqual(SKIPPED);
+    });
+
+    test("a push that only deletes a branch checks nothing and says nothing", () => {
+      expect(push(newRepo(), { commits: ["deleted"] })).toEqual({
+        status: 0,
+        ran: false,
+        says: "",
+      });
+    });
+  });
 });
