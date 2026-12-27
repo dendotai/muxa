@@ -44,6 +44,12 @@ exceptions: {
 
 A PR that adds an exception, raises a number, or leaves out more files gets the label `needs-human` and waits for an explicit yes. The `unit-test-exceptions` job of `test.yml` finds it with `longer-exceptions.mjs`.
 
+## A program that a test starts
+
+A test that needs a fake program (a `gh` that answers from a file) writes it with `writeProgram` of [`programs.mjs`](programs.mjs), never with `writeFileSync` and `chmodSync`: macOS checks each new program file at its first start, which takes over 100 ms, and `writeProgram` keeps one file per text for the whole run. What differs per test goes to the program through its environment, because another text is another file. A test file that starts many programs runs its tests beside each other: `describe.concurrent`, with `runProgram` in place of `spawnSync`.
+
+The tests of `packages/muxa` import nothing from `checks/`, so they write their fake programs themselves.
+
 ## A warning in a test
 
 A test fails when it prints a `console.warn` or a `console.error` that nothing expects, because a warning in a green run is read by no one: Vitest hides it when an agent runs the tests. [`vitest.setup.ts`](vitest.setup.ts) does it in every project, through `failOnWarnings()` of [`unit-tests.ts`](unit-tests.ts), which each project spreads, because Vitest hands a project none of the root's setup files. In this order:

@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { writeProgram } from "../../checks/tests/programs.mjs";
 
 const advisory = (id, severity, range, patched) => ({
   ghsa_id: id,
@@ -57,8 +58,7 @@ function run({
   writeFileSync(join(dir, "advisories.json"), JSON.stringify([published]));
   writeFileSync(join(dir, "existing.json"), JSON.stringify(existing));
   writeFileSync(join(dir, "calls.log"), "");
-  writeFileSync(join(dir, "bin/gh"), fakeGh);
-  chmodSync(join(dir, "bin/gh"), 0o755);
+  writeProgram(join(dir, "bin/gh"), fakeGh);
   const result = spawnSync(
     process.execPath,
     [join(import.meta.dirname, "check-advisory-lists.mjs"), "report.json"],

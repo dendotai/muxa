@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { expect, test } from "vitest";
+import { writeProgram } from "../checks/tests/programs.mjs";
 
 const { name, version } = JSON.parse(
   readFileSync(join(import.meta.dirname, "../packages/muxa/package.json"), "utf8"),
@@ -29,7 +30,8 @@ function check(files) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text, { mode: 0o755 });
   };
-  write("bin/npm", NPM);
+  mkdirSync(join(dir, "bin"));
+  writeProgram(join(dir, "bin/npm"), NPM);
   const manifest = {
     name,
     version,

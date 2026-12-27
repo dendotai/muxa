@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { writeProgram } from "../tests/programs.mjs";
 
 const ROOT_PACKAGE = JSON.parse(
   readFileSync(join(import.meta.dirname, "../../package.json"), "utf8"),
@@ -27,8 +28,7 @@ function monorepo(workspaces, lintWorkflows = "true") {
   );
   const bin = join(dir, "node_modules/.bin");
   mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, "biome"), "#!/bin/sh\nexit 0\n");
-  chmodSync(join(bin, "biome"), 0o755);
+  writeProgram(join(bin, "biome"), "#!/bin/sh\nexit 0\n");
   for (const [name, scripts] of Object.entries(workspaces)) {
     mkdirSync(join(dir, "apps", name), { recursive: true });
     writeFileSync(join(dir, "apps", name, "package.json"), JSON.stringify({ name, scripts }));

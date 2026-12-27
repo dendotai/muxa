@@ -104,7 +104,10 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright(),
+            // Without a window, Chromium on macOS draws on the processor; the graphics chip draws faster.
+            provider: playwright({
+              launchOptions: { args: process.platform === "darwin" ? ["--use-angle=metal"] : [] },
+            }),
             instances: [{ browser: "chromium" }],
             screenshotFailures: false,
           },

@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -13,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
+import { writeProgram } from "../tests/programs.mjs";
 
 // A fake `gh` that logs each call and answers `gh pr view` with the comments in FAKE_GH_COMMENTS.
 const fakeGh = `#!/usr/bin/env bun
@@ -28,8 +28,7 @@ function label({ reasons, comments = "" }) {
   for (const [file, text] of Object.entries(reasons ?? {}))
     writeFileSync(join(dir, "reasons", file), text);
   mkdirSync(join(dir, "bin"));
-  writeFileSync(join(dir, "bin/gh"), fakeGh);
-  chmodSync(join(dir, "bin/gh"), 0o755);
+  writeProgram(join(dir, "bin/gh"), fakeGh);
   const run = spawnSync(
     process.execPath,
     [join(import.meta.dirname, "needs-human.mjs"), join(dir, "reasons")],
