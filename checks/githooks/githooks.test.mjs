@@ -125,7 +125,12 @@ describe("git hooks", () => {
       { mode: 0o755 },
     );
     const { GIT_DIR: _, GIT_INDEX_FILE: __, GIT_PREFIX: ___, ...rest } = process.env;
-    const env = { ...rest, PATH: `${directory}:${process.env.PATH}` };
+    // No global settings, because `checks.runner` can stand there.
+    const env = {
+      ...rest,
+      PATH: `${directory}:${process.env.PATH}`,
+      GIT_CONFIG_GLOBAL: "/dev/null",
+    };
     const git = (cwd, ...args) => {
       const identity = ["-c", "user.name=Ada", "-c", "user.email=ada@example.com"];
       const { status, stdout, stderr } = spawnSync(
@@ -207,6 +212,34 @@ describe("git hooks", () => {
       commit(repo, "second");
       push(repo);
       expect(push(repo, { commits: ["HEAD", "HEAD~1"] })).toEqual(RAN);
+    });
+
+    test("a push that changes only text runs none, and one more changed file runs them", () => {
+      const repo = newRepo();
+      git(repo, "update-ref", "refs/remotes/origin/dev", "HEAD");
+      writeFileSync(join(repo, "notes.md"), "text");
+      git(repo, "add", ".");
+      git(repo, "commit", "--quiet", "--message", "text");
+      expect(push(repo)).toEqual({
+        status: 0,
+        ran: false,
+        says: "Only text changed, so the pre-push checks don't run.\n",
+      });
+      commit(repo, "second");
+      expect(push(repo)).toEqual(RAN);
+    });
+
+    test("a runner of the computer gets the checks, and its failure stops the push", () => {
+      const repo = newRepo();
+      const runner = join(directory, "runner");
+      writeFileSync(runner, '#!/bin/sh\necho "RUNNER $*" >&2\n[ ! -e broken ]\n', { mode: 0o755 });
+      git(repo, "config", "checks.runner", runner);
+      const away = "RUNNER 600 cd ./ && bun run githook:pre-push\n";
+      expect(push(repo)).toEqual({ status: 0, ran: false, says: away });
+      expect(push(repo)).toEqual(SKIPPED);
+      writeFileSync(join(repo, "broken"), "");
+      commit(repo, "second");
+      expect(push(repo)).toEqual({ status: 1, ran: false, says: away });
     });
 
     test("runs them again after a failure", () => {
