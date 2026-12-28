@@ -8,6 +8,13 @@ unset GIT_DIR GIT_INDEX_FILE GIT_PREFIX
 commits=$(awk '$2 !~ /^0+$/ { print $2 }')
 [ -n "$commits" ] || exit 0
 
+# A push whose new commits change only text (`.md`) has nothing for these checks; CI still runs on the PR. `-m` lists a merge's files too.
+files=$(git log -m --name-only --format= $commits --not --remotes)
+if [ -n "$files" ] && ! echo "$files" | grep -qv "\.md$"; then
+  echo "Only text changed, so the pre-push checks don't run." >&2
+  exit 0
+fi
+
 # The hash of a commit's files, which a new commit message keeps. The checks read the files on disk, so it stands for them only while `git status` is empty.
 code=$(git rev-parse "HEAD^{tree}")
 on_disk() { git rev-parse "HEAD^{tree}"; git status --porcelain; }
@@ -20,6 +27,12 @@ skip=1
 for commit in $commits; do [ "$(git rev-parse "$commit^{tree}")" = "$code" ] || skip=; done
 [ -z "$skip" ] || { echo "This code already passed the pre-push checks, so they don't run again." >&2; exit 0; }
 
+# A computer can name a program that runs the checks elsewhere: `git config --global checks.runner <path>`. It gets a time limit in seconds and the command, for the commit that is checked out.
+runner=$(git config checks.runner || true)
+if [ -n "$runner" ] && [ "$before" = "$code" ]; then
+  "$runner" 600 "cd ./$(git rev-parse --show-prefix) && bun run githook:pre-push"
+else
 bun run githook:pre-push
+fi
 
 if [ "$before" = "$code" ] && [ "$(on_disk)" = "$code" ]; then echo "$code" >> "$passed"; fi

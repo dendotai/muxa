@@ -6,6 +6,10 @@ The fast checks run before a commit or a push leaves the machine: `commit-msg` r
 
 Each hook file is a fixed header and one call of the root script named after it (`githook:pre-commit` for `.githooks/pre-commit`), and `pre-push` also decides whether that call is needed (below), so what a hook runs is set in [`package.json`](../../package.json). `githooks.test.mjs` fails when a file lacks the header, cannot run, or has no script.
 
+A push whose new commits change only `.md` files runs none of the `pre-push` checks, because CI runs them on the PR.
+
+A computer can send the `pre-push` checks to another one: `git config --global checks.runner <path>` names a program, and the hook calls it with a time limit in seconds and the command. Its failure stops the push. With a file that is not committed, the checks run on this computer.
+
 A push skips the `pre-push` checks when exactly this code already passed them. The hook keeps the code that passed in `passed-pre-push` in the clone's git directory (`git rev-parse --git-common-dir`): one line per code, the output of `git rev-parse "HEAD^{tree}"`, which names the content of the files, so a new commit message keeps the pass and one changed line ends it. The hook adds the line after a green run, and so can any tool that ran `bun run githook:pre-push` on the same commit somewhere else, for example on a faster machine. It neither skips nor adds a line while `git status` shows a file, or when the push sends another commit than the one checked out, because the checks read the files on disk. The file is never committed, and CI runs every check on the PR. To run the checks again on code that passed, run `bun run githook:pre-push`.
 
 A hook runs only a check that takes seconds, because it stops every commit or push for that long. The build stays in CI. A new fast check goes into the `githook:*` script of the hook it fits; a check at another moment gets a new file with the same header and a new `githook:*` script.
