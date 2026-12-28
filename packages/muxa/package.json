@@ -52,7 +52,7 @@
     "dist/**/*.d.ts"
   ],
   "dependencies": {
-    "@dekit/cli": "0.12.0"
+    "@dekit/cli": "0.12.1"
   },
   "homepage": "https://den.ai/muxa",
   "bugs": "https://github.com/dendotai/muxa/issues",
